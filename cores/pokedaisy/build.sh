@@ -36,7 +36,7 @@ split() {
 stamp() {
         split "$1"
         echo "commit=$pd"
-        echo "source=https://github.com/lidor30/pokedaisy/archive/$pd.tar.gz"
+        echo "source=https://gitlab.com/pokedaisy/pokedaisy/-/archive/$pd/pokedaisy-$pd.tar.gz"
         echo "mgba=https://github.com/mgba-emu/mgba/archive/$mgba.tar.gz"
         echo "armgba=https://github.com/ratherDashing/armGBA/archive/$armgba.tar.gz"
         echo "zlib=https://github.com/madler/zlib/archive/$zlib.tar.gz"
@@ -56,7 +56,10 @@ assemble() {
         tar -xzf "$3" -C "$work"
         tar -xzf "$4" -C "$work"
         tar -xzf "$5" -C "$work"
-        top="$work/pokedaisy-$pd"
+        # GitHub's archive (before PokeDaisy moved to GitLab) unpacks to pokedaisy-<sha>,
+        # GitLab's to pokedaisy-<sha>-<sha>: take whichever is there.
+        top="$(find "$work" -mindepth 1 -maxdepth 1 -type d -name "pokedaisy-$pd*" | head -n 1)"
+        [ -n "$top" ] || { echo "no pokedaisy-$pd directory in $2" >&2; exit 1; }
         tree="$work/pokedaisy"
         mkdir -p "$tree/third_party"
         for k in $keep; do

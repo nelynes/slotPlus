@@ -8,7 +8,7 @@
 
 # New in 3.1: PokeDaisy, and Play or Tinker
 
-- **A PokeDaisy shelf.** Pokémon games in `Games/PokeDaisy/` play on [PokeDaisy](https://github.com/lidor30/pokedaisy), with its companion on X and its quick menu on Y.
+- **A PokeDaisy shelf.** Pokémon games in `Games/PokeDaisy/` play on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), with its companion on X and its quick menu on Y.
 
 One slotPlus with every system, in two editions, and Settings regrouped by what you're doing. Full notes are in the [3.1 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.1).
 

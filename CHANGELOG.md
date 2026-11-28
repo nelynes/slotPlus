@@ -62,7 +62,7 @@ The menu in a game is otherwise as it was. The [settings guide](SETTINGS.md) lis
 
 ### A PokeDaisy shelf
 
-- Put Pokémon games for Game Boy Advance, Game Boy and Game Boy Color in `Games/PokeDaisy/` and they play on [PokeDaisy](https://github.com/lidor30/pokedaisy), with its companion (party, bag, Pokédex, map, guide) on X and its quick menu on Y.
+- Put Pokémon games for Game Boy Advance, Game Boy and Game Boy Color in `Games/PokeDaisy/` and they play on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), with its companion (party, bag, Pokédex, map, guide) on X and its quick menu on Y.
 - Each game keeps its own system's cart and its own save, so moving a game between shelves keeps its progress.
 - Gamebit shows the folder with all its games, and with Cart Slot set to Bespoke the shelf has a slot of its own, a meadow with daisies.
 - In Ultra, its games earn RetroAchievements (softcore) from the same sets as on their own shelves. They pause while PokeDaisy's Flight Area is Anywhere, as PokeDaisy's own apps do, with a pill in the corner saying so.
