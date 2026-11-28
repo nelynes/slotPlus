@@ -523,7 +523,8 @@ tasks:
         rm -f vendor/pokedaisy_gba_libretro.so vendor/pokedaisy_gbc_libretro.so vendor/pokedaisy_libretro.meta \
               vendor/pokedaisy-src.tar.gz vendor/pokedaisy-src.sha vendor/pokedaisy-src.meta
         a=target-device/pokedaisy-archives
-        curl -fsSL -o $a/pokedaisy.tar.gz "https://github.com/lidor30/pokedaisy/archive/{{.POKEDAISY_COMMIT}}.tar.gz"
+        curl -fsSL -o $a/pokedaisy.tar.gz \
+          "https://gitlab.com/pokedaisy/pokedaisy/-/archive/{{.POKEDAISY_COMMIT}}/pokedaisy-{{.POKEDAISY_COMMIT}}.tar.gz"
         curl -fsSL -o $a/mgba.tar.gz "https://github.com/mgba-emu/mgba/archive/{{.POKEDAISY_MGBA_COMMIT}}.tar.gz"
         curl -fsSL -o $a/armgba.tar.gz "https://github.com/ratherDashing/armGBA/archive/{{.POKEDAISY_ARMGBA_COMMIT}}.tar.gz"
         curl -fsSL -o $a/zlib.tar.gz "https://github.com/madler/zlib/archive/{{.POKEDAISY_ZLIB_COMMIT}}.tar.gz"

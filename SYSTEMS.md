@@ -303,7 +303,7 @@ The Pokémon mini has no Start button. Because L1 and R1 are the game's own butt
 
 ## PokeDaisy
 
-A shelf for Pokémon games played on [PokeDaisy](https://github.com/lidor30/pokedaisy), which runs them with a companion: your party, bag, Pokédex, map and a guide, read live from the game, plus a quick menu of shortcuts (PC, Fly, Repel and more). Based on PokeDaisy by Lidor Itzhari - https://github.com/lidor30/pokedaisy
+A shelf for Pokémon games played on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), which runs them with a companion: your party, bag, Pokédex, map and a guide, read live from the game, plus a quick menu of shortcuts (PC, Fly, Repel and more). Based on PokeDaisy by Lidor Itzhari - https://gitlab.com/pokedaisy/pokedaisy
 
 | | |
 |---|---|
