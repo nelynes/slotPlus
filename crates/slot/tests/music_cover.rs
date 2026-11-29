@@ -90,7 +90,7 @@ fn an_album_whose_songs_carry_no_cover_uses_a_picture_in_its_folder() {
 }
 
 #[test]
-fn the_playing_albums_cover_shows_in_the_bottom_right() {
+fn the_playing_albums_cover_shows_in_the_top_right() {
     let d = tempfile::tempdir().unwrap();
     let top = d.path().join("Music");
     let album = top.join("Covered");
@@ -103,7 +103,7 @@ fn the_playing_albums_cover_shows_in_the_bottom_right() {
     let corner = |p: &MusicPlayer| {
         let px = p.video_xrgb8888();
         // The middle of where the cover goes.
-        let (x, y) = (240 - 4 - 26, 150 - 4 - 26);
+        let (x, y) = (240 - 4 - 26, 4 + 26);
         let at = (y * 240 + x) * 4;
         [px[at], px[at + 1], px[at + 2]]
     };

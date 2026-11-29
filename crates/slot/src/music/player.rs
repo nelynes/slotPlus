@@ -28,9 +28,9 @@ use super::screen::{self, clock, Palette, Pose, Screen, Type, CLASSIC, MONOCHROM
 /// slotPlus: a cover being read: its pixels, or none.
 type CoverJob = std::sync::mpsc::Receiver<Option<Vec<[u8; 3]>>>;
 
-/// slotPlus: where the album cover sits: the bottom right, just above the bottom line.
+/// slotPlus: where the album cover sits: the top right corner.
 const COVER_X: i32 = screen::W as i32 - cover::SIDE as i32 - 4;
-const COVER_Y: i32 = BAR_Y - cover::SIDE as i32 - 4;
+const COVER_Y: i32 = 4;
 const FPS: f64 = 60.0;
 
 /// The staircase: each step `STEP` across and `ROW` up from the one before, the first with
@@ -952,7 +952,7 @@ impl MusicPlayer {
             .as_ref()
             .map(|song| (song.position_ms(), song.length_ms));
         let inside = self.has_pipe();
-        // slotPlus: the album cover, in the bottom right corner above the bottom line.
+        // slotPlus: the album cover, in the top right corner.
         let cover_px = self.cover.as_ref().map(|c| c.1.clone());
         let entries = std::mem::take(&mut self.entries);
         let w = screen::W as i32;
