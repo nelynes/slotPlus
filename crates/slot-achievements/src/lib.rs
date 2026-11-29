@@ -13,7 +13,7 @@ mod storage;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -63,6 +63,10 @@ struct Status {
     // whenever that list changes.
     sets: Mutex<Arc<HashSet<PathBuf>>>,
     sets_changed: AtomicU64,
+    // slotPlus: the beaten and mastered games, for the stamp on the cart's front, and a
+    // count bumped whenever that list changes.
+    awards: Mutex<Arc<HashMap<PathBuf, Award>>>,
+    awards_changed: AtomicU64,
     // slotPlus: the game just loaded has its set active; the game shows "Achievements
     // Ready" once.
     set_ready: AtomicBool,
@@ -119,6 +123,14 @@ pub struct ScanReport {
 }
 
 impl Status {
+    fn publish_awards(&self, awards: HashMap<PathBuf, Award>) {
+        let mut held = self.awards.lock().unwrap_or_else(|e| e.into_inner());
+        if **held != awards {
+            *held = Arc::new(awards);
+            self.awards_changed.fetch_add(1, Ordering::AcqRel);
+        }
+    }
+
     fn publish_sets(&self, sets: HashSet<PathBuf>) {
         *self.sets.lock().unwrap_or_else(|e| e.into_inner()) = Arc::new(sets);
         self.sets_changed.fetch_add(1, Ordering::AcqRel);
@@ -344,6 +356,19 @@ impl Service {
         if self.status.scan_request.swap(false, Ordering::AcqRel) {
             self.status.scan.lock().unwrap_or_else(|e| e.into_inner()).state = ScanState::Stopped;
         }
+    }
+
+    /// slotPlus: the beaten and mastered games on the card, and a count that changes with
+    /// the list.
+    pub fn achievement_awards(&self) -> (u64, Arc<HashMap<PathBuf, Award>>) {
+        (
+            self.status.awards_changed.load(Ordering::Acquire),
+            self.status
+                .awards
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone(),
+        )
     }
 
     pub fn scan_report(&self) -> ScanReport {
@@ -895,6 +920,44 @@ impl Progress {
 
 /// slotPlus: a game's progress from what's on the card: no network, and the ROM itself is
 /// never read (a ROM the library hasn't hashed has no progress yet).
+/// slotPlus: what RetroAchievements would award a game: beaten (every progression
+/// achievement and, when the set has any, one win condition) or mastered (every
+/// achievement). Softcore: slotPlus never plays in hardcore.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Award {
+    Beaten = 1,
+    Mastered = 2,
+}
+
+impl Award {
+    pub(crate) fn from_u8(n: u8) -> Option<Award> {
+        match n {
+            1 => Some(Award::Beaten),
+            2 => Some(Award::Mastered),
+            _ => None,
+        }
+    }
+
+    /// From a game's set and whether each achievement is earned. A set with no
+    /// progression or win-condition achievements (most sets from before 2023) can be
+    /// mastered but never beaten.
+    pub(crate) fn of(game: &storage::Game, earned: impl Fn(u32) -> bool) -> Option<Award> {
+        let all: Vec<_> = game.earnable().collect();
+        if all.is_empty() {
+            return None;
+        }
+        if all.iter().all(|a| earned(a.id)) {
+            return Some(Award::Mastered);
+        }
+        let progression: Vec<_> = all.iter().filter(|a| a.kind == "progression").collect();
+        let wins: Vec<_> = all.iter().filter(|a| a.kind == "win_condition").collect();
+        let beaten = !(progression.is_empty() && wins.is_empty())
+            && progression.iter().all(|a| earned(a.id))
+            && (wins.is_empty() || wins.iter().any(|a| earned(a.id)));
+        beaten.then_some(Award::Beaten)
+    }
+}
+
 pub fn progress(root: &std::path::Path, rom: &std::path::Path) -> Option<Progress> {
     let list = set_list(root, rom)?;
     let earned = list.entries.iter().filter(|e| e.earned).count() as u32;

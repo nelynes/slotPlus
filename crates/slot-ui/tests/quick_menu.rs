@@ -975,6 +975,7 @@ fn shelf_life_is_a_page_at_the_foot_of_the_look_page() {
             "Shrink Wrap",
             "Dust",
             "Wear",
+            "Beaten Stamps",
             "Clean Button Resets",
             "Clean All Carts"
         ]

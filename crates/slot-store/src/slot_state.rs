@@ -559,6 +559,9 @@ pub struct SlotState {
     pub dust: bool,
     /// slotPlus Shelf Life: well-played carts show their wear.
     pub wear: bool,
+    /// slotPlus Shelf Life: a stamp on the front of carts whose game is beaten or mastered
+    /// (RetroAchievements).
+    pub stamps: bool,
     /// slotPlus Shelf Life: what holding B to wipe a cart takes off it.
     pub clean_resets: CleanResets,
     pub wifi_off: bool,
@@ -802,6 +805,7 @@ impl Default for SlotState {
             shrink_wrap: true,
             dust: true,
             wear: true,
+            stamps: true,
             clean_resets: CleanResets::Both,
             wifi_off: false,
             nickname: String::new(),
@@ -956,6 +960,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("dust={}\n", s.dust as u8));
     text.push_str(&format!("clean_resets={}\n", s.clean_resets.key()));
     text.push_str(&format!("wear={}\n", s.wear as u8));
+    text.push_str(&format!("stamps={}\n", s.stamps as u8));
     if s.wifi_off {
         text.push_str("wifi_off=1\n");
     }
@@ -1090,6 +1095,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shrink_wrap = None;
     let mut dust = None;
     let mut wear = None;
+    let mut stamps = None;
     let mut clean_resets = None;
     let mut wifi_off = None;
     let mut nickname = None;
@@ -1175,6 +1181,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "shrink_wrap" => shrink_wrap = flag(value),
             "dust" => dust = flag(value),
             "wear" => wear = flag(value),
+            "stamps" => stamps = flag(value),
             "clean_resets" => clean_resets = CleanResets::parse(value),
             "wifi_off" => wifi_off = flag(value),
             "nickname" => nickname = Some(value.to_string()),
@@ -1304,6 +1311,7 @@ fn parse(text: &str) -> Option<SlotState> {
         shrink_wrap: shrink_wrap.unwrap_or(fallback.shrink_wrap),
         dust: dust.unwrap_or(fallback.dust),
         wear: wear.unwrap_or(fallback.wear),
+        stamps: stamps.unwrap_or(fallback.stamps),
         clean_resets: clean_resets.unwrap_or(fallback.clean_resets),
         wifi_off: wifi_off.unwrap_or(fallback.wifi_off),
         nickname: nickname.unwrap_or_default(),

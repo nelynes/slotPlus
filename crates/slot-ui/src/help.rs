@@ -28,6 +28,7 @@ impl QuickRow {
             QuickRow::ShelfLifeSwitch => "Shrink wrap, dust and wear that carts pick up over time.",
             QuickRow::Dust => "Carts you haven't played in a while slowly gather dust.",
             QuickRow::Wear => "Carts you play a lot slowly show it on their labels.",
+            QuickRow::Stamps => "A stamp on games you've beaten or mastered.",
             QuickRow::CleanResets => "What holding B on a cart cleans off: dust, wear or both.",
             QuickRow::CleanAllCarts => "Cleans and unwraps every cart at once.",
 

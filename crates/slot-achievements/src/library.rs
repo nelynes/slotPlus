@@ -5,7 +5,7 @@
 //! Settings → RetroAchievements → Download Achievement Sets (`crate::scan`), which records in
 //! the index whether each ROM has a set, so the shelf can show a trophy without reading any
 //! set itself.
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -28,6 +28,12 @@ struct Entry {
     /// slotPlus: the last scan found an achievement set for this ROM.
     #[serde(default)]
     has_set: bool,
+    /// slotPlus: the game's award (0 none, 1 beaten, 2 mastered) as last worked out, and by
+    /// which rules (0: work it out again, from the set and the unlocks on the card).
+    #[serde(default)]
+    award: u8,
+    #[serde(default)]
+    award_rules: u8,
 }
 
 type Index = BTreeMap<PathBuf, Entry>;
@@ -132,6 +138,8 @@ pub(crate) fn hash(dir: &Path, path: &Path) -> Result<String, String> {
                 checked_at: 0,
                 badge_version: 0,
                 has_set: false,
+                award: 0,
+                award_rules: 0,
             },
         );
         *changed = true;
@@ -232,9 +240,65 @@ pub(crate) fn checked(dir: &Path, path: &Path, now: u64, has_set: bool) {
             entry.checked_at = now;
             entry.badge_version = SET_RULES;
             entry.has_set = has_set;
+            // The set may have changed: work the award out again.
+            entry.award_rules = 0;
             *changed = true;
         }
     });
+}
+
+/// slotPlus: how awards are worked out (`crate::Award::of`). Bump to work every one out
+/// again.
+const AWARD_RULES: u8 = 1;
+
+/// slotPlus: an achievement was earned for the ROMs with this hash: work their award out
+/// again next time.
+pub(crate) fn forget_award(dir: &Path, hash: &str) {
+    with_index(dir, |index, changed| {
+        for entry in index.values_mut().filter(|e| e.hash == hash) {
+            entry.award_rules = 0;
+            *changed = true;
+        }
+    });
+}
+
+/// slotPlus: the beaten and mastered games among the ROMs with a set. Reads the cached set
+/// only for a ROM whose award isn't worked out yet (or was forgotten by an unlock), and
+/// keeps the answer in the index.
+pub(crate) fn awards(dir: &Path) -> HashMap<PathBuf, crate::Award> {
+    let sets = with_sets(dir);
+    let here: BTreeMap<u32, storage::Unlock> =
+        storage::read(&dir.join("unlocks.json")).unwrap_or_default();
+    let mut out = HashMap::new();
+    let worked = with_index(dir, |index, changed| {
+        let mut worked = false;
+        for path in &sets {
+            let Some(entry) = index.get_mut(path) else {
+                continue;
+            };
+            if entry.award_rules < AWARD_RULES {
+                let award = storage::read::<(storage::Game, BTreeSet<u32>)>(
+                    &dir.join(format!("{}.json", entry.hash)),
+                )
+                .ok()
+                .and_then(|(game, online)| {
+                    crate::Award::of(&game, |id| online.contains(&id) || here.contains_key(&id))
+                });
+                entry.award = award.map_or(0, |a| a as u8);
+                entry.award_rules = AWARD_RULES;
+                *changed = true;
+                worked = true;
+            }
+            if let Some(award) = crate::Award::from_u8(entry.award) {
+                out.insert(path.clone(), award);
+            }
+        }
+        worked
+    });
+    if worked {
+        flush();
+    }
+    out
 }
 
 /// slotPlus: which rules an entry's `has_set` was judged by. 3: RetroAchievements' notices

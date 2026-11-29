@@ -26,6 +26,7 @@ pub struct Session {
     wifi_up: bool,
     /// slotPlus: the last list of ROMs with a set handed to the shelf.
     achievement_sets_seen: Option<u64>,
+    achievement_awards_seen: Option<u64>,
     root: PathBuf,
     app: App,
     emu: Option<EmuHandle>,
@@ -78,6 +79,7 @@ impl Session {
             achievements: crate::achievement_service(&root),
             wifi_up: false,
             achievement_sets_seen: None,
+            achievement_awards_seen: None,
             app: App::boot(&root),
             root,
             emu: None,
@@ -565,6 +567,7 @@ impl Session {
             // Unlocks are already on the card, so nothing is lost.
             self.achievements = crate::achievement_service(&self.root);
             self.achievement_sets_seen = None;
+            self.achievement_awards_seen = None;
         }
         // slotPlus: Download Achievement Sets runs on the achievements worker.
         match self.app.take_ra_scan_command() {
@@ -580,6 +583,11 @@ impl Session {
         if self.achievement_sets_seen != Some(changed) {
             self.achievement_sets_seen = Some(changed);
             self.app.set_achievement_sets(sets);
+        }
+        let (changed, awards) = self.achievements.achievement_awards();
+        if self.achievement_awards_seen != Some(changed) {
+            self.achievement_awards_seen = Some(changed);
+            self.app.set_achievement_awards(awards);
         }
         self.sink.hold_open(self.app.headphones());
         if let Some(emu) = &self.emu {

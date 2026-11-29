@@ -65,6 +65,7 @@ fn update(status: &Status, f: impl FnOnce(&mut ScanReport)) {
 fn finish(status: &Status, dir: &Path, state: ScanState) {
     library::flush();
     status.publish_sets(library::with_sets(dir));
+    status.publish_awards(library::awards(dir));
     update(status, |r| {
         r.state = state;
         r.game.clear();
@@ -129,13 +130,16 @@ pub(crate) fn run(
                 update(status, |r| r.failed += 1);
                 continue;
             };
-            let cached = storage::read::<(Game, BTreeSet<u32>)>(&dir.join(format!("{hash}.json")))
+            let saved = storage::read::<(Game, BTreeSet<u32>)>(&dir.join(format!("{hash}.json")))
                 .ok()
                 .map(|(game, _)| game)
                 .filter(|game| game.id == 0 || game.supported_console());
+            // A set saved before slotPlus kept achievement types is fetched again, once, so
+            // the cart can tell when the game is beaten.
+            let cached = saved.clone().filter(|game| game.typed || game.id == 0);
             // A refresh asks again even for a set on the card, for changes to the set and
             // for what has been earned elsewhere since.
-            let had = cached.is_some();
+            let had = saved.is_some();
             let cached = cached.filter(|_| !refresh);
             let (game, fresh) = match cached {
                 Some(game) => (game, false),
@@ -158,9 +162,10 @@ pub(crate) fn run(
                 continue;
             }
             update(status, |r| match (fresh, had) {
-                (true, true) => r.refreshed += 1,
+                (true, true) if refresh => r.refreshed += 1,
                 (true, false) => r.new += 1,
-                (false, _) => r.already += 1,
+                // A set fetched again only for its types was on the card already.
+                (true, true) | (false, _) => r.already += 1,
             });
             status.add_set(path);
             // The game's badges come with it, so a stop part way leaves whole games.

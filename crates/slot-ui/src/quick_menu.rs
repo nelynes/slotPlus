@@ -184,6 +184,8 @@ pub enum QuickRow {
     ShrinkWrap,
     Dust,
     Wear,
+    /// slotPlus Shelf Life: the BEATEN / MASTERED stamp on the front of carts.
+    Stamps,
     /// slotPlus Shelf Life: what holding B to wipe a cart takes off it.
     CleanResets,
     /// slotPlus Shelf Life: wipe and unwrap every cart at once, after a held confirmation.
@@ -199,7 +201,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 179 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 180 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -375,6 +377,7 @@ impl QuickRow {
         QuickRow::ShrinkWrap,
         QuickRow::Dust,
         QuickRow::Wear,
+        QuickRow::Stamps,
         QuickRow::CleanResets,
         QuickRow::CleanAllCarts,
         QuickRow::KidAllowance,
@@ -429,10 +432,11 @@ impl QuickRow {
     ];
 
     /// slotPlus Shelf Life: how the carts on the shelf show the way they've been kept.
-    pub const SHELF_LIFE: [QuickRow; 5] = [
+    pub const SHELF_LIFE: [QuickRow; 6] = [
         QuickRow::ShrinkWrap,
         QuickRow::Dust,
         QuickRow::Wear,
+        QuickRow::Stamps,
         QuickRow::CleanResets,
         QuickRow::CleanAllCarts,
     ];
@@ -733,6 +737,7 @@ impl QuickRow {
             QuickRow::ShrinkWrap
             | QuickRow::Dust
             | QuickRow::Wear
+            | QuickRow::Stamps
             | QuickRow::CleanResets
             | QuickRow::CleanAllCarts => &QuickRow::SHELF_LIFE,
             QuickRow::Kid
@@ -987,6 +992,7 @@ impl QuickRow {
             QuickRow::ShrinkWrap => "Shrink Wrap",
             QuickRow::Dust => "Dust",
             QuickRow::Wear => "Wear",
+            QuickRow::Stamps => "Beaten Stamps",
             QuickRow::CleanResets => "Clean Button Resets",
             QuickRow::CleanAllCarts => "Clean All Carts",
             QuickRow::FetchArt => "Fetch Missing Art",

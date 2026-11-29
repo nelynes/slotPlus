@@ -965,6 +965,9 @@ pub struct App {
     ra_refresh_legend: Option<[(TexId, u32); 2]>,
     /// slotPlus: the ROMs with a downloaded set, and the gold trophy shown over them.
     achievement_sets: std::sync::Arc<std::collections::HashSet<PathBuf>>,
+    /// slotPlus: the beaten and mastered games, for the stamps on the carts' fronts.
+    achievement_awards:
+        std::sync::Arc<std::collections::HashMap<PathBuf, slot_achievements::Award>>,
     trophy_face: Option<(TexId, u32, u32)>,
     /// The RetroAchievements page's view of the card's settings.
     achievement_settings: slot_achievements::Settings,
@@ -1110,8 +1113,10 @@ const CORE_FF_SPEED: u8 = 16;
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
-const CORE_HIDDEN: [QuickRow; 61] = [
+const CORE_HIDDEN: [QuickRow; 62] = [
     // Look: only the one Shelf Life switch.
+    // No RetroAchievements in Core, so nothing to stamp.
+    QuickRow::Stamps,
     QuickRow::Theme,
     QuickRow::Wallpaper,
     QuickRow::WallpaperTint,
@@ -1317,6 +1322,7 @@ impl App {
             ra_scan_carry: (0, 0),
             ra_refresh_legend: None,
             achievement_sets: Default::default(),
+            achievement_awards: Default::default(),
             trophy_face: None,
             achievement_settings: slot_achievements::Settings::default(),
             achievements_changed: false,
@@ -3305,6 +3311,7 @@ impl App {
             QuickRow::WifiPower => Some(QuickValue::flag(!self.state.wifi_off)),
             QuickRow::RaEncore => Some(QuickValue::flag(self.achievement_settings.encore)),
             QuickRow::ShrinkWrap => Some(QuickValue::flag(self.state.shrink_wrap)),
+            QuickRow::Stamps => Some(QuickValue::flag(self.state.stamps)),
             QuickRow::ShelfLifeSwitch => Some(QuickValue::flag(
                 self.state.shrink_wrap || self.state.dust || self.state.wear,
             )),
@@ -4819,6 +4826,29 @@ impl App {
     }
 
     /// slotPlus: the ROMs with a downloaded RetroAchievements set.
+    /// slotPlus: the beaten and mastered games, for the stamps on the shelf.
+    pub fn set_achievement_awards(
+        &mut self,
+        awards: std::sync::Arc<std::collections::HashMap<PathBuf, slot_achievements::Award>>,
+    ) {
+        // Only the carts whose stamp changed are drawn again.
+        let changed: Vec<String> = awards
+            .iter()
+            .filter(|(rom, a)| self.achievement_awards.get(*rom) != Some(*a))
+            .map(|(rom, _)| rom)
+            .chain(
+                self.achievement_awards
+                    .keys()
+                    .filter(|rom| !awards.contains_key(*rom)),
+            )
+            .filter_map(|rom| rom.file_stem().map(|s| s.to_string_lossy().into_owned()))
+            .collect();
+        self.achievement_awards = awards;
+        for stem in changed {
+            self.reface(&stem);
+        }
+    }
+
     pub fn set_achievement_sets(
         &mut self,
         sets: std::sync::Arc<std::collections::HashSet<PathBuf>>,
@@ -5363,10 +5393,19 @@ impl App {
             (true, Some(r)) => wear_level(r.worn_seconds()),
             _ => 0,
         };
+        // slotPlus: the stamp for a game beaten or mastered (RetroAchievements).
+        let stamp = match self.state.stamps && crate::achievements_on() {
+            true => self.achievement_awards.get(&cart.rom).map(|a| match a {
+                slot_achievements::Award::Beaten => slot_ui::shelf_life::Stamp::Beaten,
+                slot_achievements::Award::Mastered => slot_ui::shelf_life::Stamp::Mastered,
+            }),
+            false => None,
+        };
         Look {
             wrap: self.state.shrink_wrap && !played,
             dust,
             wear,
+            stamp,
         }
     }
 
@@ -8485,6 +8524,7 @@ impl App {
             | QuickRow::ShelfLifeSwitch
             | QuickRow::Dust
             | QuickRow::Wear
+            | QuickRow::Stamps
             | QuickRow::CleanResets
             | QuickRow::Wallpaper
             | QuickRow::WallpaperTint
@@ -8878,10 +8918,11 @@ impl App {
             }
             QuickRow::Theme => s.appearance = s.appearance.toggle(),
             QuickRow::BatteryDisplay => s.battery_display = s.battery_display.step(right),
-            QuickRow::ShrinkWrap | QuickRow::Dust | QuickRow::Wear => {
+            QuickRow::ShrinkWrap | QuickRow::Dust | QuickRow::Wear | QuickRow::Stamps => {
                 match row {
                     QuickRow::ShrinkWrap => s.shrink_wrap = !s.shrink_wrap,
                     QuickRow::Dust => s.dust = !s.dust,
+                    QuickRow::Stamps => s.stamps = !s.stamps,
                     _ => s.wear = !s.wear,
                 }
                 self.reface_all();

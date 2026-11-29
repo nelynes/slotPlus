@@ -75,6 +75,33 @@ fn a_game_never_played_comes_shrink_wrapped_and_one_played_does_not() {
 }
 
 #[test]
+fn a_beaten_or_mastered_game_gets_its_stamp_unless_stamps_are_off() {
+    use slot_achievements::Award;
+    use slot_ui::shelf_life::Stamp;
+    if !slot::ACHIEVEMENTS {
+        return;
+    }
+    let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    let mut a = boot_with(d.path(), SlotState::default());
+    let rom = a.selected_cart().unwrap().rom.clone();
+    assert_eq!(look(&a).stamp, None);
+    let awards = |award| std::sync::Arc::new([(rom.clone(), award)].into_iter().collect());
+    a.set_achievement_awards(awards(Award::Beaten));
+    assert_eq!(look(&a).stamp, Some(Stamp::Beaten));
+    a.set_achievement_awards(awards(Award::Mastered));
+    assert_eq!(look(&a).stamp, Some(Stamp::Mastered));
+    let mut a = boot_with(
+        d.path(),
+        SlotState {
+            stamps: false,
+            ..SlotState::default()
+        },
+    );
+    a.set_achievement_awards(awards(Award::Mastered));
+    assert_eq!(look(&a).stamp, None);
+}
+
+#[test]
 fn shelf_life_can_be_switched_off() {
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     let a = boot_with(
@@ -109,7 +136,8 @@ fn a_cart_left_alone_gathers_dust_and_holding_b_wipes_it() {
         Look {
             wrap: false,
             dust: 3,
-            wear: 2
+            wear: 2,
+            stamp: None,
         }
     );
 
@@ -244,7 +272,8 @@ fn play_time_adds_up_and_wears_the_cart() {
         Look {
             wrap: false,
             dust: 0,
-            wear: 1
+            wear: 1,
+            stamp: None,
         }
     );
     landed(d.path(), |l| l.record(platform, &stem).seconds == 4 * 3600);
@@ -259,6 +288,7 @@ fn a_cart_with_a_save_never_comes_wrapped() {
         wrap: true,
         dust: 0,
         wear: 0,
+        stamp: None,
     };
     let plain = || slot_ui::cart_face_with(&cart, None);
     let built = slot::cart_faces::looked(plain(), &cart, wrapped, d.path());

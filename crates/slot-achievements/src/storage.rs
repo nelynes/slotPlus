@@ -45,6 +45,10 @@ pub(crate) struct Achievement {
     pub flags: u32,
     #[serde(rename = "MemAddr")]
     pub definition: String,
+    /// slotPlus: RetroAchievements' type: "progression", "win_condition", "missable", or
+    /// empty. Progression and win conditions decide when a game is beaten.
+    #[serde(rename = "Type", default, deserialize_with = "nullable_string")]
+    pub kind: String,
 }
 
 fn nullable_string<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
@@ -67,6 +71,10 @@ pub(crate) struct Game {
     pub title: String,
     #[serde(rename = "Achievements")]
     pub achievements: Vec<Achievement>,
+    /// slotPlus: saved by a slotPlus that keeps each achievement's type (3.2 on). A set
+    /// saved before has no types, so Download Achievement Sets fetches it again.
+    #[serde(rename = "SlotPlusTyped", default)]
+    pub typed: bool,
 }
 
 /// slotPlus: RetroAchievements puts its own notices in a set as achievements ("Warning:
@@ -136,11 +144,14 @@ impl Store {
             return Ok(false);
         }
         let id = unlock.id;
+        let hash = unlock.hash.clone();
         self.unlocks.insert(id, unlock);
         if let Err(e) = self.save() {
             self.unlocks.remove(&id);
             return Err(e);
         }
+        // slotPlus: the game may be beaten or mastered now.
+        crate::library::forget_award(&self.dir, &hash);
         Ok(true)
     }
 
