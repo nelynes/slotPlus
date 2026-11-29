@@ -118,6 +118,8 @@ pub struct Screen {
     pub px: Vec<u8>,
     pub pal: Palette,
     glyphs: HashMap<(char, Type), Glyph>,
+    /// slotPlus: where a step's band stops, short of the album cover when one is beside it.
+    pub band_end: i32,
 }
 
 impl Default for Screen {
@@ -126,6 +128,7 @@ impl Default for Screen {
             px: vec![0; W * H * 4],
             pal: CLASSIC,
             glyphs: HashMap::new(),
+            band_end: W as i32,
         }
     }
 }
@@ -301,7 +304,7 @@ impl Screen {
     /// its song plays (`phase` turns), and fading away to the right.
     pub fn band(&mut self, x0: i32, top: i32, h: i32, phase: Option<f32>, picked: bool) {
         let (lo, hi) = (self.pal.pick, self.pal.pick_hi);
-        let w = W as i32 - x0;
+        let w = self.band_end.min(W as i32) - x0;
         for dx in 0..w {
             let fade = 1.0 - dx as f32 / w as f32;
             let wave = match phase {
@@ -323,6 +326,18 @@ impl Screen {
             }
         }
     }
+    /// slotPlus: an album cover, `side` square, its top-left at (x, y), in a frame of the
+    /// stairs' line with a gap of the background inside it.
+    pub fn cover(&mut self, x: i32, y: i32, side: i32, px: &[[u8; 3]]) {
+        let (line, back) = (self.pal.line, self.pal.back);
+        self.rect(x - 2, y - 2, side + 4, side + 4, line);
+        self.rect(x - 1, y - 1, side + 2, side + 2, back);
+        for (i, c) in px.iter().enumerate() {
+            let i = i as i32;
+            self.put(x + i % side, y + i / side, *c);
+        }
+    }
+
     /// A note, its foot at `foot`.
     pub fn note(&mut self, x: i32, foot: i32, c: [u8; 3]) {
         self.rect(x, foot - 4, 3, 3, c);

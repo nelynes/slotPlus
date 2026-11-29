@@ -20,10 +20,14 @@ use std::path::{Path, PathBuf};
 
 use slot_retro::{AvInfo, ButtonMask, CoreError, RetroCore};
 
+use super::cover;
 use super::decode::{Song, OUT_RATE};
 use super::library::{self, Entry};
 use super::screen::{self, clock, Palette, Pose, Screen, Type, CLASSIC, MONOCHROME};
 
+/// slotPlus: where the album cover sits: the bottom right, just above the bottom line.
+const COVER_X: i32 = screen::W as i32 - cover::SIDE as i32 - 4;
+const COVER_Y: i32 = BAR_Y - cover::SIDE as i32 - 4;
 const FPS: f64 = 60.0;
 
 /// The staircase: each step `STEP` across and `ROW` up from the one before, the first with
@@ -246,6 +250,12 @@ pub struct MusicPlayer {
     /// What the cart keeps as its save: changed only when a song starts, pauses or ends, so
     /// the card isn't written every second.
     kept: Vec<u8>,
+    /// slotPlus: the cover of the album playing, and the album (its folder) it's for.
+    cover: Option<(PathBuf, Vec<[u8; 3]>)>,
+    /// slotPlus: a cover being looked for and read, off the player's thread, for an album.
+    cover_job: Option<(PathBuf, std::sync::mpsc::Receiver<Option<Vec<[u8; 3]>>>)>,
+    /// slotPlus: the last album found to have no cover, so it isn't looked for again.
+    no_cover: Option<PathBuf>,
 }
 
 impl Default for MusicPlayer {
@@ -299,6 +309,9 @@ impl MusicPlayer {
             frame: 0,
             rng: 0x2545_f491_4f6c_dd1d,
             kept: Vec::new(),
+            cover: None,
+            cover_job: None,
+            no_cover: None,
         }
     }
 
@@ -485,10 +498,55 @@ impl MusicPlayer {
                 self.hop(i as i32 - self.cursor as i32);
             }
         }
+        self.want_cover(&path);
         self.keep();
     }
 
+    /// slotPlus: look for the cover of the album `song` is in, unless it's the one shown,
+    /// being looked for, or known to have none. Read on its own thread: a big picture takes
+    /// longer to decode than a frame.
+    fn want_cover(&mut self, song: &Path) {
+        let Some(album) = song.parent().map(Path::to_path_buf) else {
+            return;
+        };
+        let known = |a: Option<&PathBuf>| a == Some(&album);
+        if known(self.cover.as_ref().map(|c| &c.0))
+            || known(self.cover_job.as_ref().map(|j| &j.0))
+            || known(self.no_cover.as_ref())
+        {
+            return;
+        }
+        self.cover = None;
+        let (top, song) = (self.top.clone(), song.to_path_buf());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name("music-cover".into())
+            .spawn(move || {
+                let px = cover::find(&top, &song).and_then(|p| cover::load(&p));
+                let _ = tx.send(px);
+            });
+        if spawned.is_ok() {
+            self.cover_job = Some((album, rx));
+        }
+    }
+
+    /// slotPlus: take a cover that has been read.
+    fn take_cover(&mut self) {
+        let Some((album, rx)) = &self.cover_job else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(Some(px)) => self.cover = Some((album.clone(), px)),
+            Ok(None) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.no_cover = Some(album.clone())
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+        }
+        self.cover_job = None;
+    }
+
     fn stop(&mut self) {
+        self.cover = None;
         self.song = None;
         self.playing = None;
         self.list = None;
@@ -891,6 +949,8 @@ impl MusicPlayer {
             .as_ref()
             .map(|song| (song.position_ms(), song.length_ms));
         let inside = self.has_pipe();
+        // slotPlus: the album cover, in the bottom right corner above the bottom line.
+        let cover_px = self.cover.as_ref().map(|c| c.1.clone());
         let entries = std::mem::take(&mut self.entries);
         let w = screen::W as i32;
         let s = &mut self.screen;
@@ -920,6 +980,11 @@ impl MusicPlayer {
             let e = &entries[i];
             let lit = playing_step.as_deref() == Some(e.path());
             let picked = i == self.cursor;
+            // A step level with the cover stops short of it, band and name.
+            let beside = cover_px.is_some()
+                && yb + 1 >= COVER_Y - 2
+                && yb - ROW - 3 <= COVER_Y + cover::SIDE as i32 + 1;
+            s.band_end = if beside { COVER_X - 4 } else { w };
             match (picked, lit) {
                 (true, true) => s.band(xt + 2, yb - ROW + 2, ROW - 2, ripple, true),
                 (true, false) => s.band(xt + 2, yb - ROW + 2, ROW - 2, None, true),
@@ -959,10 +1024,14 @@ impl MusicPlayer {
                 Type::Title,
                 xt + 4,
                 yb - ROW - 3,
-                (xt + 2, w - 1),
+                (xt + 2, s.band_end - 1),
                 0,
                 ink,
             );
+            s.band_end = w;
+        }
+        if let Some(px) = &cover_px {
+            s.cover(COVER_X, COVER_Y, cover::SIDE as i32, px);
         }
         self.entries = entries;
         let s = &mut self.screen;
@@ -1193,6 +1262,7 @@ impl RetroCore for MusicPlayer {
         let frames = (samples_at(self.frame) - start) as usize;
         self.play(frames);
         self.step();
+        self.take_cover();
         set_playing(&self.top, self.song.is_some() && !self.paused);
         self.draw();
     }
