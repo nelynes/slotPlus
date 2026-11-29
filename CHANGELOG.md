@@ -8,6 +8,10 @@ Work toward slotPlus 3.2. Not released yet.
 - **Print your screenshots.** Press SELECT on a screenshot in the viewer and the Game Boy Printer prints it in its four greys, under the game's name and over when you took it. The print is kept beside the screenshot as its own picture, torn edges and all.
 - **RomM in slotPlus Ultra.** Settings → Library → RomM pairs the handheld with your RomM server (5.4.0 or later), and games you send it from RomM arrive on the card. RomM was listed for Ultra in 3.1 but wasn't in the build yet. Core leaves it out.
 
+### Fixes
+
+- **Download Achievement Sets no longer stops part way.** One slow answer, a moment of Wi-Fi power saving or RetroAchievements asking it to slow down used to end the whole run as "Wi-Fi Lost", until you left the page and opened it again. It now waits and asks again, for about half a minute, before giving up; and if the connection really did go, it picks up by itself ("Trying Again Soon") ten seconds after Wi-Fi is back, keeping the counts it had.
+
 ## [1.16.0-plus3.1.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.1.1)
 
 Small fixes to slotPlus 3.1, in both editions. Update from Settings → Online → Check for Updates, or replace the `System` folder on your card.
