@@ -6,6 +6,7 @@ pub mod cover;
 pub mod decode;
 pub mod library;
 pub mod player;
+pub mod playlists;
 pub mod screen;
 
 pub use library::{has_music, music_dir, MUSIC_DIR};

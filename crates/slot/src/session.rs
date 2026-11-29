@@ -412,7 +412,8 @@ impl Session {
         if let Some(emu) = &self.emu {
             let controls = self.app.controls();
             let mask = match self.app.core() {
-                Core::PokedaisyGba | Core::PokedaisyGbc | Core::Dsperate => {
+                // slotPlus: the music cart's X (More) and Y (play order), as Muse's.
+                Core::PokedaisyGba | Core::PokedaisyGbc | Core::Dsperate | Core::Music => {
                     self.pad.mask_with_own_xy(&controls)
                 }
                 _ => self.pad.mask(&controls),

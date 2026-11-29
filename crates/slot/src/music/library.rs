@@ -114,6 +114,14 @@ pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     }
 }
 
+/// slotPlus: whether a folder has playlists in it.
+fn has_playlists(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|r| {
+        r.flatten()
+            .any(|e| !hidden(&e.path()) && is_playlist(&e.path()))
+    })
+}
+
 /// One folder: its folders with music in them first, then its playlists, then its songs, each
 /// in natural order.
 pub fn list(dir: &Path) -> Vec<Entry> {
@@ -135,7 +143,8 @@ pub fn list(dir: &Path) -> Vec<Entry> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
         if path.is_dir() {
-            if holds_music(&path, 3) {
+            // slotPlus: a folder of playlists alone (Music/Playlists) is a door too.
+            if holds_music(&path, 3) || has_playlists(&path) {
                 folders.push(Entry::Folder { name, path });
             }
         } else if is_song(&path) {

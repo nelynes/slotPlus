@@ -23,6 +23,7 @@ use slot_retro::{AvInfo, ButtonMask, CoreError, RetroCore};
 use super::cover;
 use super::decode::{Song, OUT_RATE};
 use super::library::{self, Entry};
+use super::playlists;
 use super::screen::{self, clock, Palette, Pose, Screen, Type, CLASSIC, MONOCHROME};
 
 /// slotPlus: a cover being read: its pixels, or none.
@@ -259,6 +260,60 @@ pub struct MusicPlayer {
     cover_job: Option<(PathBuf, CoverJob)>,
     /// slotPlus: the last album found to have no cover, so it isn't looked for again.
     no_cover: Option<PathBuf>,
+    /// slotPlus: the More box X opens, as in plorpOS's Muse, while it's open.
+    more: Option<More>,
+    /// slotPlus: the sleep timer: its length in minutes (0 off), and the frames left while
+    /// music plays.
+    sleep_minutes: u32,
+    sleep_left: u64,
+    /// slotPlus: a word on the bottom line for a moment ("Added to Playlist 1"), and the
+    /// frame it goes at.
+    note: Option<(String, u64)>,
+}
+
+/// slotPlus: what X opens. Like Muse's More: the sleep timer, and on a song, adding it to a
+/// playlist; on a playlist, deleting it (asked first).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct More {
+    pub view: MoreView,
+    /// The song or playlist he was on when X opened it.
+    on: Option<Entry>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MoreView {
+    /// The rows, and which is picked.
+    Main(usize),
+    /// Add to Playlist: New Playlist, then the playlists by name.
+    Lists(usize, Vec<String>),
+    /// Delete this playlist? A deletes, B doesn't.
+    Delete(PathBuf),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoreRow {
+    AddToPlaylist,
+    DeletePlaylist,
+    SleepTimer,
+}
+
+/// The sleep timer's lengths, in minutes, as Muse's: off, then 10 to 90.
+const SLEEP_STEPS: [u32; 8] = [0, 10, 20, 30, 45, 60, 75, 90];
+
+/// How long a note on the bottom line stays.
+const NOTE_FRAMES: u64 = 120;
+
+impl More {
+    fn rows(&self) -> Vec<MoreRow> {
+        let mut rows = Vec::new();
+        match &self.on {
+            Some(Entry::Song { .. }) => rows.push(MoreRow::AddToPlaylist),
+            Some(Entry::Playlist { .. }) => rows.push(MoreRow::DeletePlaylist),
+            _ => {}
+        }
+        rows.push(MoreRow::SleepTimer);
+        rows
+    }
 }
 
 impl Default for MusicPlayer {
@@ -315,6 +370,10 @@ impl MusicPlayer {
             cover: None,
             cover_job: None,
             no_cover: None,
+            more: None,
+            sleep_minutes: 0,
+            sleep_left: 0,
+            note: None,
         }
     }
 
@@ -615,6 +674,8 @@ impl MusicPlayer {
         match self.playing {
             Some(_) if self.song.is_some() => {
                 self.paused = !self.paused;
+                // As in Muse, play and pause start the sleep timer over.
+                self.sleep_left = self.sleep_frames();
                 self.keep();
             }
             // Nothing playing yet: START plays whatever he's standing on.
@@ -630,6 +691,18 @@ impl MusicPlayer {
             return;
         }
         let pressed = |b: u16| fresh & b != 0;
+        // slotPlus: with More open, the buttons are its.
+        if self.more.is_some() {
+            return self.more_input(fresh);
+        }
+        if pressed(ButtonMask::X) {
+            return self.open_more();
+        }
+        // Y: the play order, as on Muse's Now Playing (SELECT does it too).
+        if pressed(ButtonMask::Y) {
+            self.order = self.order.next();
+            self.keep();
+        }
         if pressed(ButtonMask::A) {
             return self.pick();
         }
@@ -699,6 +772,174 @@ impl MusicPlayer {
             }
             self.shoulder_for = 0;
         }
+    }
+
+    /// slotPlus: X: the More box, for the step he's on.
+    fn open_more(&mut self) {
+        let on = self
+            .entries
+            .get(self.cursor)
+            .filter(|e| matches!(e, Entry::Song { .. } | Entry::Playlist { .. }))
+            .cloned();
+        self.more = Some(More {
+            view: MoreView::Main(0),
+            on,
+        });
+    }
+
+    fn more_input(&mut self, fresh: u16) {
+        let pressed = |b: u16| fresh & b != 0;
+        let Some(more) = self.more.clone() else {
+            return;
+        };
+        if pressed(ButtonMask::X) {
+            self.more = None;
+            return;
+        }
+        let rows = more.rows();
+        let way = match () {
+            _ if pressed(ButtonMask::DOWN) => 1,
+            _ if pressed(ButtonMask::UP) => -1,
+            _ => 0,
+        };
+        let side = match () {
+            _ if pressed(ButtonMask::RIGHT) => 1,
+            _ if pressed(ButtonMask::LEFT) => -1,
+            _ => 0,
+        };
+        let step = |at: usize, n: usize| (at as i32 + way).rem_euclid(n.max(1) as i32) as usize;
+        match more.view {
+            MoreView::Main(at) => {
+                let row = rows.get(at).copied();
+                if pressed(ButtonMask::B) {
+                    self.more = None;
+                } else if way != 0 {
+                    self.set_more_view(MoreView::Main(step(at, rows.len())));
+                } else if row == Some(MoreRow::SleepTimer) && (side != 0 || pressed(ButtonMask::A))
+                {
+                    self.step_sleep(if side == 0 { 1 } else { side });
+                } else if pressed(ButtonMask::A) {
+                    match (row, &more.on) {
+                        (Some(MoreRow::AddToPlaylist), _) => {
+                            let names = playlists::names(&self.top);
+                            self.set_more_view(MoreView::Lists(0, names));
+                        }
+                        (Some(MoreRow::DeletePlaylist), Some(Entry::Playlist { path, .. })) => {
+                            self.set_more_view(MoreView::Delete(path.clone()));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            MoreView::Lists(at, names) => {
+                if pressed(ButtonMask::B) {
+                    self.set_more_view(MoreView::Main(0));
+                } else if way != 0 {
+                    self.set_more_view(MoreView::Lists(step(at, names.len() + 1), names));
+                } else if pressed(ButtonMask::A) {
+                    let Some(Entry::Song { path, .. }) = &more.on else {
+                        return;
+                    };
+                    let name = match at {
+                        0 => playlists::new_name(&self.top),
+                        n => names[n - 1].clone(),
+                    };
+                    let said = match playlists::add(&self.top, &name, path) {
+                        Ok(()) => format!("Added to {name}"),
+                        Err(e) => {
+                            eprintln!("slot: music: playlist {name}: {e}");
+                            "Couldn't add it".to_string()
+                        }
+                    };
+                    self.more = None;
+                    self.say(said);
+                    self.relist();
+                }
+            }
+            MoreView::Delete(path) => {
+                if pressed(ButtonMask::A) {
+                    let name = path
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    let said = match playlists::delete(&path) {
+                        Ok(()) => format!("Deleted {name}"),
+                        Err(_) => "Couldn't delete it".to_string(),
+                    };
+                    if self.list.as_deref() == Some(path.as_path()) {
+                        self.list = None;
+                    }
+                    self.more = None;
+                    self.say(said);
+                    self.relist();
+                } else if pressed(ButtonMask::B) {
+                    self.set_more_view(MoreView::Main(0));
+                }
+            }
+        }
+    }
+
+    fn set_more_view(&mut self, view: MoreView) {
+        if let Some(m) = &mut self.more {
+            m.view = view;
+        }
+    }
+
+    fn sleep_frames(&self) -> u64 {
+        (self.sleep_minutes as f64 * 60.0 * FPS) as u64
+    }
+
+    /// The sleep timer's next (or last) length.
+    fn step_sleep(&mut self, by: i32) {
+        let at = SLEEP_STEPS
+            .iter()
+            .position(|m| *m == self.sleep_minutes)
+            .unwrap_or(0) as i32;
+        let n = SLEEP_STEPS.len() as i32;
+        self.sleep_minutes = SLEEP_STEPS[(at + by).rem_euclid(n) as usize];
+        self.sleep_left = self.sleep_frames();
+    }
+
+    /// The sleep timer runs while music plays; when it's done the music pauses, and with
+    /// the lid shut the handheld then sleeps.
+    fn tick_sleep(&mut self) {
+        if self.sleep_minutes == 0 || self.song.is_none() || self.paused {
+            return;
+        }
+        self.sleep_left = self.sleep_left.saturating_sub(1);
+        if self.sleep_left == 0 {
+            self.paused = true;
+            self.sleep_minutes = 0;
+            self.say("Sleep timer: paused".to_string());
+            self.keep();
+        }
+    }
+
+    fn say(&mut self, words: String) {
+        self.note = Some((words, self.frame + NOTE_FRAMES));
+    }
+
+    /// The folder listed again after a playlist came or went, him on the same step.
+    fn relist(&mut self) {
+        let on = self
+            .entries
+            .get(self.cursor)
+            .map(|e| e.path().to_path_buf());
+        self.entries = library::list(&self.dir);
+        self.cursor = on
+            .and_then(|p| self.entries.iter().position(|e| e.path() == p))
+            .unwrap_or(self.cursor)
+            .min(self.entries.len().saturating_sub(1));
+        self.guide = self.cursor as f32;
+        self.keep_cursor_shown();
+    }
+
+    /// slotPlus: the sleep timer as the bottom line shows it: "SLEEP 23M".
+    fn sleep_text(&self) -> Option<String> {
+        (self.sleep_minutes > 0).then(|| {
+            let left = (self.sleep_left as f64 / FPS / 60.0).ceil() as u64;
+            format!("SLEEP {left}M")
+        })
     }
 
     fn play(&mut self, frames: usize) {
@@ -952,6 +1193,13 @@ impl MusicPlayer {
             .as_ref()
             .map(|song| (song.position_ms(), song.length_ms));
         let inside = self.has_pipe();
+        let note = self
+            .note
+            .as_ref()
+            .filter(|(_, until)| frame < *until)
+            .map(|(n, _)| n.clone());
+        let sleep = self.sleep_text();
+        let more = self.more.clone();
         // slotPlus: the album cover, in the top right corner.
         let cover_px = self.cover.as_ref().map(|c| c.1.clone());
         let entries = std::mem::take(&mut self.entries);
@@ -1107,8 +1355,14 @@ impl MusicPlayer {
         // The bottom line: how far into the song, the play order, and the time.
         s.rect(0, BAR_Y, w, screen::H as i32 - BAR_Y, pal.back);
         s.hline(4, w - 5, BAR_Y, pal.line);
-        let order = self.order.text();
-        s.text(order, Type::Small, 4, BAR_Y + 1, (0, w), 0, pal.dim);
+        // slotPlus: a passing note in place of the order for a moment, and the sleep timer
+        // beside the order while it's on.
+        let order = match (&note, &sleep) {
+            (Some(n), _) => n.to_uppercase(),
+            (None, Some(z)) => format!("{}  {z}", self.order.text()),
+            (None, None) => self.order.text().to_string(),
+        };
+        s.text(&order, Type::Small, 4, BAR_Y + 1, (0, w), 0, pal.dim);
         match times {
             Some((at, len)) => {
                 if let Some(len) = len.filter(|l| *l > 0) {
@@ -1136,6 +1390,98 @@ impl MusicPlayer {
                 );
             }
             None => {}
+        }
+        if let Some(more) = &more {
+            self.draw_more(more);
+        }
+    }
+
+    /// slotPlus: the More box, over the stairs in the middle of the screen.
+    fn draw_more(&mut self, more: &More) {
+        let pal = self.screen.pal;
+        let sleep = match self.sleep_minutes {
+            0 => "OFF".to_string(),
+            m => format!("{m} MIN"),
+        };
+        let (title, rows, at): (String, Vec<String>, usize) = match &more.view {
+            MoreView::Main(at) => (
+                "MORE".into(),
+                more.rows()
+                    .iter()
+                    .map(|r| match r {
+                        MoreRow::AddToPlaylist => "Add to Playlist".to_string(),
+                        MoreRow::DeletePlaylist => "Delete Playlist".to_string(),
+                        MoreRow::SleepTimer => "Sleep Timer".to_string(),
+                    })
+                    .collect(),
+                *at,
+            ),
+            MoreView::Lists(at, names) => (
+                "ADD TO PLAYLIST".into(),
+                std::iter::once("New Playlist".to_string())
+                    .chain(names.iter().cloned())
+                    .collect(),
+                *at,
+            ),
+            MoreView::Delete(path) => (
+                "DELETE PLAYLIST?".into(),
+                vec![
+                    path.file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    "A: Delete   B: Keep".to_string(),
+                ],
+                usize::MAX,
+            ),
+        };
+        const SHOWN: usize = 6;
+        const ROW_H: i32 = 19;
+        let first = at
+            .min(rows.len().saturating_sub(1))
+            .saturating_sub(SHOWN - 1);
+        let shown = rows.len().min(SHOWN);
+        let (bw, bh) = (200, 20 + shown as i32 * ROW_H);
+        let (bx, by) = ((screen::W as i32 - bw) / 2, ((BAR_Y - bh) / 2).max(2));
+        let s = &mut self.screen;
+        s.rect(bx, by, bw, bh, pal.back);
+        s.hline(bx, bx + bw - 1, by, pal.line);
+        s.hline(bx, bx + bw - 1, by + bh - 1, pal.line);
+        s.vline(bx, by, by + bh - 1, pal.line);
+        s.vline(bx + bw - 1, by, by + bh - 1, pal.line);
+        s.text(
+            &title,
+            Type::Small,
+            bx + 6,
+            by + 4,
+            (bx, bx + bw),
+            0,
+            pal.dim,
+        );
+        for (k, row) in rows.iter().enumerate().skip(first).take(shown) {
+            let y = by + 16 + (k - first) as i32 * ROW_H;
+            let picked = k == at;
+            if picked {
+                s.rect(bx + 3, y, bw - 6, ROW_H - 2, pal.pick);
+            }
+            let ink = if picked { pal.text_on } else { pal.text };
+            s.text(
+                row,
+                Type::Title,
+                bx + 7,
+                y - 1,
+                (bx + 4, bx + bw - 5),
+                0,
+                ink,
+            );
+            // The sleep timer's length, at the row's right.
+            if matches!(more.view, MoreView::Main(_))
+                && more.rows().get(k) == Some(&MoreRow::SleepTimer)
+            {
+                let v = format!("< {sleep} >");
+                let vw = s.width(&v, Type::Title);
+                let vx = bx + bw - 7 - vw;
+                s.text(&v, Type::Title, vx, y - 1, (bx + 4, bx + bw - 5), 0, ink);
+            }
         }
     }
 
@@ -1266,6 +1612,7 @@ impl RetroCore for MusicPlayer {
         self.play(frames);
         self.step();
         self.take_cover();
+        self.tick_sleep();
         set_playing(&self.top, self.song.is_some() && !self.paused);
         self.draw();
     }
@@ -1636,5 +1983,110 @@ mod tests {
         p.load_save_ram(&[0u8; 32]).unwrap();
         assert_eq!(p.now_playing(), None);
         assert!(p.unserialize(&[1, 2, 3]).is_err());
+    }
+
+    #[test]
+    fn y_steps_the_play_order_as_select_does() {
+        let (_d, m) = card();
+        let mut p = MusicPlayer::new();
+        p.load(&m).unwrap();
+        assert_eq!(p.order, Order::InOrder);
+        tap(&mut p, ButtonMask::Y);
+        assert_eq!(p.order, Order::RepeatAll);
+        tap(&mut p, ButtonMask::SELECT);
+        assert_eq!(p.order, Order::RepeatOne);
+    }
+
+    #[test]
+    fn x_on_a_song_adds_it_to_a_new_playlist_in_music_playlists() {
+        let (_d, m) = card();
+        let mut p = MusicPlayer::new();
+        p.load(&m).unwrap();
+        // On Loose, a song at the top of the music folder.
+        tap(&mut p, ButtonMask::RIGHT);
+        run(&mut p, 20);
+        tap(&mut p, ButtonMask::X);
+        let more = p.more.clone().expect("More opens");
+        assert_eq!(more.rows(), [MoreRow::AddToPlaylist, MoreRow::SleepTimer]);
+        tap(&mut p, ButtonMask::A);
+        assert!(matches!(
+            p.more.as_ref().unwrap().view,
+            MoreView::Lists(0, _)
+        ));
+        tap(&mut p, ButtonMask::A);
+        assert!(p.more.is_none(), "adding closes it");
+        let list = m.join("Playlists/Playlist 1.m3u");
+        assert_eq!(
+            std::fs::read_to_string(&list).unwrap(),
+            "#EXTM3U\n../Loose.wav\n"
+        );
+        assert_eq!(p.note.as_ref().unwrap().0, "Added to Playlist 1");
+        // The playlists folder is a door now.
+        let names: Vec<_> = p.entries().iter().map(Entry::name).collect();
+        assert_eq!(names, ["Album", "Playlists", "Loose"]);
+        assert_eq!(
+            p.entries()[p.cursor()].name(),
+            "Loose",
+            "he stays on his step"
+        );
+        // Again, to the playlist that's there now.
+        tap(&mut p, ButtonMask::X);
+        tap(&mut p, ButtonMask::A);
+        tap(&mut p, ButtonMask::DOWN);
+        tap(&mut p, ButtonMask::A);
+        assert_eq!(
+            std::fs::read_to_string(&list).unwrap(),
+            "#EXTM3U\n../Loose.wav\n../Loose.wav\n"
+        );
+    }
+
+    #[test]
+    fn x_on_a_playlist_deletes_it_only_when_asked_twice() {
+        let (_d, m) = card();
+        std::fs::write(m.join("Mix.m3u"), "Loose.wav\n").unwrap();
+        let mut p = MusicPlayer::new();
+        p.load(&m).unwrap();
+        let at = p.entries().iter().position(|e| e.name() == "Mix").unwrap();
+        tap(&mut p, ButtonMask::RIGHT);
+        run(&mut p, 20);
+        assert_eq!(p.cursor(), at);
+        tap(&mut p, ButtonMask::X);
+        assert_eq!(p.more.as_ref().unwrap().rows()[0], MoreRow::DeletePlaylist);
+        tap(&mut p, ButtonMask::A);
+        assert!(matches!(p.more.as_ref().unwrap().view, MoreView::Delete(_)));
+        tap(&mut p, ButtonMask::B);
+        assert!(m.join("Mix.m3u").is_file(), "B keeps it");
+        tap(&mut p, ButtonMask::A);
+        tap(&mut p, ButtonMask::A);
+        assert!(!m.join("Mix.m3u").exists());
+        assert!(m.join("Loose.wav").is_file(), "its songs stay");
+        assert!(p.more.is_none());
+    }
+
+    #[test]
+    fn the_sleep_timer_pauses_the_music_when_it_runs_out() {
+        let (_d, m) = card();
+        let mut p = MusicPlayer::new();
+        p.load(&m).unwrap();
+        through(&mut p, ButtonMask::A);
+        tap(&mut p, ButtonMask::A);
+        assert!(p.song.is_some());
+        tap(&mut p, ButtonMask::X);
+        tap(&mut p, ButtonMask::DOWN);
+        tap(&mut p, ButtonMask::RIGHT);
+        assert_eq!(p.sleep_minutes, 10);
+        assert_eq!(p.sleep_text().as_deref(), Some("SLEEP 10M"));
+        tap(&mut p, ButtonMask::LEFT);
+        tap(&mut p, ButtonMask::LEFT);
+        assert_eq!(p.sleep_minutes, 90, "it goes round");
+        tap(&mut p, ButtonMask::B);
+        assert!(p.more.is_none());
+        // Nearly run out.
+        p.sleep_left = 3;
+        p.order = Order::RepeatAll;
+        run(&mut p, 5);
+        assert!(p.paused, "paused when it ran out");
+        assert_eq!(p.sleep_minutes, 0, "and it's off again");
+        assert_eq!(p.sleep_text(), None);
     }
 }
