@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **Download Achievement Sets no longer stops part way.** One slow answer, a moment of Wi-Fi power saving or RetroAchievements asking it to slow down used to end the whole run as "Wi-Fi Lost", until you left the page and opened it again. It now waits and asks again, for about half a minute, before giving up; and if the connection really did go, it picks up by itself ("Trying Again Soon") ten seconds after Wi-Fi is back, keeping the counts it had.
+
 ## [1.16.0-plus3.1.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.1.1)
 
 Small fixes to slotPlus 3.1, in both editions. Update from Settings → Online → Check for Updates, or replace the `System` folder on your card.

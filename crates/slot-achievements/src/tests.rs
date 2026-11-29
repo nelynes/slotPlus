@@ -387,6 +387,54 @@ fn offline_unlock_for(console: u32, shelf: &str, ext: &str) {
 }
 
 #[test]
+fn a_scan_rides_out_requests_that_do_not_get_through() {
+    // The first tries of the set and of the badge don't get through (a slow answer, a
+    // Wi-Fi blip, HTTP 429): the scan asks again rather than ending as "Wi-Fi Lost".
+    struct Flaky {
+        server: Server,
+        calls: usize,
+        badges: usize,
+    }
+    impl network::Transport for Flaky {
+        fn badge(&mut self, name: &str) -> Result<Vec<u8>, network::Failure> {
+            self.badges += 1;
+            match self.badges <= 2 {
+                true => Err(network::Failure::Network),
+                false => self.server.badge(name),
+            }
+        }
+        fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, network::Failure> {
+            let scanning = fields.iter().any(|(k, v)| *k == "r" && v == "gameid");
+            self.calls += scanning as usize;
+            match scanning && self.calls <= 3 {
+                true => Err(network::Failure::Network),
+                false => self.server.call(fields),
+            }
+        }
+    }
+    let root = configured();
+    std::fs::write(root.path().join("Games/GBA/Unopened.gba"), b"unopened ROM").unwrap();
+    let (calls, _) = mpsc::channel();
+    let service = Service::start_with(
+        root.path().into(),
+        Flaky {
+            server: Server { calls },
+            calls: 0,
+            badges: 0,
+        },
+    );
+    wait_for(|| service.sync_status() == SyncStatus::Ready);
+    service.start_scan();
+    wait_for(|| {
+        let state = service.scan_report().state;
+        !state.running() && state != ScanState::Idle
+    });
+    let report = service.scan_report();
+    assert_eq!(report.state, ScanState::Done);
+    assert_eq!((report.new, report.badges), (1, 1));
+}
+
+#[test]
 fn download_achievement_sets_prepares_the_library_without_starting_sessions() {
     let root = configured();
     let rom = root.path().join("Games/GBA/Unopened.gba");

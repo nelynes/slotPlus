@@ -65,6 +65,9 @@ struct BindCapture {
 }
 
 pub const INSERT_S: f32 = 0.73;
+/// slotPlus: how long Wi-Fi has to be back before Download Achievement Sets picks up again
+/// after losing the connection.
+const RA_SCAN_RESUME_MS: Millis = 10_000;
 const INSERT_HOLD_S: f32 = 0.28;
 
 pub const SEATED_AT: f32 = INSERT_S - INSERT_HOLD_S;
@@ -950,6 +953,12 @@ pub struct App {
     ra_scan: slot_achievements::ScanReport,
     ra_scan_started: bool,
     ra_scan_command: Option<RaScanCommand>,
+    /// slotPlus: when this visit's scan ended with the connection lost while Wi-Fi is up
+    /// again, so it picks up again by itself after `RA_SCAN_RESUME_MS`.
+    ra_scan_lost_at: Option<Millis>,
+    /// slotPlus: what earlier runs this visit downloaded (new sets, badges), so the counts
+    /// carry on across a pick-up rather than starting again from 0.
+    ra_scan_carry: (usize, usize),
     /// slotPlus: X "Refresh All", in footer ink for dark and light shelves.
     ra_refresh_legend: Option<[(TexId, u32); 2]>,
     /// slotPlus: the ROMs with a downloaded set, and the gold trophy shown over them.
@@ -1302,6 +1311,8 @@ impl App {
             ra_scan: slot_achievements::ScanReport::default(),
             ra_scan_started: false,
             ra_scan_command: None,
+            ra_scan_lost_at: None,
+            ra_scan_carry: (0, 0),
             ra_refresh_legend: None,
             achievement_sets: Default::default(),
             trophy_face: None,
@@ -4880,7 +4891,10 @@ impl App {
         self.ra_scan_started && !self.ra_scan_running()
     }
 
-    /// slotPlus: starts once Wi-Fi is up, and stops if the page is left any other way.
+    /// slotPlus: starts once Wi-Fi is up, and stops if the page is left any other way. A
+    /// run that lost the connection picks up again by itself once Wi-Fi has been back for
+    /// `RA_SCAN_RESUME_MS`: sets already saved count as already, so it carries on where it
+    /// stopped.
     fn step_ra_scan(&mut self) {
         let open = self.ra_scan_open();
         if open && !self.ra_scan_started && self.wifi_up() {
@@ -4890,12 +4904,40 @@ impl App {
         if !open && self.ra_scan_running() {
             self.ra_scan_command = Some(RaScanCommand::Stop);
         }
+        let lost = open
+            && self.ra_scan_started
+            && self.ra_scan_command.is_none()
+            && self.ra_scan.state == slot_achievements::ScanState::Offline;
+        if !lost || !self.wifi_up() {
+            self.ra_scan_lost_at = None;
+            return;
+        }
+        let now = self.now();
+        let since = *self.ra_scan_lost_at.get_or_insert(now);
+        if now.saturating_sub(since) < RA_SCAN_RESUME_MS {
+            return;
+        }
+        self.ra_scan_lost_at = None;
+        let r = &self.ra_scan;
+        self.ra_scan_carry.0 += if r.refresh { 0 } else { r.new };
+        self.ra_scan_carry.1 += r.badges;
+        let refresh = r.refresh;
+        self.ra_scan = slot_achievements::ScanReport {
+            refresh,
+            ..Default::default()
+        };
+        self.ra_scan_command = Some(match refresh {
+            true => RaScanCommand::Refresh,
+            false => RaScanCommand::Start,
+        });
     }
 
     fn open_ra_scan(&mut self) {
         self.ra_scan = slot_achievements::ScanReport::default();
         self.ra_scan_started = false;
         self.ra_scan_command = None;
+        self.ra_scan_lost_at = None;
+        self.ra_scan_carry = (0, 0);
         self.phase = Phase::QuickMenu {
             row: QuickRow::ACHIEVEMENT_SETS[0],
         };
@@ -4907,6 +4949,7 @@ impl App {
                 refresh: true,
                 ..Default::default()
             };
+            self.ra_scan_carry = (0, 0);
             self.ra_scan_command = Some(RaScanCommand::Refresh);
             return;
         }
@@ -4927,6 +4970,7 @@ impl App {
     fn ra_scan_values(&self) -> [String; 5] {
         use slot_achievements::ScanState;
         let r = &self.ra_scan;
+        let (new_before, badges_before) = self.ra_scan_carry;
         let status = match r.state {
             ScanState::Idle if !self.ra_scan_started => {
                 match self.state.wifi_off || !self.wifi_configured() {
@@ -4944,6 +4988,7 @@ impl App {
             }
             ScanState::Done => "All Done".into(),
             ScanState::Stopped => "Stopped".into(),
+            ScanState::Offline if self.ra_scan_lost_at.is_some() => "Trying Again Soon".into(),
             ScanState::Offline => "Wi-Fi Lost".into(),
             ScanState::SignInFailed => "Check Username and Password".into(),
             ScanState::NoAccount => "Sign In First".into(),
@@ -4957,12 +5002,17 @@ impl App {
         [
             status,
             systems,
+            // Sets an earlier run this visit saved count as already in a pick-up's report.
             match r.refresh {
                 true => format!("{} new, {} refreshed", r.new, r.refreshed),
-                false => format!("{} new, {} already", r.new, r.already),
+                false => format!(
+                    "{} new, {} already",
+                    r.new + new_before,
+                    r.already.saturating_sub(new_before)
+                ),
             },
             r.none.to_string(),
-            format!("{} new", r.badges),
+            format!("{} new", r.badges + badges_before),
         ]
     }
 
