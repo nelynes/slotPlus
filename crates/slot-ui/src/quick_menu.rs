@@ -912,7 +912,8 @@ impl QuickRow {
 
     /// slotPlus: the rows added in this version. Each gets a blue dot beside it, and so does
     /// every row on the way to one, so someone who has just updated can find what's new.
-    /// Start the list again for each new version.
+    /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
+    /// already cleared come back for the new list.
     pub const NEW: [QuickRow; 4] = [
         // 3.1: the pages the regrouping added, and the rows that now hold two settings.
         QuickRow::Online,
@@ -921,16 +922,20 @@ impl QuickRow {
         QuickRow::ResumeInsert,
     ];
 
+    /// slotPlus: which version `NEW` is the list for. The rows whose dots have been cleared
+    /// are kept on the card against it.
+    pub const NEW_FOR: &'static str = "3.1";
+
     /// slotPlus: whether this row wears the blue dot: it's new, or it opens a page with a new
-    /// row on it that isn't hidden.
-    pub fn marked_new(self, hidden: &[QuickRow]) -> bool {
-        if hidden.contains(&self) {
+    /// row on it, and it isn't hidden or `seen` (pressed, or pointed at for a while).
+    pub fn marked_new(self, hidden: &[QuickRow], seen: &[QuickRow]) -> bool {
+        if hidden.contains(&self) || seen.contains(&self) {
             return false;
         }
         QuickRow::NEW.contains(&self)
             || self
                 .child()
-                .is_some_and(|c| c.page().iter().any(|r| r.marked_new(hidden)))
+                .is_some_and(|c| c.page().iter().any(|r| r.marked_new(hidden, seen)))
     }
 
     pub fn shown(self, hidden: &[QuickRow]) -> Vec<QuickRow> {
@@ -2280,6 +2285,8 @@ pub struct QuickMenuFaces {
 pub struct QuickMenu<'a> {
     pub row: QuickRow,
     pub hidden: &'a [QuickRow],
+    /// slotPlus: rows whose new-in-this-version dot has been cleared.
+    pub seen: &'a [QuickRow],
     /// slotPlus: rows shown greyed out, which can be reached but not opened.
     pub disabled: &'a [QuickRow],
     /// A WonderSwan game is playing, so the turbo rows are named X and Y.
@@ -2383,7 +2390,7 @@ impl QuickMenu<'_> {
                     alpha: if greyed { GREYED_ALPHA } else { 1.0 },
                 });
                 // slotPlus: new in this version: a blue dot between the pointer and the label.
-                if row.marked_new(self.hidden) {
+                if row.marked_new(self.hidden, self.seen) {
                     let (tex, dw, dh) = faces.new_dot;
                     let dx = x + pad - NEW_DOT_GAP - dw as f32;
                     out.push(Draw::Tex {

@@ -2564,7 +2564,7 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
     let hidden = a.hidden_rows();
     let marked: Vec<_> = QuickRow::MAIN
         .into_iter()
-        .filter(|r| r.marked_new(&hidden))
+        .filter(|r| r.marked_new(&hidden, &[]))
         .collect();
     assert_eq!(marked, [QuickRow::Game, QuickRow::Online, QuickRow::System]);
     assert_eq!(
@@ -2590,6 +2590,71 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
     fake_faces(&mut a);
     open_at(&mut a, QuickRow::GENERAL[0]);
     assert!(dots(&frame(&a)).is_empty(), "nothing new on the Look page");
+}
+
+fn new_dots(a: &App) -> usize {
+    frame(a)
+        .iter()
+        .filter(|d| matches!(d, Draw::Tex { tex, .. } if *tex == TexId::from_raw(750)))
+        .count()
+}
+
+/// slotPlus: a row's blue dot goes for good once it has been pressed: opening a page clears
+/// the dot on the way to it, and the new rows on the page keep theirs until pressed too.
+#[test]
+fn pressing_a_dotted_row_clears_its_dot_for_good() {
+    let (d, mut a, _) = on_carousel();
+    fake_faces(&mut a);
+    open_at(&mut a, QuickRow::Game);
+    assert_eq!(new_dots(&a), 3);
+    press(&mut a, Btn::A);
+    assert_eq!(new_dots(&a), 2, "Fast Forward and Resume still wear theirs");
+    press(&mut a, Btn::B);
+    assert_eq!(
+        new_dots(&a),
+        2,
+        "Play's dot is gone, Online's and System's stay"
+    );
+    press(&mut a, Btn::B);
+    open_at(&mut a, QuickRow::FastForward);
+    press(&mut a, Btn::Right);
+    assert_eq!(new_dots(&a), 1, "changing it counts as pressing it");
+
+    // Kept on the card.
+    let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
+    fake_faces(&mut b);
+    open_at(&mut b, QuickRow::FastForward);
+    assert_eq!(new_dots(&b), 1, "only Resume's dot after a restart");
+
+    // A card whose cleared dots were for another version's list gets them all back.
+    std::fs::write(d.path().join("Config/new-seen"), "2.9\nGame\nFastForward\n").unwrap();
+    let (mut c, _) = app_booting_at(d.path(), CLOCK_IS_SET);
+    fake_faces(&mut c);
+    c.apply(Action::QuickMenu);
+    assert_eq!(new_dots(&c), 3);
+}
+
+/// slotPlus: resting the pointer on a dotted row for five seconds clears its dot too; passing
+/// over it doesn't.
+#[test]
+fn resting_on_a_dotted_row_for_five_seconds_clears_its_dot() {
+    let (_d, mut a, _) = on_carousel();
+    fake_faces(&mut a);
+    open_at(&mut a, QuickRow::Game);
+    a.tick_ms(a.now() + 1);
+    a.tick_ms(a.now() + 4_000);
+    press(&mut a, Btn::Down);
+    a.tick_ms(a.now() + 1);
+    press(&mut a, Btn::Up);
+    a.tick_ms(a.now() + 1);
+    a.tick_ms(a.now() + 4_900);
+    assert_eq!(
+        new_dots(&a),
+        3,
+        "the clock starts again on coming back to it"
+    );
+    a.tick_ms(a.now() + slot::app::NEW_HOVER_MS);
+    assert_eq!(new_dots(&a), 2, "Play's dot is gone");
 }
 
 #[test]

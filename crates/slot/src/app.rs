@@ -623,6 +623,29 @@ pub struct UpdateScene {
     pub logo_ground: [f32; 4],
 }
 
+/// slotPlus: where the rows whose new-in-this-version dot has been cleared are kept: the
+/// version the dots are for (`QuickRow::NEW_FOR`), then a row a line.
+const SEEN_NEW_FILE: &str = "new-seen";
+/// slotPlus: how long the pointer rests on a dotted row before its dot goes.
+pub const NEW_HOVER_MS: Millis = 5_000;
+
+/// slotPlus: the rows whose dot has been cleared, or none when the card's list was for
+/// another version's new rows.
+fn read_seen_new(root: &Path) -> Vec<QuickRow> {
+    let text = std::fs::read_to_string(root.join("Config").join(SEEN_NEW_FILE)).unwrap_or_default();
+    let mut lines = text.lines();
+    if lines.next().map(str::trim) != Some(QuickRow::NEW_FOR) {
+        return Vec::new();
+    }
+    lines
+        .filter_map(|l| {
+            QuickRow::ALL
+                .into_iter()
+                .find(|r| format!("{r:?}") == l.trim())
+        })
+        .collect()
+}
+
 pub fn update_cart() -> Cart {
     shelled([0x7b, 0x3f, 0xe4], slot_store::ShellFinish::Clear)
 }
@@ -851,6 +874,10 @@ pub struct App {
     game_bezel: Option<TexId>,
     bezel_column: Vec<u8>,
     in_game_menu: Option<QuickRow>,
+    /// slotPlus: the rows whose new-in-this-version dot has been cleared, kept on the card,
+    /// and the dotted row the pointer is resting on, since when.
+    seen_new: Vec<QuickRow>,
+    new_hover: Option<(QuickRow, Millis)>,
     footer: f32,
     footer_row: Option<QuickRow>,
     states_from_menu: bool,
@@ -1568,6 +1595,8 @@ impl App {
             game_bezel: None,
             bezel_column: Vec::new(),
             in_game_menu: None,
+            seen_new: Vec::new(),
+            new_hover: None,
             footer: 0.0,
             footer_row: None,
             states_from_menu: false,
@@ -1663,6 +1692,7 @@ impl App {
             app.turbo_off_moves_to_controls(root);
         }
         app.settle_edition(root);
+        app.seen_new = read_seen_new(root);
         app.install_collections(slot_store::read_collections(root));
         app.restock_recents();
         app.restock_favorites();
@@ -4671,6 +4701,49 @@ impl App {
         s.kid_shelf = d.kid_shelf;
         s.kid_allowance = d.kid_allowance;
         self.controls = Controls::default();
+    }
+
+    /// slotPlus: clear `row`'s new-in-this-version dot, for good: it has been pressed, or
+    /// pointed at for `NEW_HOVER_MS`.
+    fn see_new(&mut self, row: QuickRow, hidden: &[QuickRow]) {
+        if !row.marked_new(hidden, &self.seen_new) {
+            return;
+        }
+        self.seen_new.push(row);
+        if let Some(root) = &self.root {
+            let mut text = format!("{}\n", QuickRow::NEW_FOR);
+            for r in &self.seen_new {
+                text.push_str(&format!("{r:?}\n"));
+            }
+            let _ =
+                slot_store::atomic_write(&root.join("Config").join(SEEN_NEW_FILE), text.as_bytes());
+        }
+    }
+
+    /// slotPlus: a dotted row the pointer has rested on for `NEW_HOVER_MS` loses its dot.
+    fn new_hover_tick(&mut self) {
+        let (row, hidden) = match (&self.phase, self.in_game_menu_shown()) {
+            (Phase::QuickMenu { row }, _) => (*row, self.hidden_rows()),
+            (Phase::Playing { .. }, Some(row)) => (row, self.in_game_hidden()),
+            _ => {
+                self.new_hover = None;
+                return;
+            }
+        };
+        if !row.marked_new(&hidden, &self.seen_new) {
+            self.new_hover = None;
+            return;
+        }
+        let now = self.now();
+        match self.new_hover {
+            Some((r, since)) if r == row => {
+                if now.saturating_sub(since) >= NEW_HOVER_MS {
+                    self.new_hover = None;
+                    self.see_new(row, &hidden);
+                }
+            }
+            _ => self.new_hover = Some((row, now)),
+        }
     }
 
     /// slotPlus: which edition last ran on the card, and Core's settings when it is Core.
@@ -8186,6 +8259,9 @@ impl App {
     }
 
     fn quick_menu_input(&mut self, row: QuickRow, action: Action) {
+        if matches!(action, Action::GbaDown(Btn::A | Btn::Left | Btn::Right)) {
+            self.see_new(row, &self.hidden_rows());
+        }
         if row.page() == QuickRow::ACHIEVEMENT_SETS {
             return self.ra_scan_input(action);
         }
@@ -8285,6 +8361,9 @@ impl App {
     fn in_game_menu_input(&mut self, row: QuickRow, action: Action) {
         let hidden = self.in_game_hidden();
         let hidden = &hidden[..];
+        if matches!(action, Action::GbaDown(Btn::A | Btn::Left | Btn::Right)) {
+            self.see_new(row, hidden);
+        }
         if row.binds() {
             match action {
                 Action::GbaDown(Btn::A) => return self.start_capture(row),
@@ -9807,6 +9886,7 @@ impl App {
     }
 
     fn timers(&mut self) {
+        self.new_hover_tick();
         self.step_ra_scan();
         self.step_server();
         self.step_set_print();
@@ -10637,6 +10717,7 @@ impl App {
                 QuickMenu {
                     row: *row,
                     hidden: &self.hidden_rows(),
+                    seen: &self.seen_new,
                     disabled: self.disabled_rows(),
                     // Controls are the same for every game, so from the shelf the
                     // turbo rows keep their own names.
@@ -10893,6 +10974,7 @@ impl App {
                 bound: Some(&bound),
                 description: self.description(row),
                 hidden: &hidden,
+                seen: &self.seen_new,
                 disabled: &[],
                 ws_buttons: self.ws_buttons(),
                 pm_buttons: self.playing_platform() == Platform::Pm && self.seated_cart().is_some(),
