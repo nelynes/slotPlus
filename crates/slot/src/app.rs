@@ -3312,6 +3312,7 @@ impl App {
             QuickRow::RaEncore => Some(QuickValue::flag(self.achievement_settings.encore)),
             QuickRow::ShrinkWrap => Some(QuickValue::flag(self.state.shrink_wrap)),
             QuickRow::Stamps => Some(QuickValue::flag(self.state.stamps)),
+            QuickRow::MonthlySummary => Some(QuickValue::flag(self.state.monthly)),
             QuickRow::ShelfLifeSwitch => Some(QuickValue::flag(
                 self.state.shrink_wrap || self.state.dust || self.state.wear,
             )),
@@ -3365,6 +3366,7 @@ impl App {
             | QuickRow::Server
             | QuickRow::About
             | QuickRow::CleanAllCarts
+            | QuickRow::PrintMonth
             | QuickRow::Screen
             | QuickRow::Game
             | QuickRow::Wallpaper
@@ -5558,6 +5560,11 @@ impl App {
         let before = self.look_of(platform, stem);
         let now = self.unix_now();
         self.play_log.add_play(platform, stem, seconds, now);
+        // slotPlus: and toward this month, for the monthly summary, once the clock is set.
+        if self.state.clock_set {
+            let month = slot_store::month_key(self.wall_secs());
+            self.play_log.add_month(platform, stem, &month, seconds);
+        }
         self.save_play_log();
         if self.kid_limit().is_some() {
             self.persist_soon();
@@ -8375,6 +8382,7 @@ impl App {
             }
             QuickRow::About => self.phase = Phase::About,
             QuickRow::CleanAllCarts => self.clean_all = Some(None),
+            QuickRow::PrintMonth => self.print_last_month(),
             QuickRow::FetchArt => self.open_fetch_missing_art(),
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => self.open_fetch_box_art(),
@@ -8525,6 +8533,7 @@ impl App {
             | QuickRow::Dust
             | QuickRow::Wear
             | QuickRow::Stamps
+            | QuickRow::MonthlySummary
             | QuickRow::CleanResets
             | QuickRow::Wallpaper
             | QuickRow::WallpaperTint
@@ -8927,6 +8936,7 @@ impl App {
                 }
                 self.reface_all();
             }
+            QuickRow::MonthlySummary => s.monthly = !s.monthly,
             QuickRow::CleanResets => s.clean_resets = s.clean_resets.step(right),
             QuickRow::ShelfLife | QuickRow::ShelfLifeSwitch => return,
             QuickRow::KidAllowance => {
@@ -8961,6 +8971,7 @@ impl App {
             | QuickRow::DateTime
             | QuickRow::About
             | QuickRow::CleanAllCarts
+            | QuickRow::PrintMonth
             | QuickRow::Screen
             | QuickRow::Game
             | QuickRow::Resume
@@ -9799,6 +9810,7 @@ impl App {
         self.step_ra_scan();
         self.step_server();
         self.step_set_print();
+        self.monthly_tick();
         self.take_art_events();
         self.take_romm_events();
         self.romm_tick(self.now());
@@ -12577,6 +12589,64 @@ impl App {
         self.set_print = Some(crate::set_print::SetPrint::open(
             root,
             cart,
+            self.state.zone,
+            now,
+        ));
+    }
+
+    /// slotPlus: the first time the shelf is shown in a new month, print the month before
+    /// (once), when it was played. The first month after updating just notes the month.
+    fn monthly_tick(&mut self) {
+        if !self.state.clock_set || self.root.is_none() || !self.on_shelf() {
+            return;
+        }
+        let month = slot_store::month_key(self.wall_secs());
+        if self.state.monthly_seen == month {
+            return;
+        }
+        let quiet = self.set_print.is_none()
+            && self.server.is_none()
+            && self.update.is_none()
+            && self.shot_viewer.is_none();
+        if !quiet {
+            return;
+        }
+        let first = self.state.monthly_seen.is_empty();
+        self.state.monthly_seen = month.clone();
+        self.persist_soon();
+        if first || !self.state.monthly {
+            return;
+        }
+        if let Some(last) = slot_store::month_before(&month) {
+            if !self.play_log.month(&last).is_empty() {
+                self.print_month(last);
+            }
+        }
+    }
+
+    /// slotPlus: Print Last Month, from Shelf Life.
+    fn print_last_month(&mut self) {
+        let last = slot_store::month_before(&slot_store::month_key(self.wall_secs()));
+        match last.filter(|m| self.state.clock_set && !self.play_log.month(m).is_empty()) {
+            Some(month) => self.print_month(month),
+            None => self.hud.toast(Toast::NothingLastMonth, self.now()),
+        }
+    }
+
+    fn print_month(&mut self, month: String) {
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        if self.set_print.is_some() || self.server.is_some() {
+            return;
+        }
+        let carts: Vec<Cart> = self.carts().cloned().collect();
+        let now = self.now();
+        self.set_print = Some(crate::set_print::SetPrint::month(
+            root,
+            self.play_log.clone(),
+            carts,
+            month,
             self.state.zone,
             now,
         ));

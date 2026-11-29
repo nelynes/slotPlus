@@ -976,6 +976,8 @@ fn shelf_life_is_a_page_at_the_foot_of_the_look_page() {
             "Dust",
             "Wear",
             "Beaten Stamps",
+            "Monthly Summary",
+            "Print Last Month",
             "Clean Button Resets",
             "Clean All Carts"
         ]

@@ -177,6 +177,25 @@ impl SetPrint {
         SetPrint::waiting(built, now)
     }
 
+    /// slotPlus: print the monthly summary for `month` ("2026-11").
+    pub fn month(
+        root: PathBuf,
+        log: slot_store::PlayLog,
+        carts: Vec<Cart>,
+        month: String,
+        zone: Zone,
+        now: Millis,
+    ) -> SetPrint {
+        let built = on_worker(move || {
+            let unix = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            let printout = crate::monthly::build(&root, &log, &carts, &month, zone, unix)?;
+            Some((printout, crate::monthly::keep_path(&root, &month)))
+        });
+        SetPrint::waiting(built, now)
+    }
+
     /// slotPlus: print a screenshot.
     pub fn shot(cart: Cart, shot: slot_store::ShotEntry, clock_24h: bool, now: Millis) -> SetPrint {
         let built = on_worker(move || {

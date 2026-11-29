@@ -1829,3 +1829,54 @@ fn a_set_saved_without_types_is_fetched_again_once() {
     wait_for(|| service.scan_report().state == ScanState::Done);
     assert!(!requests.try_iter().any(|c| c == "gameid"));
 }
+
+#[test]
+fn earned_between_lists_the_months_achievements_with_their_games() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Month.gba");
+    std::fs::write(&rom, b"month ROM").unwrap();
+    let mut store = Store::open(root.path(), "Player").unwrap();
+    let hash = library::hash(&store.dir, &rom).unwrap();
+    let mut g = game();
+    g.title = "Month Quest".into();
+    g.achievements = vec![
+        Achievement {
+            id: 1,
+            title: "First".into(),
+            points: 5,
+            ..achievement("0")
+        },
+        Achievement {
+            id: 2,
+            title: "Second".into(),
+            points: 10,
+            ..achievement("0")
+        },
+    ];
+    storage::write(
+        &store.dir.join(format!("{hash}.json")),
+        &(&g, std::collections::BTreeSet::<u32>::new()),
+    )
+    .unwrap();
+    for (id, at) in [(2, 2_000), (1, 1_000)] {
+        store
+            .record(storage::Unlock {
+                id,
+                hash: hash.clone(),
+                earned_at: at,
+                synced: false,
+            })
+            .unwrap();
+    }
+    let all = crate::earned_between(root.path(), 0, 3_000);
+    let titles: Vec<_> = all
+        .iter()
+        .map(|e| (e.game.as_str(), e.title.as_str(), e.points))
+        .collect();
+    assert_eq!(
+        titles,
+        [("Month Quest", "First", 5), ("Month Quest", "Second", 10)]
+    );
+    assert_eq!(crate::earned_between(root.path(), 1_500, 3_000).len(), 1);
+    assert!(crate::earned_between(root.path(), 3_000, 4_000).is_empty());
+}

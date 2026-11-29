@@ -446,3 +446,92 @@ fn holding_b_five_seconds_cleans_and_opens_every_cart() {
         "the play time stays; the wear goes"
     );
 }
+
+fn this_month() -> String {
+    slot_store::month_key(now() as i64)
+}
+
+fn last_month() -> String {
+    slot_store::month_before(&this_month()).unwrap()
+}
+
+fn played_last_month(root: &Path) {
+    let mut log = PlayLog::default();
+    log.add_play(Platform::Gba, "Emerald", 3 * 3600, now() - 40 * 86_400);
+    log.add_month(Platform::Gba, "Emerald", &last_month(), 3 * 3600);
+    write_play_log(root, &log).unwrap();
+}
+
+#[test]
+fn a_new_month_prints_the_last_one_once() {
+    let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    played_last_month(d.path());
+    let mut a = boot_with(
+        d.path(),
+        SlotState {
+            monthly_seen: last_month(),
+            ..SlotState::default()
+        },
+    );
+    let t = a.now();
+    a.tick_ms(t + 16);
+    assert!(a.set_print().is_some(), "last month's summary prints");
+    a.flush_state();
+    assert_eq!(
+        slot_store::read_slot_state(d.path()).monthly_seen,
+        this_month()
+    );
+    // Once a month: booting again this month prints nothing.
+    let mut a = App::boot(d.path());
+    let t = a.now();
+    a.tick_ms(t + 16);
+    assert!(a.set_print().is_none());
+}
+
+#[test]
+fn the_monthly_summary_waits_for_a_first_month_and_can_be_switched_off() {
+    let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    played_last_month(d.path());
+    // The first time after updating it only notes the month.
+    let mut a = boot_with(d.path(), SlotState::default());
+    let t = a.now();
+    a.tick_ms(t + 16);
+    assert!(a.set_print().is_none());
+    a.flush_state();
+    assert_eq!(
+        slot_store::read_slot_state(d.path()).monthly_seen,
+        this_month()
+    );
+    // Switched off, a new month prints nothing.
+    let mut a = boot_with(
+        d.path(),
+        SlotState {
+            monthly: false,
+            monthly_seen: last_month(),
+            ..SlotState::default()
+        },
+    );
+    let t = a.now();
+    a.tick_ms(t + 16);
+    assert!(a.set_print().is_none());
+}
+
+#[test]
+fn the_summary_lists_last_months_games_most_played_first() {
+    let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    let mut log = PlayLog::default();
+    log.add_play(Platform::Gba, "Emerald", 3600, now());
+    log.add_month(Platform::Gba, "Emerald", "2026-10", 3600);
+    log.add_play(Platform::Gba, "Fusion", 7200, now());
+    log.add_month(Platform::Gba, "Fusion", "2026-10", 7200);
+    let a = boot_with(d.path(), SlotState::default());
+    let carts: Vec<_> = a.carts().cloned().collect();
+    let zone = slot_store::Zone::default();
+    let p = slot::monthly::build(d.path(), &log, &carts, "2026-10", zone, now()).unwrap();
+    assert!(p.height() > 200);
+    assert!(slot::monthly::build(d.path(), &log, &carts, "2026-09", zone, now()).is_none());
+    assert_eq!(slot::monthly::month_title("2026-10"), "OCTOBER 2026");
+    assert!(
+        slot::monthly::keep_path(d.path(), "2026-10").ends_with("Screenshots/Monthly/2026-10.png")
+    );
+}

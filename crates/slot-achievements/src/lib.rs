@@ -1006,6 +1006,57 @@ impl SetList {
 
 /// slotPlus: a game's achievement set from what's on the card, for the printout. Like
 /// `progress`, no network and the ROM is never read.
+/// slotPlus: an achievement earned on this card, for the monthly summary.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Earned {
+    pub game: String,
+    pub title: String,
+    pub points: u32,
+    /// Unix seconds.
+    pub at: u64,
+}
+
+/// slotPlus: the achievements earned on this card from `from` until `to` (Unix seconds),
+/// oldest first. Only the sets they belong to are read. Empty with no account set up.
+pub fn earned_between(root: &std::path::Path, from: u64, to: u64) -> Vec<Earned> {
+    let Ok(config) = storage::Config::read(&root.join("Config/retroachievements.toml")) else {
+        return Vec::new();
+    };
+    if !config.enabled || config.username.trim().is_empty() {
+        return Vec::new();
+    }
+    let account = format!("{:x}", md5::compute(config.username.to_lowercase()));
+    let dir = root.join("Saves/RetroAchievements").join(account);
+    let here: std::collections::BTreeMap<u32, storage::Unlock> =
+        storage::read(&dir.join("unlocks.json")).unwrap_or_default();
+    let mut sets: HashMap<String, Option<storage::Game>> = HashMap::new();
+    let mut out: Vec<Earned> = here
+        .values()
+        .filter(|u| u.earned_at >= from && u.earned_at < to)
+        .filter_map(|u| {
+            let game = sets
+                .entry(u.hash.clone())
+                .or_insert_with(|| {
+                    storage::read::<(storage::Game, std::collections::BTreeSet<u32>)>(
+                        &dir.join(format!("{}.json", u.hash)),
+                    )
+                    .ok()
+                    .map(|(g, _)| g)
+                })
+                .as_ref()?;
+            let a = game.earnable().find(|a| a.id == u.id)?;
+            Some(Earned {
+                game: game.title.clone(),
+                title: a.title.clone(),
+                points: a.points,
+                at: u.earned_at,
+            })
+        })
+        .collect();
+    out.sort_by_key(|e| e.at);
+    out
+}
+
 pub fn set_list(root: &std::path::Path, rom: &std::path::Path) -> Option<SetList> {
     let config = storage::Config::read(&root.join("Config/retroachievements.toml")).ok()?;
     if !config.enabled || config.username.trim().is_empty() {

@@ -72,7 +72,7 @@ How the shelf looks.
 - **Wallpaper**, and **Wallpaper Tint** once a picture is the wallpaper. With Wallpaper set to Shelf, a picture named after a shelf (`ws.png`, `lynx.png`, `pokemini.png`, `pokedaisy.png`, `gg.png`, `ngp.png`, `tg16.png`, `nds.png`) shows on that shelf.
 - **Cart Slot:** Slot's own, or Bespoke, where each shelf's slot is the back of that system's handheld.
 - **Game Titles**
-- **Shelf Life:** Shrink Wrap, Dust, Wear and Beaten Stamps (each On or Off; the stamps mark games you've beaten or mastered in RetroAchievements), Clean Button Resets (what holding B on a cart takes off: Wear, Dust, Both or Disabled), and Clean All Carts.
+- **Shelf Life:** Shrink Wrap, Dust, Wear, Beaten Stamps and Monthly Summary (each On or Off; the stamps mark games you've beaten or mastered in RetroAchievements, and the summary prints last month's play at the start of each month), Print Last Month, Clean Button Resets (what holding B on a cart takes off: Wear, Dust, Both or Disabled), and Clean All Carts.
 
 ### Library
 
@@ -154,6 +154,7 @@ Core is Ultra with the setting-up done for you. Its menus follow the same Look, 
 - Game Boy and Game Boy Color filling the screen; Pokémon mini at Full Screen
 - Bezels off
 - Battery shown as an icon, and the handheld switching off a minute after the lid is shut
+- The monthly summary printed at the start of each month
 - Rumble on, and the left stick working as the D-pad
 - The solar sensor (Boktai) at full sun
 

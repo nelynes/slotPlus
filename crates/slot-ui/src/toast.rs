@@ -45,6 +45,8 @@ pub enum Toast {
     TintHigh,
     /// slotPlus: Clean All Carts is done.
     CartsCleaned,
+    /// slotPlus: Print Last Month with nothing played last month.
+    NothingLastMonth,
     Palette(GbColors),
     Duplicate(QuickRow),
     /// A DS game's new layout, by its place in `DS_LAYOUTS`.
@@ -61,7 +63,7 @@ pub const DS_LAYOUTS: [&str; 5] = [
 ];
 
 impl Toast {
-    const FIXED: [Toast; 36] = [
+    const FIXED: [Toast; 37] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -98,6 +100,7 @@ impl Toast {
         Toast::TintMedium,
         Toast::TintHigh,
         Toast::CartsCleaned,
+        Toast::NothingLastMonth,
     ];
 
     pub fn all() -> Vec<Toast> {
@@ -209,6 +212,7 @@ impl Toast {
             Toast::TintMedium => "Wallpaper Tint: 45%",
             Toast::TintHigh => "Wallpaper Tint: 65%",
             Toast::CartsCleaned => "Every cart is clean",
+            Toast::NothingLastMonth => "Nothing played last month",
             Toast::Palette(p) => p.label(),
             Toast::Duplicate(_) => "",
             Toast::DsLayout(i) => DS_LAYOUTS[usize::from(i).min(DS_LAYOUTS.len() - 1)],

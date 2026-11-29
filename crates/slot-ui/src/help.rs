@@ -29,6 +29,8 @@ impl QuickRow {
             QuickRow::Dust => "Carts you haven't played in a while slowly gather dust.",
             QuickRow::Wear => "Carts you play a lot slowly show it on their labels.",
             QuickRow::Stamps => "A stamp on games you've beaten or mastered.",
+            QuickRow::MonthlySummary => "Prints last month's play as each month starts.",
+            QuickRow::PrintMonth => "Prints last month's play summary now.",
             QuickRow::CleanResets => "What holding B on a cart cleans off: dust, wear or both.",
             QuickRow::CleanAllCarts => "Cleans and unwraps every cart at once.",
 

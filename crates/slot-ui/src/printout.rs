@@ -55,6 +55,44 @@ pub struct PrintShot {
     pub h: u32,
 }
 
+/// slotPlus: a month's play, for the monthly summary.
+pub struct PrintMonth {
+    /// "NOVEMBER 2026".
+    pub month: String,
+    /// The games played most, most first, at most a handful.
+    pub games: Vec<MonthGame>,
+    /// How many games were played in all, and how many for the first time.
+    pub played: usize,
+    pub new: usize,
+    /// All the month's play, in seconds.
+    pub seconds: u64,
+    /// Achievements earned that month: how many, their points, and the games with the
+    /// most, most first ("GOLDEN SUN", 5).
+    pub achievements: usize,
+    pub points: u32,
+    pub achievement_games: Vec<(String, usize)>,
+    /// When it was printed, written out.
+    pub printed: String,
+}
+
+pub struct MonthGame {
+    pub title: String,
+    pub seconds: u64,
+    /// The cart's label, printed small beside it.
+    pub label: Option<PrintBadge>,
+    pub first: bool,
+}
+
+/// slotPlus: "12 H 05 M", "45 M", "UNDER A MINUTE".
+fn hours_text(seconds: u64) -> String {
+    let minutes = seconds / 60;
+    match (minutes / 60, minutes % 60) {
+        (0, 0) => "UNDER A MINUTE".to_string(),
+        (0, m) => format!("{m} M"),
+        (h, m) => format!("{h} H {m:02} M"),
+    }
+}
+
 /// An ordered dither, the way a thermal head prints a picture.
 const BAYER: [[f32; 4]; 4] = [
     [0.0, 8.0, 2.0, 10.0],
@@ -324,6 +362,39 @@ impl Strip {
         }
     }
 
+    /// slotPlus: a picture fitted inside `bw` by `bh` (its shape kept), centred there, in the
+    /// printer's dither, framed.
+    fn thumb(&mut self, pic: Option<&PrintBadge>, x: usize, y: usize, bw: usize, bh: usize) {
+        let Some(p) =
+            pic.filter(|p| p.w > 0 && p.h > 0 && p.rgba.len() >= (p.w * p.h * 4) as usize)
+        else {
+            self.frame(x, y, bw, bh, 1, 0.5);
+            return;
+        };
+        let scale = (bw as f32 / p.w as f32).min(bh as f32 / p.h as f32);
+        let (pw, ph) = (
+            ((p.w as f32 * scale) as usize).max(1),
+            ((p.h as f32 * scale) as usize).max(1),
+        );
+        let (ox, oy) = (x + (bw - pw) / 2, y + (bh - ph) / 2);
+        let shot = PrintShot {
+            game: String::new(),
+            taken: String::new(),
+            rgba: p.rgba.clone(),
+            w: p.w,
+            h: p.h,
+        };
+        self.picture(&shot, ox, oy, pw, ph);
+        self.frame(
+            ox.saturating_sub(1),
+            oy.saturating_sub(1),
+            pw + 2,
+            ph + 2,
+            1,
+            0.8,
+        );
+    }
+
     /// A small black box with a check mark knocked out of it, on an earned badge's corner.
     fn check(&mut self, x: usize, y: usize) {
         let s = 13;
@@ -474,6 +545,95 @@ impl Printout {
         y += 2.0;
         y += s.line(&format!("POINTS  {got} / {points}"), 13.0, None, y, 1.0) + 4.0;
         y += s.line(&format!("PRINTED {}", list.printed), 11.0, None, y, 0.8) + 8.0;
+        y += s.line("SLOTPLUS", 10.0, None, y, 0.6);
+        s.grow(y as usize + 18);
+        Printout::finish(s, false)
+    }
+
+    /// slotPlus: the monthly summary: the month's play in all, the games played most with
+    /// their labels and a bar each, and the achievements earned.
+    pub fn month(m: &PrintMonth) -> Printout {
+        let mut s = Strip::new();
+        let wide = (PW - 2 * SIDE) as f32;
+        let mut y = 14.0;
+        y += s.line("MONTHLY PLAY", 13.0, None, y, 0.8) + 4.0;
+        y += s.line(&m.month, 19.0, None, y, 1.0) + 6.0;
+        y += s.line(&hours_text(m.seconds), 30.0, None, y, 1.0) + 2.0;
+        let games = match (m.played, m.new) {
+            (1, 0) => "1 GAME".to_string(),
+            (n, 0) => format!("{n} GAMES"),
+            (1, _) => "1 GAME, NEW".to_string(),
+            (n, k) => format!("{n} GAMES  ·  {k} NEW"),
+        };
+        y += s.line(&games, 12.0, None, y, 0.9) + 8.0;
+        s.rule(y as usize, false);
+        y += 10.0;
+
+        if !m.games.is_empty() {
+            y += s.line("MOST PLAYED", 12.0, None, y, 0.8) + 8.0;
+            let most = m.games.iter().map(|g| g.seconds).max().unwrap_or(1).max(1);
+            let (tw, th) = (46usize, 34usize);
+            let text_x = SIDE + 14 + tw + 8;
+            let text_w = (PW - text_x - SIDE) as f32;
+            for (i, g) in m.games.iter().enumerate() {
+                let top = y;
+                s.line(
+                    &format!("{}", i + 1),
+                    14.0,
+                    Some(SIDE as f32),
+                    top + 9.0,
+                    1.0,
+                );
+                s.thumb(g.label.as_ref(), SIDE + 14, top as usize, tw, th);
+                let mut ty = s.wrapped(
+                    &g.title.to_uppercase(),
+                    12.0,
+                    Some(text_x as f32),
+                    text_w,
+                    top,
+                    1.0,
+                    2,
+                );
+                let time = match g.first {
+                    true => format!("{}  ·  NEW", hours_text(g.seconds)),
+                    false => hours_text(g.seconds),
+                };
+                ty += 1.0 + s.line(&time, 10.0, Some(text_x as f32), ty + 1.0, 0.85);
+                let bar_w = ((PW - text_x - SIDE) as u64 * g.seconds / most).max(2) as usize;
+                s.rect(text_x, ty as usize + 3, bar_w, 4, 0.9);
+                ty += 9.0;
+                y = ty.max(top + th as f32) + 8.0;
+            }
+            s.rule(y as usize, true);
+            y += 10.0;
+        }
+
+        y += s.line("ACHIEVEMENTS", 12.0, None, y, 0.8) + 6.0;
+        if m.achievements == 0 {
+            y += s.line("NONE EARNED", 12.0, None, y, 0.6) + 8.0;
+        } else {
+            let earned = match m.achievements {
+                1 => "1 EARNED".to_string(),
+                n => format!("{n} EARNED"),
+            };
+            y += s.line(&earned, 22.0, None, y, 1.0) + 2.0;
+            y += s.line(&format!("{} PTS", m.points), 12.0, None, y, 0.9) + 6.0;
+            for (game, n) in m.achievement_games.iter().take(4) {
+                y = s.wrapped(
+                    &format!("{}  ·  {n}", game.to_uppercase()),
+                    11.0,
+                    None,
+                    wide,
+                    y,
+                    0.85,
+                    2,
+                ) + 2.0;
+            }
+            y += 6.0;
+        }
+        s.rule(y as usize, true);
+        y += 10.0;
+        y += s.line(&format!("PRINTED {}", m.printed), 11.0, None, y, 0.8) + 8.0;
         y += s.line("SLOTPLUS", 10.0, None, y, 0.6);
         s.grow(y as usize + 18);
         Printout::finish(s, false)
