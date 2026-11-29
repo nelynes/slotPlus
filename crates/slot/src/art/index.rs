@@ -24,6 +24,12 @@ pub struct ArtIndex {
 
 impl ArtIndex {
     pub fn parse(json: &str) -> Option<ArtIndex> {
+        ArtIndex::parse_at(json, "")
+    }
+
+    /// slotPlus: an index whose files are at `base`: each path becomes `base` + path, so
+    /// art from two sets can sit in one index and still be fetched from the right one.
+    pub fn parse_at(json: &str, base: &str) -> Option<ArtIndex> {
         let Value::Object(map) = serde_json::from_str::<Value>(json).ok()? else {
             return None;
         };
@@ -33,7 +39,7 @@ impl ArtIndex {
         };
         for (key, raw) in &map {
             let at = index.entries.len();
-            index.entries.push(entry(raw));
+            index.entries.push(entry(raw, base));
             let mut crcs: Vec<u32> = crc_of(key).into_iter().collect();
             if let Some(list) = raw["crcs"].as_array() {
                 crcs.extend(list.iter().filter_map(|c| c.as_str().and_then(crc_of)));
@@ -48,6 +54,43 @@ impl ArtIndex {
     pub fn get(&self, crc: u32) -> Option<&Entry> {
         self.by_crc.get(&crc).map(|&at| &self.entries[at])
     }
+
+    /// slotPlus: `first`, with what it lacks filled from `then`: a checksum only `then`
+    /// has comes from it, and for one both have, `first`'s label, logo, box and look win
+    /// and `then` fills the rest.
+    pub fn merge(mut first: ArtIndex, then: ArtIndex) -> ArtIndex {
+        let mut copied: HashMap<usize, usize> = HashMap::new();
+        for (crc, at) in then.by_crc {
+            let theirs = &then.entries[at];
+            match first.by_crc.get(&crc) {
+                Some(&mine) => {
+                    let e = &mut first.entries[mine];
+                    e.real = e.real.take().or_else(|| theirs.real.clone());
+                    e.logo = e.logo.take().or_else(|| theirs.logo.clone());
+                    e.boxed = e.boxed.take().or_else(|| theirs.boxed.clone());
+                    e.look = e.look.take().or_else(|| theirs.look.clone());
+                }
+                None => {
+                    let next = first.entries.len();
+                    let new = *copied.entry(at).or_insert(next);
+                    if new == next {
+                        first.entries.push(theirs.clone());
+                    }
+                    first.by_crc.insert(crc, new);
+                }
+            }
+        }
+        first
+    }
+
+    /// slotPlus: how many checksums it knows.
+    pub fn len(&self) -> usize {
+        self.by_crc.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.by_crc.is_empty()
+    }
 }
 
 fn crc_of(key: &str) -> Option<u32> {
@@ -57,8 +100,8 @@ fn crc_of(key: &str) -> Option<u32> {
     }
 }
 
-fn entry(raw: &Value) -> Entry {
-    let path = |k: &str| raw[k].as_str().map(str::to_string);
+fn entry(raw: &Value, base: &str) -> Entry {
+    let path = |k: &str| raw[k].as_str().map(|p| format!("{base}{p}"));
     Entry {
         real: path("support-texture"),
         logo: path("wheel"),

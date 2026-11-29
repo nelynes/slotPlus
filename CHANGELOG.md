@@ -12,6 +12,7 @@ Work toward slotPlus 3.2. Not released yet.
 
 ### Fixes
 
+- **Fetch Missing Art now looks in slotPlus's own art set first.** It used to ask only Slot's art server, which has the Game Boy family, so WonderSwan, Lynx, Game Gear, NeoGeo Pocket, TurboGrafx-16 and DS games went unlabelled even where our set (the one Cart Studio+ uses) had their labels. Our set comes first, and Slot's fills anything it lacks, DS box art included.
 - **Download Achievement Sets no longer stops part way.** One slow answer, a moment of Wi-Fi power saving or RetroAchievements asking it to slow down used to end the whole run as "Wi-Fi Lost", until you left the page and opened it again. It now waits and asks again, for about half a minute, before giving up; and if the connection really did go, it picks up by itself ("Trying Again Soon") ten seconds after Wi-Fi is back, keeping the counts it had.
 
 ## [1.16.0-plus3.1.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.1.1)

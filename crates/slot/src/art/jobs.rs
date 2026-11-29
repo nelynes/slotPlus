@@ -13,7 +13,12 @@ use crate::update::{self, UpdateFail};
 use slot_ui::house_label::{glance, logo_tag, looks_same};
 
 pub const ART_BASE: &str = "https://art.slot-cfw.fyi/";
+/// slotPlus: our own art set, which has slot's art too (copied weekly) and adds labels and
+/// logos for every system slotPlus plays. Asked first; slot's set fills what it lacks.
+pub const PLUS_ART_BASE: &str = "https://nelynes.github.io/slotPlus-art/";
 const CACHE: &str = "Cache/art";
+/// slotPlus: where our set's index is kept, beside slot's.
+const PLUS_CACHE: &str = "Cache/art/plus";
 const FETCH_THREADS: usize = 3;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -74,18 +79,51 @@ pub fn load_index(
     root: &Path,
     get: &mut dyn FnMut(Option<&str>) -> Result<IndexFetch, UpdateFail>,
 ) -> Result<ArtIndex, UpdateFail> {
-    let dir = root.join(CACHE);
+    load_index_at(root, CACHE, "", get)
+}
+
+/// slotPlus: our art set's index, kept in its own place, its paths made whole URLs.
+pub fn load_plus_index(
+    root: &Path,
+    get: &mut dyn FnMut(Option<&str>) -> Result<IndexFetch, UpdateFail>,
+) -> Result<ArtIndex, UpdateFail> {
+    load_index_at(root, PLUS_CACHE, PLUS_ART_BASE, get)
+}
+
+/// slotPlus: both sets as one index, ours first. Either can be missing (offline with
+/// nothing kept, or a set down); only both missing fails, with slot's reason.
+pub fn both_indexes(
+    plus: Result<ArtIndex, UpdateFail>,
+    slot: Result<ArtIndex, UpdateFail>,
+) -> Result<ArtIndex, UpdateFail> {
+    match (plus, slot) {
+        (Ok(plus), Ok(slot)) => Ok(ArtIndex::merge(plus, slot)),
+        (Ok(one), Err(_)) | (Err(_), Ok(one)) => Ok(one),
+        (Err(_), Err(e)) => Err(e),
+    }
+}
+
+fn load_index_at(
+    root: &Path,
+    cache: &str,
+    base: &str,
+    get: &mut dyn FnMut(Option<&str>) -> Result<IndexFetch, UpdateFail>,
+) -> Result<ArtIndex, UpdateFail> {
+    let dir = root.join(cache);
     let (json, tag) = (dir.join("index.json"), dir.join("index.etag"));
     let cached = std::fs::read_to_string(&json)
         .ok()
-        .and_then(|text| ArtIndex::parse(&text));
+        .and_then(|text| ArtIndex::parse_at(&text, base));
     let etag = cached
         .as_ref()
         .and_then(|_| std::fs::read_to_string(&tag).ok());
     let from_cache = |fail: UpdateFail| cached.ok_or(fail);
     match get(etag.as_deref()) {
         Ok(IndexFetch::Fresh { body, etag }) => {
-            let Some(index) = std::str::from_utf8(&body).ok().and_then(ArtIndex::parse) else {
+            let Some(index) = std::str::from_utf8(&body)
+                .ok()
+                .and_then(|text| ArtIndex::parse_at(text, base))
+            else {
                 return from_cache(UpdateFail::Bad);
             };
             let _ = std::fs::remove_file(&tag);
@@ -143,12 +181,18 @@ fn image(
     fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
     path: &str,
 ) -> Result<Option<Vec<u8>>, UpdateFail> {
-    if let Some(stem) = path.strip_suffix(".png") {
-        if let Some(bytes) = got(fetch, &format!("{ART_BASE}{stem}.webp"))? {
+    // slotPlus: our set's paths come whole, and it keeps plain PNGs; a bare path is slot's.
+    let url = match path.starts_with("https://") {
+        true => path.to_string(),
+        false => format!("{ART_BASE}{path}"),
+    };
+    // slot's host serves each image as a .webp beside the .png its index names.
+    if let Some(stem) = url.strip_suffix(".png").filter(|_| url.starts_with(ART_BASE)) {
+        if let Some(bytes) = got(fetch, &format!("{stem}.webp"))? {
             return Ok(Some(bytes));
         }
     }
-    got(fetch, &format!("{ART_BASE}{path}"))
+    got(fetch, &url)
 }
 
 fn label_for(
@@ -231,8 +275,12 @@ pub fn fetch_one(root: &Path, cart: Cart, index: &ArtIndex, agent: &ureq::Agent)
     matches!(outcome, Outcome::Landed(..))
 }
 
+/// Both art sets as one index: ours first, slot's filling the rest.
 pub fn load_art_index(root: &Path) -> Result<ArtIndex, UpdateFail> {
-    load_index(root, &mut get_index)
+    both_indexes(
+        load_plus_index(root, &mut |etag| get_index_at(PLUS_ART_BASE, etag)),
+        load_index(root, &mut get_index),
+    )
 }
 
 pub fn fetch_missing_with(
@@ -639,7 +687,7 @@ fn studio_run(root: &Path, cart: &Cart) -> StudioArt {
     if let Err(e) = update::wait_online() {
         return failed(e);
     }
-    let index = match load_index(root, &mut get_index) {
+    let index = match load_art_index(root) {
         Ok(index) => index,
         Err(e) => return failed(e),
     };
@@ -657,7 +705,7 @@ fn run(root: &Path, kind: Kind, cancel: &AtomicBool, tx: &Sender<ArtEvent>) {
         return;
     }
     let agent = update::agent(update::DOWNLOAD_TIMEOUT);
-    match load_index(root, &mut get_index) {
+    match load_art_index(root) {
         Ok(index) => fetch_missing_with(
             root,
             kind,
@@ -684,7 +732,7 @@ fn run_boxes(root: &Path, cancel: &AtomicBool, tx: &Sender<ArtEvent>) {
         return;
     }
     let agent = update::agent(update::DOWNLOAD_TIMEOUT);
-    match load_index(root, &mut get_index) {
+    match load_art_index(root) {
         Ok(index) => fetch_box_art_with(
             root,
             &index,
@@ -705,7 +753,7 @@ pub fn fetch_label(root: &Path, cart: &Cart) -> Result<bool, UpdateFail> {
         return Err(UpdateFail::Clock);
     }
     let agent = update::agent(update::DOWNLOAD_TIMEOUT);
-    let index = load_index(root, &mut get_index)?;
+    let index = load_art_index(root)?;
     let made = label_for(root, cart, Kind::Real, &index, &mut |url| {
         fetch_art(&agent, url)
     })?;
@@ -739,7 +787,11 @@ fn fetch_art(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, UpdateFail> {
 }
 
 fn get_index(etag: Option<&str>) -> Result<IndexFetch, UpdateFail> {
-    let mut request = update::agent(update::API_TIMEOUT).get(format!("{ART_BASE}index.json"));
+    get_index_at(ART_BASE, etag)
+}
+
+fn get_index_at(base: &str, etag: Option<&str>) -> Result<IndexFetch, UpdateFail> {
+    let mut request = update::agent(update::API_TIMEOUT).get(format!("{base}index.json"));
     if let Some(t) = etag {
         request = request.header("If-None-Match", t);
     }

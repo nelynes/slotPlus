@@ -837,3 +837,88 @@ fn fetch_box_art_stops_when_cancelled() {
         "{events:?}"
     );
 }
+
+const PLUS: &str = "https://nelynes.github.io/slotPlus-art/";
+
+fn plus_index_for(entries: &[(u32, &str)]) -> ArtIndex {
+    let body: Vec<String> = entries
+        .iter()
+        .map(|(crc, fields)| format!("\"{crc:08X}\":{{{fields}}}"))
+        .collect();
+    ArtIndex::parse_at(&format!("{{{}}}", body.join(",")), PLUS).unwrap()
+}
+
+#[test]
+fn a_label_only_our_set_has_comes_from_it_as_a_png() {
+    let (a, b) = (rom(41), rom(42));
+    let d = card(&[("A.gba", &a), ("B.gba", &b)]);
+    let ours = plus_index_for(&[(crc32fast::hash(&a), r#""support-texture":"GBA/support-texture/a.png""#)]);
+    let slots = index_for(&[(crc32fast::hash(&b), r#""support-texture":"GBA/support-texture/b.png""#)]);
+    let index = slot::art::jobs::both_indexes(Ok(ours), Ok(slots)).unwrap();
+    let asked = std::sync::Mutex::new(Vec::new());
+    let served = HashMap::from([
+        (format!("{PLUS}GBA/support-texture/a.png"), scan_png()),
+        (format!("{ART}GBA/support-texture/b.webp"), scan_png()),
+    ]);
+    let fetch = |url: &str| {
+        asked.lock().unwrap().push(url.to_string());
+        served.get(url).cloned().ok_or(UpdateFail::Download)
+    };
+    let mut events = Vec::new();
+    fetch_missing_with(d.path(), Kind::Real, &index, &fetch, &|| false, &mut |e| events.push(e));
+    assert!(
+        matches!(events.last(), Some(ArtEvent::Done { landed: 2, missed }) if missed.is_empty()),
+        "{events:?}"
+    );
+    let asked = asked.into_inner().unwrap();
+    // Our set keeps plain PNGs, so nothing asks it for a .webp; slot's still serves .webp.
+    assert!(asked.iter().all(|u| !(u.starts_with(PLUS) && u.ends_with(".webp"))), "{asked:?}");
+    assert!(asked.contains(&format!("{PLUS}GBA/support-texture/a.png")));
+    assert!(asked.contains(&format!("{ART}GBA/support-texture/b.webp")));
+}
+
+#[test]
+fn our_set_wins_where_both_have_a_game_and_slots_fills_what_ours_lacks() {
+    let a = rom(43);
+    let crc = crc32fast::hash(&a);
+    let ours = plus_index_for(&[(crc, r#""wheel":"GBA/wheel/ours.png""#)]);
+    let slots = index_for(&[(
+        crc,
+        r#""wheel":"GBA/wheel/theirs.png","support-texture":"GBA/support-texture/theirs.png""#,
+    )]);
+    let index = slot::art::jobs::both_indexes(Ok(ours), Ok(slots)).unwrap();
+    let e = index.get(crc).unwrap();
+    assert_eq!(e.logo.as_deref(), Some(&*format!("{PLUS}GBA/wheel/ours.png")));
+    assert_eq!(e.real.as_deref(), Some("GBA/support-texture/theirs.png"));
+    // Either set alone still works; only both missing fails.
+    let lone = slot::art::jobs::both_indexes(Err(UpdateFail::Offline), Ok(index_for(&[(crc, r#""wheel":"x.png""#)])));
+    assert!(lone.unwrap().get(crc).is_some());
+    let lone = slot::art::jobs::both_indexes(Ok(plus_index_for(&[(crc, r#""wheel":"x.png""#)])), Err(UpdateFail::Offline));
+    assert!(lone.unwrap().get(crc).is_some());
+    assert!(matches!(
+        slot::art::jobs::both_indexes(Err(UpdateFail::Download), Err(UpdateFail::Offline)),
+        Err(UpdateFail::Offline)
+    ));
+}
+
+#[test]
+fn our_sets_index_is_kept_apart_from_slots() {
+    let d = tempfile::tempdir().unwrap();
+    let body = br#"{"0000ABCD":{"wheel":"WS/wheel/0000ABCD.png"}}"#.to_vec();
+    let index = slot::art::jobs::load_plus_index(d.path(), &mut |_| {
+        Ok(IndexFetch::Fresh {
+            body: body.clone(),
+            etag: Some("\"plus\"".into()),
+        })
+    })
+    .unwrap();
+    assert_eq!(
+        index.get(0xABCD).unwrap().logo.as_deref(),
+        Some(&*format!("{PLUS}WS/wheel/0000ABCD.png"))
+    );
+    assert!(d.path().join("Cache/art/plus/index.json").is_file());
+    assert!(!d.path().join("Cache/art/index.json").exists());
+    // Offline, the kept copy is used, still pointing at our set.
+    let again = slot::art::jobs::load_plus_index(d.path(), &mut |_| Err(UpdateFail::Offline)).unwrap();
+    assert!(again.get(0xABCD).unwrap().logo.as_deref().unwrap().starts_with(PLUS));
+}
