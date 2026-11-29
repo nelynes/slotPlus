@@ -25,6 +25,9 @@ use super::decode::{Song, OUT_RATE};
 use super::library::{self, Entry};
 use super::screen::{self, clock, Palette, Pose, Screen, Type, CLASSIC, MONOCHROME};
 
+/// slotPlus: a cover being read: its pixels, or none.
+type CoverJob = std::sync::mpsc::Receiver<Option<Vec<[u8; 3]>>>;
+
 /// slotPlus: where the album cover sits: the bottom right, just above the bottom line.
 const COVER_X: i32 = screen::W as i32 - cover::SIDE as i32 - 4;
 const COVER_Y: i32 = BAR_Y - cover::SIDE as i32 - 4;
@@ -253,7 +256,7 @@ pub struct MusicPlayer {
     /// slotPlus: the cover of the album playing, and the album (its folder) it's for.
     cover: Option<(PathBuf, Vec<[u8; 3]>)>,
     /// slotPlus: a cover being looked for and read, off the player's thread, for an album.
-    cover_job: Option<(PathBuf, std::sync::mpsc::Receiver<Option<Vec<[u8; 3]>>>)>,
+    cover_job: Option<(PathBuf, CoverJob)>,
     /// slotPlus: the last album found to have no cover, so it isn't looked for again.
     no_cover: Option<PathBuf>,
 }
