@@ -40,6 +40,54 @@ pub struct Song {
     ended: bool,
 }
 
+/// slotPlus: the year a song's tags give it (ID3's TYER or TDRC, MP4's day, Vorbis's DATE
+/// or YEAR): the first four characters, when they're digits. Only the tags are read.
+pub fn year(path: &Path) -> Option<u16> {
+    let file = File::open(path).ok()?;
+    let stream = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+    let mut probed = symphonia::default::get_probe()
+        .format(
+            &hint,
+            stream,
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
+        .ok()?;
+    let from = |rev: &symphonia::core::meta::MetadataRevision| {
+        let mut fallback = None;
+        for tag in rev.tags() {
+            let v = tag.value.to_string();
+            let y = v
+                .get(..4)
+                .filter(|y| y.bytes().all(|b| b.is_ascii_digit()))
+                .and_then(|y| y.parse::<u16>().ok());
+            match tag.std_key {
+                Some(StandardTagKey::Date)
+                | Some(StandardTagKey::ReleaseDate)
+                | Some(StandardTagKey::OriginalDate) => {
+                    if y.is_some() {
+                        return y;
+                    }
+                }
+                _ if tag.key.eq_ignore_ascii_case("year") => fallback = fallback.or(y),
+                _ => {}
+            }
+        }
+        fallback
+    };
+    let first = probed
+        .metadata
+        .get()
+        .as_ref()
+        .and_then(|m| m.current())
+        .and_then(from);
+    first.or_else(|| probed.format.metadata().current().and_then(from))
+}
+
 impl Song {
     pub fn open(path: &Path) -> Result<Song, String> {
         let file = File::open(path).map_err(|e| e.to_string())?;

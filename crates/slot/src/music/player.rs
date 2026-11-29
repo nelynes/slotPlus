@@ -22,7 +22,7 @@ use slot_retro::{AvInfo, ButtonMask, CoreError, RetroCore};
 
 use super::cover;
 use super::decode::{Song, OUT_RATE};
-use super::library::{self, Entry};
+use super::library::{self, Entry, Sort};
 use super::playlists;
 use super::screen::{self, clock, Palette, Pose, Screen, Type, CLASSIC, MONOCHROME};
 
@@ -269,7 +269,16 @@ pub struct MusicPlayer {
     /// slotPlus: a word on the bottom line for a moment ("Added to Playlist 1"), and the
     /// frame it goes at.
     note: Option<(String, u64)>,
+    /// slotPlus: the stairs' order (More → Sort By), kept with the cart's save.
+    sort: Sort,
+    /// slotPlus: the years read from tags so far, for Sort By Year, and those being read for
+    /// a folder, off the player's thread.
+    years: std::collections::HashMap<PathBuf, Option<u16>>,
+    years_job: Option<(PathBuf, YearsJob)>,
 }
+
+/// slotPlus: a folder's steps' years, being read.
+type YearsJob = std::sync::mpsc::Receiver<Vec<(PathBuf, Option<u16>)>>;
 
 /// slotPlus: what X opens. Like Muse's More: the sleep timer, and on a song, adding it to a
 /// playlist; on a playlist, deleting it (asked first).
@@ -278,6 +287,9 @@ pub struct More {
     pub view: MoreView,
     /// The song or playlist he was on when X opened it.
     on: Option<Entry>,
+    /// Jump To's letter, and the letters the folder's steps start with.
+    letter: char,
+    letters: Vec<char>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -294,6 +306,8 @@ pub enum MoreView {
 pub enum MoreRow {
     AddToPlaylist,
     DeletePlaylist,
+    JumpTo,
+    SortBy,
     SleepTimer,
 }
 
@@ -311,6 +325,10 @@ impl More {
             Some(Entry::Playlist { .. }) => rows.push(MoreRow::DeletePlaylist),
             _ => {}
         }
+        if self.letters.len() > 1 {
+            rows.push(MoreRow::JumpTo);
+        }
+        rows.push(MoreRow::SortBy);
         rows.push(MoreRow::SleepTimer);
         rows
     }
@@ -374,6 +392,9 @@ impl MusicPlayer {
             sleep_minutes: 0,
             sleep_left: 0,
             note: None,
+            sort: Sort::Name,
+            years: Default::default(),
+            years_job: None,
         }
     }
 
@@ -435,7 +456,7 @@ impl MusicPlayer {
     }
 
     fn open_dir(&mut self, dir: PathBuf, select: Option<&Path>) {
-        self.entries = library::list(&dir);
+        self.entries = self.listing(&dir);
         self.dir = dir;
         self.cursor = select
             .and_then(|s| self.entries.iter().position(|e| e.path() == s))
@@ -484,7 +505,8 @@ impl MusicPlayer {
                 self.guide = self.cursor as f32;
             }
             Some(Entry::Song { path, .. }) => {
-                self.queue = library::songs_in(&self.dir);
+                // What plays on is what's up the stairs, in the order they're in.
+                self.queue = self.songs_here();
                 self.list = None;
                 let at = self.queue.iter().position(|p| *p == path).unwrap_or(0);
                 self.start(at, 0);
@@ -781,9 +803,23 @@ impl MusicPlayer {
             .get(self.cursor)
             .filter(|e| matches!(e, Entry::Song { .. } | Entry::Playlist { .. }))
             .cloned();
+        let mut letters: Vec<char> = self
+            .entries
+            .iter()
+            .map(|e| library::initial(e.name()))
+            .collect();
+        letters.sort_unstable();
+        letters.dedup();
+        let letter = self
+            .entries
+            .get(self.cursor)
+            .map(|e| library::initial(e.name()))
+            .unwrap_or('#');
         self.more = Some(More {
             view: MoreView::Main(0),
             on,
+            letter,
+            letters,
         });
     }
 
@@ -818,6 +854,31 @@ impl MusicPlayer {
                 } else if row == Some(MoreRow::SleepTimer) && (side != 0 || pressed(ButtonMask::A))
                 {
                     self.step_sleep(if side == 0 { 1 } else { side });
+                } else if row == Some(MoreRow::SortBy) && (side != 0 || pressed(ButtonMask::A)) {
+                    self.sort = self.sort.step(if side == 0 { 1 } else { side });
+                    self.relist();
+                    self.keep();
+                } else if row == Some(MoreRow::JumpTo) && side != 0 {
+                    let n = more.letters.len() as i32;
+                    let at = more
+                        .letters
+                        .iter()
+                        .position(|c| *c == more.letter)
+                        .unwrap_or(0) as i32;
+                    let letter = more.letters[(at + side).rem_euclid(n.max(1)) as usize];
+                    if let Some(m) = &mut self.more {
+                        m.letter = letter;
+                    }
+                } else if row == Some(MoreRow::JumpTo) && pressed(ButtonMask::A) {
+                    // To the first step filed under the letter, in the stairs' order.
+                    let to = self
+                        .entries
+                        .iter()
+                        .position(|e| library::initial(e.name()) == more.letter);
+                    self.more = None;
+                    if let Some(to) = to {
+                        self.hop(to as i32 - self.cursor as i32);
+                    }
                 } else if pressed(ButtonMask::A) {
                     match (row, &more.on) {
                         (Some(MoreRow::AddToPlaylist), _) => {
@@ -879,6 +940,67 @@ impl MusicPlayer {
         }
     }
 
+    /// slotPlus: a folder's steps in the stairs' order. Sorting by year reads the years it
+    /// doesn't know yet on a thread of its own, and puts the stairs in order when they're in.
+    fn listing(&mut self, dir: &Path) -> Vec<Entry> {
+        let mut entries = library::list(dir);
+        if self.sort == Sort::Year {
+            let missing: Vec<Entry> = entries
+                .iter()
+                .filter(|e| !self.years.contains_key(e.path()))
+                .cloned()
+                .collect();
+            let busy = self.years_job.as_ref().is_some_and(|(d, _)| d == dir);
+            if !missing.is_empty() && !busy {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let spawned = std::thread::Builder::new()
+                    .name("music-years".into())
+                    .spawn(move || {
+                        let got = missing
+                            .iter()
+                            .map(|e| (e.path().to_path_buf(), library::year_of(e)))
+                            .collect();
+                        let _ = tx.send(got);
+                    });
+                if spawned.is_ok() {
+                    self.years_job = Some((dir.to_path_buf(), rx));
+                }
+            }
+        }
+        library::sort(&mut entries, self.sort, &self.years);
+        entries
+    }
+
+    /// slotPlus: take years that have been read, and sort the stairs by them.
+    fn take_years(&mut self) {
+        let Some((dir, rx)) = &self.years_job else {
+            return;
+        };
+        let dir = dir.clone();
+        match rx.try_recv() {
+            Ok(got) => {
+                self.years.extend(got);
+                self.years_job = None;
+                if dir == self.dir && self.sort == Sort::Year && !self.walking() {
+                    self.relist();
+                }
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => self.years_job = None,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+        }
+    }
+
+    /// slotPlus: the folder's songs as the stairs have them.
+    fn songs_here(&self) -> Vec<PathBuf> {
+        self.entries
+            .iter()
+            .filter_map(|e| match e {
+                Entry::Song { path, .. } => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
     fn set_more_view(&mut self, view: MoreView) {
         if let Some(m) = &mut self.more {
             m.view = view;
@@ -925,7 +1047,8 @@ impl MusicPlayer {
             .entries
             .get(self.cursor)
             .map(|e| e.path().to_path_buf());
-        self.entries = library::list(&self.dir);
+        let dir = self.dir.clone();
+        self.entries = self.listing(&dir);
         self.cursor = on
             .and_then(|p| self.entries.iter().position(|e| e.path() == p))
             .unwrap_or(self.cursor)
@@ -1078,9 +1201,10 @@ impl MusicPlayer {
             _ => (String::new(), 0, 0),
         };
         self.kept = format!(
-            "{SAVE_MAGIC}\n{source}\n{index}\n{at}\n{}\n{}\n",
+            "{SAVE_MAGIC}\n{source}\n{index}\n{at}\n{}\n{}\n{}\n",
             self.order.word(),
-            self.theme.word()
+            self.theme.word(),
+            self.sort.word()
         )
         .into_bytes();
     }
@@ -1102,6 +1226,7 @@ impl MusicPlayer {
                     .unwrap_or(0);
                 let order = lines.next().unwrap_or_default();
                 self.theme = Theme::parse(lines.next().unwrap_or_default().trim());
+                self.sort = Sort::parse(lines.next().unwrap_or_default().trim());
                 (source, index, at, order)
             }
             Some(SAVE_MAGIC_1) => {
@@ -1115,6 +1240,8 @@ impl MusicPlayer {
             _ => return false,
         };
         self.order = Order::parse(order.trim());
+        // The stairs in the kept order.
+        self.relist();
         let path = self.top.join(&source);
         if source.is_empty() || !path.is_file() {
             self.keep();
@@ -1131,7 +1258,7 @@ impl MusicPlayer {
                 (index < self.queue.len()).then_some(index)
             }
             false => {
-                self.queue = library::songs_in(&dir);
+                self.queue = self.songs_here();
                 self.list = None;
                 self.queue.iter().position(|p| *p == path)
             }
@@ -1403,6 +1530,7 @@ impl MusicPlayer {
             0 => "OFF".to_string(),
             m => format!("{m} MIN"),
         };
+        let sort = self.sort.text();
         let (title, rows, at): (String, Vec<String>, usize) = match &more.view {
             MoreView::Main(at) => (
                 "MORE".into(),
@@ -1411,6 +1539,8 @@ impl MusicPlayer {
                     .map(|r| match r {
                         MoreRow::AddToPlaylist => "Add to Playlist".to_string(),
                         MoreRow::DeletePlaylist => "Delete Playlist".to_string(),
+                        MoreRow::JumpTo => "Jump To".to_string(),
+                        MoreRow::SortBy => "Sort By".to_string(),
                         MoreRow::SleepTimer => "Sleep Timer".to_string(),
                     })
                     .collect(),
@@ -1473,11 +1603,15 @@ impl MusicPlayer {
                 0,
                 ink,
             );
-            // The sleep timer's length, at the row's right.
-            if matches!(more.view, MoreView::Main(_))
-                && more.rows().get(k) == Some(&MoreRow::SleepTimer)
-            {
-                let v = format!("< {sleep} >");
+            // A row's value, at its right.
+            let value = match (&more.view, more.rows().get(k)) {
+                (MoreView::Main(_), Some(MoreRow::SleepTimer)) => Some(sleep.clone()),
+                (MoreView::Main(_), Some(MoreRow::SortBy)) => Some(sort.to_string()),
+                (MoreView::Main(_), Some(MoreRow::JumpTo)) => Some(more.letter.to_string()),
+                _ => None,
+            };
+            if let Some(value) = value {
+                let v = format!("< {value} >");
                 let vw = s.width(&v, Type::Title);
                 let vx = bx + bw - 7 - vw;
                 s.text(&v, Type::Title, vx, y - 1, (bx + 4, bx + bw - 5), 0, ink);
@@ -1612,6 +1746,7 @@ impl RetroCore for MusicPlayer {
         self.play(frames);
         self.step();
         self.take_cover();
+        self.take_years();
         self.tick_sleep();
         set_playing(&self.top, self.song.is_some() && !self.paused);
         self.draw();
@@ -2007,7 +2142,15 @@ mod tests {
         run(&mut p, 20);
         tap(&mut p, ButtonMask::X);
         let more = p.more.clone().expect("More opens");
-        assert_eq!(more.rows(), [MoreRow::AddToPlaylist, MoreRow::SleepTimer]);
+        assert_eq!(
+            more.rows(),
+            [
+                MoreRow::AddToPlaylist,
+                MoreRow::JumpTo,
+                MoreRow::SortBy,
+                MoreRow::SleepTimer
+            ]
+        );
         tap(&mut p, ButtonMask::A);
         assert!(matches!(
             p.more.as_ref().unwrap().view,
@@ -2072,7 +2215,8 @@ mod tests {
         tap(&mut p, ButtonMask::A);
         assert!(p.song.is_some());
         tap(&mut p, ButtonMask::X);
-        tap(&mut p, ButtonMask::DOWN);
+        // Up from the top goes round to the last row, the Sleep Timer.
+        tap(&mut p, ButtonMask::UP);
         tap(&mut p, ButtonMask::RIGHT);
         assert_eq!(p.sleep_minutes, 10);
         assert_eq!(p.sleep_text().as_deref(), Some("SLEEP 10M"));

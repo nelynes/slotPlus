@@ -3,6 +3,7 @@
 //! Folders, playlists (`.m3u`) and songs are listed one folder at a time, when the player
 //! opens it, so a big library costs nothing until it's browsed.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub use slot_store::music::{has_music, holds_music, is_song, music_dir, MUSIC_DIR};
@@ -111,6 +112,137 @@ pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
                 b.next();
             }
         }
+    }
+}
+
+/// slotPlus: the order the stairs are in, as Muse's Sort By: by name, newest added first
+/// (the file's date), or by year, newest first, from the songs' tags. Folders still come
+/// before playlists and playlists before songs; within each, a tie goes by name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sort {
+    #[default]
+    Name,
+    Added,
+    Year,
+}
+
+impl Sort {
+    pub const ALL: [Sort; 3] = [Sort::Name, Sort::Added, Sort::Year];
+
+    pub fn step(self, by: i32) -> Sort {
+        let at = Sort::ALL.iter().position(|s| *s == self).unwrap_or(0) as i32;
+        Sort::ALL[(at + by).rem_euclid(Sort::ALL.len() as i32) as usize]
+    }
+
+    pub fn text(self) -> &'static str {
+        match self {
+            Sort::Name => "NAME",
+            Sort::Added => "NEWEST",
+            Sort::Year => "YEAR",
+        }
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Sort::Name => "name",
+            Sort::Added => "added",
+            Sort::Year => "year",
+        }
+    }
+
+    pub fn parse(s: &str) -> Sort {
+        Sort::ALL
+            .into_iter()
+            .find(|o| o.word() == s)
+            .unwrap_or_default()
+    }
+}
+
+fn group(e: &Entry) -> u8 {
+    match e {
+        Entry::Folder { .. } => 0,
+        Entry::Playlist { .. } => 1,
+        Entry::Song { .. } => 2,
+    }
+}
+
+fn added(p: &Path) -> std::time::SystemTime {
+    p.metadata()
+        .and_then(|m| m.modified())
+        .unwrap_or(std::time::UNIX_EPOCH)
+}
+
+/// Put a folder's steps in `by`'s order. `years` holds the years known so far; an entry
+/// with none goes after the dated ones.
+pub fn sort(entries: &mut [Entry], by: Sort, years: &HashMap<PathBuf, Option<u16>>) {
+    let year = |e: &Entry| years.get(e.path()).copied().flatten();
+    match by {
+        Sort::Name => entries.sort_by(|a, b| {
+            group(a)
+                .cmp(&group(b))
+                .then_with(|| natural_cmp(a.name(), b.name()))
+        }),
+        Sort::Added => {
+            let mut keyed: Vec<(std::time::SystemTime, Entry)> = entries
+                .iter()
+                .map(|e| (added(e.path()), e.clone()))
+                .collect();
+            keyed.sort_by(|(ta, a), (tb, b)| {
+                group(a)
+                    .cmp(&group(b))
+                    .then(tb.cmp(ta))
+                    .then_with(|| natural_cmp(a.name(), b.name()))
+            });
+            for (slot, (_, e)) in entries.iter_mut().zip(keyed) {
+                *slot = e;
+            }
+        }
+        Sort::Year => entries.sort_by(|a, b| {
+            group(a)
+                .cmp(&group(b))
+                .then_with(|| match (year(a), year(b)) {
+                    (Some(x), Some(y)) => y.cmp(&x),
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    (None, None) => std::cmp::Ordering::Equal,
+                })
+                .then_with(|| natural_cmp(a.name(), b.name()))
+        }),
+    }
+}
+
+/// slotPlus: the year a step goes by: a song's own, a folder's first song's, a playlist's
+/// first song's.
+pub fn year_of(e: &Entry) -> Option<u16> {
+    let song = match e {
+        Entry::Song { path, .. } => Some(path.clone()),
+        Entry::Folder { path, .. } => first_song(path, 3),
+        Entry::Playlist { path, .. } => playlist_songs(path).into_iter().next(),
+    }?;
+    crate::music::decode::year(&song)
+}
+
+fn first_song(dir: &Path, depth: usize) -> Option<PathBuf> {
+    let here = list(dir);
+    if let Some(Entry::Song { path, .. }) = here.iter().find(|e| matches!(e, Entry::Song { .. })) {
+        return Some(path.clone());
+    }
+    if depth == 0 {
+        return None;
+    }
+    here.iter().find_map(|e| match e {
+        Entry::Folder { path, .. } => first_song(path, depth - 1),
+        _ => None,
+    })
+}
+
+/// slotPlus: the letter a step's name is filed under, for Jump To: its first letter or
+/// digit, capital, every digit as '#'.
+pub fn initial(name: &str) -> char {
+    match name.chars().find(|c| c.is_alphanumeric()) {
+        Some(c) if c.is_ascii_digit() => '#',
+        Some(c) => c.to_uppercase().next().unwrap_or(c),
+        None => '#',
     }
 }
 
