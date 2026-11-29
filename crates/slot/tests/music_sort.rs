@@ -56,7 +56,7 @@ fn sort_by_puts_folders_first_and_orders_each_kind_by_name_newest_or_year() {
         let mut e = library::list(&m);
         let years = e
             .iter()
-            .map(|e| (e.path().to_path_buf(), library::year_of(e)))
+            .map(|e| (e.path().to_path_buf(), library::tags_of(e)))
             .collect();
         library::sort(&mut e, by, &years);
         e.iter().map(|e| e.name().to_string()).collect::<Vec<_>>()
@@ -85,11 +85,79 @@ fn year_order_puts_the_newest_first_and_the_undated_last() {
     let mut e = library::list(&m);
     let years = e
         .iter()
-        .map(|e| (e.path().to_path_buf(), library::year_of(e)))
+        .map(|e| (e.path().to_path_buf(), library::tags_of(e)))
         .collect();
     library::sort(&mut e, Sort::Year, &years);
     let names: Vec<_> = e.iter().map(Entry::name).collect();
     assert_eq!(names, ["c", "a", "b"]);
+}
+
+#[test]
+fn artist_and_album_orders_group_songs_by_their_tags_in_track_order() {
+    let d = tempfile::tempdir().unwrap();
+    let m = d.path().join("Music");
+    std::fs::create_dir_all(&m).unwrap();
+    // File names in the opposite order to the tags, so the tags are what sort them.
+    for (f, to) in [
+        ("tag_zed_blue_2.mp3", "a.mp3"),
+        ("tag_abba_gold_1.flac", "b.flac"),
+        ("tag_abba_arrival_3.mp3", "c.mp3"),
+        ("cover.mp3", "0 untagged.mp3"),
+    ] {
+        std::fs::copy(fixture(f), m.join(to)).unwrap();
+    }
+    let t = library::tags_of(
+        &library::list(&m)
+            .into_iter()
+            .find(|e| e.name() == "a")
+            .unwrap(),
+    );
+    assert_eq!(
+        (t.artist.as_deref(), t.album.as_deref(), t.track),
+        (Some("Zed"), Some("Blue"), Some(2)),
+        "\"2/9\" reads as track 2"
+    );
+    let names = |by: Sort| {
+        let mut e = library::list(&m);
+        let tags = e
+            .iter()
+            .map(|e| (e.path().to_path_buf(), library::tags_of(e)))
+            .collect();
+        library::sort(&mut e, by, &tags);
+        e.iter().map(|e| e.name().to_string()).collect::<Vec<_>>()
+    };
+    // Abba (either case) before Zed; within Abba, Arrival before Gold; untagged last.
+    assert_eq!(names(Sort::Artist), ["c", "b", "a", "0 untagged"]);
+    // Arrival, Blue, Gold; untagged last.
+    assert_eq!(names(Sort::Album), ["c", "a", "b", "0 untagged"]);
+}
+
+#[test]
+fn album_order_follows_track_numbers_not_file_names() {
+    let d = tempfile::tempdir().unwrap();
+    let m = d.path().join("Music");
+    std::fs::create_dir_all(&m).unwrap();
+    let src = std::fs::read(fixture("tag_zed_blue_2.mp3")).unwrap();
+    std::fs::write(m.join("a second.mp3"), &src).unwrap();
+    std::fs::copy(fixture("tag_zed_blue_1.mp3"), m.join("z first.mp3")).unwrap();
+    let mut e = library::list(&m);
+    let tags = e
+        .iter()
+        .map(|e| (e.path().to_path_buf(), library::tags_of(e)))
+        .collect();
+    library::sort(&mut e, Sort::Album, &tags);
+    let names: Vec<_> = e.iter().map(Entry::name).collect();
+    assert_eq!(names, ["z first", "a second"]);
+}
+
+#[test]
+fn sort_by_steps_through_all_five_orders() {
+    let words: Vec<_> = Sort::ALL.iter().map(|s| s.text()).collect();
+    assert_eq!(words, ["NAME", "NEWEST", "YEAR", "ARTIST", "ALBUM"]);
+    assert_eq!(Sort::Album.step(1), Sort::Name);
+    for s in Sort::ALL {
+        assert_eq!(Sort::parse(s.word()), s);
+    }
 }
 
 #[test]

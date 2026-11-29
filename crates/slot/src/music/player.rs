@@ -271,14 +271,14 @@ pub struct MusicPlayer {
     note: Option<(String, u64)>,
     /// slotPlus: the stairs' order (More → Sort By), kept with the cart's save.
     sort: Sort,
-    /// slotPlus: the years read from tags so far, for Sort By Year, and those being read for
-    /// a folder, off the player's thread.
-    years: std::collections::HashMap<PathBuf, Option<u16>>,
-    years_job: Option<(PathBuf, YearsJob)>,
+    /// slotPlus: the tags read so far, for Sort By Year, Artist and Album, and those being
+    /// read for a folder, off the player's thread.
+    tags: std::collections::HashMap<PathBuf, library::Tags>,
+    tags_job: Option<(PathBuf, TagsJob)>,
 }
 
-/// slotPlus: a folder's steps' years, being read.
-type YearsJob = std::sync::mpsc::Receiver<Vec<(PathBuf, Option<u16>)>>;
+/// slotPlus: a folder's steps' tags, being read.
+type TagsJob = std::sync::mpsc::Receiver<Vec<(PathBuf, library::Tags)>>;
 
 /// slotPlus: what X opens. Like Muse's More: the sleep timer, and on a song, adding it to a
 /// playlist; on a playlist, deleting it (asked first).
@@ -393,8 +393,8 @@ impl MusicPlayer {
             sleep_left: 0,
             note: None,
             sort: Sort::Name,
-            years: Default::default(),
-            years_job: None,
+            tags: Default::default(),
+            tags_job: None,
         }
     }
 
@@ -940,52 +940,54 @@ impl MusicPlayer {
         }
     }
 
-    /// slotPlus: a folder's steps in the stairs' order. Sorting by year reads the years it
-    /// doesn't know yet on a thread of its own, and puts the stairs in order when they're in.
+    /// slotPlus: a folder's steps in the stairs' order. An order that goes by the songs'
+    /// tags reads those it doesn't know yet on a thread of its own, and puts the stairs in
+    /// order when they're in.
     fn listing(&mut self, dir: &Path) -> Vec<Entry> {
         let mut entries = library::list(dir);
-        if self.sort == Sort::Year {
+        if self.sort.reads_tags() {
             let missing: Vec<Entry> = entries
                 .iter()
-                .filter(|e| !self.years.contains_key(e.path()))
+                .filter(|e| !self.tags.contains_key(e.path()))
                 .cloned()
                 .collect();
-            let busy = self.years_job.as_ref().is_some_and(|(d, _)| d == dir);
+            let busy = self.tags_job.as_ref().is_some_and(|(d, _)| d == dir);
             if !missing.is_empty() && !busy {
                 let (tx, rx) = std::sync::mpsc::channel();
-                let spawned = std::thread::Builder::new()
-                    .name("music-years".into())
-                    .spawn(move || {
-                        let got = missing
-                            .iter()
-                            .map(|e| (e.path().to_path_buf(), library::year_of(e)))
-                            .collect();
-                        let _ = tx.send(got);
-                    });
+                let spawned =
+                    std::thread::Builder::new()
+                        .name("music-tags".into())
+                        .spawn(move || {
+                            let got = missing
+                                .iter()
+                                .map(|e| (e.path().to_path_buf(), library::tags_of(e)))
+                                .collect();
+                            let _ = tx.send(got);
+                        });
                 if spawned.is_ok() {
-                    self.years_job = Some((dir.to_path_buf(), rx));
+                    self.tags_job = Some((dir.to_path_buf(), rx));
                 }
             }
         }
-        library::sort(&mut entries, self.sort, &self.years);
+        library::sort(&mut entries, self.sort, &self.tags);
         entries
     }
 
-    /// slotPlus: take years that have been read, and sort the stairs by them.
-    fn take_years(&mut self) {
-        let Some((dir, rx)) = &self.years_job else {
+    /// slotPlus: take tags that have been read, and sort the stairs by them.
+    fn take_tags(&mut self) {
+        let Some((dir, rx)) = &self.tags_job else {
             return;
         };
         let dir = dir.clone();
         match rx.try_recv() {
             Ok(got) => {
-                self.years.extend(got);
-                self.years_job = None;
-                if dir == self.dir && self.sort == Sort::Year && !self.walking() {
+                self.tags.extend(got);
+                self.tags_job = None;
+                if dir == self.dir && self.sort.reads_tags() && !self.walking() {
                     self.relist();
                 }
             }
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => self.years_job = None,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => self.tags_job = None,
             Err(std::sync::mpsc::TryRecvError::Empty) => {}
         }
     }
@@ -1746,7 +1748,7 @@ impl RetroCore for MusicPlayer {
         self.play(frames);
         self.step();
         self.take_cover();
-        self.take_years();
+        self.take_tags();
         self.tick_sleep();
         set_playing(&self.top, self.song.is_some() && !self.paused);
         self.draw();

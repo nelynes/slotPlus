@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+pub use crate::music::decode::SortTags as Tags;
+
 pub use slot_store::music::{has_music, holds_music, is_song, music_dir, MUSIC_DIR};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,10 +126,20 @@ pub enum Sort {
     Name,
     Added,
     Year,
+    /// By the artist's name, then album and track, from the tags.
+    Artist,
+    /// By the album's name, then track, from the tags.
+    Album,
 }
 
 impl Sort {
-    pub const ALL: [Sort; 3] = [Sort::Name, Sort::Added, Sort::Year];
+    pub const ALL: [Sort; 5] = [
+        Sort::Name,
+        Sort::Added,
+        Sort::Year,
+        Sort::Artist,
+        Sort::Album,
+    ];
 
     pub fn step(self, by: i32) -> Sort {
         let at = Sort::ALL.iter().position(|s| *s == self).unwrap_or(0) as i32;
@@ -139,6 +151,8 @@ impl Sort {
             Sort::Name => "NAME",
             Sort::Added => "NEWEST",
             Sort::Year => "YEAR",
+            Sort::Artist => "ARTIST",
+            Sort::Album => "ALBUM",
         }
     }
 
@@ -147,7 +161,14 @@ impl Sort {
             Sort::Name => "name",
             Sort::Added => "added",
             Sort::Year => "year",
+            Sort::Artist => "artist",
+            Sort::Album => "album",
         }
+    }
+
+    /// Whether this order needs the songs' tags read.
+    pub fn reads_tags(self) -> bool {
+        matches!(self, Sort::Year | Sort::Artist | Sort::Album)
     }
 
     pub fn parse(s: &str) -> Sort {
@@ -172,10 +193,28 @@ fn added(p: &Path) -> std::time::SystemTime {
         .unwrap_or(std::time::UNIX_EPOCH)
 }
 
-/// Put a folder's steps in `by`'s order. `years` holds the years known so far; an entry
-/// with none goes after the dated ones.
-pub fn sort(entries: &mut [Entry], by: Sort, years: &HashMap<PathBuf, Option<u16>>) {
-    let year = |e: &Entry| years.get(e.path()).copied().flatten();
+/// Put a folder's steps in `by`'s order. `tags` holds the tags read so far; an entry
+/// without the one the order goes by comes after those with it.
+pub fn sort(entries: &mut [Entry], by: Sort, tags: &HashMap<PathBuf, Tags>) {
+    let tag = |e: &Entry| tags.get(e.path());
+    let year = |e: &Entry| tag(e).and_then(|t| t.year);
+    // A named field first, A to Z by the same rule as names; one without it after.
+    let field = |a: Option<&String>, b: Option<&String>| match (a, b) {
+        (Some(x), Some(y)) => natural_cmp(&x.to_lowercase(), &y.to_lowercase()),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    };
+    let album = |a: &Entry, b: &Entry| {
+        field(
+            tag(a).and_then(|t| t.album.as_ref()),
+            tag(b).and_then(|t| t.album.as_ref()),
+        )
+        .then_with(|| {
+            let n = |e: &Entry| tag(e).and_then(|t| t.track).unwrap_or(u32::MAX);
+            n(a).cmp(&n(b))
+        })
+    };
     match by {
         Sort::Name => entries.sort_by(|a, b| {
             group(a)
@@ -208,18 +247,42 @@ pub fn sort(entries: &mut [Entry], by: Sort, years: &HashMap<PathBuf, Option<u16
                 })
                 .then_with(|| natural_cmp(a.name(), b.name()))
         }),
+        Sort::Artist => entries.sort_by(|a, b| {
+            group(a)
+                .cmp(&group(b))
+                .then_with(|| {
+                    field(
+                        tag(a).and_then(|t| t.artist.as_ref()),
+                        tag(b).and_then(|t| t.artist.as_ref()),
+                    )
+                })
+                .then_with(|| album(a, b))
+                .then_with(|| natural_cmp(a.name(), b.name()))
+        }),
+        Sort::Album => entries.sort_by(|a, b| {
+            group(a)
+                .cmp(&group(b))
+                .then_with(|| album(a, b))
+                .then_with(|| natural_cmp(a.name(), b.name()))
+        }),
     }
 }
 
-/// slotPlus: the year a step goes by: a song's own, a folder's first song's, a playlist's
+/// slotPlus: the tags a step goes by: a song's own, a folder's first song's, a playlist's
 /// first song's.
-pub fn year_of(e: &Entry) -> Option<u16> {
+pub fn tags_of(e: &Entry) -> Tags {
     let song = match e {
         Entry::Song { path, .. } => Some(path.clone()),
         Entry::Folder { path, .. } => first_song(path, 3),
         Entry::Playlist { path, .. } => playlist_songs(path).into_iter().next(),
-    }?;
-    crate::music::decode::year(&song)
+    };
+    song.map(|s| crate::music::decode::sort_tags(&s))
+        .unwrap_or_default()
+}
+
+/// slotPlus: the year a step goes by.
+pub fn year_of(e: &Entry) -> Option<u16> {
+    tags_of(e).year
 }
 
 fn first_song(dir: &Path, depth: usize) -> Option<PathBuf> {

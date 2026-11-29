@@ -40,52 +40,88 @@ pub struct Song {
     ended: bool,
 }
 
-/// slotPlus: the year a song's tags give it (ID3's TYER or TDRC, MP4's day, Vorbis's DATE
-/// or YEAR): the first four characters, when they're digits. Only the tags are read.
-pub fn year(path: &Path) -> Option<u16> {
-    let file = File::open(path).ok()?;
-    let stream = MediaSourceStream::new(Box::new(file), Default::default());
-    let mut hint = Hint::new();
-    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-        hint.with_extension(ext);
-    }
-    let mut probed = symphonia::default::get_probe()
-        .format(
-            &hint,
-            stream,
-            &FormatOptions::default(),
-            &MetadataOptions::default(),
-        )
-        .ok()?;
-    let from = |rev: &symphonia::core::meta::MetadataRevision| {
-        let mut fallback = None;
-        for tag in rev.tags() {
-            let v = tag.value.to_string();
-            let y = v
-                .get(..4)
-                .filter(|y| y.bytes().all(|b| b.is_ascii_digit()))
-                .and_then(|y| y.parse::<u16>().ok());
-            match tag.std_key {
-                Some(StandardTagKey::Date)
-                | Some(StandardTagKey::ReleaseDate)
-                | Some(StandardTagKey::OriginalDate) => {
-                    if y.is_some() {
-                        return y;
-                    }
-                }
-                _ if tag.key.eq_ignore_ascii_case("year") => fallback = fallback.or(y),
-                _ => {}
-            }
+/// slotPlus: what a song's tags say, for Sort By: its year, artist, album and track.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SortTags {
+    /// From ID3's TYER or TDRC, MP4's day, Vorbis's DATE or YEAR: the first four
+    /// characters, when they're digits.
+    pub year: Option<u16>,
+    /// The artist, else the album's artist.
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    /// The track number ("3", or "3/12" as some tags write it).
+    pub track: Option<u32>,
+}
+
+/// slotPlus: a song's tags; only the tags are read, none of the sound.
+pub fn sort_tags(path: &Path) -> SortTags {
+    let read = || -> Option<SortTags> {
+        let file = File::open(path).ok()?;
+        let stream = MediaSourceStream::new(Box::new(file), Default::default());
+        let mut hint = Hint::new();
+        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+            hint.with_extension(ext);
         }
-        fallback
+        let mut probed = symphonia::default::get_probe()
+            .format(
+                &hint,
+                stream,
+                &FormatOptions::default(),
+                &MetadataOptions::default(),
+            )
+            .ok()?;
+        let mut out = SortTags::default();
+        let (mut year_key, mut album_artist) = (None, None);
+        let mut take = |rev: &symphonia::core::meta::MetadataRevision| {
+            for tag in rev.tags() {
+                let v = tag.value.to_string();
+                let v = v.trim();
+                if v.is_empty() {
+                    continue;
+                }
+                let year = v
+                    .get(..4)
+                    .filter(|y| y.bytes().all(|b| b.is_ascii_digit()))
+                    .and_then(|y| y.parse::<u16>().ok());
+                match tag.std_key {
+                    Some(StandardTagKey::Date)
+                    | Some(StandardTagKey::ReleaseDate)
+                    | Some(StandardTagKey::OriginalDate) => out.year = out.year.or(year),
+                    Some(StandardTagKey::Artist) => {
+                        out.artist.get_or_insert_with(|| v.to_string());
+                    }
+                    Some(StandardTagKey::AlbumArtist) => {
+                        album_artist.get_or_insert_with(|| v.to_string());
+                    }
+                    Some(StandardTagKey::Album) => {
+                        out.album.get_or_insert_with(|| v.to_string());
+                    }
+                    Some(StandardTagKey::TrackNumber) => {
+                        out.track = out
+                            .track
+                            .or_else(|| v.split('/').next().and_then(|n| n.trim().parse().ok()));
+                    }
+                    _ if tag.key.eq_ignore_ascii_case("year") => year_key = year_key.or(year),
+                    _ => {}
+                }
+            }
+        };
+        if let Some(rev) = probed.metadata.get().as_ref().and_then(|m| m.current()) {
+            take(rev);
+        }
+        if let Some(rev) = probed.format.metadata().current() {
+            take(rev);
+        }
+        out.year = out.year.or(year_key);
+        out.artist = out.artist.or(album_artist);
+        Some(out)
     };
-    let first = probed
-        .metadata
-        .get()
-        .as_ref()
-        .and_then(|m| m.current())
-        .and_then(from);
-    first.or_else(|| probed.format.metadata().current().and_then(from))
+    read().unwrap_or_default()
+}
+
+/// slotPlus: the year a song's tags give it.
+pub fn year(path: &Path) -> Option<u16> {
+    sort_tags(path).year
 }
 
 impl Song {
