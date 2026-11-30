@@ -12,7 +12,7 @@ Work toward slotPlus 3.2. Not released yet.
 
 - **The blue dots go once you've looked.** A blue dot beside a new option, or a menu leading to one, now disappears for good the first time you press it or rest the pointer on it for five seconds, instead of staying until the next version.
 
-- **Newer cores.** The DS runs on DSperate 4.1.0 (from 3.4.1): sharper 3D with fewer gaps between polygons, RTC alarms and interrupts, more games' save types corrected, NAND saves (WarioWare D.I.Y., Jam with the Band) and the DS Motion Pack. Game Gear runs on Gearsystem 3.9.27 (from 3.9.25), which draws faster and checks a save state before loading it. mGBA picks up its latest libretro build.
+- **Newer cores.** The DS runs on DSperate 4.1.0 (from 3.4.1): sharper 3D with fewer gaps between polygons, RTC alarms and interrupts, more games' save types corrected, NAND saves (WarioWare D.I.Y., Jam with the Band) and the DS Motion Pack. Game Gear runs on Gearsystem 3.9.27 (from 3.9.25), which draws faster and checks a save state before loading it. PokeDaisy is 1.6.2.2 (from 1.6.1): its on-screen panel comes back properly after its menus, its menus speak French, German, Italian, Spanish and Portuguese, and Oops All Eevees keeps time. mGBA picks up its latest libretro build.
 
 ### Fixes
 

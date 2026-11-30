@@ -13,8 +13,8 @@ vars:
   # PokeMini (libretro), 2026-07-31
   POKEMINI_COMMIT: 132111b76343559860532a1ccc094f93f1ed5650
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
-  # PokeDaisy v1.6.1 (2026-11-18), and the submodules that commit pins: mGBA, armGBA, zlib
-  POKEDAISY_COMMIT: 79bd00e155fcc7d4373f23f5386d6e67c8c423eb
+  # PokeDaisy v1.6.2.2 (2026-11-26), and the submodules that commit pins: mGBA, armGBA, zlib
+  POKEDAISY_COMMIT: fd7fbf65ff1c5f37d4f0dcc3a4e7ec55bb4b285d
   POKEDAISY_MGBA_COMMIT: 26b7884bc25a5933960f3cdcd98bac1ae14d42e2
   POKEDAISY_ARMGBA_COMMIT: d528d09e750cb781c476a3a21d567fb227679578
   POKEDAISY_ZLIB_COMMIT: 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf
