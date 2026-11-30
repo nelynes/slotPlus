@@ -128,12 +128,49 @@ fn temps_empty(root: &Path) -> bool {
 }
 
 #[test]
-fn target_dir_maps_the_three_slugs() {
+fn target_dir_maps_the_slugs_of_every_system_slotplus_plays() {
     assert_eq!(target_dir("gb"), Some(Platform::Gb));
     assert_eq!(target_dir("gbc"), Some(Platform::Gbc));
     assert_eq!(target_dir("GBA"), Some(Platform::Gba));
+    assert_eq!(target_dir("wonderswan"), Some(Platform::Ws));
+    assert_eq!(target_dir("wonderswan-color"), Some(Platform::Ws));
+    assert_eq!(target_dir("lynx"), Some(Platform::Lynx));
+    assert_eq!(target_dir("gamegear"), Some(Platform::Gg));
+    assert_eq!(target_dir("neo-geo-pocket"), Some(Platform::Ngp));
+    assert_eq!(target_dir("neo-geo-pocket-color"), Some(Platform::Ngp));
+    assert_eq!(target_dir("tg16"), Some(Platform::Tg16));
+    assert_eq!(target_dir("pokemon-mini"), Some(Platform::Pm));
+    assert_eq!(target_dir("nds"), Some(Platform::Nds));
     assert_eq!(target_dir("gbav"), None);
+    assert_eq!(target_dir("supergrafx"), None);
+    assert_eq!(target_dir("nintendo-dsi"), None);
     assert_eq!(target_dir("snes"), None);
+}
+
+/// slotPlus: a game for one of slotPlus's own systems lands on its shelf, in its folder,
+/// a WonderSwan Color game among the WonderSwan's.
+#[test]
+fn games_for_slotplus_systems_land_in_their_folders() {
+    for (slug, file, dir) in [
+        ("wonderswan-color", "Judgement Silversword.wsc", "WS"),
+        ("lynx", "Chip's Challenge.lnx", "Lynx"),
+        ("gamegear", "Sonic Chaos.gg", "GG"),
+        ("neo-geo-pocket-color", "Puzzle Link.ngc", "NGP"),
+        ("tg16", "Bonk's Adventure.pce", "TG16"),
+        ("pokemon-mini", "Pokemon Party mini.min", "PokeMini"),
+        ("nds", "Picross DS.nds", "NDS"),
+    ] {
+        let d = tempdir().unwrap();
+        let api = Fake::new(slug, file, b"rom".to_vec());
+        let done = run(d.path(), &api).unwrap();
+        assert_eq!(done.outcome, Outcome::Done, "{slug}");
+        let platform = target_dir(slug).unwrap();
+        assert_eq!(platform.dir_name(), dir, "{slug}");
+        assert!(
+            d.path().join("Games").join(dir).join(file).exists(),
+            "{slug}"
+        );
+    }
 }
 
 #[test]
@@ -196,7 +233,7 @@ fn other_platform_fails_with_reason() {
         d.path(),
         &Fake::new("snes", "Mario.sfc", b"x".to_vec()),
     ));
-    assert_eq!(reason, "slot only plays GB, GBC and GBA");
+    assert_eq!(reason, "slotPlus does not play this system");
 }
 
 #[test]

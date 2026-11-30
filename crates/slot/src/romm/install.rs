@@ -29,11 +29,21 @@ pub enum Stopped {
     Lost(ApiError),
 }
 
+/// The shelf a RomM platform's games go on, by RomM's platform slug. slotPlus: every system
+/// slotPlus plays, not only Slot's three; the slugs are RomM's own (its Supported Platforms
+/// list). SuperGrafx, CD systems and the DSi aren't played, so they stay out.
 pub fn target_dir(slug: &str) -> Option<Platform> {
     match slug.to_ascii_lowercase().as_str() {
         "gb" => Some(Platform::Gb),
         "gbc" => Some(Platform::Gbc),
         "gba" => Some(Platform::Gba),
+        "wonderswan" | "wonderswan-color" => Some(Platform::Ws),
+        "lynx" => Some(Platform::Lynx),
+        "gamegear" => Some(Platform::Gg),
+        "neo-geo-pocket" | "neo-geo-pocket-color" => Some(Platform::Ngp),
+        "tg16" => Some(Platform::Tg16),
+        "pokemon-mini" => Some(Platform::Pm),
+        "nds" => Some(Platform::Nds),
         _ => None,
     }
 }
@@ -132,7 +142,7 @@ pub fn install(
         Err(e) => return stopped(e),
     };
     let Some(platform) = target_dir(&rom.platform_slug) else {
-        return failed("slot only plays GB, GBC and GBA");
+        return failed("slotPlus does not play this system");
     };
     if req.file_ids.len() > 1 {
         return failed("Multi-file ROMs are not supported");
