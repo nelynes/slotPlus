@@ -110,10 +110,6 @@ fi
 # seconds of play, the core's frame rate and frame times, and the sound
 # buffer's level, into Logs/slot.log.
 [ -f "$SD/Config/trace" ] && export SLOT_TRACE=1 && log "trace on"
-# slotPlus: DSperate 4's fast CPU model charges the ARM9 3 a data access and 3 a refill,
-# tuned on the RG DS+; on the RG SP Mario Kart DS's races fell to ~52 fps with it. These are
-# 3.4.1's constants (d9s,d9,d7,r9,r7), read once as the core loads.
-export DS_FAST="${DS_FAST:-0,5,2,4,2}"
 log "exec $SYS/slot"
 
 exec "$LOADER" "$SYS/slot" > "$LOGS/slot.log" 2>&1
