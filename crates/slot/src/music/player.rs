@@ -1731,6 +1731,12 @@ impl Drop for MusicPlayer {
 }
 
 impl RetroCore for MusicPlayer {
+    /// X opens More and Y changes the play order, as in Muse, so they reach the player as
+    /// themselves and never as turbo A and B.
+    fn takes_xy(&self) -> bool {
+        true
+    }
+
     fn load(&mut self, rom: &Path) -> Result<(), CoreError> {
         // The cart's "ROM" is the music folder itself.
         self.top = rom.to_path_buf();
@@ -2132,6 +2138,16 @@ mod tests {
         assert_eq!(p.order, Order::RepeatAll);
         tap(&mut p, ButtonMask::SELECT);
         assert_eq!(p.order, Order::RepeatOne);
+    }
+
+    #[test]
+    fn x_and_y_reach_the_player_as_themselves_not_as_turbo() {
+        let p = MusicPlayer::new();
+        assert!(p.takes_xy());
+        let held = ButtonMask(ButtonMask::X | ButtonMask::Y);
+        for frame in 0..12 {
+            assert_eq!(slot_retro::mask_for(p.takes_xy(), held, frame), held);
+        }
     }
 
     #[test]
