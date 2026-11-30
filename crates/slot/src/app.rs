@@ -12734,7 +12734,8 @@ impl App {
         ));
     }
 
-    /// slotPlus: SELECT on a screenshot prints it on the Game Boy Printer.
+    /// slotPlus: X on a screenshot prints it on the Game Boy Printer. (SELECT is the
+    /// grid's multi-select, and the first half of SELECT+X shortcuts.)
     fn print_shot(&mut self) {
         let shot = self.shot_viewer.as_ref().and_then(|v| v.selected()).cloned();
         let (Some(shot), Some(cart)) = (shot, self.seated_cart().cloned()) else {
@@ -18583,7 +18584,7 @@ impl App {
             }
             _ => return,
         };
-        if (mode, pressed) == (ShotMode::Full, Btn::Select) {
+        if (mode, pressed) == (ShotMode::Full, Btn::X) {
             return self.print_shot();
         }
         let Some(v) = &mut self.shot_viewer else {

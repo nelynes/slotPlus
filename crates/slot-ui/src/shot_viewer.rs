@@ -21,7 +21,7 @@ pub const SHOT_HINTS: [(&str, &str); 10] = [
     ("SELECT", "Multi"),
     ("A", "Tick"),
     ("B", "Done"),
-    ("SELECT", "Print"),
+    ("X", "Print"),
 ];
 
 const GRID_LEGEND: [usize; 4] = [0, 1, 2, 6];

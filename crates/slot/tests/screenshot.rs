@@ -551,7 +551,7 @@ fn a_pending_shot_is_dropped_on_doze() {
 }
 
 #[test]
-fn select_on_a_shot_prints_it_and_keeps_the_print_beside_it() {
+fn x_on_a_shot_prints_it_and_keeps_the_print_beside_it() {
     let (d, mut a) = shots(1);
     let shot = ShotDir::new(d.path(), Platform::Gba, "Emerald")
         .list()
@@ -564,7 +564,9 @@ fn select_on_a_shot_prints_it_and_keeps_the_print_beside_it() {
     press(&mut a, slot_input::Btn::A);
     assert_eq!(mode(&a), Some(slot_ui::ShotMode::Full));
     press(&mut a, slot_input::Btn::Select);
-    assert!(a.set_print().is_some(), "SELECT prints the shot");
+    assert!(a.set_print().is_none(), "SELECT no longer prints");
+    press(&mut a, slot_input::Btn::X);
+    assert!(a.set_print().is_some(), "X prints the shot");
     let kept = shot.path.with_file_name(format!("{} Print.png", shot.stamp));
     for _ in 0..200 {
         if kept.exists() {
