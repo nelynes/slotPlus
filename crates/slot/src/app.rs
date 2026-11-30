@@ -12741,6 +12741,9 @@ impl App {
         let (Some(shot), Some(cart)) = (shot, self.seated_cart().cloned()) else {
             return self.refuse();
         };
+        if shot.is_print() {
+            return self.refuse();
+        }
         if self.set_print.is_some() || self.server.is_some() {
             return;
         }
@@ -12783,6 +12786,21 @@ impl App {
         self.print_cues.extend(print.take_cues());
         if print.finished(now) {
             self.set_print = None;
+            self.list_kept_print();
+        }
+    }
+
+    /// slotPlus: a screenshot's print, put away, takes its place in the viewer right after
+    /// the screenshot, so it can be looked at (and deleted) on the handheld too.
+    fn list_kept_print(&mut self) {
+        let Some(v) = &mut self.shot_viewer else {
+            return;
+        };
+        let Some(print) = v.selected().filter(|s| !s.is_print()).map(|s| s.print()) else {
+            return;
+        };
+        if print.path.exists() {
+            v.add_after_selected(print);
         }
     }
 

@@ -80,8 +80,8 @@ pub fn build_shot(cart: &Cart, shot: &slot_store::ShotEntry, clock_24h: bool) ->
     }))
 }
 
-/// Where a screenshot's print is kept: beside it, under its own name. Not a screenshot's
-/// name, so the viewer passes over it.
+/// Where a screenshot's print is kept: beside it, under its own name. The viewer lists it
+/// right after the screenshot.
 pub fn shot_keep_path(shot: &Path) -> PathBuf {
     let stem = shot.file_stem().and_then(|s| s.to_str()).unwrap_or("Shot");
     shot.with_file_name(format!("{stem} Print.png"))

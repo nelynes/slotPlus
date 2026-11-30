@@ -173,6 +173,18 @@ impl ShotViewer {
         self.ticked.get(i).copied().unwrap_or(false)
     }
 
+    /// slotPlus: put `entry` in the list right after the one shown, where a print of it goes;
+    /// once is enough.
+    pub fn add_after_selected(&mut self, entry: ShotEntry) {
+        if self.entries.contains(&entry) {
+            return;
+        }
+        let at = (self.index + 1).min(self.entries.len());
+        self.entries.insert(at, entry);
+        self.thumbs.insert(at, None);
+        self.ticked.insert(at, false);
+    }
+
     pub fn ticked_count(&self) -> usize {
         self.ticked.iter().filter(|&&t| t).count()
     }
