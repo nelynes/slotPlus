@@ -920,17 +920,19 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 4] = [
-        // 3.1: the pages the regrouping added, and the rows that now hold two settings.
-        QuickRow::Online,
-        QuickRow::Kid,
-        QuickRow::FastForward,
-        QuickRow::ResumeInsert,
+    pub const NEW: [QuickRow; 5] = [
+        // 3.2: Shelf Life's stamps and monthly summary, RomM in Ultra, and the wired
+        // controller's swap (shown only with one plugged in).
+        QuickRow::Stamps,
+        QuickRow::MonthlySummary,
+        QuickRow::PrintMonth,
+        QuickRow::Romm,
+        QuickRow::PadSwap,
     ];
 
     /// slotPlus: which version `NEW` is the list for. The rows whose dots have been cleared
     /// are kept on the card against it.
-    pub const NEW_FOR: &'static str = "3.1";
+    pub const NEW_FOR: &'static str = "3.2";
 
     /// slotPlus: whether this row wears the blue dot: it's new, or it opens a page with a new
     /// row on it, and it isn't hidden or `seen` (pressed, or pointed at for a while).
