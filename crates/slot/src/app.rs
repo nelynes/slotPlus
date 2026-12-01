@@ -12804,6 +12804,15 @@ impl App {
         }
     }
 
+    /// slotPlus: a wired controller was plugged into the USB-C port (or pulled out): say so.
+    pub fn controller_plugged(&mut self, connected: bool) {
+        let toast = match connected {
+            true => Toast::PadConnected,
+            false => Toast::PadUnplugged,
+        };
+        self.hud.toast(toast, self.now());
+    }
+
     pub fn set_print(&self) -> Option<&crate::set_print::SetPrint> {
         self.set_print.as_ref()
     }

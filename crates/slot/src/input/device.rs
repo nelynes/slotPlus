@@ -24,6 +24,8 @@ pub struct DeviceInput {
     lid_shut: Option<bool>,
     next_lid_poll: Millis,
     touch: Option<super::touch::Touch>,
+    /// slotPlus: wired controllers on the USB-C port.
+    usb_pads: super::usb_pad::Watcher,
 }
 
 impl DeviceInput {
@@ -71,6 +73,7 @@ impl DeviceInput {
                 eprintln!("slot: input {name}: {e}");
             }
         }
+        let usb_pads = super::usb_pad::Watcher::start(dev, sys, pending.clone());
         DeviceInput {
             held,
             pending,
@@ -81,11 +84,17 @@ impl DeviceInput {
             touch: (keymap == Keymap::DsOs)
                 .then(|| super::touch::open(dev, sys))
                 .flatten(),
+            usb_pads,
         }
     }
 
     pub fn held_at_open(&self) -> &[Btn] {
         &self.held
+    }
+
+    /// slotPlus: controllers plugged in or pulled since last asked.
+    pub fn take_pad_notices(&self) -> Vec<super::usb_pad::PadNotice> {
+        self.usb_pads.take_notices()
     }
 
     pub fn touch(&self) -> Option<(u8, u8)> {

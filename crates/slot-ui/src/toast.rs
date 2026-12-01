@@ -47,6 +47,9 @@ pub enum Toast {
     CartsCleaned,
     /// slotPlus: Print Last Month with nothing played last month.
     NothingLastMonth,
+    /// slotPlus: a wired controller plugged into the USB-C port, or pulled out.
+    PadConnected,
+    PadUnplugged,
     Palette(GbColors),
     Duplicate(QuickRow),
     /// A DS game's new layout, by its place in `DS_LAYOUTS`.
@@ -63,7 +66,7 @@ pub const DS_LAYOUTS: [&str; 5] = [
 ];
 
 impl Toast {
-    const FIXED: [Toast; 37] = [
+    const FIXED: [Toast; 39] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -101,6 +104,8 @@ impl Toast {
         Toast::TintHigh,
         Toast::CartsCleaned,
         Toast::NothingLastMonth,
+        Toast::PadConnected,
+        Toast::PadUnplugged,
     ];
 
     pub fn all() -> Vec<Toast> {
@@ -213,6 +218,8 @@ impl Toast {
             Toast::TintHigh => "Wallpaper Tint: 65%",
             Toast::CartsCleaned => "Every cart is clean",
             Toast::NothingLastMonth => "Nothing played last month",
+            Toast::PadConnected => "Controller Connected",
+            Toast::PadUnplugged => "Controller Unplugged",
             Toast::Palette(p) => p.label(),
             Toast::Duplicate(_) => "",
             Toast::DsLayout(i) => DS_LAYOUTS[usize::from(i).min(DS_LAYOUTS.len() - 1)],
