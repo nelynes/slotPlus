@@ -6,7 +6,7 @@
 //! Each line is a game: `<system>/<stem>`, then tab-separated `key=value` fields, so a
 //! later version can add fields and an older one keeps what it doesn't know.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use crate::{atomic_write, Platform};
@@ -28,6 +28,9 @@ pub struct PlayRecord {
     pub worn_from: u64,
     /// slotPlus: when Clean All Carts took the cart out of its shrink wrap, if it did.
     pub opened: Option<u64>,
+    /// slotPlus: seconds played in each month ("2026-11"), by the card's own clock, for the
+    /// monthly summary. Kept from 3.2 on, so older play isn't in it.
+    pub months: BTreeMap<String, u64>,
     /// Fields this version doesn't know, kept as they were.
     other: Vec<(String, String)>,
 }
@@ -55,6 +58,41 @@ impl PlayRecord {
     pub fn worn_seconds(&self) -> u64 {
         self.seconds.saturating_sub(self.worn_from)
     }
+}
+
+/// slotPlus: one game's play in a month, for the monthly summary.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MonthPlay {
+    /// The system's folder, as in the play log ("GBA").
+    pub system: String,
+    pub stem: String,
+    pub seconds: u64,
+    /// The month was the game's first on this card.
+    pub first: bool,
+}
+
+/// slotPlus: "2026-11", the month a local time (seconds, in the card's zone) falls in.
+pub fn month_key(local: i64) -> String {
+    let (y, m, _) = crate::civil_from_days(local.div_euclid(86_400));
+    format!("{y:04}-{m:02}")
+}
+
+/// slotPlus: the month before "2026-11": "2026-10".
+pub fn month_before(month: &str) -> Option<String> {
+    let (y, m) = month.split_once('-')?;
+    let (y, m) = (y.parse::<i64>().ok()?, m.parse::<i64>().ok()?);
+    Some(match m {
+        1 => format!("{:04}-12", y - 1),
+        m => format!("{y:04}-{:02}", m - 1),
+    })
+}
+
+/// slotPlus: where a month starts and ends, in local seconds.
+pub fn month_span(month: &str) -> Option<(i64, i64)> {
+    let (y, m) = month.split_once('-')?;
+    let (y, m) = (y.parse::<i64>().ok()?, m.parse::<i64>().ok()?);
+    let start = crate::days_from_civil(y, m, 1) * 86_400;
+    Some((start, start + crate::days_in_month(y, m) * 86_400))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -89,6 +127,42 @@ impl PlayLog {
         r.seconds += seconds;
         r.last = Some(now);
         r.seen.get_or_insert(now);
+    }
+
+    /// slotPlus: count a stretch of play toward `month` ("2026-11").
+    pub fn add_month(&mut self, platform: Platform, stem: &str, month: &str, seconds: u64) {
+        if seconds > 0 {
+            *self
+                .entry(platform, stem)
+                .months
+                .entry(month.to_string())
+                .or_default() += seconds;
+        }
+    }
+
+    /// slotPlus: the games played in `month`: their `<system>/<stem>` names, seconds that
+    /// month, and whether the month was the first they were played (all their play since
+    /// slotPlus kept months, and none before it).
+    pub fn month(&self, month: &str) -> Vec<MonthPlay> {
+        let mut out: Vec<MonthPlay> = self
+            .games
+            .iter()
+            .filter_map(|(name, r)| {
+                let seconds = *r.months.get(month)?;
+                let counted: u64 = r.months.values().sum();
+                let first = r.months.keys().next().is_some_and(|m| m == month);
+                let (system, stem) = name.split_once('/')?;
+                Some(MonthPlay {
+                    system: system.to_string(),
+                    stem: stem.to_string(),
+                    seconds,
+                    first: first && counted >= r.seconds,
+                })
+            })
+            .filter(|p| p.seconds > 0)
+            .collect();
+        out.sort_by(|a, b| b.seconds.cmp(&a.seconds).then(a.stem.cmp(&b.stem)));
+        out
     }
 
     /// Note games the card hasn't seen before. True when any was new.
@@ -158,6 +232,15 @@ impl PlayLog {
                     ("cleaned", Some(n)) => r.cleaned = Some(n),
                     ("worn_from", Some(n)) => r.worn_from = n,
                     ("opened", Some(n)) => r.opened = Some(n),
+                    ("months", _) => {
+                        for part in v.split(',') {
+                            if let Some((m, n)) = part.split_once(':') {
+                                if let Ok(n) = n.parse::<u64>() {
+                                    r.months.insert(m.to_string(), n);
+                                }
+                            }
+                        }
+                    }
                     _ => r.other.push((k.to_string(), v.to_string())),
                 }
             }
@@ -186,6 +269,11 @@ impl PlayLog {
             }
             if r.worn_from > 0 {
                 out.push_str(&format!("\tworn_from={}", r.worn_from));
+            }
+            if !r.months.is_empty() {
+                let months: Vec<String> =
+                    r.months.iter().map(|(m, n)| format!("{m}:{n}")).collect();
+                out.push_str(&format!("\tmonths={}", months.join(",")));
             }
             for (k, v) in &r.other {
                 out.push_str(&format!("\t{k}={v}"));
@@ -232,6 +320,51 @@ pub fn play_time_text(seconds: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn play_is_kept_by_month_and_a_month_lists_its_games_most_played_first() {
+        let mut log = PlayLog::parse("GB/Tetris\tseconds=600\tlast=5\n");
+        log.add_play(Platform::Gb, "Tetris", 60, 9);
+        log.add_month(Platform::Gb, "Tetris", "2026-11", 60);
+        log.add_play(Platform::Gba, "Golden Sun", 7200, 9);
+        log.add_month(Platform::Gba, "Golden Sun", "2026-10", 3600);
+        log.add_month(Platform::Gba, "Golden Sun", "2026-11", 3600);
+        log.add_play(Platform::Ws, "Gunpey", 300, 9);
+        log.add_month(Platform::Ws, "Gunpey", "2026-11", 300);
+        let again = PlayLog::parse(&log.text());
+        assert_eq!(again, log);
+        let nov = again.month("2026-11");
+        let names: Vec<_> = nov
+            .iter()
+            .map(|p| (p.stem.as_str(), p.seconds, p.first))
+            .collect();
+        // Tetris was played before months were kept, Golden Sun the month before: only
+        // Gunpey is new in November.
+        assert_eq!(
+            names,
+            [
+                ("Golden Sun", 3600, false),
+                ("Gunpey", 300, true),
+                ("Tetris", 60, false)
+            ]
+        );
+        assert_eq!(nov[0].system, "GBA");
+        assert!(again.month("2026-09").is_empty());
+    }
+
+    #[test]
+    fn months_step_back_over_the_year_and_span_their_days() {
+        assert_eq!(month_before("2026-11").as_deref(), Some("2026-10"));
+        assert_eq!(month_before("2027-01").as_deref(), Some("2026-12"));
+        assert_eq!(
+            month_key(crate::days_from_civil(2026, 2, 28) * 86_400 + 5),
+            "2026-02"
+        );
+        let (a, b) = month_span("2026-02").unwrap();
+        assert_eq!((b - a) / 86_400, 28);
+        assert_eq!(month_key(a), "2026-02");
+        assert_eq!(month_key(b), "2026-03");
+    }
 
     #[test]
     fn a_log_reads_back_what_it_wrote_and_keeps_fields_it_doesnt_know() {

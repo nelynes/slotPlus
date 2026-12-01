@@ -11,7 +11,7 @@ use crate::polaroids::{draw_album_chrome, AlbumChrome, Polaroids};
 
 pub const PAN_KEY: &str = "PAN";
 
-pub const SHOT_HINTS: [(&str, &str); 9] = [
+pub const SHOT_HINTS: [(&str, &str); 10] = [
     ("A", "View"),
     ("B", "Back"),
     ("Y", "Delete"),
@@ -21,11 +21,12 @@ pub const SHOT_HINTS: [(&str, &str); 9] = [
     ("SELECT", "Multi"),
     ("A", "Tick"),
     ("B", "Done"),
+    ("X", "Print"),
 ];
 
 const GRID_LEGEND: [usize; 4] = [0, 1, 2, 6];
 const PICK_LEGEND: [usize; 3] = [7, 2, 8];
-const FULL_LEGEND: [usize; 3] = [3, 1, 2];
+const FULL_LEGEND: [usize; 4] = [3, 1, 2, 9];
 const ZOOM_LEGEND: [usize; 3] = [4, 3, 5];
 const ZOOM_MAX_LEGEND: [usize; 2] = [4, 5];
 
@@ -170,6 +171,18 @@ impl ShotViewer {
 
     pub fn is_ticked(&self, i: usize) -> bool {
         self.ticked.get(i).copied().unwrap_or(false)
+    }
+
+    /// slotPlus: put `entry` in the list right after the one shown, where a print of it goes;
+    /// once is enough.
+    pub fn add_after_selected(&mut self, entry: ShotEntry) {
+        if self.entries.contains(&entry) {
+            return;
+        }
+        let at = (self.index + 1).min(self.entries.len());
+        self.entries.insert(at, entry);
+        self.thumbs.insert(at, None);
+        self.ticked.insert(at, false);
     }
 
     pub fn ticked_count(&self) -> usize {

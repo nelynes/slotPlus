@@ -13,6 +13,31 @@ pub struct Look {
     pub wrap: bool,
     pub dust: u8,
     pub wear: u8,
+    /// slotPlus: the shop-stamp sticker on the front, once the game is beaten or mastered.
+    pub stamp: Option<Stamp>,
+}
+
+/// slotPlus: what the stamp on a cart's front says: the game's RetroAchievements award.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Stamp {
+    Beaten,
+    Mastered,
+}
+
+impl Stamp {
+    fn words(self) -> &'static str {
+        match self {
+            Stamp::Beaten => "BEATEN",
+            Stamp::Mastered => "MASTERED",
+        }
+    }
+
+    fn ink(self) -> [u8; 3] {
+        match self {
+            Stamp::Beaten => [38, 66, 160],
+            Stamp::Mastered => [196, 38, 38],
+        }
+    }
 }
 
 pub const MAX_LEVEL: u8 = 3;
@@ -41,7 +66,7 @@ pub fn wear_level(played_secs: u64) -> u8 {
 
 impl Look {
     pub fn plain(&self) -> bool {
-        !self.wrap && self.dust == 0 && self.wear == 0
+        !self.wrap && self.dust == 0 && self.wear == 0 && self.stamp.is_none()
     }
 
     /// Something a wipe would take away.
@@ -343,6 +368,10 @@ pub fn apply_look_labelled(
             worn_label(face, level, seed, label);
         }
         insert_end(face, level, seed);
+    }
+    // A sticker put on after the wear, so it's fresh; dust settles on it like the rest.
+    if let (Some(stamp), Some(label)) = (look.stamp, label) {
+        stamp_sticker(face, stamp, seed ^ 0x57a3_9e11, label);
     }
     if look.wrap {
         wrap(face, seed ^ WRAP_SALT, money);
@@ -1557,6 +1586,122 @@ fn sticker(
     paste(back, &paper, sw, sh, (x0, y0), tilt);
 }
 
+const STAMP_PAPER: [u8; 3] = [246, 240, 222];
+
+/// slotPlus: a shop's paper sticker on the front, stamped BEATEN (blue) or MASTERED (red)
+/// by hand: across the bottom-right corner of the label, clear of the title, tilted a
+/// little.
+pub fn stamp_sticker(face: &mut CartFace, stamp: Stamp, seed: u64, label: [u32; 4]) {
+    let [lx, ly, lw, lh] = label;
+    if lw < 24 || lh < 16 {
+        return;
+    }
+    let Some(font) = crate::text::label_font() else {
+        return;
+    };
+    let sh = ((lw as f32).min(lh as f32 * 1.4) * 0.12)
+        .round()
+        .clamp(14.0, 48.0) as u32;
+    let words = stamp.words();
+    let px = sh as f32 * 0.54;
+    let star = match stamp {
+        Stamp::Mastered => (sh as f32 * 0.32).round() as u32,
+        Stamp::Beaten => 0,
+    };
+    let text_w = crate::text::line_width(font, words, px, 0.0).ceil() as u32;
+    let edge = (sh as f32 * 0.16).round().max(2.0) as u32;
+    let gap = if star > 0 { star + 2 } else { 0 };
+    let sw = text_w + 2 * (edge + 5 + gap);
+    let ink = stamp.ink();
+    let mut paper = vec![0u8; (sw * sh * 4) as usize];
+    // The ink takes unevenly, as a rubber stamp does.
+    let ink_at = |paper: &mut [u8], x: u32, y: u32, a: f32| {
+        let at = ((y * sw + x) * 4) as usize;
+        let take = 0.8 + 0.2 * unit(seed ^ 0x1c, x as i64 / 2, y as i64 / 2);
+        mix(&mut paper[at..at + 4], ink, a * take);
+    };
+    for y in 0..sh {
+        for x in 0..sw {
+            let at = ((y * sw + x) * 4) as usize;
+            let grain = 0.96 + 0.04 * unit(seed ^ 11, x as i64, y as i64);
+            for k in 0..3 {
+                paper[at + k] = (STAMP_PAPER[k] as f32 * grain) as u8;
+            }
+            paper[at + 3] = 255;
+        }
+    }
+    // The stamp's frame: a rounded box just inside the paper.
+    let line = (sh as f32 / 14.0).round().max(1.0);
+    let (x0, y0, x1, y1) = (
+        edge as f32 - 0.5,
+        edge as f32 - 0.5,
+        (sw - edge) as f32 - 0.5,
+        (sh - edge) as f32 - 0.5,
+    );
+    let r = (sh as f32 * 0.12).max(1.5);
+    for y in 0..sh {
+        for x in 0..sw {
+            let (fx, fy) = (x as f32, y as f32);
+            let cx = fx.clamp(x0 + r, x1 - r);
+            let cy = fy.clamp(y0 + r, y1 - r);
+            let d = ((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt();
+            let a = (1.0 - (d - r).abs() / (line * 0.5 + 0.5)).clamp(0.0, 1.0);
+            if a > 0.0 {
+                ink_at(&mut paper, x, y, a);
+            }
+        }
+    }
+    // The word, and a star either side of MASTERED.
+    let layout = crate::text::Layout {
+        lines: vec![words.to_string()],
+        px,
+        tracking: 0.0,
+    };
+    for (i, a) in crate::text::coverage(sw, sh, &layout)
+        .into_iter()
+        .enumerate()
+    {
+        if a > 0 {
+            ink_at(&mut paper, i as u32 % sw, i as u32 / sw, a as f32 / 255.0);
+        }
+    }
+    if star > 0 {
+        let cy = sh as f32 / 2.0;
+        for cx in [
+            (edge + 4) as f32 + star as f32 / 2.0,
+            (sw - edge - 4) as f32 - star as f32 / 2.0,
+        ] {
+            for y in 0..sh {
+                for x in 0..sw {
+                    let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+                    if in_star(dx, dy, star as f32 / 2.0 + 0.5) {
+                        ink_at(&mut paper, x, y, 1.0);
+                    }
+                }
+            }
+        }
+    }
+    // Across the label's bottom-right corner: most of it on the label, a little over.
+    let over = (sh as f32 * 0.3) as u32;
+    let at = (
+        (lx + lw + over).saturating_sub(sw + (sw / 12)),
+        (ly + lh + over).saturating_sub(sh + sh / 3),
+    );
+    let tilt = -0.13 + (unit(seed, 3, 9) - 0.5) * 0.06;
+    paste(face, &paper, sw, sh, at, tilt);
+}
+
+/// Whether (dx, dy) from a five-pointed star's middle is inside it, point up.
+fn in_star(dx: f32, dy: f32, r: f32) -> bool {
+    let a = dy.atan2(dx) + std::f32::consts::FRAC_PI_2;
+    let d = (dx * dx + dy * dy).sqrt();
+    let sector = std::f32::consts::TAU / 5.0;
+    // 0 at a point, 1 halfway between two.
+    let t = 1.0 - (a.rem_euclid(sector) / sector - 0.5).abs() * 2.0;
+    let reach = r * (1.0 - 0.58 * t);
+    d <= reach
+}
+
 /// slotPlus: how much of a sticker's width, at the right, is kept for its icon.
 const ICON_ROOM: u32 = 12;
 
@@ -1692,6 +1837,7 @@ mod tests {
                 wrap: false,
                 dust: 3,
                 wear: 3,
+                stamp: None,
             },
             7,
         );
@@ -1713,6 +1859,73 @@ mod tests {
     }
 
     #[test]
+    fn the_stamp_goes_on_the_labels_bottom_right_clear_of_its_title() {
+        let label = [40, 30, 264, 136];
+        let changed = |stamp| {
+            let mut face = block(360, 212);
+            let before = face.rgba.clone();
+            apply_look_labelled(
+                &mut face,
+                &Look {
+                    stamp: Some(stamp),
+                    ..Look::default()
+                },
+                9,
+                Some(label),
+                Money::Dollar,
+            );
+            let px: Vec<(u32, u32)> = (0..face.w * face.h)
+                .filter(|&i| face.rgba[i as usize * 4..][..4] != before[i as usize * 4..][..4])
+                .map(|i| (i % face.w, i / face.w))
+                .collect();
+            (face, px)
+        };
+        for stamp in [Stamp::Beaten, Stamp::Mastered] {
+            let (_, px) = changed(stamp);
+            assert!(!px.is_empty());
+            // All of it in the label's bottom-right, none on the top or left half where a
+            // title sits.
+            assert!(px
+                .iter()
+                .all(|&(x, y)| x > label[0] + label[2] / 3 && y > label[1] + label[3] / 2));
+            // Most of it on the label, a little over its edge.
+            let on = px
+                .iter()
+                .filter(|&&(x, y)| x < label[0] + label[2] && y < label[1] + label[3])
+                .count();
+            assert!(on * 10 > px.len() * 7);
+        }
+        // Blue for beaten, red for mastered.
+        let inked = |stamp| {
+            let (face, px) = changed(stamp);
+            let (mut r, mut b) = (0u64, 0u64);
+            for (x, y) in px {
+                let at = ((y * face.w + x) * 4) as usize;
+                r += face.rgba[at] as u64;
+                b += face.rgba[at + 2] as u64;
+            }
+            (r, b)
+        };
+        let (br, bb) = inked(Stamp::Beaten);
+        let (mr, mb) = inked(Stamp::Mastered);
+        assert!(bb > br && mr > mb);
+        // No label known: no stamp.
+        let mut face = block(360, 212);
+        let before = face.rgba.clone();
+        apply_look_labelled(
+            &mut face,
+            &Look {
+                stamp: Some(Stamp::Mastered),
+                ..Look::default()
+            },
+            9,
+            None,
+            Money::Dollar,
+        );
+        assert_eq!(face.rgba, before);
+    }
+
+    #[test]
     fn shrink_wrap_stands_off_the_cart_as_film_you_can_see_through() {
         let mut face = block(120, 80);
         apply_look(
@@ -1721,6 +1934,7 @@ mod tests {
                 wrap: true,
                 dust: 0,
                 wear: 0,
+                stamp: None,
             },
             7,
         );
@@ -1742,6 +1956,7 @@ mod tests {
                     wrap: true,
                     dust: 0,
                     wear: 0,
+                    stamp: None,
                 },
                 seed,
             );
@@ -1777,6 +1992,7 @@ mod tests {
                     wrap: true,
                     dust: 0,
                     wear: 0,
+                    stamp: None,
                 },
                 seed,
             );
@@ -1836,6 +2052,7 @@ mod tests {
                 wrap: false,
                 dust: 0,
                 wear: level,
+                stamp: None,
             };
             apply_look_labelled(&mut f, &look, 99, label, Money::Dollar);
             f

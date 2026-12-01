@@ -10,6 +10,42 @@ fn a_missing_folder_lists_no_shots() {
     assert!(s.list().unwrap().is_empty());
 }
 
+/// slotPlus: a screenshot's Game Boy Printer print is listed right after the screenshot,
+/// with its stamp; an achievements printout and other names still aren't.
+#[test]
+fn a_shots_print_is_listed_right_after_it() {
+    let d = tempdir().unwrap();
+    let dir = d.path().join("Screenshots/GB/Tetris");
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in [
+        "2026-10-22_17-30-05-120.png",
+        "2026-10-22_17-30-05-120 Print.png",
+        "2026-10-22_17-30-09-000.png",
+        "2026-10-22_17-31-00 Achievements.png",
+        "Holiday Print.png",
+    ] {
+        std::fs::write(dir.join(name), b"png").unwrap();
+    }
+    let l = ShotDir::new(d.path(), Platform::Gb, "Tetris")
+        .list()
+        .unwrap();
+    let names: Vec<_> = l
+        .iter()
+        .map(|e| e.path.file_name().unwrap().to_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "2026-10-22_17-30-09-000.png",
+            "2026-10-22_17-30-05-120.png",
+            "2026-10-22_17-30-05-120 Print.png"
+        ]
+    );
+    assert_eq!(l[2].stamp, "2026-10-22_17-30-05-120");
+    assert!(l[2].is_print() && !l[1].is_print());
+    assert_eq!(l[1].print(), l[2]);
+}
+
 #[test]
 fn shots_list_newest_first_and_skip_strangers() {
     let d = tempdir().unwrap();

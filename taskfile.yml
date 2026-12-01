@@ -4,17 +4,17 @@ vars:
   CORE: vendor/mgba_libretro.dylib
   GPSP_HOST: vendor/gpsp_libretro.dylib
   GAMBATTE_HOST: vendor/gambatte_libretro.dylib
-  MGBA_COMMIT: e31759b24e7a4e3899285ff720d7b573ac328ae7
+  MGBA_COMMIT: 7a12d6d4b9acb14c0ae62c9166b6a2f3d08007f6
   GPSP_COMMIT: 5819380c2ffb0900219d700a382ee68c464ebb99
   CYGNE_COMMIT: 4b01295838ea89e3f1355bbe4cb5cf98aa6108cd
   LYNX_COMMIT: fcdefcfb3c11d6d2e71be076a5d3df2e88ab73ed
-  # Gearsystem 3.9.25
-  GEARSYSTEM_COMMIT: 9421f00482be47a901f4b934ea803f63b423710b
+  # Gearsystem 3.9.27
+  GEARSYSTEM_COMMIT: 7babc530c30b5bfd06f300a899e44074f8cadcbc
   # PokeMini (libretro), 2026-07-31
   POKEMINI_COMMIT: 132111b76343559860532a1ccc094f93f1ed5650
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
-  # PokeDaisy v1.6.1 (2026-11-18), and the submodules that commit pins: mGBA, armGBA, zlib
-  POKEDAISY_COMMIT: 79bd00e155fcc7d4373f23f5386d6e67c8c423eb
+  # PokeDaisy v1.6.2.2 (2026-11-26), and the submodules that commit pins: mGBA, armGBA, zlib
+  POKEDAISY_COMMIT: fd7fbf65ff1c5f37d4f0dcc3a4e7ec55bb4b285d
   POKEDAISY_MGBA_COMMIT: 26b7884bc25a5933960f3cdcd98bac1ae14d42e2
   POKEDAISY_ARMGBA_COMMIT: d528d09e750cb781c476a3a21d567fb227679578
   POKEDAISY_ZLIB_COMMIT: 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf
@@ -39,7 +39,9 @@ vars:
     | (package(slot-retro) & (binary(options) | binary(netpacket) | binary(libretro)))
   NGP_COMMIT: a50d5ac288a81f2104ddf43195a4efdd15c72227
   PCE_COMMIT: 3f946f277aef3aa99a95551618bbcd1dd2bda0d9
-  # Nintendo DS: DSperate's libretro wrapper, and DSperate itself (v3.4.1; the wrapper pins v3.3.0)
+  # Nintendo DS: DSperate's libretro wrapper, and DSperate itself (v3.4.1; the wrapper pins v3.3.0).
+  # v4.x is slower on the RG SP (Mario Kart DS's races ~52 fps, even with 3.4.1's DS_FAST
+  # constants), so stay on v3.4.1 until a newer one is measured on the handheld.
   DSPERATE_LR_COMMIT: 27b9d76fb4c900d29f9629806f316527b5da90c2
   DSPERATE_COMMIT: ecb27c96a80dd2c4bf31a0316f9eef9354d73e04
 
@@ -803,7 +805,8 @@ tasks:
       - fsck:exfat
       - task: build:device
         vars:
-          FEATURES: '{{if eq .EDITION "core"}}core{{end}}'
+          # Ultra carries RomM (from 3.2); Core leaves it out.
+          FEATURES: '{{if eq .EDITION "core"}}core{{else}}romm{{end}}'
       - web
     vars:
       OUT: '{{.OUT | default "dist-device"}}'

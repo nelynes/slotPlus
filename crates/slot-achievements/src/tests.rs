@@ -13,6 +13,7 @@ fn achievement(definition: &str) -> Achievement {
         points: 5,
         flags: 3,
         definition: definition.into(),
+        kind: String::new(),
     }
 }
 
@@ -23,6 +24,7 @@ fn game() -> Game {
         console: 5,
         title: "Test game".into(),
         achievements: vec![achievement("0xH000000=1")],
+        typed: true,
     }
 }
 
@@ -384,6 +386,54 @@ fn offline_unlock_for(console: u32, shelf: &str, ext: &str) {
         .unwrap()
         .unlocks
         .is_empty());
+}
+
+#[test]
+fn a_scan_rides_out_requests_that_do_not_get_through() {
+    // The first tries of the set and of the badge don't get through (a slow answer, a
+    // Wi-Fi blip, HTTP 429): the scan asks again rather than ending as "Wi-Fi Lost".
+    struct Flaky {
+        server: Server,
+        calls: usize,
+        badges: usize,
+    }
+    impl network::Transport for Flaky {
+        fn badge(&mut self, name: &str) -> Result<Vec<u8>, network::Failure> {
+            self.badges += 1;
+            match self.badges <= 2 {
+                true => Err(network::Failure::Network),
+                false => self.server.badge(name),
+            }
+        }
+        fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, network::Failure> {
+            let scanning = fields.iter().any(|(k, v)| *k == "r" && v == "gameid");
+            self.calls += scanning as usize;
+            match scanning && self.calls <= 3 {
+                true => Err(network::Failure::Network),
+                false => self.server.call(fields),
+            }
+        }
+    }
+    let root = configured();
+    std::fs::write(root.path().join("Games/GBA/Unopened.gba"), b"unopened ROM").unwrap();
+    let (calls, _) = mpsc::channel();
+    let service = Service::start_with(
+        root.path().into(),
+        Flaky {
+            server: Server { calls },
+            calls: 0,
+            badges: 0,
+        },
+    );
+    wait_for(|| service.sync_status() == SyncStatus::Ready);
+    service.start_scan();
+    wait_for(|| {
+        let state = service.scan_report().state;
+        !state.running() && state != ScanState::Idle
+    });
+    let report = service.scan_report();
+    assert_eq!(report.state, ScanState::Done);
+    assert_eq!((report.new, report.badges), (1, 1));
 }
 
 #[test]
@@ -1204,6 +1254,7 @@ fn notice(id: u32, title: &str) -> Achievement {
         points: 0,
         flags: 3,
         definition: "0=1".into(),
+        kind: String::new(),
     }
 }
 
@@ -1645,4 +1696,187 @@ fn the_tracker_passes_reset_touch_the_lid_and_x_and_y_through_to_the_core() {
     // PokeDaisy asks whether it's being fast forwarded or rewound.
     core.set_throttle(slot_retro::Throttle::Rewinding);
     assert_eq!(*throttle.lock().unwrap(), slot_retro::Throttle::Rewinding);
+}
+
+#[test]
+fn a_game_is_beaten_by_its_progression_and_a_win_and_mastered_by_everything() {
+    let typed = |id, kind: &str| Achievement {
+        id,
+        kind: kind.into(),
+        ..achievement("0xH000000=1")
+    };
+    let mut g = game();
+    g.achievements = vec![
+        typed(1, "progression"),
+        typed(2, "progression"),
+        typed(3, "win_condition"),
+        typed(4, "win_condition"),
+        typed(5, "missable"),
+        typed(6, ""),
+    ];
+    let with = |ids: &[u32]| {
+        let ids = ids.to_vec();
+        Award::of(&g, move |id| ids.contains(&id))
+    };
+    assert_eq!(with(&[]), None);
+    // Every progression achievement but no win yet.
+    assert_eq!(with(&[1, 2, 5, 6]), None);
+    // A win without all the progression doesn't beat it.
+    assert_eq!(with(&[1, 3]), None);
+    // All the progression and any one win.
+    assert_eq!(with(&[1, 2, 4]), Some(Award::Beaten));
+    assert_eq!(with(&[1, 2, 3, 4, 5, 6]), Some(Award::Mastered));
+    // Progression only, as in a game played in any order: all of it beats the game.
+    g.achievements.retain(|a| a.kind != "win_condition");
+    assert_eq!(Award::of(&g, |id| id <= 2), Some(Award::Beaten));
+    // An untyped set (most from before 2023) can be mastered but never beaten.
+    g.achievements.iter_mut().for_each(|a| a.kind.clear());
+    assert_eq!(Award::of(&g, |id| id <= 2), None);
+    assert_eq!(Award::of(&g, |_| true), Some(Award::Mastered));
+    // Notices and unofficial achievements never count.
+    g.achievements
+        .push(notice(101000001, "Warning: Unknown Emulator"));
+    g.achievements.push(Achievement {
+        id: 9,
+        flags: 5,
+        ..achievement("0")
+    });
+    assert_eq!(Award::of(&g, |id| id < 9), Some(Award::Mastered));
+}
+
+#[test]
+fn awards_follow_the_cached_set_and_the_unlocks_on_the_card() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Typed.gba");
+    std::fs::write(&rom, b"typed ROM").unwrap();
+    let mut store = Store::open(root.path(), "Player").unwrap();
+    let hash = library::hash(&store.dir, &rom).unwrap();
+    let mut g = game();
+    g.achievements = vec![
+        Achievement {
+            id: 1,
+            kind: "progression".into(),
+            ..achievement("0")
+        },
+        Achievement {
+            id: 2,
+            kind: "win_condition".into(),
+            ..achievement("0")
+        },
+        Achievement {
+            id: 3,
+            ..achievement("0")
+        },
+    ];
+    let online: std::collections::BTreeSet<u32> = [1].into();
+    storage::write(&store.dir.join(format!("{hash}.json")), &(&g, online)).unwrap();
+    library::checked(&store.dir, &rom, 1, true);
+    assert!(library::awards(&store.dir).is_empty());
+    // Earned on the handheld: the award is worked out again.
+    store
+        .record(storage::Unlock {
+            id: 2,
+            hash: hash.clone(),
+            earned_at: 1,
+            synced: false,
+        })
+        .unwrap();
+    assert_eq!(library::awards(&store.dir).get(&rom), Some(&Award::Beaten));
+    store
+        .record(storage::Unlock {
+            id: 3,
+            hash: hash.clone(),
+            earned_at: 2,
+            synced: false,
+        })
+        .unwrap();
+    assert_eq!(
+        library::awards(&store.dir).get(&rom),
+        Some(&Award::Mastered)
+    );
+}
+
+#[test]
+fn a_set_saved_without_types_is_fetched_again_once() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Old.gba");
+    std::fs::write(&rom, b"unopened ROM").unwrap();
+    let (calls, requests) = mpsc::channel();
+    let service = Service::start_with(root.path().into(), Server { calls });
+    wait_for(|| service.sync_status() == SyncStatus::Ready);
+    let store = Store::open(root.path(), "Player").unwrap();
+    let hash = library::hash(&store.dir, &rom).unwrap();
+    // As a slotPlus before 3.2 saved it: no types.
+    let old = Game {
+        typed: false,
+        ..game()
+    };
+    storage::write(
+        &store.dir.join(format!("{hash}.json")),
+        &(&old, std::collections::BTreeSet::<u32>::new()),
+    )
+    .unwrap();
+    service.start_scan();
+    wait_for(|| service.scan_report().state == ScanState::Done);
+    let report = service.scan_report();
+    assert_eq!((report.new, report.already), (0, 1));
+    assert!(requests.try_iter().any(|c| c == "gameid"));
+    let (saved, _): (Game, std::collections::BTreeSet<u32>) =
+        storage::read(&store.dir.join(format!("{hash}.json"))).unwrap();
+    assert!(saved.typed);
+    // Now typed: the next scan counts it from the card.
+    service.start_scan();
+    wait_for(|| service.scan_report().state == ScanState::Done);
+    assert!(!requests.try_iter().any(|c| c == "gameid"));
+}
+
+#[test]
+fn earned_between_lists_the_months_achievements_with_their_games() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Month.gba");
+    std::fs::write(&rom, b"month ROM").unwrap();
+    let mut store = Store::open(root.path(), "Player").unwrap();
+    let hash = library::hash(&store.dir, &rom).unwrap();
+    let mut g = game();
+    g.title = "Month Quest".into();
+    g.achievements = vec![
+        Achievement {
+            id: 1,
+            title: "First".into(),
+            points: 5,
+            ..achievement("0")
+        },
+        Achievement {
+            id: 2,
+            title: "Second".into(),
+            points: 10,
+            ..achievement("0")
+        },
+    ];
+    storage::write(
+        &store.dir.join(format!("{hash}.json")),
+        &(&g, std::collections::BTreeSet::<u32>::new()),
+    )
+    .unwrap();
+    for (id, at) in [(2, 2_000), (1, 1_000)] {
+        store
+            .record(storage::Unlock {
+                id,
+                hash: hash.clone(),
+                earned_at: at,
+                synced: false,
+            })
+            .unwrap();
+    }
+    let all = crate::earned_between(root.path(), 0, 3_000);
+    let titles: Vec<_> = all
+        .iter()
+        .map(|e| (e.game.as_str(), e.title.as_str(), e.points))
+        .collect();
+    assert_eq!(
+        titles,
+        [("Month Quest", "First", 5), ("Month Quest", "Second", 10)]
+    );
+    assert_eq!(crate::earned_between(root.path(), 1_500, 3_000).len(), 1);
+    assert!(crate::earned_between(root.path(), 3_000, 4_000).is_empty());
 }

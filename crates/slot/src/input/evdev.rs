@@ -107,7 +107,9 @@ impl Keymap {
             let Some(name) = node.file_name() else {
                 return false;
             };
-            self.wanted_node(&sys.join(name).join("device"))
+            // slotPlus: a controller on the USB port has buttons of the same codes as the
+            // built-in ones, but laid out differently; usb_pad reads it.
+            self.wanted_node(&sys.join(name).join("device")) && !super::usb_pad::is_usb(sys, node)
         });
         nodes
     }

@@ -238,13 +238,15 @@ pub(crate) fn prefetch(
                 console: 5,
                 title: "No achievements for this ROM".into(),
                 achievements: vec![],
+                typed: true,
             },
             BTreeSet::new(),
         )
     } else {
         let patch = call(http, auth, "patch", &[("g", id.to_string())])?;
-        let game: Game =
+        let mut game: Game =
             serde_json::from_value(patch["PatchData"].clone()).map_err(|_| Failure::Invalid)?;
+        game.typed = true;
         if !game.supported_console() || u64::from(game.id) != id {
             return Err(Failure::Invalid);
         }
@@ -286,11 +288,17 @@ pub(crate) fn run(
     let mut last_award = 0;
     // The shelf's trophies: read from the library index once, then kept by scans.
     status.publish_sets(crate::library::with_sets(&dir));
+    status.publish_awards(crate::library::awards(&dir));
     loop {
         match playing.recv_timeout(Duration::from_millis(200)) {
             Ok(mut now_playing) => {
                 while let Ok(newer) = playing.try_recv() {
                     now_playing = newer;
+                }
+                // slotPlus: back on the shelf: a game just played may be beaten or
+                // mastered now (only its award is worked out again).
+                if in_game && !now_playing {
+                    status.publish_awards(crate::library::awards(&dir));
                 }
                 in_game = now_playing;
             }

@@ -65,6 +65,9 @@ struct BindCapture {
 }
 
 pub const INSERT_S: f32 = 0.73;
+/// slotPlus: how long Wi-Fi has to be back before Download Achievement Sets picks up again
+/// after losing the connection.
+const RA_SCAN_RESUME_MS: Millis = 10_000;
 const INSERT_HOLD_S: f32 = 0.28;
 
 pub const SEATED_AT: f32 = INSERT_S - INSERT_HOLD_S;
@@ -620,6 +623,29 @@ pub struct UpdateScene {
     pub logo_ground: [f32; 4],
 }
 
+/// slotPlus: where the rows whose new-in-this-version dot has been cleared are kept: the
+/// version the dots are for (`QuickRow::NEW_FOR`), then a row a line.
+const SEEN_NEW_FILE: &str = "new-seen";
+/// slotPlus: how long the pointer rests on a dotted row before its dot goes.
+pub const NEW_HOVER_MS: Millis = 5_000;
+
+/// slotPlus: the rows whose dot has been cleared, or none when the card's list was for
+/// another version's new rows.
+fn read_seen_new(root: &Path) -> Vec<QuickRow> {
+    let text = std::fs::read_to_string(root.join("Config").join(SEEN_NEW_FILE)).unwrap_or_default();
+    let mut lines = text.lines();
+    if lines.next().map(str::trim) != Some(QuickRow::NEW_FOR) {
+        return Vec::new();
+    }
+    lines
+        .filter_map(|l| {
+            QuickRow::ALL
+                .into_iter()
+                .find(|r| format!("{r:?}") == l.trim())
+        })
+        .collect()
+}
+
 pub fn update_cart() -> Cart {
     shelled([0x7b, 0x3f, 0xe4], slot_store::ShellFinish::Clear)
 }
@@ -717,6 +743,8 @@ pub struct App {
     core_board_face: Option<TexId>,
     core_interior_face: Option<TexId>,
     core_lid_face: Option<TexId>,
+    /// slotPlus: the lid is shut on the music cart, which plays on with the screen off.
+    music_dark: bool,
     core_faces_for: Option<(Platform, String)>,
     core_socket_faces: Vec<TexId>,
     core_chip_faces: Vec<TexId>,
@@ -846,6 +874,12 @@ pub struct App {
     game_bezel: Option<TexId>,
     bezel_column: Vec<u8>,
     in_game_menu: Option<QuickRow>,
+    /// slotPlus: wired controllers plugged in now.
+    pads: u32,
+    /// slotPlus: the rows whose new-in-this-version dot has been cleared, kept on the card,
+    /// and the dotted row the pointer is resting on, since when.
+    seen_new: Vec<QuickRow>,
+    new_hover: Option<(QuickRow, Millis)>,
     footer: f32,
     footer_row: Option<QuickRow>,
     states_from_menu: bool,
@@ -950,10 +984,19 @@ pub struct App {
     ra_scan: slot_achievements::ScanReport,
     ra_scan_started: bool,
     ra_scan_command: Option<RaScanCommand>,
+    /// slotPlus: when this visit's scan ended with the connection lost while Wi-Fi is up
+    /// again, so it picks up again by itself after `RA_SCAN_RESUME_MS`.
+    ra_scan_lost_at: Option<Millis>,
+    /// slotPlus: what earlier runs this visit downloaded (new sets, badges), so the counts
+    /// carry on across a pick-up rather than starting again from 0.
+    ra_scan_carry: (usize, usize),
     /// slotPlus: X "Refresh All", in footer ink for dark and light shelves.
     ra_refresh_legend: Option<[(TexId, u32); 2]>,
     /// slotPlus: the ROMs with a downloaded set, and the gold trophy shown over them.
     achievement_sets: std::sync::Arc<std::collections::HashSet<PathBuf>>,
+    /// slotPlus: the beaten and mastered games, for the stamps on the carts' fronts.
+    achievement_awards:
+        std::sync::Arc<std::collections::HashMap<PathBuf, slot_achievements::Award>>,
     trophy_face: Option<(TexId, u32, u32)>,
     /// The RetroAchievements page's view of the card's settings.
     achievement_settings: slot_achievements::Settings,
@@ -1099,8 +1142,10 @@ const CORE_FF_SPEED: u8 = 16;
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
-const CORE_HIDDEN: [QuickRow; 61] = [
+const CORE_HIDDEN: [QuickRow; 62] = [
     // Look: only the one Shelf Life switch.
+    // No RetroAchievements in Core, so nothing to stamp.
+    QuickRow::Stamps,
     QuickRow::Theme,
     QuickRow::Wallpaper,
     QuickRow::WallpaperTint,
@@ -1302,8 +1347,11 @@ impl App {
             ra_scan: slot_achievements::ScanReport::default(),
             ra_scan_started: false,
             ra_scan_command: None,
+            ra_scan_lost_at: None,
+            ra_scan_carry: (0, 0),
             ra_refresh_legend: None,
             achievement_sets: Default::default(),
+            achievement_awards: Default::default(),
             trophy_face: None,
             achievement_settings: slot_achievements::Settings::default(),
             achievements_changed: false,
@@ -1425,6 +1473,7 @@ impl App {
             core_board_face: None,
             core_interior_face: None,
             core_lid_face: None,
+            music_dark: false,
             core_faces_for: None,
             core_socket_faces: Vec::new(),
             core_chip_faces: Vec::new(),
@@ -1548,6 +1597,9 @@ impl App {
             game_bezel: None,
             bezel_column: Vec::new(),
             in_game_menu: None,
+            seen_new: Vec::new(),
+            pads: 0,
+            new_hover: None,
             footer: 0.0,
             footer_row: None,
             states_from_menu: false,
@@ -1643,6 +1695,7 @@ impl App {
             app.turbo_off_moves_to_controls(root);
         }
         app.settle_edition(root);
+        app.seen_new = read_seen_new(root);
         app.install_collections(slot_store::read_collections(root));
         app.restock_recents();
         app.restock_favorites();
@@ -3291,6 +3344,9 @@ impl App {
             QuickRow::WifiPower => Some(QuickValue::flag(!self.state.wifi_off)),
             QuickRow::RaEncore => Some(QuickValue::flag(self.achievement_settings.encore)),
             QuickRow::ShrinkWrap => Some(QuickValue::flag(self.state.shrink_wrap)),
+            QuickRow::Stamps => Some(QuickValue::flag(self.state.stamps)),
+            QuickRow::MonthlySummary => Some(QuickValue::flag(self.state.monthly)),
+            QuickRow::PadSwap => Some(QuickValue::flag(self.state.pad_swap)),
             QuickRow::ShelfLifeSwitch => Some(QuickValue::flag(
                 self.state.shrink_wrap || self.state.dust || self.state.wear,
             )),
@@ -3344,6 +3400,7 @@ impl App {
             | QuickRow::Server
             | QuickRow::About
             | QuickRow::CleanAllCarts
+            | QuickRow::PrintMonth
             | QuickRow::Screen
             | QuickRow::Game
             | QuickRow::Wallpaper
@@ -4307,6 +4364,9 @@ impl App {
             WallpaperPick::File(_) | WallpaperPick::Random | WallpaperPick::Shelf
         );
         let mut hidden = Vec::new();
+        if self.pads == 0 {
+            hidden.push(QuickRow::PadSwap);
+        }
         if self.state.kid_mode != KidMode::OneShelf {
             hidden.push(QuickRow::KidShelf);
         }
@@ -4650,6 +4710,49 @@ impl App {
         self.controls = Controls::default();
     }
 
+    /// slotPlus: clear `row`'s new-in-this-version dot, for good: it has been pressed, or
+    /// pointed at for `NEW_HOVER_MS`.
+    fn see_new(&mut self, row: QuickRow, hidden: &[QuickRow]) {
+        if !row.marked_new(hidden, &self.seen_new) {
+            return;
+        }
+        self.seen_new.push(row);
+        if let Some(root) = &self.root {
+            let mut text = format!("{}\n", QuickRow::NEW_FOR);
+            for r in &self.seen_new {
+                text.push_str(&format!("{r:?}\n"));
+            }
+            let _ =
+                slot_store::atomic_write(&root.join("Config").join(SEEN_NEW_FILE), text.as_bytes());
+        }
+    }
+
+    /// slotPlus: a dotted row the pointer has rested on for `NEW_HOVER_MS` loses its dot.
+    fn new_hover_tick(&mut self) {
+        let (row, hidden) = match (&self.phase, self.in_game_menu_shown()) {
+            (Phase::QuickMenu { row }, _) => (*row, self.hidden_rows()),
+            (Phase::Playing { .. }, Some(row)) => (row, self.in_game_hidden()),
+            _ => {
+                self.new_hover = None;
+                return;
+            }
+        };
+        if !row.marked_new(&hidden, &self.seen_new) {
+            self.new_hover = None;
+            return;
+        }
+        let now = self.now();
+        match self.new_hover {
+            Some((r, since)) if r == row => {
+                if now.saturating_sub(since) >= NEW_HOVER_MS {
+                    self.new_hover = None;
+                    self.see_new(row, &hidden);
+                }
+            }
+            _ => self.new_hover = Some((row, now)),
+        }
+    }
+
     /// slotPlus: which edition last ran on the card, and Core's settings when it is Core.
     fn settle_edition(&mut self, root: &Path) {
         let mark = root.join("Config").join(crate::edition::MARK_FILE);
@@ -4805,6 +4908,29 @@ impl App {
     }
 
     /// slotPlus: the ROMs with a downloaded RetroAchievements set.
+    /// slotPlus: the beaten and mastered games, for the stamps on the shelf.
+    pub fn set_achievement_awards(
+        &mut self,
+        awards: std::sync::Arc<std::collections::HashMap<PathBuf, slot_achievements::Award>>,
+    ) {
+        // Only the carts whose stamp changed are drawn again.
+        let changed: Vec<String> = awards
+            .iter()
+            .filter(|(rom, a)| self.achievement_awards.get(*rom) != Some(*a))
+            .map(|(rom, _)| rom)
+            .chain(
+                self.achievement_awards
+                    .keys()
+                    .filter(|rom| !awards.contains_key(*rom)),
+            )
+            .filter_map(|rom| rom.file_stem().map(|s| s.to_string_lossy().into_owned()))
+            .collect();
+        self.achievement_awards = awards;
+        for stem in changed {
+            self.reface(&stem);
+        }
+    }
+
     pub fn set_achievement_sets(
         &mut self,
         sets: std::sync::Arc<std::collections::HashSet<PathBuf>>,
@@ -4880,7 +5006,10 @@ impl App {
         self.ra_scan_started && !self.ra_scan_running()
     }
 
-    /// slotPlus: starts once Wi-Fi is up, and stops if the page is left any other way.
+    /// slotPlus: starts once Wi-Fi is up, and stops if the page is left any other way. A
+    /// run that lost the connection picks up again by itself once Wi-Fi has been back for
+    /// `RA_SCAN_RESUME_MS`: sets already saved count as already, so it carries on where it
+    /// stopped.
     fn step_ra_scan(&mut self) {
         let open = self.ra_scan_open();
         if open && !self.ra_scan_started && self.wifi_up() {
@@ -4890,12 +5019,40 @@ impl App {
         if !open && self.ra_scan_running() {
             self.ra_scan_command = Some(RaScanCommand::Stop);
         }
+        let lost = open
+            && self.ra_scan_started
+            && self.ra_scan_command.is_none()
+            && self.ra_scan.state == slot_achievements::ScanState::Offline;
+        if !lost || !self.wifi_up() {
+            self.ra_scan_lost_at = None;
+            return;
+        }
+        let now = self.now();
+        let since = *self.ra_scan_lost_at.get_or_insert(now);
+        if now.saturating_sub(since) < RA_SCAN_RESUME_MS {
+            return;
+        }
+        self.ra_scan_lost_at = None;
+        let r = &self.ra_scan;
+        self.ra_scan_carry.0 += if r.refresh { 0 } else { r.new };
+        self.ra_scan_carry.1 += r.badges;
+        let refresh = r.refresh;
+        self.ra_scan = slot_achievements::ScanReport {
+            refresh,
+            ..Default::default()
+        };
+        self.ra_scan_command = Some(match refresh {
+            true => RaScanCommand::Refresh,
+            false => RaScanCommand::Start,
+        });
     }
 
     fn open_ra_scan(&mut self) {
         self.ra_scan = slot_achievements::ScanReport::default();
         self.ra_scan_started = false;
         self.ra_scan_command = None;
+        self.ra_scan_lost_at = None;
+        self.ra_scan_carry = (0, 0);
         self.phase = Phase::QuickMenu {
             row: QuickRow::ACHIEVEMENT_SETS[0],
         };
@@ -4907,6 +5064,7 @@ impl App {
                 refresh: true,
                 ..Default::default()
             };
+            self.ra_scan_carry = (0, 0);
             self.ra_scan_command = Some(RaScanCommand::Refresh);
             return;
         }
@@ -4927,6 +5085,7 @@ impl App {
     fn ra_scan_values(&self) -> [String; 5] {
         use slot_achievements::ScanState;
         let r = &self.ra_scan;
+        let (new_before, badges_before) = self.ra_scan_carry;
         let status = match r.state {
             ScanState::Idle if !self.ra_scan_started => {
                 match self.state.wifi_off || !self.wifi_configured() {
@@ -4944,6 +5103,7 @@ impl App {
             }
             ScanState::Done => "All Done".into(),
             ScanState::Stopped => "Stopped".into(),
+            ScanState::Offline if self.ra_scan_lost_at.is_some() => "Trying Again Soon".into(),
             ScanState::Offline => "Wi-Fi Lost".into(),
             ScanState::SignInFailed => "Check Username and Password".into(),
             ScanState::NoAccount => "Sign In First".into(),
@@ -4957,12 +5117,17 @@ impl App {
         [
             status,
             systems,
+            // Sets an earlier run this visit saved count as already in a pick-up's report.
             match r.refresh {
                 true => format!("{} new, {} refreshed", r.new, r.refreshed),
-                false => format!("{} new, {} already", r.new, r.already),
+                false => format!(
+                    "{} new, {} already",
+                    r.new + new_before,
+                    r.already.saturating_sub(new_before)
+                ),
             },
             r.none.to_string(),
-            format!("{} new", r.badges),
+            format!("{} new", r.badges + badges_before),
         ]
     }
 
@@ -5310,10 +5475,19 @@ impl App {
             (true, Some(r)) => wear_level(r.worn_seconds()),
             _ => 0,
         };
+        // slotPlus: the stamp for a game beaten or mastered (RetroAchievements).
+        let stamp = match self.state.stamps && crate::achievements_on() {
+            true => self.achievement_awards.get(&cart.rom).map(|a| match a {
+                slot_achievements::Award::Beaten => slot_ui::shelf_life::Stamp::Beaten,
+                slot_achievements::Award::Mastered => slot_ui::shelf_life::Stamp::Mastered,
+            }),
+            false => None,
+        };
         Look {
             wrap: self.state.shrink_wrap && !played,
             dust,
             wear,
+            stamp,
         }
     }
 
@@ -5466,6 +5640,11 @@ impl App {
         let before = self.look_of(platform, stem);
         let now = self.unix_now();
         self.play_log.add_play(platform, stem, seconds, now);
+        // slotPlus: and toward this month, for the monthly summary, once the clock is set.
+        if self.state.clock_set {
+            let month = slot_store::month_key(self.wall_secs());
+            self.play_log.add_month(platform, stem, &month, seconds);
+        }
         self.save_play_log();
         if self.kid_limit().is_some() {
             self.persist_soon();
@@ -6007,6 +6186,10 @@ impl App {
     }
 
     pub fn taken_buttons(&self) -> Vec<Btn> {
+        // slotPlus: while the music cart plays a song, Up and Down are the handheld's volume.
+        if self.music_plays_on() {
+            return vec![Btn::Up, Btn::Down];
+        }
         if !self.slot_owns_the_shoulders() {
             return Vec::new();
         }
@@ -7746,7 +7929,22 @@ impl App {
             return;
         }
         self.track_held_dir(action);
+        // slotPlus: with the lid shut on the music cart, only the screen is off. The lid
+        // lights it again, and the volume buttons still work; nothing else is in reach.
+        if self.music_dark {
+            match action {
+                Action::LidOpen => return self.light_music(),
+                Action::LidClose => return,
+                Action::VolumeUp | Action::VolumeDown => {}
+                Action::PowerPress | Action::PowerTap => {
+                    self.light_music();
+                    return self.doze();
+                }
+                _ => return,
+            }
+        }
         match action {
+            Action::LidClose if self.music_plays_on() => return self.darken_for_music(),
             Action::LidClose => return self.doze(),
             Action::LidOpen => return self.wake(),
             Action::PowerPress => {
@@ -7995,6 +8193,12 @@ impl App {
             },
             Phase::Inserting { .. } if action == Action::Eject => self.eject(),
             Phase::Playing { .. } => match action {
+                Action::GbaDown(Btn::Up) if self.music_plays_on() => {
+                    self.adjust(Action::VolumeUp);
+                }
+                Action::GbaDown(Btn::Down) if self.music_plays_on() => {
+                    self.adjust(Action::VolumeDown);
+                }
                 Action::GbaDown(Btn::L1)
                     if self.slot_owns_the_shoulders()
                         && !self.bound_to_game(Btn::L1)
@@ -8062,6 +8266,9 @@ impl App {
     }
 
     fn quick_menu_input(&mut self, row: QuickRow, action: Action) {
+        if matches!(action, Action::GbaDown(Btn::A | Btn::Left | Btn::Right)) {
+            self.see_new(row, &self.hidden_rows());
+        }
         if row.page() == QuickRow::ACHIEVEMENT_SETS {
             return self.ra_scan_input(action);
         }
@@ -8161,6 +8368,9 @@ impl App {
     fn in_game_menu_input(&mut self, row: QuickRow, action: Action) {
         let hidden = self.in_game_hidden();
         let hidden = &hidden[..];
+        if matches!(action, Action::GbaDown(Btn::A | Btn::Left | Btn::Right)) {
+            self.see_new(row, hidden);
+        }
         if row.binds() {
             match action {
                 Action::GbaDown(Btn::A) => return self.start_capture(row),
@@ -8258,6 +8468,7 @@ impl App {
             }
             QuickRow::About => self.phase = Phase::About,
             QuickRow::CleanAllCarts => self.clean_all = Some(None),
+            QuickRow::PrintMonth => self.print_last_month(),
             QuickRow::FetchArt => self.open_fetch_missing_art(),
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => self.open_fetch_box_art(),
@@ -8407,6 +8618,9 @@ impl App {
             | QuickRow::ShelfLifeSwitch
             | QuickRow::Dust
             | QuickRow::Wear
+            | QuickRow::Stamps
+            | QuickRow::MonthlySummary
+            | QuickRow::PadSwap
             | QuickRow::CleanResets
             | QuickRow::Wallpaper
             | QuickRow::WallpaperTint
@@ -8800,14 +9014,17 @@ impl App {
             }
             QuickRow::Theme => s.appearance = s.appearance.toggle(),
             QuickRow::BatteryDisplay => s.battery_display = s.battery_display.step(right),
-            QuickRow::ShrinkWrap | QuickRow::Dust | QuickRow::Wear => {
+            QuickRow::ShrinkWrap | QuickRow::Dust | QuickRow::Wear | QuickRow::Stamps => {
                 match row {
                     QuickRow::ShrinkWrap => s.shrink_wrap = !s.shrink_wrap,
                     QuickRow::Dust => s.dust = !s.dust,
+                    QuickRow::Stamps => s.stamps = !s.stamps,
                     _ => s.wear = !s.wear,
                 }
                 self.reface_all();
             }
+            QuickRow::MonthlySummary => s.monthly = !s.monthly,
+            QuickRow::PadSwap => s.pad_swap = !s.pad_swap,
             QuickRow::CleanResets => s.clean_resets = s.clean_resets.step(right),
             QuickRow::ShelfLife | QuickRow::ShelfLifeSwitch => return,
             QuickRow::KidAllowance => {
@@ -8842,6 +9059,7 @@ impl App {
             | QuickRow::DateTime
             | QuickRow::About
             | QuickRow::CleanAllCarts
+            | QuickRow::PrintMonth
             | QuickRow::Screen
             | QuickRow::Game
             | QuickRow::Resume
@@ -9287,6 +9505,7 @@ impl App {
             self.hud.toast(Toast::KidUnlocked, self.now());
         }
         self.lock_kid_on_close();
+        self.music_dark_ends();
         self.take_eject_write(false);
         if self.name_pending && self.shelf_platform.face.is_some() {
             self.name_pending = false;
@@ -9676,9 +9895,11 @@ impl App {
     }
 
     fn timers(&mut self) {
+        self.new_hover_tick();
         self.step_ra_scan();
         self.step_server();
         self.step_set_print();
+        self.monthly_tick();
         self.take_art_events();
         self.take_romm_events();
         self.romm_tick(self.now());
@@ -10505,6 +10726,7 @@ impl App {
                 QuickMenu {
                     row: *row,
                     hidden: &self.hidden_rows(),
+                    seen: &self.seen_new,
                     disabled: self.disabled_rows(),
                     // Controls are the same for every game, so from the shelf the
                     // turbo rows keep their own names.
@@ -10761,6 +10983,7 @@ impl App {
                 bound: Some(&bound),
                 description: self.description(row),
                 hidden: &hidden,
+                seen: &self.seen_new,
                 disabled: &[],
                 ws_buttons: self.ws_buttons(),
                 pm_buttons: self.playing_platform() == Platform::Pm && self.seated_cart().is_some(),
@@ -12462,6 +12685,86 @@ impl App {
         ));
     }
 
+    /// slotPlus: the first time the shelf is shown in a new month, print the month before
+    /// (once), when it was played. The first month after updating just notes the month.
+    fn monthly_tick(&mut self) {
+        if !self.state.clock_set || self.root.is_none() || !self.on_shelf() {
+            return;
+        }
+        let month = slot_store::month_key(self.wall_secs());
+        if self.state.monthly_seen == month {
+            return;
+        }
+        let quiet = self.set_print.is_none()
+            && self.server.is_none()
+            && self.update.is_none()
+            && self.shot_viewer.is_none();
+        if !quiet {
+            return;
+        }
+        let first = self.state.monthly_seen.is_empty();
+        self.state.monthly_seen = month.clone();
+        self.persist_soon();
+        if first || !self.state.monthly {
+            return;
+        }
+        if let Some(last) = slot_store::month_before(&month) {
+            if !self.play_log.month(&last).is_empty() {
+                self.print_month(last);
+            }
+        }
+    }
+
+    /// slotPlus: Print Last Month, from Shelf Life.
+    fn print_last_month(&mut self) {
+        let last = slot_store::month_before(&slot_store::month_key(self.wall_secs()));
+        match last.filter(|m| self.state.clock_set && !self.play_log.month(m).is_empty()) {
+            Some(month) => self.print_month(month),
+            None => self.hud.toast(Toast::NothingLastMonth, self.now()),
+        }
+    }
+
+    fn print_month(&mut self, month: String) {
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        if self.set_print.is_some() || self.server.is_some() {
+            return;
+        }
+        let carts: Vec<Cart> = self.carts().cloned().collect();
+        let now = self.now();
+        self.set_print = Some(crate::set_print::SetPrint::month(
+            root,
+            self.play_log.clone(),
+            carts,
+            month,
+            self.state.zone,
+            now,
+        ));
+    }
+
+    /// slotPlus: X on a screenshot prints it on the Game Boy Printer. (SELECT is the
+    /// grid's multi-select, and the first half of SELECT+X shortcuts.)
+    fn print_shot(&mut self) {
+        let shot = self.shot_viewer.as_ref().and_then(|v| v.selected()).cloned();
+        let (Some(shot), Some(cart)) = (shot, self.seated_cart().cloned()) else {
+            return self.refuse();
+        };
+        if shot.is_print() {
+            return self.refuse();
+        }
+        if self.set_print.is_some() || self.server.is_some() {
+            return;
+        }
+        let now = self.now();
+        self.set_print = Some(crate::set_print::SetPrint::shot(
+            cart,
+            shot,
+            self.state.clock_24h,
+            now,
+        ));
+    }
+
     /// For tests: print a printout already laid out.
     pub fn print_set_with(&mut self, printout: slot_ui::printout::Printout) {
         let now = self.now();
@@ -12492,7 +12795,40 @@ impl App {
         self.print_cues.extend(print.take_cues());
         if print.finished(now) {
             self.set_print = None;
+            self.list_kept_print();
         }
+    }
+
+    /// slotPlus: a screenshot's print, put away, takes its place in the viewer right after
+    /// the screenshot, so it can be looked at (and deleted) on the handheld too.
+    fn list_kept_print(&mut self) {
+        let Some(v) = &mut self.shot_viewer else {
+            return;
+        };
+        let Some(print) = v.selected().filter(|s| !s.is_print()).map(|s| s.print()) else {
+            return;
+        };
+        if print.path.exists() {
+            v.add_after_selected(print);
+        }
+    }
+
+    /// slotPlus: a wired controller was plugged into the USB-C port (or pulled out): say so.
+    pub fn controller_plugged(&mut self, connected: bool) {
+        let toast = match connected {
+            true => Toast::PadConnected,
+            false => Toast::PadUnplugged,
+        };
+        self.pads = match connected {
+            true => self.pads + 1,
+            false => self.pads.saturating_sub(1),
+        };
+        self.hud.toast(toast, self.now());
+    }
+
+    /// slotPlus: whether wired controllers' A/B and X/Y are swapped.
+    pub fn pad_swap(&self) -> bool {
+        self.state.pad_swap
     }
 
     pub fn set_print(&self) -> Option<&crate::set_print::SetPrint> {
@@ -13455,6 +13791,7 @@ impl App {
     }
 
     fn doze(&mut self) {
+        self.music_dark = false;
         self.cancel_fetch_art();
         self.stop_romm();
         self.abandon_server();
@@ -13496,6 +13833,42 @@ impl App {
         if let Some(power) = &mut self.power {
             power.on_close();
         }
+    }
+
+    /// slotPlus: the music cart is in and a song is playing, so shutting the lid should
+    /// only turn the screen off.
+    fn music_plays_on(&self) -> bool {
+        matches!(self.phase, Phase::Playing { .. })
+            && self.seated_cart().is_some_and(slot_store::music::is_music)
+            && self.root.as_deref().is_some_and(crate::music::playing)
+    }
+
+    fn darken_for_music(&mut self) {
+        self.close_game_menu();
+        self.music_dark = true;
+        if let Some(power) = &mut self.power {
+            power.darken();
+        }
+    }
+
+    fn light_music(&mut self) {
+        self.music_dark = false;
+        if let Some(power) = &mut self.power {
+            power.on_open();
+        }
+    }
+
+    /// slotPlus: with the lid shut on the music cart, once the music stops (paused from
+    /// outside, or the last song over), the handheld goes to sleep as a shut lid would.
+    fn music_dark_ends(&mut self) {
+        if self.music_dark && !self.root.as_deref().is_some_and(crate::music::playing) {
+            self.music_dark = false;
+            self.doze();
+        }
+    }
+
+    pub fn music_dark(&self) -> bool {
+        self.music_dark
     }
 
     fn wake(&mut self) {
@@ -18256,6 +18629,9 @@ impl App {
             }
             _ => return,
         };
+        if (mode, pressed) == (ShotMode::Full, Btn::X) {
+            return self.print_shot();
+        }
         let Some(v) = &mut self.shot_viewer else {
             return;
         };

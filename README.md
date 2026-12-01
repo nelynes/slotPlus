@@ -6,50 +6,30 @@
 
 ---
 
-# New in 3.1: PokeDaisy, and Play or Tinker
+# New in 3.2: Shelf Life, Part Two
 
-- **A PokeDaisy shelf.** Pokémon games in `Games/PokeDaisy/` play on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), with its companion on X and its quick menu on Y.
+More for your carts to show off. Full notes are in the [3.2 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2).
+
+- **Play-On, a music cart.** Put songs in a `Music/` folder and a Play-On cart joins your Game Boy Advance games. A little cart climbs a staircase of your songs: folders are doors, A plays, and the album's cover shows while it plays. Playlists, Sort By (name, newest, year, artist or album), Jump To and a Sleep Timer are on X, and with the lid shut the music plays on.
+- **Beaten and Mastered stamps.** Games you've beaten or mastered in RetroAchievements get a stamp on a little shop sticker on their cart (Ultra).
+- **The Game Boy Printer prints more.** X on a screenshot prints it, and the print is kept beside it. At the start of each month it prints a summary of last month's play: time played, your five most played games and the achievements you earned.
+- **Play with a wired controller.** Plug a USB controller into the USB-C port with an OTG adapter, and play on the handheld or on a TV over HDMI. If your controller has A at the bottom, Settings → Controls → Swap A/B and X/Y turns it round.
+- **RomM in slotPlus Ultra.** Pair with your RomM server and the games you send arrive on the card, wrapped as a gift, for every system slotPlus plays.
+- **Newer cores:** PokeDaisy 1.6.2.2 and Gearsystem 3.9.27.
+- **The blue dots** now go away once you've looked at a new option.
+- **Fixes:** Fetch Missing Art finds labels for every system, and Download Achievement Sets keeps going through Wi-Fi hiccups.
+
+## Last time, 3.1: Play or Tinker
 
 One slotPlus with every system, in two editions, and Settings regrouped by what you're doing. Full notes are in the [3.1 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.1).
 
-- **Two editions.** Both play every system. **slotPlus Core** comes set up for you and just plays. **slotPlus Ultra** has every option, and is what everyone on 3.0 updates into. [Which one is for you?](#which-edition)
-- **Settings, regrouped.** The top level is now Look, Library, Play, Screen, Controls, Online and System. Your choices carry over. Looking for something? The [settings guide](SETTINGS.md#where-things-moved-in-31) shows where everything moved. And a line above the slot now says what each row does.
-- **Fixes:** the Reset shortcut works again on every system with RetroAchievements.
-
-> [!NOTE]
-> **Updating from slotPlus 3.0 (the Plus edition)?** Check for Updates brings you slotPlus Ultra, with your games, saves and settings as they were. The Game Gear, NeoGeo Pocket, TurboGrafx-16 and DS shelves appear only if you put games in their folders.
-
-## Last time, 3.0: The Cart Remembers
-
-Your carts keep a record of how they've been played. Full notes are in the [3.0 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.0).
-
-<p align="center">
-<img src=".github/resources/new-in-3.0/01-shelf-life.jpg" width="49%" alt="Shelf Life: a shrink-wrapped cart, three levels of dust and three of wear">
-<img src=".github/resources/new-in-3.0/02-price-stickers.jpg" width="49%" alt="Shrink-wrapped carts with price stickers in dollars, yen and euros">
-</p>
-<p align="center">
-<img src=".github/resources/new-in-3.0/03-every-cart-opens.jpg" width="49%" alt="Every cart opens: the boards inside each system's cart, with play-time and achievement stickers">
-<img src=".github/resources/new-in-3.0/04-achievement-printout.jpg" width="49%" alt="Achievement progress on a gold sticker inside the cart, and the whole set printed on the Game Boy Printer">
-</p>
-<p align="center">
-<img src=".github/resources/new-in-3.0/05-pokemon-mini.jpg" width="49%" alt="Pokémon mini carts on their own shelf">
-<img src=".github/resources/new-in-3.0/06-and-more.jpg" width="49%" alt="And more: romhack patches, Kid Play Time, save backups, switching editions and fixes">
-</p>
-
-- **Shelf Life.** Games you've never played come shrink-wrapped with a price sticker, and the film tears off the first time you play. Carts left alone gather dust, and carts you play a lot show their wear. Hold B on a cart to clean it, or clean them all at once from Settings → Look → Shelf Life.
-- **Every cart opens.** START opens any cart to show the board inside, now on every system: new boards for WonderSwan, Pokémon mini, Game Gear, NeoGeo Pocket and DS, with the back of a HuCard for the TurboGrafx-16. Your play time is handwritten on a sticker inside.
-- **Achievements on the cart and on paper.** A gold sticker inside shows how far you've got, and SELECT prints the whole set on the Game Boy Printer.
-- **Pokémon mini.**
-- **Romhack and translation patches** (`.ips`, `.bps`, `.ups`) applied as the game loads.
-- **Kid Play Time**, a daily limit for Kid Mode.
-- **Save backups:** the last three versions of each save are kept.
-- **New options in Settings are marked with a blue dot.**
-- **The DS uses your Nickname and the real time**, and DSperate and Gearsystem are updated.
-- **Fixes:** WonderSwan games run at full speed again, and there's no more green border on a TV.
+- **Two editions.** Both play every system. **slotPlus Core** comes set up for you and just plays. **slotPlus Ultra** has every option. [Which one is for you?](#which-edition)
+- **Settings, regrouped** into Look, Library, Play, Screen, Controls, Online and System. The [settings guide](SETTINGS.md#where-things-moved-in-31) shows where everything moved.
+- **A PokeDaisy shelf.** Pokémon games in `Games/PokeDaisy/` play on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), with its companion on X and its quick menu on Y.
 
 # Coming Soon
 
-<img src=".github/resources/roadmap.jpg" width="100%" alt="The slotPlus roadmap: 3.0, The Cart Remembers, and 3.1, Play or Tinker, are out, with 3.2, Shelf Life Part Two, and 3.3, More to Play, to come">
+<img src=".github/resources/roadmap.jpg" width="100%" alt="The slotPlus roadmap: 3.0, The Cart Remembers, 3.1, Play or Tinker, and 3.2, Shelf Life, Part Two, are out, with 3.3, More to Play, to come">
 
 # What is slotPlus?
 
@@ -87,7 +67,7 @@ Switch between them any time from Settings → Online → Check for Updates, or 
 - **RetroAchievements** (Ultra): Game Boy, Game Boy Color, Game Boy Advance, WonderSwan, Atari Lynx, Game Gear, NeoGeo Pocket and TurboGrafx-16 games, the PokeDaisy shelf's too, earn softcore achievements, with a banner in Slot's style. Enter your account in Settings → Online → RetroAchievements and download the sets for your games from there. Achievements earned with Wi-Fi off are sent from the shelf. [More](crates/slot-achievements/README.md).
 - **Cart Slot:** set Settings → Look → Cart Slot to Bespoke (Core starts there) and the slot on each shelf becomes the back of that system's handheld: a pearl WonderSwan, a Lynx II, a blue Pokémon mini, a Game Gear, a carbon NeoGeo Pocket Color, a TurboExpress, a silver DS Lite, and a meadow of daisies on the PokeDaisy shelf. The Game Boy shelves keep Slot's own.
 
-**Where everything is in Settings, and what moved in 3.1, is in the [settings guide](SETTINGS.md). Controls, label art sizes, bezels, saves, the DS's screen layouts and stylus, and how Lynx and WonderSwan games that turn sideways work are all in the [systems guide](SYSTEMS.md).**
+**Where everything is in Settings is in the [settings guide](SETTINGS.md). Controls, label art sizes, bezels, saves, the DS's screen layouts and stylus, and how Lynx and WonderSwan games that turn sideways work are all in the [systems guide](SYSTEMS.md).**
 
 ## Label Art
 
@@ -98,7 +78,7 @@ Switch between them any time from Settings → Online → Check for Updates, or 
 
 Both versions can show the picture on a TV over HDMI, on handhelds with a mini-HDMI port such as the RG SP.
 
-- Plug the TV in before or after switching on. The shelf and games show on the TV at 1080p, with the sound there too, and the handheld's screen goes dark. The handheld is the controller.
+- Plug the TV in before or after switching on. The shelf and games show on the TV at 1080p, with the sound there too, and the handheld's screen goes dark. The handheld is the controller, or plug a USB controller into its USB-C port with an OTG adapter (see [A wired controller](SYSTEMS.md#a-wired-controller)).
 - Plug in or pull the cable at any time, even mid-game. Slot saves the game, starts again on the other screen within a few seconds and picks up where you were.
 - Closing the lid doesn't sleep the handheld while it's on the TV.
 

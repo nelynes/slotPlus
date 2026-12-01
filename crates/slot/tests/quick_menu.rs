@@ -2564,23 +2564,29 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
     let hidden = a.hidden_rows();
     let marked: Vec<_> = QuickRow::MAIN
         .into_iter()
-        .filter(|r| r.marked_new(&hidden))
+        .filter(|r| r.marked_new(&hidden, &[]))
         .collect();
-    assert_eq!(marked, [QuickRow::Game, QuickRow::Online, QuickRow::System]);
-    assert_eq!(
-        dots(&frame(&a)).len(),
-        3,
-        "Play, Online and System lead to what's new"
-    );
+    // 3.2: Look leads to Shelf Life's stamps and monthly summary, Library to RomM (built
+    // into Ultra); Controls' swap is hidden until a controller is plugged in.
+    let mut want = vec![QuickRow::General];
+    if cfg!(feature = "romm") {
+        want.push(QuickRow::Network);
+    }
+    assert_eq!(marked, want);
+    assert_eq!(dots(&frame(&a)).len(), want.len());
 
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::FastForward);
+    open_at(&mut a, QuickRow::Stamps);
     let out = frame(&a);
     let on_page = dots(&out);
-    assert_eq!(on_page.len(), 2, "Fast Forward and Resume are new");
+    assert_eq!(
+        on_page.len(),
+        3,
+        "Stamps, Monthly Summary and Print Last Month are new"
+    );
     let [px, _, pw, _] = placed(&out, 700).expect("the pointer");
-    let [lx, ly, _, lh] = placed(&out, label(QuickRow::FastForward, true)).unwrap();
+    let [lx, ly, _, lh] = placed(&out, label(QuickRow::Stamps, true)).unwrap();
     let [dx, dy, dw, dh] = on_page[0];
     assert!(px + pw <= dx, "the dot clears the pointer");
     assert!(dx + dw <= lx + MENU_PAD as f32, "the dot clears the label");
@@ -2588,8 +2594,114 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
 
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::GENERAL[0]);
-    assert!(dots(&frame(&a)).is_empty(), "nothing new on the Look page");
+    open_at(&mut a, QuickRow::SYSTEM[0]);
+    assert!(
+        dots(&frame(&a)).is_empty(),
+        "nothing new on the System page"
+    );
+
+    let (_d, mut a, _) = on_carousel();
+    fake_faces(&mut a);
+    a.controller_plugged(true);
+    open_at(&mut a, QuickRow::PadSwap);
+    assert_eq!(dots(&frame(&a)).len(), 1, "the swap, with a controller in");
+}
+
+/// slotPlus: Controls → Swap A/B and X/Y shows only while a wired controller is plugged in,
+/// switches with Left/Right like the other on/off rows, and is kept.
+#[test]
+fn swap_a_b_and_x_y_shows_only_with_a_controller_plugged_in() {
+    let (d, mut a, _) = on_carousel();
+    assert!(a.hidden_rows().contains(&QuickRow::PadSwap));
+    a.controller_plugged(true);
+    assert!(!a.hidden_rows().contains(&QuickRow::PadSwap));
+    open_at(&mut a, QuickRow::PadSwap);
+    assert!(matches!(
+        a.phase(),
+        Phase::QuickMenu {
+            row: QuickRow::PadSwap
+        }
+    ));
+    assert!(!a.pad_swap());
+    press(&mut a, Btn::Right);
+    assert!(a.pad_swap());
+    for _ in 0..4 {
+        press(&mut a, Btn::B);
+    }
+    let (b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
+    assert!(b.pad_swap(), "kept on the card");
+    a.controller_plugged(true);
+    a.controller_plugged(false);
+    assert!(
+        !a.hidden_rows().contains(&QuickRow::PadSwap),
+        "one is still in"
+    );
+    a.controller_plugged(false);
+    assert!(a.hidden_rows().contains(&QuickRow::PadSwap));
+}
+
+fn new_dots(a: &App) -> usize {
+    frame(a)
+        .iter()
+        .filter(|d| matches!(d, Draw::Tex { tex, .. } if *tex == TexId::from_raw(750)))
+        .count()
+}
+
+/// slotPlus: a row's blue dot goes for good once it has been pressed: opening a page clears
+/// the dot on the way to it, and the new rows on the page keep theirs until pressed too.
+#[test]
+fn pressing_a_dotted_row_clears_its_dot_for_good() {
+    let library = usize::from(cfg!(feature = "romm"));
+    let (d, mut a, _) = on_carousel();
+    fake_faces(&mut a);
+    open_at(&mut a, QuickRow::General);
+    assert_eq!(new_dots(&a), 1 + library);
+    press(&mut a, Btn::A);
+    assert_eq!(new_dots(&a), 1, "Shelf Life still wears its dot");
+    press(&mut a, Btn::B);
+    assert_eq!(new_dots(&a), library, "Look's dot is gone");
+    press(&mut a, Btn::B);
+    open_at(&mut a, QuickRow::Stamps);
+    assert_eq!(new_dots(&a), 3);
+    press(&mut a, Btn::Right);
+    assert_eq!(new_dots(&a), 2, "changing it counts as pressing it");
+
+    // Kept on the card.
+    let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
+    fake_faces(&mut b);
+    open_at(&mut b, QuickRow::Stamps);
+    assert_eq!(new_dots(&b), 2, "only the summary's two after a restart");
+
+    // A card whose cleared dots were for another version's list gets them all back.
+    std::fs::write(d.path().join("Config/new-seen"), "3.1\nGeneral\nStamps\n").unwrap();
+    let (mut c, _) = app_booting_at(d.path(), CLOCK_IS_SET);
+    fake_faces(&mut c);
+    c.apply(Action::QuickMenu);
+    assert_eq!(new_dots(&c), 1 + library);
+}
+
+/// slotPlus: resting the pointer on a dotted row for five seconds clears its dot too; passing
+/// over it doesn't.
+#[test]
+fn resting_on_a_dotted_row_for_five_seconds_clears_its_dot() {
+    let library = usize::from(cfg!(feature = "romm"));
+    let (_d, mut a, _) = on_carousel();
+    fake_faces(&mut a);
+    open_at(&mut a, QuickRow::General);
+    a.tick_ms(a.now() + 1);
+    a.tick_ms(a.now() + 4_000);
+    press(&mut a, Btn::Down);
+    a.tick_ms(a.now() + 1);
+    press(&mut a, Btn::Up);
+    a.tick_ms(a.now() + 1);
+    a.tick_ms(a.now() + 4_900);
+    assert_eq!(
+        new_dots(&a),
+        1 + library,
+        "the clock starts again on coming back to it"
+    );
+    a.tick_ms(a.now() + slot::app::NEW_HOVER_MS);
+    assert_eq!(new_dots(&a), library, "Look's dot is gone");
 }
 
 #[test]

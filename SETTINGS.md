@@ -72,7 +72,7 @@ How the shelf looks.
 - **Wallpaper**, and **Wallpaper Tint** once a picture is the wallpaper. With Wallpaper set to Shelf, a picture named after a shelf (`ws.png`, `lynx.png`, `pokemini.png`, `pokedaisy.png`, `gg.png`, `ngp.png`, `tg16.png`, `nds.png`) shows on that shelf.
 - **Cart Slot:** Slot's own, or Bespoke, where each shelf's slot is the back of that system's handheld.
 - **Game Titles**
-- **Shelf Life:** Shrink Wrap, Dust and Wear (each On or Off), Clean Button Resets (what holding B on a cart takes off: Wear, Dust, Both or Disabled), and Clean All Carts.
+- **Shelf Life:** Shrink Wrap, Dust, Wear, Beaten Stamps and Monthly Summary (each On or Off; the stamps mark games you've beaten or mastered in RetroAchievements, and the summary prints last month's play at the start of each month), Print Last Month, Clean Button Resets (what holding B on a cart takes off: Wear, Dust, Both or Disabled), and Clean All Carts.
 
 ### Library
 
@@ -112,6 +112,7 @@ In a game, SELECT + B / A steps through that system's shaders. The [systems guid
 - **Shelf** and **Collections:** the buttons on the shelf
 - **Shortcuts:** the in-game shortcuts (save and load a state, reset, rewind, fast forward, screenshot, guide, brightness, blue light, colour correction, palette, shader and the sunlight sensor). The palette shortcuts show only with Game Boy games on the card, sunlight only with Game Boy Advance games, and colour correction only with games from the Game Boy family
 - **In-Game:** where each of the game's buttons sits, for every system, including Turbo A and Turbo B
+- **Swap A/B and X/Y:** shown only while a wired controller is plugged in. Turns the controller's face buttons round, for one with A at the bottom; the built-in buttons are never swapped. See [A wired controller](SYSTEMS.md#a-wired-controller)
 
 ### Online
 
@@ -138,7 +139,7 @@ Resume, Undo Save, Undo Load, Undo Reset, States, Screenshots, Guide, Settings (
 
 ### The blue dots
 
-A small blue dot marks every row that's new in this version, and every row on the way to one. In 3.1 they mark the Online and Kid Mode pages and the new Fast Forward and Resume rows.
+A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.2 they mark Beaten Stamps, Monthly Summary and Print Last Month (Look → Shelf Life), RomM (Library) and Swap A/B and X/Y (Controls).
 
 ---
 
@@ -154,6 +155,7 @@ Core is Ultra with the setting-up done for you. Its menus follow the same Look, 
 - Game Boy and Game Boy Color filling the screen; Pokémon mini at Full Screen
 - Bezels off
 - Battery shown as an icon, and the handheld switching off a minute after the lid is shut
+- The monthly summary printed at the start of each month
 - Rumble on, and the left stick working as the D-pad
 - The solar sensor (Boktai) at full sun
 
@@ -167,4 +169,4 @@ Core is Ultra with the setting-up done for you. Its menus follow the same Look, 
 
 **Moving to Core** starts every row Core shows where Core starts it. The clock, Wi-Fi, brightness, volume, Nickname, favorites and the game in the slot carry over, and your games, saves, save states and labels are never touched. Moving back to Ultra keeps the settings you had in Core.
 
-**Left out:** RetroAchievements, RomM, Gamebit, Recents and Collections, the in-game States, Screenshots, Guide and Undo rows, Wallpaper Tint, Clean All Carts, Blue Light, Saturation, Contrast, Overlays, Frame Blending, Bezels, the GBA's Scale, and the shortcuts for reset, fast-forward toggle, guide, blue light, colour correction, shader and sunlight.
+**Left out:** RetroAchievements (and with it the Beaten and Mastered stamps), RomM, Gamebit, Recents and Collections, the in-game States, Screenshots, Guide and Undo rows, Wallpaper Tint, Clean All Carts, Blue Light, Saturation, Contrast, Overlays, Frame Blending, Bezels, the GBA's Scale, and the shortcuts for reset, fast-forward toggle, guide, blue light, colour correction, shader and sunlight.

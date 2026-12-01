@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use crate::network::{self, Failure, Transport};
 use crate::storage::{self, Auth, Config, Game};
@@ -16,6 +17,47 @@ pub(crate) fn has_set(game: &Game) -> bool {
     game.supported_console() && game.earnable().next().is_some()
 }
 
+/// How long to wait before each retry when a request doesn't get through. A scan asks for
+/// hundreds of sets and badges in a row, and one slow answer, a moment of Wi-Fi power
+/// saving or RetroAchievements asking it to slow down (HTTP 429) used to end the whole
+/// scan as "Wi-Fi Lost". It now waits and asks again, for about half a minute in all.
+#[cfg(not(test))]
+const RETRY_WAITS: [Duration; 4] = [
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+    Duration::from_secs(8),
+    Duration::from_secs(16),
+];
+#[cfg(test)]
+const RETRY_WAITS: [Duration; 4] = [Duration::from_millis(1); 4];
+
+/// What a retried request came to.
+enum Tried<T> {
+    Done(Result<T, Failure>),
+    Stopped,
+}
+
+/// `f`, asked again after each of `RETRY_WAITS` while it fails to get through. Waits in
+/// short steps so B still stops the scan at once.
+fn patiently<T>(stopped: &dyn Fn() -> bool, mut f: impl FnMut() -> Result<T, Failure>) -> Tried<T> {
+    for wait in RETRY_WAITS {
+        match f() {
+            Err(Failure::Network) => {}
+            done => return Tried::Done(done),
+        }
+        let step = Duration::from_millis(100).min(wait);
+        let mut waited = Duration::ZERO;
+        while waited < wait {
+            if stopped() {
+                return Tried::Stopped;
+            }
+            std::thread::sleep(step);
+            waited += step;
+        }
+    }
+    Tried::Done(f())
+}
+
 fn update(status: &Status, f: impl FnOnce(&mut ScanReport)) {
     f(&mut status.scan.lock().unwrap_or_else(|e| e.into_inner()));
 }
@@ -23,6 +65,7 @@ fn update(status: &Status, f: impl FnOnce(&mut ScanReport)) {
 fn finish(status: &Status, dir: &Path, state: ScanState) {
     library::flush();
     status.publish_sets(library::with_sets(dir));
+    status.publish_awards(library::awards(dir));
     update(status, |r| {
         r.state = state;
         r.game.clear();
@@ -51,7 +94,11 @@ pub(crate) fn run(
         }
     });
     if !*verified {
-        match network::login(http, config, auth.as_ref()) {
+        let tried = patiently(&stopped, || network::login(http, config, auth.as_ref()));
+        let Tried::Done(signed_in) = tried else {
+            return finish(status, dir, ScanState::Stopped);
+        };
+        match signed_in {
             Ok(signed_in) => {
                 if storage::write(&dir.join("auth.json"), &signed_in).is_err() {
                     return finish(status, dir, ScanState::CardError);
@@ -83,20 +130,26 @@ pub(crate) fn run(
                 update(status, |r| r.failed += 1);
                 continue;
             };
-            let cached = storage::read::<(Game, BTreeSet<u32>)>(&dir.join(format!("{hash}.json")))
+            let saved = storage::read::<(Game, BTreeSet<u32>)>(&dir.join(format!("{hash}.json")))
                 .ok()
                 .map(|(game, _)| game)
                 .filter(|game| game.id == 0 || game.supported_console());
+            // A set saved before slotPlus kept achievement types is fetched again, once, so
+            // the cart can tell when the game is beaten.
+            let cached = saved.clone().filter(|game| game.typed || game.id == 0);
             // A refresh asks again even for a set on the card, for changes to the set and
             // for what has been earned elsewhere since.
-            let had = cached.is_some();
+            let had = saved.is_some();
             let cached = cached.filter(|_| !refresh);
             let (game, fresh) = match cached {
                 Some(game) => (game, false),
-                None => match network::prefetch(http, &auth, dir, &hash) {
-                    Ok(game) => (game, true),
-                    Err(Failure::Network) => return finish(status, dir, ScanState::Offline),
-                    Err(_) => {
+                None => match patiently(&stopped, || network::prefetch(http, &auth, dir, &hash)) {
+                    Tried::Stopped => return finish(status, dir, ScanState::Stopped),
+                    Tried::Done(Ok(game)) => (game, true),
+                    Tried::Done(Err(Failure::Network)) => {
+                        return finish(status, dir, ScanState::Offline)
+                    }
+                    Tried::Done(Err(_)) => {
                         update(status, |r| r.failed += 1);
                         continue;
                     }
@@ -109,22 +162,33 @@ pub(crate) fn run(
                 continue;
             }
             update(status, |r| match (fresh, had) {
-                (true, true) => r.refreshed += 1,
+                (true, true) if refresh => r.refreshed += 1,
                 (true, false) => r.new += 1,
-                (false, _) => r.already += 1,
+                // A set fetched again only for its types was on the card already.
+                (true, true) | (false, _) => r.already += 1,
             });
             status.add_set(path);
             // The game's badges come with it, so a stop part way leaves whole games.
             badges.enqueue(&game);
-            while let Some(result) = badges.fetch_next(http) {
+            // A badge that doesn't get through stays first in the queue, so asking again
+            // fetches the same one.
+            loop {
+                let next = patiently(&stopped, || match badges.fetch_next(http) {
+                    Some(result) => result.map(|()| true),
+                    None => Ok(false),
+                });
                 if stopped() {
                     return finish(status, dir, ScanState::Stopped);
                 }
-                match result {
-                    Ok(()) => update(status, |r| r.badges += 1),
-                    Err(Failure::Network) => return finish(status, dir, ScanState::Offline),
+                match next {
+                    Tried::Stopped => return finish(status, dir, ScanState::Stopped),
+                    Tried::Done(Ok(true)) => update(status, |r| r.badges += 1),
+                    Tried::Done(Ok(false)) => break,
+                    Tried::Done(Err(Failure::Network)) => {
+                        return finish(status, dir, ScanState::Offline)
+                    }
                     // A badge that won't come shows the trophy instead; not worth stopping.
-                    Err(_) => {}
+                    Tried::Done(Err(_)) => {}
                 }
             }
             library::flush_due();

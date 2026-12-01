@@ -549,3 +549,67 @@ fn a_pending_shot_is_dropped_on_doze() {
     a.apply(Action::PowerTap);
     assert!(!a.shot_requested(), "the shot would fire on waking");
 }
+
+#[test]
+fn x_on_a_shot_prints_it_and_keeps_the_print_beside_it() {
+    let (d, mut a) = shots(1);
+    let shot = ShotDir::new(d.path(), Platform::Gba, "Emerald")
+        .list()
+        .unwrap()
+        .remove(0);
+    open_viewer(&mut a);
+    press(&mut a, slot_input::Btn::Select);
+    assert!(
+        a.set_print().is_none(),
+        "the grid's SELECT still picks shots"
+    );
+    press(&mut a, slot_input::Btn::Select);
+    press(&mut a, slot_input::Btn::A);
+    assert_eq!(mode(&a), Some(slot_ui::ShotMode::Full));
+    press(&mut a, slot_input::Btn::Select);
+    assert!(a.set_print().is_none(), "SELECT no longer prints");
+    press(&mut a, slot_input::Btn::X);
+    assert!(a.set_print().is_some(), "X prints the shot");
+    let kept = shot
+        .path
+        .with_file_name(format!("{} Print.png", shot.stamp));
+    for _ in 0..200 {
+        if kept.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(kept.exists(), "the print is kept beside the shot");
+    let listed = ShotDir::new(d.path(), Platform::Gba, "Emerald")
+        .list()
+        .unwrap();
+    assert_eq!(
+        listed,
+        vec![shot.clone(), shot.print()],
+        "listed right after it"
+    );
+    assert!(listed[1].is_print() && listed[1].path == kept);
+    press(&mut a, slot_input::Btn::B);
+    assert_eq!(
+        mode(&a),
+        Some(slot_ui::ShotMode::Full),
+        "B puts the print away first"
+    );
+    for _ in 0..400 {
+        if a.set_print().is_none() {
+            break;
+        }
+        a.tick_ms(a.now() + 50);
+    }
+    assert!(a.set_print().is_none());
+    press(&mut a, slot_input::Btn::Right);
+    assert_eq!(
+        a.shot_viewer()
+            .and_then(|v| v.selected())
+            .map(|e| e.path.clone()),
+        Some(kept),
+        "the print is in the viewer at once, right after the shot"
+    );
+    press(&mut a, slot_input::Btn::X);
+    assert!(a.set_print().is_none(), "a print isn't printed again");
+}

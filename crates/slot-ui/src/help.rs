@@ -28,6 +28,9 @@ impl QuickRow {
             QuickRow::ShelfLifeSwitch => "Shrink wrap, dust and wear that carts pick up over time.",
             QuickRow::Dust => "Carts you haven't played in a while slowly gather dust.",
             QuickRow::Wear => "Carts you play a lot slowly show it on their labels.",
+            QuickRow::Stamps => "A stamp on games you've beaten or mastered.",
+            QuickRow::MonthlySummary => "Prints last month's play as each month starts.",
+            QuickRow::PrintMonth => "Prints last month's play summary now.",
             QuickRow::CleanResets => "What holding B on a cart cleans off: dust, wear or both.",
             QuickRow::CleanAllCarts => "Cleans and unwraps every cart at once.",
 
@@ -123,6 +126,7 @@ impl QuickRow {
 
             // Controls.
             QuickRow::ControlsShelf => "Buttons for changing shelves, favorites and recents.",
+            QuickRow::PadSwap => "For a controller whose A button is at the bottom.",
             QuickRow::ControlsCollections => "Buttons for changing collections.",
             QuickRow::Shortcuts => "Combos for saves, fast forward, screenshots and more.",
             QuickRow::ControlsInGame => "Which handheld button presses each game button.",

@@ -18,3 +18,19 @@ fn a_cart_with_no_tags_gets_none() {
 fn a_comma_inside_one_group_does_not_make_two_tags() {
     assert_eq!(slot_ui::label_tags("Game (USA, Europe)").len(), 1);
 }
+
+/// slotPlus: the music cart is named under the slot as "Play-On, Music Cart", not by its
+/// stem; a game is named by its own.
+#[test]
+fn the_music_cart_has_its_own_name_under_the_slot() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("Music")).unwrap();
+    let cart = slot_store::music::music_cart(d.path());
+    assert_eq!(slot_ui::label_text(&cart), "Play-On, Music Cart");
+    let game = slot_store::Cart {
+        stem: "slotPlus Music".into(),
+        rom: d.path().join("Games/GBA/slotPlus Music.gba"),
+        ..cart
+    };
+    assert_eq!(slot_ui::label_text(&game), "slotPlus Music");
+}

@@ -21,6 +21,7 @@ pub mod ini;
 mod nds_header;
 pub mod overlay;
 mod platform;
+pub mod music;
 pub mod play_log;
 mod ring;
 mod scan;
@@ -56,8 +57,8 @@ pub use nds_header::{read_banner, NdsBanner};
 pub use overlay::{overlay_entries, OverlayEntry, OverlayPart};
 pub use platform::Platform;
 pub use play_log::{
-    play_log_path, play_time_text, read_play_log, update_play_log, write_play_log, PlayLog,
-    PlayRecord,
+    month_before, month_key, month_span, play_log_path, play_time_text, read_play_log,
+    update_play_log, write_play_log, MonthPlay, PlayLog, PlayRecord,
 };
 pub use ring::{is_stamp, StateEntry, StateRing, RING_MAX};
 pub use scan::{

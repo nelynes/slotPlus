@@ -276,6 +276,7 @@ mod tests {
                 wrap: false,
                 dust: 2,
                 wear: 0,
+                stamp: None,
             },
         );
         assert!(b.start((0, 0), &dusty));

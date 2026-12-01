@@ -171,7 +171,12 @@ pub fn run() {
             return;
         }
         input.steer_with_stick(frontend.app().left_stick_dpad());
+        input.set_pad_swap(frontend.app().pad_swap());
         frontend.advance(&mut input);
+        for notice in input.take_pad_notices() {
+            let connected = matches!(notice, slot::input::PadNotice::Connected(_));
+            frontend.app_mut().controller_plugged(connected);
+        }
         frontend.set_ds_touch(input.touch());
         if frontend.restarting() {
             frontend.restart();

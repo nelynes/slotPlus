@@ -184,6 +184,15 @@ pub enum QuickRow {
     ShrinkWrap,
     Dust,
     Wear,
+    /// slotPlus Shelf Life: the BEATEN / MASTERED stamp on the front of carts.
+    Stamps,
+    /// slotPlus Shelf Life: print last month's play at the start of each month.
+    MonthlySummary,
+    /// slotPlus: a wired controller's A/B and X/Y the other way round, for one labelled
+    /// that way. Shown only while one is plugged in.
+    PadSwap,
+    /// slotPlus Shelf Life: print last month's summary now.
+    PrintMonth,
     /// slotPlus Shelf Life: what holding B to wipe a cart takes off it.
     CleanResets,
     /// slotPlus Shelf Life: wipe and unwrap every cart at once, after a held confirmation.
@@ -199,7 +208,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 179 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 183 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -375,6 +384,10 @@ impl QuickRow {
         QuickRow::ShrinkWrap,
         QuickRow::Dust,
         QuickRow::Wear,
+        QuickRow::Stamps,
+        QuickRow::MonthlySummary,
+        QuickRow::PadSwap,
+        QuickRow::PrintMonth,
         QuickRow::CleanResets,
         QuickRow::CleanAllCarts,
         QuickRow::KidAllowance,
@@ -429,10 +442,13 @@ impl QuickRow {
     ];
 
     /// slotPlus Shelf Life: how the carts on the shelf show the way they've been kept.
-    pub const SHELF_LIFE: [QuickRow; 5] = [
+    pub const SHELF_LIFE: [QuickRow; 8] = [
         QuickRow::ShrinkWrap,
         QuickRow::Dust,
         QuickRow::Wear,
+        QuickRow::Stamps,
+        QuickRow::MonthlySummary,
+        QuickRow::PrintMonth,
         QuickRow::CleanResets,
         QuickRow::CleanAllCarts,
     ];
@@ -495,11 +511,12 @@ impl QuickRow {
         QuickRow::RommDisconnect,
     ];
 
-    pub const CONTROL_PAGES: [QuickRow; 4] = [
+    pub const CONTROL_PAGES: [QuickRow; 5] = [
         QuickRow::ControlsShelf,
         QuickRow::ControlsCollections,
         QuickRow::Shortcuts,
         QuickRow::ControlsInGame,
+        QuickRow::PadSwap,
     ];
 
     pub const SHELF_KEYS: [QuickRow; 4] = [
@@ -733,6 +750,9 @@ impl QuickRow {
             QuickRow::ShrinkWrap
             | QuickRow::Dust
             | QuickRow::Wear
+            | QuickRow::Stamps
+            | QuickRow::MonthlySummary
+            | QuickRow::PrintMonth
             | QuickRow::CleanResets
             | QuickRow::CleanAllCarts => &QuickRow::SHELF_LIFE,
             QuickRow::Kid
@@ -771,7 +791,8 @@ impl QuickRow {
             QuickRow::ControlsShelf
             | QuickRow::ControlsCollections
             | QuickRow::Shortcuts
-            | QuickRow::ControlsInGame => &QuickRow::CONTROL_PAGES,
+            | QuickRow::ControlsInGame
+            | QuickRow::PadSwap => &QuickRow::CONTROL_PAGES,
             QuickRow::Resume
             | QuickRow::UndoSave
             | QuickRow::UndoLoad
@@ -897,25 +918,32 @@ impl QuickRow {
 
     /// slotPlus: the rows added in this version. Each gets a blue dot beside it, and so does
     /// every row on the way to one, so someone who has just updated can find what's new.
-    /// Start the list again for each new version.
-    pub const NEW: [QuickRow; 4] = [
-        // 3.1: the pages the regrouping added, and the rows that now hold two settings.
-        QuickRow::Online,
-        QuickRow::Kid,
-        QuickRow::FastForward,
-        QuickRow::ResumeInsert,
+    /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
+    /// already cleared come back for the new list.
+    pub const NEW: [QuickRow; 5] = [
+        // 3.2: Shelf Life's stamps and monthly summary, RomM in Ultra, and the wired
+        // controller's swap (shown only with one plugged in).
+        QuickRow::Stamps,
+        QuickRow::MonthlySummary,
+        QuickRow::PrintMonth,
+        QuickRow::Romm,
+        QuickRow::PadSwap,
     ];
 
+    /// slotPlus: which version `NEW` is the list for. The rows whose dots have been cleared
+    /// are kept on the card against it.
+    pub const NEW_FOR: &'static str = "3.2";
+
     /// slotPlus: whether this row wears the blue dot: it's new, or it opens a page with a new
-    /// row on it that isn't hidden.
-    pub fn marked_new(self, hidden: &[QuickRow]) -> bool {
-        if hidden.contains(&self) {
+    /// row on it, and it isn't hidden or `seen` (pressed, or pointed at for a while).
+    pub fn marked_new(self, hidden: &[QuickRow], seen: &[QuickRow]) -> bool {
+        if hidden.contains(&self) || seen.contains(&self) {
             return false;
         }
         QuickRow::NEW.contains(&self)
             || self
                 .child()
-                .is_some_and(|c| c.page().iter().any(|r| r.marked_new(hidden)))
+                .is_some_and(|c| c.page().iter().any(|r| r.marked_new(hidden, seen)))
     }
 
     pub fn shown(self, hidden: &[QuickRow]) -> Vec<QuickRow> {
@@ -987,6 +1015,9 @@ impl QuickRow {
             QuickRow::ShrinkWrap => "Shrink Wrap",
             QuickRow::Dust => "Dust",
             QuickRow::Wear => "Wear",
+            QuickRow::Stamps => "Beaten Stamps",
+            QuickRow::MonthlySummary => "Monthly Summary",
+            QuickRow::PrintMonth => "Print Last Month",
             QuickRow::CleanResets => "Clean Button Resets",
             QuickRow::CleanAllCarts => "Clean All Carts",
             QuickRow::FetchArt => "Fetch Missing Art",
@@ -1021,6 +1052,7 @@ impl QuickRow {
             QuickRow::ControlsShelf => "Shelf",
             QuickRow::ControlsCollections => "Collections",
             QuickRow::ControlsInGame => "In-Game",
+            QuickRow::PadSwap => "Swap A/B and X/Y",
             QuickRow::PlayControls => "Controls",
             QuickRow::Shortcuts => "Shortcuts",
             QuickRow::GameUp
@@ -2262,6 +2294,8 @@ pub struct QuickMenuFaces {
 pub struct QuickMenu<'a> {
     pub row: QuickRow,
     pub hidden: &'a [QuickRow],
+    /// slotPlus: rows whose new-in-this-version dot has been cleared.
+    pub seen: &'a [QuickRow],
     /// slotPlus: rows shown greyed out, which can be reached but not opened.
     pub disabled: &'a [QuickRow],
     /// A WonderSwan game is playing, so the turbo rows are named X and Y.
@@ -2365,7 +2399,7 @@ impl QuickMenu<'_> {
                     alpha: if greyed { GREYED_ALPHA } else { 1.0 },
                 });
                 // slotPlus: new in this version: a blue dot between the pointer and the label.
-                if row.marked_new(self.hidden) {
+                if row.marked_new(self.hidden, self.seen) {
                     let (tex, dw, dh) = faces.new_dot;
                     let dx = x + pad - NEW_DOT_GAP - dw as f32;
                     out.push(Draw::Tex {
