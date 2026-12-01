@@ -10,14 +10,13 @@
 
 More for your carts to show off. Full notes are in the [3.2 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2).
 
-- **Play-On, a music cart.** Put songs in a `Music/` folder and a Play-On cart joins your Game Boy Advance games. A little cart climbs a staircase of your songs: folders are doors, A plays, and the album's cover shows while it plays. Playlists, Sort By (name, newest, year, artist or album), Jump To and a Sleep Timer are on X, and with the lid shut the music plays on.
+- **Play-On, a music cart.** Did you know the GBA had it's own music player cart (check out the Play-Yan). Play-On brings that to slotPlus. Put songs in a `Music/` folder and a Play-On cart joins your Game Boy Advance games. A little cart climbs a staircase of your songs: folders are doors, A plays, and the album's cover shows while it plays. Playlists, Sort By (name, newest, year, artist or album), Jump To and a Sleep Timer are on X, and with the lid shut the music plays on. All inspired by the Play-Yan.
 - **Beaten and Mastered stamps.** Games you've beaten or mastered in RetroAchievements get a stamp on a little shop sticker on their cart (Ultra).
 - **The Game Boy Printer prints more.** X on a screenshot prints it, and the print is kept beside it. At the start of each month it prints a summary of last month's play: time played, your five most played games and the achievements you earned.
 - **Play with a wired controller.** Plug a USB controller into the USB-C port with an OTG adapter, and play on the handheld or on a TV over HDMI. If your controller has A at the bottom, Settings → Controls → Swap A/B and X/Y turns it round.
 - **RomM in slotPlus Ultra.** Pair with your RomM server and the games you send arrive on the card, wrapped as a gift, for every system slotPlus plays.
 - **Newer cores:** PokeDaisy 1.6.2.2 and Gearsystem 3.9.27.
-- **The blue dots** now go away once you've looked at a new option.
-- **Fixes:** Fetch Missing Art finds labels for every system, and Download Achievement Sets keeps going through Wi-Fi hiccups.
+- **Fixes:** Fetch Missing Art finds labels for every system, blue dots go away sooner, and Download Achievement Sets keeps going through Wi-Fi hiccups.
 
 ## Last time, 3.1: Play or Tinker
 
