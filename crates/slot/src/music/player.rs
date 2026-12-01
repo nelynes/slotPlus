@@ -1307,7 +1307,7 @@ impl MusicPlayer {
                 .file_name()
                 .map(|f| f.to_string_lossy().into_owned())
                 .unwrap_or_default(),
-            _ => "Music".to_string(),
+            _ => slot_store::music::MUSIC_TITLE.to_string(),
         };
         let title = match (&self.song, self.now_playing()) {
             (Some(song), Some(path)) => Some(song.tags.title.clone().unwrap_or_else(|| {

@@ -9,7 +9,7 @@ use crate::scan::Cart;
 pub const MUSIC_DIR: &str = "Music";
 /// The cart's name on the card: its save, play time and label go by it.
 pub const MUSIC_STEM: &str = "slotPlus Music";
-pub const MUSIC_TITLE: &str = "Music";
+pub const MUSIC_TITLE: &str = "Play-On";
 
 /// The kinds of file the cart plays.
 pub const MUSIC_EXTENSIONS: [&str; 6] = ["mp3", "ogg", "oga", "flac", "wav", "m4a"];
@@ -102,7 +102,7 @@ mod tests {
         assert!(has_music(d.path()));
         let cart = music_cart(d.path());
         assert!(is_music(&cart));
-        assert_eq!(cart.title, "Music");
+        assert_eq!(cart.title, "Play-On");
         assert_eq!(cart.label, None);
         assert!(cart.shell.is_some(), "a white cart");
         std::fs::create_dir_all(d.path().join("System")).unwrap();
