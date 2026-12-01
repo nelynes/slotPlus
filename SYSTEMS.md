@@ -14,6 +14,8 @@ For the Game Boy systems, and everything else Slot does, see the [Slot user guid
 - [WonderSwan / WonderSwan Color](#wonderswan--wonderswan-color)
 - [Pokémon mini](#pokémon-mini)
 - [PokeDaisy](#pokedaisy)
+- [Play-On, the music cart](#play-on-the-music-cart)
+- [A wired controller](#a-wired-controller)
 
 ## Things every added system shares
 
@@ -326,3 +328,43 @@ A shelf for Pokémon games played on [PokeDaisy](https://gitlab.com/pokedaisy/po
 X and Y aren't turbo buttons on this shelf: they open PokeDaisy's companion and quick menu.
 
 In Gamebit, the PokeDaisy folder is one system with all three systems' games in it. A game there that's also on its own system's shelf shares its save with it: deleting it with its files keeps that save, and renaming it copies the save so both keep playing from it. A label it borrows from its system's folder shows, but Gamebit never changes or deletes it; uploading a label gives the game its own, in `Labels/PokeDaisy/`.
+
+## Play-On, the music cart
+
+Not a system, but it lives on a shelf like one: a white Play-On cart on the Game Boy Advance shelf that plays your songs.
+
+| | |
+|---|---|
+| **Songs** | MP3, OGG, FLAC, WAV and M4A in `Music/`, in folders as deep as you like, and `.m3u` / `.m3u8` playlists. The cart shows on the shelf once `Music/` has a song in it. |
+| **Playlists** | Made on the handheld with X → Add to Playlist, kept in `Music/Playlists/` as `.m3u` files that plorpOS's Muse and other players read too. |
+| **Covers** | The picture the songs carry, or a `cover` or `folder` picture in the album's folder, shown top right while a song plays. A cover the songs carry is kept as `Music/<artist>/.media/<album>.jpg`, the way Muse keeps them, and one you put there yourself is used first. |
+| **Label art** | Its own label ships with slotPlus. `Labels/GBA/slotPlus Music.png` replaces it. |
+| **Saves** | Taken out, it remembers the song, where you were in it, the play order and the look. |
+
+### Controls
+
+Inside, every file is a step on a staircase: folders are doors, songs are notes and playlists are two notes, and a little cart climbs it.
+
+| Press | Does |
+|-------|------|
+| Left / Right | Hop down and up the stairs (faster the longer you hold) |
+| Up / Down | A few steps at once; while a song plays, the volume |
+| A | Play the song and the rest of its folder or playlist, or go through a door |
+| B | Pause, then stop; with nothing playing, back out of the EXIT door |
+| START | Play and pause |
+| L1 / R1 | Previous and next song; hold to wind ten seconds at a time |
+| Y (or SELECT) | Play order: in order, repeat all, repeat one, shuffle |
+| Hold SELECT | Switch between the classic look and Monochrome-ish |
+| X | More: Add to Playlist, Delete Playlist, Sleep Timer (10 to 90 minutes), Sort By (name, newest added, year, artist or album) and Jump To (a letter) |
+
+Shut the lid while a song plays and only the screen goes off: the music plays on, the volume buttons still work, and the handheld sleeps once the music stops.
+
+## A wired controller
+
+A USB controller, in the USB-C port through an OTG adapter, plays alongside the built-in buttons, on the handheld or on a TV over HDMI. Plug it in or out at any time; a banner says when one is connected or unplugged. The handheld doesn't charge while it's in.
+
+- **Buttons go by position,** as on a Game Boy Advance: the right face button is A, the bottom one B, the top one X and the left one Y, whatever they're labelled. The d-pad, the left stick and analogue triggers (as L2 and R2) all work.
+- **A at the bottom?** Settings → Controls → Swap A/B and X/Y turns the controller's face buttons round. The row shows only while a controller is plugged in, and it never changes the built-in buttons.
+- **No home button?** Hold SELECT + START together for the menu.
+- **Controls** in Settings move the game's buttons for the controller and the built-in buttons alike.
+- Most controllers that work on a computer without a driver work here: Xbox-style, PlayStation, Switch-style and USB SNES-style pads among them. `Logs/slot.log` names each one it finds and the buttons it reports.

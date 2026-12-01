@@ -112,6 +112,7 @@ In a game, SELECT + B / A steps through that system's shaders. The [systems guid
 - **Shelf** and **Collections:** the buttons on the shelf
 - **Shortcuts:** the in-game shortcuts (save and load a state, reset, rewind, fast forward, screenshot, guide, brightness, blue light, colour correction, palette, shader and the sunlight sensor). The palette shortcuts show only with Game Boy games on the card, sunlight only with Game Boy Advance games, and colour correction only with games from the Game Boy family
 - **In-Game:** where each of the game's buttons sits, for every system, including Turbo A and Turbo B
+- **Swap A/B and X/Y:** shown only while a wired controller is plugged in. Turns the controller's face buttons round, for one with A at the bottom; the built-in buttons are never swapped. See [A wired controller](SYSTEMS.md#a-wired-controller)
 
 ### Online
 
@@ -138,7 +139,7 @@ Resume, Undo Save, Undo Load, Undo Reset, States, Screenshots, Guide, Settings (
 
 ### The blue dots
 
-A small blue dot marks every row that's new in this version, and every row on the way to one. In 3.1 they mark the Online and Kid Mode pages and the new Fast Forward and Resume rows.
+A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.2 they mark Beaten Stamps, Monthly Summary and Print Last Month (Look → Shelf Life), RomM (Library) and Swap A/B and X/Y (Controls).
 
 ---
 
