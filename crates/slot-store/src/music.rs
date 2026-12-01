@@ -10,6 +10,8 @@ pub const MUSIC_DIR: &str = "Music";
 /// The cart's name on the card: its save, play time and label go by it.
 pub const MUSIC_STEM: &str = "slotPlus Music";
 pub const MUSIC_TITLE: &str = "Play-On";
+/// Its name under the slot on the shelf (and wherever the shelf names a cart).
+pub const MUSIC_CAPTION: &str = "Play-On, Music Cart";
 
 /// The kinds of file the cart plays.
 pub const MUSIC_EXTENSIONS: [&str; 6] = ["mp3", "ogg", "oga", "flac", "wav", "m4a"];

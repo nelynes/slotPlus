@@ -121,7 +121,13 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     assert_eq!(
         QuickRow::CONTROL_PAGES.map(QuickRow::label),
-        ["Shelf", "Collections", "Shortcuts", "In-Game"]
+        [
+            "Shelf",
+            "Collections",
+            "Shortcuts",
+            "In-Game",
+            "Swap A/B and X/Y"
+        ]
     );
     assert_eq!(
         QuickRow::SHELF_KEYS.map(QuickRow::label),
@@ -904,6 +910,7 @@ fn collections_sits_after_shelf_in_controls() {
             QuickRow::ControlsCollections,
             QuickRow::Shortcuts,
             QuickRow::ControlsInGame,
+            QuickRow::PadSwap,
         ]
     );
     assert_eq!(QuickRow::ControlsCollections.label(), "Collections");

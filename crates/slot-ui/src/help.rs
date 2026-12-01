@@ -126,7 +126,7 @@ impl QuickRow {
 
             // Controls.
             QuickRow::ControlsShelf => "Buttons for changing shelves, favorites and recents.",
-            QuickRow::PadSwap => "For a USB controller with A at the bottom, not on the right.",
+            QuickRow::PadSwap => "For a controller whose A button is at the bottom.",
             QuickRow::ControlsCollections => "Buttons for changing collections.",
             QuickRow::Shortcuts => "Combos for saves, fast forward, screenshots and more.",
             QuickRow::ControlsInGame => "Which handheld button presses each game button.",
