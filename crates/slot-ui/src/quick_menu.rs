@@ -188,6 +188,9 @@ pub enum QuickRow {
     Stamps,
     /// slotPlus Shelf Life: print last month's play at the start of each month.
     MonthlySummary,
+    /// slotPlus: a wired controller's A/B and X/Y the other way round, for one labelled
+    /// that way. Shown only while one is plugged in.
+    PadSwap,
     /// slotPlus Shelf Life: print last month's summary now.
     PrintMonth,
     /// slotPlus Shelf Life: what holding B to wipe a cart takes off it.
@@ -205,7 +208,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 182 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 183 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -318,6 +321,7 @@ impl QuickRow {
         QuickRow::ControlsShelf,
         QuickRow::ControlsCollections,
         QuickRow::ControlsInGame,
+        QuickRow::PadSwap,
         QuickRow::LeftStick,
         QuickRow::ScreenGeneral,
         QuickRow::Brightness,
@@ -507,11 +511,12 @@ impl QuickRow {
         QuickRow::RommDisconnect,
     ];
 
-    pub const CONTROL_PAGES: [QuickRow; 4] = [
+    pub const CONTROL_PAGES: [QuickRow; 5] = [
         QuickRow::ControlsShelf,
         QuickRow::ControlsCollections,
         QuickRow::Shortcuts,
         QuickRow::ControlsInGame,
+        QuickRow::PadSwap,
     ];
 
     pub const SHELF_KEYS: [QuickRow; 4] = [
@@ -786,7 +791,8 @@ impl QuickRow {
             QuickRow::ControlsShelf
             | QuickRow::ControlsCollections
             | QuickRow::Shortcuts
-            | QuickRow::ControlsInGame => &QuickRow::CONTROL_PAGES,
+            | QuickRow::ControlsInGame
+            | QuickRow::PadSwap => &QuickRow::CONTROL_PAGES,
             QuickRow::Resume
             | QuickRow::UndoSave
             | QuickRow::UndoLoad
@@ -1044,6 +1050,7 @@ impl QuickRow {
             QuickRow::ControlsShelf => "Shelf",
             QuickRow::ControlsCollections => "Collections",
             QuickRow::ControlsInGame => "In-Game",
+            QuickRow::PadSwap => "Swap A/B and X/Y",
             QuickRow::PlayControls => "Controls",
             QuickRow::Shortcuts => "Shortcuts",
             QuickRow::GameUp

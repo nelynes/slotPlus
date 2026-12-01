@@ -874,6 +874,8 @@ pub struct App {
     game_bezel: Option<TexId>,
     bezel_column: Vec<u8>,
     in_game_menu: Option<QuickRow>,
+    /// slotPlus: wired controllers plugged in now.
+    pads: u32,
     /// slotPlus: the rows whose new-in-this-version dot has been cleared, kept on the card,
     /// and the dotted row the pointer is resting on, since when.
     seen_new: Vec<QuickRow>,
@@ -1596,6 +1598,7 @@ impl App {
             bezel_column: Vec::new(),
             in_game_menu: None,
             seen_new: Vec::new(),
+            pads: 0,
             new_hover: None,
             footer: 0.0,
             footer_row: None,
@@ -3343,6 +3346,7 @@ impl App {
             QuickRow::ShrinkWrap => Some(QuickValue::flag(self.state.shrink_wrap)),
             QuickRow::Stamps => Some(QuickValue::flag(self.state.stamps)),
             QuickRow::MonthlySummary => Some(QuickValue::flag(self.state.monthly)),
+            QuickRow::PadSwap => Some(QuickValue::flag(self.state.pad_swap)),
             QuickRow::ShelfLifeSwitch => Some(QuickValue::flag(
                 self.state.shrink_wrap || self.state.dust || self.state.wear,
             )),
@@ -4360,6 +4364,9 @@ impl App {
             WallpaperPick::File(_) | WallpaperPick::Random | WallpaperPick::Shelf
         );
         let mut hidden = Vec::new();
+        if self.pads == 0 {
+            hidden.push(QuickRow::PadSwap);
+        }
         if self.state.kid_mode != KidMode::OneShelf {
             hidden.push(QuickRow::KidShelf);
         }
@@ -8613,6 +8620,7 @@ impl App {
             | QuickRow::Wear
             | QuickRow::Stamps
             | QuickRow::MonthlySummary
+            | QuickRow::PadSwap
             | QuickRow::CleanResets
             | QuickRow::Wallpaper
             | QuickRow::WallpaperTint
@@ -9016,6 +9024,7 @@ impl App {
                 self.reface_all();
             }
             QuickRow::MonthlySummary => s.monthly = !s.monthly,
+            QuickRow::PadSwap => s.pad_swap = !s.pad_swap,
             QuickRow::CleanResets => s.clean_resets = s.clean_resets.step(right),
             QuickRow::ShelfLife | QuickRow::ShelfLifeSwitch => return,
             QuickRow::KidAllowance => {
@@ -12810,7 +12819,16 @@ impl App {
             true => Toast::PadConnected,
             false => Toast::PadUnplugged,
         };
+        self.pads = match connected {
+            true => self.pads + 1,
+            false => self.pads.saturating_sub(1),
+        };
         self.hud.toast(toast, self.now());
+    }
+
+    /// slotPlus: whether wired controllers' A/B and X/Y are swapped.
+    pub fn pad_swap(&self) -> bool {
+        self.state.pad_swap
     }
 
     pub fn set_print(&self) -> Option<&crate::set_print::SetPrint> {

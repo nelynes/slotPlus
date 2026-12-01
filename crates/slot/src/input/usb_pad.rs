@@ -14,6 +14,7 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -187,21 +188,33 @@ impl Layout {
 /// A controller's events turned into console buttons, holding what it holds.
 pub struct Pad {
     layout: Layout,
+    /// Settings → Controls → Swap A/B and X/Y, shared with every controller.
+    swap: Arc<AtomicBool>,
     /// Per axis (x, y): the d-pad's buttons, the hat, the stick.
     keys: [i32; 2],
     hat: [i32; 2],
     stick: [i32; 2],
     held: Vec<Btn>,
+    /// Which console button each key down pressed, so letting go matches even if the swap
+    /// changed in between.
+    pressed: Vec<(u16, Btn)>,
 }
 
 impl Pad {
     pub fn new(layout: Layout) -> Pad {
+        Pad::swapping(layout, Arc::default())
+    }
+
+    /// A controller whose A/B and X/Y swap while `swap` says so.
+    pub fn swapping(layout: Layout, swap: Arc<AtomicBool>) -> Pad {
         Pad {
             layout,
+            swap,
             keys: [0; 2],
             hat: [0; 2],
             stick: [0; 2],
             held: Vec::new(),
+            pressed: Vec::new(),
         }
     }
 
@@ -223,8 +236,17 @@ impl Pad {
                 }
                 Some(b) => {
                     let mut out = match ev.value {
-                        1 => self.press(b),
-                        0 => self.release(b),
+                        1 => {
+                            let b = self.swapped(b);
+                            self.pressed.retain(|(c, _)| *c != ev.code);
+                            self.pressed.push((ev.code, b));
+                            self.press(b)
+                        }
+                        0 => {
+                            let at = self.pressed.iter().position(|(c, _)| *c == ev.code);
+                            let b = at.map_or(b, |i| self.pressed.remove(i).1);
+                            self.release(b)
+                        }
                         _ => return Vec::new(),
                     };
                     if !self.layout.has_menu && matches!(b, Btn::Select | Btn::Start) {
@@ -263,6 +285,19 @@ impl Pad {
         }
     }
 
+    fn swapped(&self, b: Btn) -> Btn {
+        if !self.swap.load(Ordering::Relaxed) {
+            return b;
+        }
+        match b {
+            Btn::A => Btn::B,
+            Btn::B => Btn::A,
+            Btn::X => Btn::Y,
+            Btn::Y => Btn::X,
+            other => other,
+        }
+    }
+
     /// On a controller without a Menu button, SELECT + START held together is Menu, until
     /// either is let go.
     fn menu_chord(&mut self) -> Vec<RawEvent> {
@@ -275,6 +310,7 @@ impl Pad {
 
     /// Let go of everything: the controller was pulled.
     pub fn release_all(&mut self) -> Vec<RawEvent> {
+        self.pressed.clear();
         self.held.drain(..).map(RawEvent::Up).collect()
     }
 
@@ -365,6 +401,7 @@ fn event_nodes(dev: &Path) -> Vec<PathBuf> {
 /// Looks for controllers plugged in and reads them, off the frame loop.
 pub struct Watcher {
     notices: Arc<Mutex<Vec<PadNotice>>>,
+    swap: Arc<AtomicBool>,
 }
 
 impl Watcher {
@@ -374,12 +411,14 @@ impl Watcher {
     pub fn start(dev: &Path, sys: &Path, queue: Arc<Mutex<Vec<RawEvent>>>) -> Watcher {
         let notices: Arc<Mutex<Vec<PadNotice>>> = Arc::default();
         let open: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
+        let swap: Arc<AtomicBool> = Arc::default();
         let scan = Scan {
             dev: dev.to_path_buf(),
             sys: sys.to_path_buf(),
             queue,
             notices: notices.clone(),
             open,
+            swap: swap.clone(),
         };
         scan.once();
         let _ = std::thread::Builder::new()
@@ -388,7 +427,12 @@ impl Watcher {
                 std::thread::sleep(SCAN_EVERY);
                 scan.once();
             });
-        Watcher { notices }
+        Watcher { notices, swap }
+    }
+
+    /// Swap every controller's A/B and X/Y (or not); the built-in buttons never are.
+    pub fn set_swap(&self, on: bool) {
+        self.swap.store(on, Ordering::Relaxed);
     }
 
     /// Controllers that came or went since last asked.
@@ -403,6 +447,7 @@ struct Scan {
     queue: Arc<Mutex<Vec<RawEvent>>>,
     notices: Arc<Mutex<Vec<PadNotice>>>,
     open: Arc<Mutex<HashSet<PathBuf>>>,
+    swap: Arc<AtomicBool>,
 }
 
 impl Scan {
@@ -440,10 +485,11 @@ impl Scan {
             push(&self.notices, PadNotice::Connected(name.clone()));
             let (queue, notices, open) =
                 (self.queue.clone(), self.notices.clone(), self.open.clone());
+            let pad = Pad::swapping(layout, self.swap.clone());
             let spawned = std::thread::Builder::new()
                 .name("slot-usb-pad".into())
                 .spawn(move || {
-                    read_pad(file, Pad::new(layout), &queue);
+                    read_pad(file, pad, &queue);
                     eprintln!("slot: usb pad {} ({name}) unplugged", node.display());
                     open.lock().unwrap_or_else(|e| e.into_inner()).remove(&node);
                     push(&notices, PadNotice::Unplugged(name));
@@ -697,6 +743,53 @@ mod tests {
             x.feed(ev(EV_KEY, 0x13b, 1)),
             [RawEvent::Down(Btn::Start)],
             "it has one"
+        );
+    }
+
+    #[test]
+    fn the_swap_turns_a_b_and_x_y_round_and_lets_go_of_what_was_pressed() {
+        let swap = Arc::new(AtomicBool::new(true));
+        let mut p = Pad::swapping(xbox(), swap.clone());
+        assert_eq!(
+            p.feed(ev(EV_KEY, 0x130, 1)),
+            [RawEvent::Down(Btn::A)],
+            "south is A"
+        );
+        assert_eq!(
+            p.feed(ev(EV_KEY, 0x131, 1)),
+            [RawEvent::Down(Btn::B)],
+            "east is B"
+        );
+        assert_eq!(
+            p.feed(ev(EV_KEY, 0x133, 1)),
+            [RawEvent::Down(Btn::Y)],
+            "north is Y"
+        );
+        assert_eq!(
+            p.feed(ev(EV_KEY, 0x134, 1)),
+            [RawEvent::Down(Btn::X)],
+            "west is X"
+        );
+        assert_eq!(
+            p.feed(ev(EV_KEY, 0x13b, 1)),
+            [RawEvent::Down(Btn::Start)],
+            "the rest stay"
+        );
+        swap.store(false, Ordering::Relaxed);
+        assert_eq!(
+            p.feed(ev(EV_KEY, 0x130, 0)),
+            [RawEvent::Up(Btn::A)],
+            "turned off while held, the A it pressed is let go"
+        );
+        assert_eq!(
+            p.feed(ev(EV_KEY, 0x131, 0)),
+            [RawEvent::Up(Btn::B)],
+            "and the B"
+        );
+        assert_eq!(
+            p.feed(ev(EV_KEY, 0x130, 1)),
+            [RawEvent::Down(Btn::B)],
+            "south is B again"
         );
     }
 

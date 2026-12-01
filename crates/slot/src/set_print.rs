@@ -426,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn a_shot_s_print_is_kept_beside_it_and_the_viewer_passes_over_it() {
+    fn a_shot_s_print_is_kept_beside_it_and_listed_after_it() {
         let d = tempfile::tempdir().unwrap();
         let dir = d.path().join("Screenshots/GB/Tetris");
         std::fs::create_dir_all(&dir).unwrap();
@@ -458,8 +458,8 @@ mod tests {
         let shots = slot_store::ShotDir::new(d.path(), cart.platform, &cart.stem);
         assert_eq!(
             shots.list().unwrap(),
-            vec![entry.clone()],
-            "only the shot itself"
+            vec![entry.clone(), entry.print()],
+            "the shot, then its print"
         );
         assert_eq!(
             taken_text("2026-11-20_22-45-01-250", false).as_deref(),

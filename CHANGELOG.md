@@ -12,7 +12,7 @@ Work toward slotPlus 3.2. Not released yet.
 
 - **The blue dots go once you've looked.** A blue dot beside a new option, or a menu leading to one, now disappears for good the first time you press it or rest the pointer on it for five seconds, instead of staying until the next version.
 
-- **Play with a wired controller.** Plug a USB controller into the USB-C port with an OTG adapter, at any time, and it plays alongside the built-in buttons: handy on a TV. Its buttons go by position, as on a Game Boy Advance (the right face button is A, the bottom one B), and its d-pad, left stick and triggers all work. A controller without a home button opens the menu with SELECT + START held together. A banner says when one is connected or unplugged.
+- **Play with a wired controller.** Plug a USB controller into the USB-C port with an OTG adapter, at any time, and it plays alongside the built-in buttons: handy on a TV. Its buttons go by position, as on a Game Boy Advance (the right face button is A, the bottom one B), and its d-pad, left stick and triggers all work. A controller without a home button opens the menu with SELECT + START held together. For a controller labelled the other way (A at the bottom), Settings → Controls → Swap A/B and X/Y turns its face buttons round; it shows while a controller is plugged in and never touches the built-in buttons. A banner says when one is connected or unplugged.
 
 - **Newer cores.** Game Gear runs on Gearsystem 3.9.27 (from 3.9.25), which draws faster and checks a save state before loading it. PokeDaisy is 1.6.2.2 (from 1.6.1): its on-screen panel comes back properly after its menus, its menus speak French, German, Italian, Spanish and Portuguese, and Oops All Eevees keeps time. mGBA picks up its latest libretro build.
 

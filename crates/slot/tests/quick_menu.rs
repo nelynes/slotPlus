@@ -2592,6 +2592,39 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
     assert!(dots(&frame(&a)).is_empty(), "nothing new on the Look page");
 }
 
+/// slotPlus: Controls → Swap A/B and X/Y shows only while a wired controller is plugged in,
+/// switches with Left/Right like the other on/off rows, and is kept.
+#[test]
+fn swap_a_b_and_x_y_shows_only_with_a_controller_plugged_in() {
+    let (d, mut a, _) = on_carousel();
+    assert!(a.hidden_rows().contains(&QuickRow::PadSwap));
+    a.controller_plugged(true);
+    assert!(!a.hidden_rows().contains(&QuickRow::PadSwap));
+    open_at(&mut a, QuickRow::PadSwap);
+    assert!(matches!(
+        a.phase(),
+        Phase::QuickMenu {
+            row: QuickRow::PadSwap
+        }
+    ));
+    assert!(!a.pad_swap());
+    press(&mut a, Btn::Right);
+    assert!(a.pad_swap());
+    for _ in 0..4 {
+        press(&mut a, Btn::B);
+    }
+    let (b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
+    assert!(b.pad_swap(), "kept on the card");
+    a.controller_plugged(true);
+    a.controller_plugged(false);
+    assert!(
+        !a.hidden_rows().contains(&QuickRow::PadSwap),
+        "one is still in"
+    );
+    a.controller_plugged(false);
+    assert!(a.hidden_rows().contains(&QuickRow::PadSwap));
+}
+
 fn new_dots(a: &App) -> usize {
     frame(a)
         .iter()

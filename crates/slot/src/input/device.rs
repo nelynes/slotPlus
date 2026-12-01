@@ -92,6 +92,11 @@ impl DeviceInput {
         &self.held
     }
 
+    /// slotPlus: swap wired controllers' A/B and X/Y; the built-in buttons never are.
+    pub fn set_pad_swap(&self, on: bool) {
+        self.usb_pads.set_swap(on);
+    }
+
     /// slotPlus: controllers plugged in or pulled since last asked.
     pub fn take_pad_notices(&self) -> Vec<super::usb_pad::PadNotice> {
         self.usb_pads.take_notices()
