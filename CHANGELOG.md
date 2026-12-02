@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.16.0-plus3.2.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2.1)
+
+A small fix to slotPlus 3.2, in both editions. Update from Settings → Online → Check for Updates, or replace the `System` folder on your card.
+
+### Fixes
+
+- **Play-On's More box while a song plays.** While a song played, Up and Down turned the volume, so the More box (X) couldn't be moved through. Up and Down now always belong to Play-On: they move a few steps on the stairs, and the pointer in the More box. Turn the volume with the handheld's volume buttons, as everywhere else.
+
 ## [1.16.0-plus3.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2)
 
 slotPlus 3.2, "Shelf Life, Part Two": more for your carts to show off. Play-On, a music cart for your songs; stamps on the games you've beaten and mastered; the Game Boy Printer printing your screenshots and a summary of each month; a wired controller for playing on a TV; and RomM in slotPlus Ultra. New options in Settings wear a blue dot until you've looked at them.
