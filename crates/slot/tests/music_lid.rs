@@ -82,10 +82,20 @@ fn shutting_the_lid_on_a_playing_song_only_turns_the_screen_off() {
         matches!(s.app().phase(), Phase::Playing { .. }),
         "still playing"
     );
+    s.update(1.0 / 60.0);
+    assert!(
+        s.app().lid_awake_at().is_some(),
+        "the lid watcher is told the music plays on"
+    );
     assert_eq!(backlight.load(Ordering::Relaxed), 0, "the screen is off");
     s.app_mut().apply(Action::LidOpen);
     assert!(!s.app().music_dark());
     assert_eq!(backlight.load(Ordering::Relaxed), lit, "and back on");
+    s.update(1.0 / 60.0);
+    assert!(
+        s.app().lid_awake_at().is_none(),
+        "with the lid open the watcher counts as ever"
+    );
 
     s.app_mut().apply(Action::LidClose);
     assert!(s.app().music_dark());
@@ -93,6 +103,11 @@ fn shutting_the_lid_on_a_playing_song_only_turns_the_screen_off() {
         matches!(s.app().phase(), Phase::Doze { .. })
     });
     assert!(!s.app().music_dark());
+    s.update(1.0 / 60.0);
+    assert!(
+        s.app().lid_awake_at().is_none(),
+        "once the music stops the watcher counts as ever"
+    );
     s.app_mut().apply(Action::LidOpen);
     assert!(matches!(s.app().phase(), Phase::Playing { .. }));
 }

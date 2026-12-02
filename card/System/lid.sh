@@ -6,6 +6,8 @@ PSY="${AGS_PSY:-/sys/class/power_supply/axp2202-battery}"
 SLOT_STATE="${AGS_SLOT_STATE:-$SD/Config/slot.state}"
 TRACE="${AGS_TRACE:-$SD/Logs/ags-shutdown-trace.log}"
 CLOSED="${AGS_LID_CLOSED:-/run/slot-lid.closed}"
+AWAKE="${AGS_LID_AWAKE:-/run/slot-lid.awake}"
+FRESH="${AGS_LID_FRESH:-30}"
 UPTIME="${AGS_UPTIME:-/proc/uptime}"
 INTERVAL="${AGS_LID_INTERVAL:-5}"
 GRACE="${AGS_LID_GRACE:-60}"
@@ -45,12 +47,27 @@ power_off() {
 	$POWEROFF
 }
 
+# slotPlus: Play-On plays on with the lid shut, and Slot writes the uptime to $AWAKE every
+# few seconds while it does. A fresh heartbeat starts the count again; a stale one (Slot
+# hung) is ignored, so the power off still comes.
+playing_on() {
+	beat="$(cat "$AWAKE" 2>/dev/null)"
+	case "$beat" in
+	'' | *[!0-9]*) return 1 ;;
+	esac
+	[ $(($1 - beat)) -le "$FRESH" ]
+}
+
 check() {
 	if [ "$(cat "$PSY/hallkey" 2>/dev/null)" != 0 ]; then
 		rm -f "$CLOSED"
 		return 1
 	fi
 	t="$(now)"
+	if playing_on "$t"; then
+		rm -f "$CLOSED"
+		return 1
+	fi
 	if [ ! -s "$CLOSED" ]; then
 		echo "$t" > "$CLOSED"
 		return 1
