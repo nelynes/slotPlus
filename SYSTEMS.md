@@ -348,7 +348,7 @@ Inside, every file is a step on a staircase: folders are doors, songs are notes 
 | Press | Does |
 |-------|------|
 | Left / Right | Hop down and up the stairs (faster the longer you hold) |
-| Up / Down | A few steps at once; while a song plays, the volume |
+| Up / Down | A few steps at once, and the pointer in the More box |
 | A | Play the song and the rest of its folder or playlist, or go through a door |
 | B | Pause, then stop; with nothing playing, back out of the EXIT door |
 | START | Play and pause |
@@ -357,7 +357,7 @@ Inside, every file is a step on a staircase: folders are doors, songs are notes 
 | Hold SELECT | Switch between the classic look and Monochrome-ish |
 | X | More: Add to Playlist, Delete Playlist, Sleep Timer (10 to 90 minutes), Sort By (name, newest added, year, artist or album) and Jump To (a letter) |
 
-Shut the lid while a song plays and only the screen goes off: the music plays on, the volume buttons still work, and the handheld sleeps once the music stops.
+The volume is the handheld's own volume buttons. Shut the lid while a song plays and only the screen goes off: the music plays on, the volume buttons still work, and the handheld sleeps once the music stops.
 
 ## A wired controller
 

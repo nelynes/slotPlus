@@ -11,8 +11,8 @@
 //! EXIT door. START plays and pauses, L and R skip back and on (held, they wind ten seconds
 //! at a time), SELECT changes the order (in order, repeat all, repeat one, shuffle), and
 //! SELECT held switches the theme: classic, or Monochrome-ish. While a song plays he dances
-//! on its step, the notes dance with him, and Up and Down are the handheld's volume
-//! (slotPlus takes them before they reach the player).
+//! on its step and the notes dance with him. Up and Down always move several steps (and
+//! the More box's pointer); the volume is the handheld's own volume buttons.
 //!
 //! What it was playing, and where, is kept as the cart's save, so it picks up there.
 
@@ -76,8 +76,7 @@ const SAVE_MAGIC: &str = "slotplus-music 2";
 const SAVE_MAGIC_1: &str = "slotplus-music 1";
 
 /// The music folder whose cart is playing a song right now (not paused, not stopped), for
-/// the lid and the volume: shut while a song plays, only the screen goes off; and Up and
-/// Down are the handheld's volume.
+/// the lid: shut while a song plays, only the screen goes off.
 static PLAYING: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
 /// Whether the music cart for the card at `root` is playing a song.

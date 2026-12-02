@@ -61,13 +61,20 @@ fn shutting_the_lid_on_a_playing_song_only_turns_the_screen_off() {
     s.feed([RawEvent::Up(Btn::A)], 400);
     let lit = backlight.load(Ordering::Relaxed);
 
-    // While a song plays, Up and Down are the handheld's volume, kept from the player.
-    assert_eq!(s.app().taken_buttons(), vec![Btn::Up, Btn::Down]);
+    // While a song plays, Up and Down still reach the player (the More box needs them);
+    // the volume is the handheld's own buttons.
+    assert!(s.app().taken_buttons().is_empty());
     let before = s.app().volume();
     s.app_mut().apply(Action::GbaDown(Btn::Down));
-    assert!(s.app().volume() < before, "Down turns it down");
     s.app_mut().apply(Action::GbaDown(Btn::Up));
-    assert_eq!(s.app().volume(), before, "and Up back up");
+    assert_eq!(
+        s.app().volume(),
+        before,
+        "Up and Down leave the volume alone"
+    );
+    s.app_mut().apply(Action::VolumeDown);
+    assert!(s.app().volume() < before, "the volume buttons turn it down");
+    s.app_mut().apply(Action::VolumeUp);
 
     s.app_mut().apply(Action::LidClose);
     assert!(s.app().music_dark());
