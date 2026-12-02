@@ -39,11 +39,11 @@ vars:
     | (package(slot-retro) & (binary(options) | binary(netpacket) | binary(libretro)))
   NGP_COMMIT: a50d5ac288a81f2104ddf43195a4efdd15c72227
   PCE_COMMIT: 3f946f277aef3aa99a95551618bbcd1dd2bda0d9
-  # Nintendo DS: DSperate's libretro wrapper, and DSperate itself (v3.4.1; the wrapper pins v3.3.0).
-  # v4.x is slower on the RG SP (Mario Kart DS's races ~52 fps, even with 3.4.1's DS_FAST
-  # constants), so stay on v3.4.1 until a newer one is measured on the handheld.
-  DSPERATE_LR_COMMIT: 27b9d76fb4c900d29f9629806f316527b5da90c2
-  DSPERATE_COMMIT: ecb27c96a80dd2c4bf31a0316f9eef9354d73e04
+  # Nintendo DS: DSperate's libretro wrapper (2026-12-02, with dsperate_timing) and DSperate
+  # itself, v4.2.0 (the wrapper pins the same). v4.1.0 ran Mario Kart DS's races at ~52 fps on
+  # the RG SP; slot asks for dsperate_timing = classic, 3.x's CPU costs, to keep 3.4.1's speed.
+  DSPERATE_LR_COMMIT: 741e2fc0229f56b33d40c9bea6cbf69bc853f7e8
+  DSPERATE_COMMIT: 47057892061017ea46c0d82c4c75cfd77b3e5ca9
 
 tasks:
   default:
