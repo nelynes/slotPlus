@@ -745,6 +745,9 @@ pub struct App {
     core_lid_face: Option<TexId>,
     /// slotPlus: the lid is shut on the music cart, which plays on with the screen off.
     music_dark: bool,
+    /// slotPlus: when the heartbeat that keeps `lid.sh` from powering off under Play-On
+    /// was last written, while the lid is shut on it.
+    lid_awake_at: Option<Millis>,
     core_faces_for: Option<(Platform, String)>,
     core_socket_faces: Vec<TexId>,
     core_chip_faces: Vec<TexId>,
@@ -1474,6 +1477,7 @@ impl App {
             core_interior_face: None,
             core_lid_face: None,
             music_dark: false,
+            lid_awake_at: None,
             core_faces_for: None,
             core_socket_faces: Vec::new(),
             core_chip_faces: Vec::new(),
@@ -9498,6 +9502,7 @@ impl App {
         }
         self.lock_kid_on_close();
         self.music_dark_ends();
+        self.beat_lid_awake();
         self.take_eject_write(false);
         if self.name_pending && self.shelf_platform.face.is_some() {
             self.name_pending = false;
@@ -13861,6 +13866,40 @@ impl App {
 
     pub fn music_dark(&self) -> bool {
         self.music_dark
+    }
+
+    /// slotPlus: while Play-On plays with the lid shut, keep `lid.sh`'s backstop from
+    /// powering off at the lid setting: it waits while the heartbeat is fresh. Once the
+    /// music stops or the lid opens, the heartbeat goes and the watcher counts as ever.
+    fn beat_lid_awake(&mut self) {
+        use crate::music::lid_awake;
+        let now = self.now();
+        match self.music_dark {
+            true => {
+                if self
+                    .lid_awake_at
+                    .is_some_and(|at| now < at + lid_awake::EVERY_MS as Millis)
+                {
+                    return;
+                }
+                self.lid_awake_at = Some(now);
+                if let Some(at) = lid_awake::path() {
+                    lid_awake::beat(&at, std::path::Path::new("/proc/uptime"));
+                }
+            }
+            false => {
+                if self.lid_awake_at.take().is_some() {
+                    if let Some(at) = lid_awake::path() {
+                        lid_awake::clear(&at);
+                    }
+                }
+            }
+        }
+    }
+
+    /// When the heartbeat for `lid.sh` was last written (Play-On, lid shut).
+    pub fn lid_awake_at(&self) -> Option<Millis> {
+        self.lid_awake_at
     }
 
     fn wake(&mut self) {

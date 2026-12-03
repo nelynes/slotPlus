@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.16.0-plus3.2.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2.2)
+
+A small fix to slotPlus 3.2, in both editions. Update from Settings → Online → Check for Updates, or replace the `System` folder on your card.
+
+### Fixes
+
+- **Play-On with the lid shut plays as long as you like.** With the lid shut on a playing song, the handheld powered off after the Lid Off time (at most 30 minutes) even though the music was still going. The lid watcher now waits while Play-On plays, and the handheld only sleeps once the music stops: paused, the last song over, or the Sleep Timer run out. Then it powers off after your Lid Off time, as usual.
+
 ## [1.16.0-plus3.2.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2.1)
 
 A small fix to slotPlus 3.2, in both editions. Update from Settings → Online → Check for Updates, or replace the `System` folder on your card.

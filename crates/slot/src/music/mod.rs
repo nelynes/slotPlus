@@ -5,6 +5,7 @@
 pub mod cover;
 pub mod decode;
 pub mod library;
+pub mod lid_awake;
 pub mod player;
 pub mod playlists;
 pub mod screen;

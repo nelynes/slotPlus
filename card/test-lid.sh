@@ -7,7 +7,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
 setup() {
-	rm -rf "$TMP/psy" "$TMP/bin" "$TMP"/*.log "$TMP/closed" "$TMP/slot.state"
+	rm -rf "$TMP/psy" "$TMP/bin" "$TMP"/*.log "$TMP/closed" "$TMP/awake" "$TMP/slot.state"
 	mkdir -p "$TMP/psy" "$TMP/bin"
 	for tool in rmmod sync poweroff; do
 		printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$tool" "$TMP/calls.log" > "$TMP/bin/$tool"
@@ -26,7 +26,7 @@ at() {
 
 tick() {
 	AGS_PSY="$TMP/psy" AGS_SLOT_STATE="$TMP/slot.state" AGS_TRACE="$TMP/trace.log" \
-		AGS_LID_CLOSED="$TMP/closed" AGS_UPTIME="$TMP/uptime" \
+		AGS_LID_CLOSED="$TMP/closed" AGS_LID_AWAKE="$TMP/awake" AGS_UPTIME="$TMP/uptime" \
 		AGS_RMMOD="$TMP/bin/rmmod" AGS_SYNC="$TMP/bin/sync" AGS_POWEROFF="$TMP/bin/poweroff" \
 		AGS_WIFI_WAIT="${WIFI_WAIT:-5}" sh "$SCRIPT" once
 }
@@ -110,6 +110,51 @@ at 240
 WIFI_WAIT=1 tick
 off || fail "a WiFi driver that never unloads stopped the power off"
 [ "$(head -1 "$TMP/calls.log")" = "sync " ] || fail "did not sync before a WiFi unload that hangs"
+
+# Play-On with the lid shut: a fresh heartbeat keeps the handheld on past the setting.
+setup
+echo "lid_off_min=30" > "$TMP/slot.state"
+lid 0
+at 0
+tick
+t=0
+while [ "$t" -le 7200 ]; do
+	echo "$t" > "$TMP/awake"
+	at $((t + 20))
+	tick
+	t=$((t + 60))
+done
+off && fail "powered off while Play-On played with the lid shut"
+# The music stops: the heartbeat goes, and the count starts from there.
+rm -f "$TMP/awake"
+at 7300
+tick
+at 9100
+tick
+off && fail "powered off before 30 minutes and the grace after the music stopped"
+at 9160
+tick
+off || fail "did not power off 31 minutes after the music stopped"
+
+# A heartbeat gone stale (Slot hung) is ignored.
+setup
+lid 0
+echo "5" > "$TMP/awake"
+at 100
+tick
+at 340
+tick
+off || fail "a stale heartbeat kept the handheld on"
+
+# A garbled heartbeat is ignored too.
+setup
+lid 0
+echo "soon" > "$TMP/awake"
+at 0
+tick
+at 240
+tick
+off || fail "a garbled heartbeat kept the handheld on"
 
 if sh "$SCRIPT" bogus 2>/dev/null; then
 	fail "an unknown subcommand exited 0"
