@@ -514,9 +514,6 @@ pub fn apply_core_options(
     if which == Core::Dsperate {
         // The recompiler is what makes the DS fast enough on the H700.
         core.set_option("dsperate_jit", "enabled");
-        // DSperate 4's fast CPU model charges the ARM9 less and so asks more of the H700;
-        // classic keeps 3.x's costs, and 3.x's frame rates (the wrapper's default too).
-        core.set_option("dsperate_timing", "classic");
     }
     if which == Core::Cygne {
         // Slot does all the button mapping, so the core must always read the

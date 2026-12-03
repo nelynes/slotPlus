@@ -7,7 +7,6 @@ A small fix to slotPlus 3.2, in both editions. Update from Settings â†’ Online â
 ### Fixes
 
 - **Play-On with the lid shut plays as long as you like.** With the lid shut on a playing song, the handheld powered off after the Lid Off time (at most 30 minutes) even though the music was still going. The lid watcher now waits while Play-On plays, and the handheld only sleeps once the music stops: paused, the last song over, or the Sleep Timer run out. Then it powers off after your Lid Off time, as usual.
-- **Nintendo DS, in slotPlus Ultra:** DSperate moves to v4.2.0 with its latest libretro wrapper, run with DSperate 3.x's CPU timing (the wrapper's new `classic` model), so games that 4.x's cheaper timing slowed down on the RG SP keep their frame rates.
 
 ## [1.16.0-plus3.2.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2.1)
 
