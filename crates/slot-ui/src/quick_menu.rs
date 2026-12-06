@@ -2030,7 +2030,12 @@ pub fn fetch_skip_legend(ink: [u8; 3]) -> UndoFace {
 
 /// slotPlus: Download Achievement Sets' X, which downloads every set again.
 pub fn ra_refresh_legend(ink: [u8; 3]) -> UndoFace {
-    with_hint(button_face(ButtonLegend::X), "Refresh All", Some(ink), false)
+    with_hint(
+        button_face(ButtonLegend::X),
+        "Refresh All",
+        Some(ink),
+        false,
+    )
 }
 
 const PRINT_STOP_BUTTON: u32 = 24;
@@ -2581,6 +2586,14 @@ fn scrolls(page: &[QuickRow]) -> bool {
     .contains(&page)
 }
 
+/// slotPlus: the most rows any other page shows unscrolled. One more than the window still
+/// clears the clock and the help line (the main menu's seven); past that a page scrolls,
+/// as 3.2's eight-row Shelf Life ran its first row under the clock and its last under the
+/// help line. Wi-Fi's page lays out its own list.
+fn overflows(page: &[QuickRow], count: usize, fits: usize) -> bool {
+    page != QuickRow::WIFI && count > fits + 1
+}
+
 pub fn visible_rows(canvas: Canvas) -> usize {
     QUICK_VISIBLE + (canvas.inset_y() * 2.0 / QUICK_PITCH).max(0.0) as usize
 }
@@ -2599,7 +2612,8 @@ fn visible(canvas: Canvas, page: &[QuickRow]) -> usize {
 pub fn quick_window(canvas: Canvas, selected: QuickRow, hidden: &[QuickRow]) -> (usize, usize) {
     let count = selected.shown(hidden).len();
     let fits = visible(canvas, selected.page());
-    if !scrolls(selected.page()) || count <= fits {
+    let page = selected.page();
+    if !(scrolls(page) && count > fits || overflows(page, count, fits)) {
         return (0, count);
     }
     let at = selected.position(hidden);
@@ -2667,6 +2681,69 @@ fn push(out: &mut Vec<Draw>, tex: TexId, x: f32, y: f32, w: u32, h: u32) {
 #[cfg(test)]
 mod layout_tests {
     use super::*;
+
+    /// slotPlus: on every page, whichever row is chosen, the labels shown sit below the
+    /// clock and battery and above a one-line help, on the RG SP's 640x480 and the TV's.
+    #[test]
+    fn every_page_keeps_its_rows_between_the_status_bar_and_the_help_line() {
+        let pages: [&[QuickRow]; 33] = [
+            &QuickRow::MAIN,
+            &QuickRow::ONLINE,
+            &QuickRow::KID,
+            &QuickRow::ACHIEVEMENTS,
+            &QuickRow::ACHIEVEMENT_SETS,
+            &QuickRow::SHELF_LIFE,
+            &QuickRow::GENERAL,
+            &QuickRow::SYSTEM,
+            &QuickRow::NETWORK,
+            &QuickRow::ROMM,
+            &QuickRow::ROMM_SETUP,
+            &QuickRow::ROMM_PAIRED,
+            &QuickRow::SHELF_KEYS,
+            &QuickRow::COLLECTION_KEYS,
+            &QuickRow::CONTROLS,
+            &QuickRow::SHORTCUTS,
+            &QuickRow::SCREEN,
+            &QuickRow::SCREEN_GENERAL,
+            &QuickRow::SCREEN_WS,
+            &QuickRow::SCREEN_LYNX,
+            &QuickRow::SCREEN_GG,
+            &QuickRow::SCREEN_NGP,
+            &QuickRow::SCREEN_TG16,
+            &QuickRow::SCREEN_NDS,
+            &QuickRow::SCREEN_PM,
+            &QuickRow::SCREEN_GBA,
+            &QuickRow::SCREEN_GBC,
+            &QuickRow::SCREEN_GB,
+            &QuickRow::GAME,
+            &QuickRow::PLAY,
+            &QuickRow::SETTINGS,
+            &QuickRow::PLAY_SCREEN,
+            &QuickRow::CONTROL_PAGES,
+        ];
+        for canvas in [slot_gfx::Canvas::FRAMED, slot_gfx::Canvas::of((1280, 720))] {
+            let help = canvas.h - MOUTH_H - HELP_H;
+            // The clock and the battery, centred in the plate along the top.
+            let status = (crate::hud::PLATE_H + crate::plate::HINT_H as f32) / 2.0;
+            const LABEL_H: f32 = MENU_PX;
+            for page in pages {
+                for &chosen in page.iter() {
+                    let (start, len) = quick_window(canvas, chosen, &[]);
+                    for &row in &chosen.shown(&[])[start..start + len] {
+                        let top = quick_row_top_at(canvas, row, chosen, &[]) + TYPE_DROP;
+                        let bottom = top + LABEL_H;
+                        assert!(
+                            top >= status && bottom <= help,
+                            "{row:?} at {top}..{bottom} with {chosen:?} chosen, status to \
+                             {status}, help from {help}, {}x{}",
+                            canvas.w,
+                            canvas.h
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn the_screen_page_scrolls_its_general_row_and_eight_consoles_above_the_legend() {
