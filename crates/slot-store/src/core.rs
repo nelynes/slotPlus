@@ -25,12 +25,16 @@ pub enum Core {
     Dsperate,
     /// slotPlus: the music cart's player, built into slotPlus. Never offered in the picker.
     Music,
+    /// slotPlus 3.3: armGBA, a GBA recompiler with mGBA's picture and sound, the third
+    /// choice for Game Boy Advance games. Last here so the others keep their numbers.
+    Armgba,
 }
 
 impl Core {
-    pub const ALL: [Core; 12] = [
+    pub const ALL: [Core; 13] = [
         Core::Mgba,
         Core::Gpsp,
+        Core::Armgba,
         Core::Gambatte,
         Core::Cygne,
         Core::Lynx,
@@ -41,6 +45,26 @@ impl Core {
         Core::Pokemini,
         Core::PokedaisyGba,
         Core::PokedaisyGbc,
+    ];
+
+    /// slotPlus 3.3: every core in the order of its number (`index`), for lists looked up
+    /// by it. `ALL` is in the picker's order, which no longer matches since armGBA came in
+    /// last with a number of its own and sits beside gpSP.
+    pub const BY_INDEX: [Core; 14] = [
+        Core::Mgba,
+        Core::Gpsp,
+        Core::Gambatte,
+        Core::Cygne,
+        Core::Lynx,
+        Core::Gearsystem,
+        Core::Ngp,
+        Core::Pce,
+        Core::Pokemini,
+        Core::PokedaisyGba,
+        Core::PokedaisyGbc,
+        Core::Dsperate,
+        Core::Music,
+        Core::Armgba,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -58,6 +82,7 @@ impl Core {
             Core::PokedaisyGbc => "pokedaisy_gbc",
             Core::Dsperate => "dsperate",
             Core::Music => "music",
+            Core::Armgba => "armgba",
         }
     }
 
@@ -79,6 +104,7 @@ impl Core {
             Core::PokedaisyGba | Core::PokedaisyGbc => "PokeDaisy",
             Core::Dsperate => "DSperate",
             Core::Music => "slotPlus Music",
+            Core::Armgba => "armGBA",
         }
     }
 
@@ -97,6 +123,7 @@ impl Core {
             "pokedaisy_gbc" => Some(Core::PokedaisyGbc),
             "dsperate" => Some(Core::Dsperate),
             "music" => Some(Core::Music),
+            "armgba" => Some(Core::Armgba),
             _ => None,
         }
     }
@@ -109,7 +136,9 @@ impl Core {
                 platform,
                 Platform::Gba | Platform::Gbav | Platform::Gb | Platform::Gbc
             ),
-            Core::Gpsp => platform.hardware() == Platform::Gba && !platform.is_pokedaisy(),
+            Core::Gpsp | Core::Armgba => {
+                platform.hardware() == Platform::Gba && !platform.is_pokedaisy()
+            }
             Core::Gambatte => matches!(platform, Platform::Gb | Platform::Gbc),
             Core::Cygne => platform == Platform::Ws,
             Core::Lynx => platform == Platform::Lynx,
@@ -130,6 +159,16 @@ impl Core {
             Platform::Gb | Platform::Gbc => [Core::Mgba, Core::Gambatte],
             // slotPlus: one core, so both sockets hold it.
             other => [Core::default_for(other); 2],
+        }
+    }
+
+    /// slotPlus 3.3: the cores on a cart's board, in the board's order. A Game Boy
+    /// Advance cart's has three, in a triangle: mGBA bottom left, armGBA at the top and
+    /// gpSP bottom right. Every other cart's is `pair`'s two.
+    pub fn board(platform: Platform) -> Vec<Core> {
+        match platform {
+            Platform::Gba | Platform::Gbav => vec![Core::Mgba, Core::Armgba, Core::Gpsp],
+            other => Core::pair(other).to_vec(),
         }
     }
 
@@ -199,4 +238,32 @@ pub fn write_selected_core(
 
 fn core_key(platform: Platform, stem: &str) -> String {
     format!("{}/{stem}", platform.dir_name())
+}
+
+#[cfg(test)]
+mod by_index_tests {
+    use super::*;
+
+    #[test]
+    fn by_index_holds_every_core_at_its_own_number() {
+        for (i, c) in Core::BY_INDEX.iter().enumerate() {
+            assert_eq!(c.index(), i, "{c:?}");
+        }
+        for c in Core::ALL {
+            assert!(Core::BY_INDEX.contains(&c));
+        }
+    }
+
+    #[test]
+    fn a_gba_board_has_three_cores_in_a_triangle_and_a_game_boy_board_two() {
+        assert_eq!(
+            Core::board(Platform::Gba),
+            [Core::Mgba, Core::Armgba, Core::Gpsp]
+        );
+        assert_eq!(Core::board(Platform::Gbc), [Core::Mgba, Core::Gambatte]);
+        assert!(Core::Armgba.runs(Platform::Gba));
+        assert!(!Core::Armgba.runs(Platform::PdGba));
+        assert!(!Core::Armgba.runs(Platform::Gb));
+        assert_eq!(Core::parse("armgba"), Some(Core::Armgba));
+    }
 }

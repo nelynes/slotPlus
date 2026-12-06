@@ -11,6 +11,9 @@ pub const HOP_MS: Millis = 180;
 pub enum Press {
     Left,
     Right,
+    /// slotPlus 3.3: to the top socket of a three-socket board, and back down from it.
+    Up,
+    Down,
     Keep,
     Back,
 }
@@ -22,9 +25,16 @@ pub enum Outcome {
     Write(Core),
 }
 
+/// Where the chip is: between the sockets at places `from` and `to` (the board's own
+/// order), `along` the way (eased), lifted and tipped as it hops. `across` is the same as a
+/// place number, `from` plus the way to `to`: on a two-socket board, 0 in the first socket
+/// and 1 in the second.
 #[derive(Copy, Clone, PartialEq, Debug)]
 pub struct Chip {
     pub across: f32,
+    pub from: usize,
+    pub to: usize,
+    pub along: f32,
     pub lift: f32,
     pub tip: f32,
     pub seated: Option<Core>,
@@ -43,10 +53,15 @@ struct Close {
     from: f32,
 }
 
+/// The board's cores, in its order: two side by side, or (slotPlus 3.3, the GBA's three)
+/// a triangle: bottom left, top, bottom right.
 #[derive(Copy, Clone)]
 pub struct CorePicker {
-    pair: [Core; 2],
+    cores: [Core; 3],
+    count: usize,
     seat: Core,
+    /// slotPlus 3.3: the bottom socket the chip last left for the top one, where Down goes.
+    below: Option<Core>,
     opened: Millis,
     started: Option<Millis>,
     hop: Option<Hop>,
@@ -55,10 +70,15 @@ pub struct CorePicker {
 }
 
 impl CorePicker {
-    pub fn open(pair: [Core; 2], seat: Core, now: Millis) -> Self {
+    pub fn open(cores: &[Core], seat: Core, now: Millis) -> Self {
+        let count = cores.len().clamp(1, 3);
+        let mut held = [cores.first().copied().unwrap_or(seat); 3];
+        held[..count].copy_from_slice(&cores[..count]);
         CorePicker {
-            pair,
+            cores: held,
+            count,
             seat,
+            below: None,
             opened: now,
             started: None,
             hop: None,
@@ -83,13 +103,19 @@ impl CorePicker {
         self.seat
     }
 
-    pub fn pair(&self) -> [Core; 2] {
-        self.pair
+    /// The board's cores, in its order.
+    pub fn cores(&self) -> &[Core] {
+        &self.cores[..self.count]
     }
 
     /// slotPlus: a board with one core: only the board to look at.
     pub fn alone(&self) -> bool {
-        self.pair[0] == self.pair[1]
+        self.cores().iter().all(|c| *c == self.cores[0])
+    }
+
+    /// slotPlus 3.3: three sockets, in a triangle.
+    pub fn triangle(&self) -> bool {
+        self.count == 3
     }
 
     pub fn closing(&self) -> bool {
@@ -110,27 +136,42 @@ impl CorePicker {
         self.close.is_some() && self.openness(now) <= 0.0
     }
 
+    /// Where a press sends the chip from `from`, or `None` when there's no socket that way.
+    /// Two sockets: Left the first, Right the second. Three, in a triangle: Left and Right
+    /// along it, Up to the top, Down back to the bottom socket it came up from.
+    fn toward(&self, press: Press, from: Core) -> Option<Core> {
+        let at = self.place(from);
+        let last = self.count - 1;
+        match (self.triangle(), press) {
+            (false, Press::Left) => Some(self.cores[0]),
+            (false, Press::Right) => Some(self.cores[last]),
+            (false, _) => None,
+            (true, Press::Left) => (at > 0).then(|| self.cores[at - 1]),
+            (true, Press::Right) => (at < last).then(|| self.cores[at + 1]),
+            (true, Press::Up) => Some(self.cores[1]),
+            (true, Press::Down) if at == 1 => Some(self.below.unwrap_or(self.cores[0])),
+            (true, _) => Some(from),
+        }
+    }
+
     pub fn press(&mut self, press: Press, now: Millis) -> Outcome {
         if self.close.is_some() {
             return Outcome::Nothing;
         }
-        let target = match press {
-            Press::Keep => {
-                self.begin_close(now);
-                return Outcome::Write(self.seat);
-            }
-            Press::Back => {
-                self.begin_close(now);
-                return Outcome::Nothing;
-            }
-            Press::Left => self.pair[0],
-            Press::Right => self.pair[1],
-        };
+        if press == Press::Keep {
+            self.begin_close(now);
+            return Outcome::Write(self.seat);
+        }
+        if press == Press::Back {
+            self.begin_close(now);
+            return Outcome::Nothing;
+        }
         if self.waiting() {
             return Outcome::Nothing;
         }
-        if let Some(progress) = self.hop_progress(now) {
-            if target == self.seat {
+        if let (Some(hop), Some(progress)) = (self.hop, self.hop_progress(now)) {
+            // Mid-hop only back the way it came turns it round, from where it is.
+            if self.toward(press, self.seat) != Some(hop.from) {
                 return Outcome::Nothing;
             }
             let done = ((1.0 - progress) * HOP_MS as f32) as Millis;
@@ -138,13 +179,16 @@ impl CorePicker {
                 from: self.seat,
                 started: now.saturating_sub(done),
             });
-            self.seat = target;
+            self.seat = hop.from;
             self.refusal = None;
             return Outcome::Nothing;
         }
-        if target == self.seat {
+        let Some(target) = self.toward(press, self.seat).filter(|t| *t != self.seat) else {
             self.refusal = Some(Refusal::started(now));
             return Outcome::Refused;
+        };
+        if self.triangle() && self.place(target) == 1 {
+            self.below = Some(self.seat);
         }
         self.hop = Some(Hop {
             from: self.seat,
@@ -159,29 +203,39 @@ impl CorePicker {
         let shake = self.refusal.map_or(0.0, |r| r.offset(now));
         match (self.hop, self.hop_progress(now)) {
             (Some(hop), Some(q)) => {
-                let rightward = hop.from == self.pair[0];
-                let lean = if rightward { 1.0 } else { -1.0 };
+                let (from, to) = (self.place(hop.from), self.place(self.seat));
+                let lean = if to > from { 1.0 } else { -1.0 };
                 let arc = (std::f32::consts::PI * q).sin();
+                let along = ease(q);
                 Chip {
-                    across: if rightward { ease(q) } else { 1.0 - ease(q) },
+                    across: from as f32 + (to as f32 - from as f32) * along,
+                    from,
+                    to,
+                    along,
                     lift: arc,
                     tip: lean * CHIP_TIP * arc,
                     seated: None,
                     shake,
                 }
             }
-            _ => Chip {
-                across: self.place(self.seat) as f32,
-                lift: 0.0,
-                tip: 0.0,
-                seated: Some(self.seat),
-                shake,
-            },
+            _ => {
+                let at = self.place(self.seat);
+                Chip {
+                    across: at as f32,
+                    from: at,
+                    to: at,
+                    along: 1.0,
+                    lift: 0.0,
+                    tip: 0.0,
+                    seated: Some(self.seat),
+                    shake,
+                }
+            }
         }
     }
 
     fn place(&self, core: Core) -> usize {
-        usize::from(core == self.pair[1])
+        self.cores().iter().position(|c| *c == core).unwrap_or(0)
     }
 
     fn begin_close(&mut self, now: Millis) {

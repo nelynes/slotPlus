@@ -10,6 +10,14 @@ pub use slot_store::SUNLIGHT_MAX;
 const CORE_ENV: &str = "SLOT_CORE";
 
 pub const SUNLIGHT_OPTION: &str = "mgba_solar_sensor_level";
+
+/// slotPlus 3.3: the option a core takes the sunlight on, 0 to 10 for both.
+pub fn sunlight_option(which: Core) -> &'static str {
+    match which {
+        Core::Armgba => "armgba_solar_sensor",
+        _ => SUNLIGHT_OPTION,
+    }
+}
 const SUNLIGHT_NOON: i64 = 8;
 
 pub fn dylib_name(core: Core) -> String {
@@ -262,6 +270,10 @@ pub fn colour_option(
             "gpsp_color_correction",
             if on { "enabled" } else { "disabled" },
         )),
+        Core::Armgba => Some((
+            "armgba_color_correction",
+            if on { "enabled" } else { "disabled" },
+        )),
         Core::Gambatte => Some((
             "gambatte_gbc_color_correction",
             if !on {
@@ -303,6 +315,7 @@ pub fn blending_off(which: Core) -> Option<(&'static str, &'static str)> {
     Some(match which {
         Core::Mgba => ("mgba_interframe_blending", "OFF"),
         Core::Gpsp => ("gpsp_frame_mixing", "disabled"),
+        Core::Armgba => ("armgba_lcd_ghosting", "disabled"),
         Core::Gambatte => ("gambatte_mix_frames", "disabled"),
         #[cfg(feature = "nds")]
         Core::Dsperate => ("dsperate_blending", "off"),
@@ -378,7 +391,14 @@ pub fn option_prefix(which: Core) -> &'static str {
 fn has_frameskip(which: Core) -> bool {
     !matches!(
         which,
-        Core::Lynx | Core::Gearsystem | Core::Ngp | Core::Gambatte | Core::Pokemini | Core::Music
+        Core::Lynx
+            | Core::Gearsystem
+            | Core::Ngp
+            | Core::Gambatte
+            | Core::Pokemini
+            | Core::Music
+            // slotPlus 3.3: armGBA's is `armgba_frame_skip`, set with its other options.
+            | Core::Armgba
     )
 }
 
@@ -481,6 +501,25 @@ fn init_options(core: Core) -> &'static [(&'static str, &'static str)] {
     }
 }
 
+/// slotPlus 3.3: armGBA's options. Frame skip as the others; the real BIOS's intro when the
+/// card has one, as on gpSP, else straight into the game on armGBA's own BIOS. Its drawing
+/// stays on one thread with no HD backgrounds, which would change the picture's size mid-game,
+/// and slot does fast forward and turbo, so its L2/R2 aren't sent and its own skip stays off.
+fn armgba_options(core: &mut dyn RetroCore, bios: bool) {
+    let options: [(&str, &str); 7] = [
+        ("armgba_frame_skip", "auto"),
+        ("armgba_fast_forward_skip", "disabled"),
+        ("armgba_threaded_video", "disabled"),
+        ("armgba_hd_affine", "disabled"),
+        ("armgba_clock_source", "real"),
+        ("armgba_bios", if bios { "nintendo" } else { "open-source" }),
+        ("armgba_skip_bios", if bios { "disabled" } else { "enabled" }),
+    ];
+    for (key, value) in options {
+        core.set_option(key, value);
+    }
+}
+
 pub fn apply_core_options(
     core: &mut LibretroCore,
     which: Core,
@@ -567,6 +606,12 @@ pub fn apply_core_options(
         for (key, value) in palette_options(which, palette.unwrap_or(GbColors::Auto)) {
             core.set_option(key, value);
         }
+        if let Some((key, value)) = colour_option(which, platform, colour) {
+            core.set_option(key, value);
+        }
+    }
+    if which == Core::Armgba {
+        armgba_options(core, bios);
         if let Some((key, value)) = colour_option(which, platform, colour) {
             core.set_option(key, value);
         }

@@ -6,6 +6,8 @@ vars:
   GAMBATTE_HOST: vendor/gambatte_libretro.dylib
   MGBA_COMMIT: 7a12d6d4b9acb14c0ae62c9166b6a2f3d08007f6
   GPSP_COMMIT: 5819380c2ffb0900219d700a382ee68c464ebb99
+  # slotPlus 3.3: armGBA v2.1.1, the third GBA core.
+  ARMGBA_COMMIT: a70182ade0ff4e8eef3f0c987627739e0aa12401
   CYGNE_COMMIT: 4b01295838ea89e3f1355bbe4cb5cf98aa6108cd
   LYNX_COMMIT: fcdefcfb3c11d6d2e71be076a5d3df2e88ab73ed
   # Gearsystem 3.9.27
@@ -411,6 +413,35 @@ tasks:
       - cp vendor/gpsp_libretro.so.meta vendor/gpsp-src.meta
       - 'echo "built vendor/gpsp_libretro.so from vendor/gpsp-src.tar.gz @ {{.GPSP_COMMIT}}"'
 
+  core:armgba:
+    desc: >-
+      Build the aarch64 linux armGBA core from its pinned source archive, which ships beside it
+      as its GPL-2.0 section 3(a) corresponding source
+    status:
+      - test -f vendor/armgba_libretro.so
+      - test -f vendor/armgba-src.tar.gz
+      - test "$(cat vendor/armgba-src.sha 2>/dev/null)" = "{{.ARMGBA_COMMIT}}"
+      - test "$(cat vendor/armgba_libretro.so.meta 2>/dev/null)" = "$(sh cores/armgba/build.sh stamp {{.ARMGBA_COMMIT}})"
+      - test "$(cat vendor/armgba-src.meta 2>/dev/null)" = "$(sh cores/armgba/build.sh stamp {{.ARMGBA_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        rm -f vendor/armgba_libretro.so vendor/armgba_libretro.so.meta \
+              vendor/armgba-src.tar.gz vendor/armgba-src.sha vendor/armgba-src.meta
+        curl -fsSL -o vendor/armgba-src.tar.gz \
+          "https://github.com/MagnominusGit/armGBA/archive/{{.ARMGBA_COMMIT}}.tar.gz"
+        tar -tzf vendor/armgba-src.tar.gz | grep "^armGBA-{{.ARMGBA_COMMIT}}/CMakeLists.txt$" > /dev/null
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/armgba/build.sh build {{.ARMGBA_COMMIT}} vendor/armgba-src.tar.gz
+            target-device/armgba vendor/armgba_libretro.so
+      - file vendor/armgba_libretro.so | grep -q aarch64
+      - echo "{{.ARMGBA_COMMIT}}" > vendor/armgba-src.sha
+      - cp vendor/armgba_libretro.so.meta vendor/armgba-src.meta
+      - 'echo "built vendor/armgba_libretro.so from vendor/armgba-src.tar.gz @ {{.ARMGBA_COMMIT}}"'
+
   core:gpsp:update:
     desc: Refetch gpSP's source archive and rebuild the core from it, even if the set is current
     cmds:
@@ -793,6 +824,7 @@ tasks:
     deps:
       - core:device
       - core:gpsp
+      - core:armgba
       - core:gambatte
       - core:cygne
       - core:lynx
@@ -825,6 +857,7 @@ tasks:
       - for d in Bezels Labels Wallpapers; do cp card/$d/README.txt {{.OUT}}/$d/; done
       - file vendor/mgba_libretro.so | grep -q aarch64
       - file vendor/gpsp_libretro.so | grep -q aarch64
+      - file vendor/armgba_libretro.so | grep -q aarch64
       - file vendor/cygne_libretro.so | grep -q aarch64
       - file vendor/lynx_libretro.so | grep -q aarch64
       - file vendor/gearsystem_libretro.so | grep -q aarch64
@@ -837,6 +870,7 @@ tasks:
       - file vendor/gambatte_libretro.so | grep -q aarch64
       - cp vendor/mgba_libretro.so {{.OUT}}/System/
       - cp vendor/gpsp_libretro.so {{.OUT}}/System/
+      - cp vendor/armgba_libretro.so {{.OUT}}/System/
       - cp vendor/cygne_libretro.so {{.OUT}}/System/
       - cp vendor/lynx_libretro.so {{.OUT}}/System/
       - cp vendor/gearsystem_libretro.so {{.OUT}}/System/
@@ -857,6 +891,11 @@ tasks:
         for p in cores/gpsp/*.patch; do
           cp "$p" "{{.OUT}}/System/licenses/gpsp-$(basename "$p")"
         done
+      - |
+        set -euo pipefail
+        sha="$(cat vendor/armgba-src.sha)"
+        cp vendor/armgba-src.tar.gz "{{.OUT}}/System/licenses/armgba-${sha}.tar.gz"
+        cp vendor/armgba-src.meta "{{.OUT}}/System/licenses/armgba-${sha}.meta"
       - |
         set -euo pipefail
         sha="$(cat vendor/gambatte-src.sha)"

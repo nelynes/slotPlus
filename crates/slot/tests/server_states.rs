@@ -245,9 +245,9 @@ fn a_gb_game_lists_mgba_and_gambatte_only() {
 }
 
 #[test]
-fn a_gba_game_lists_mgba_and_gpsp_only() {
+fn a_gba_game_lists_its_three_cores() {
     assert_eq!(
         lists_for(Platform::Gba, "GBA", "Alpha.gba"),
-        ["mgba", "gpsp"]
+        ["mgba", "gpsp", "armgba"]
     );
 }

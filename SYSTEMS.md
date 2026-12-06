@@ -6,6 +6,7 @@ From 3.1, both editions, **slotPlus Core** and **slotPlus Ultra**, play every sy
 
 For the Game Boy systems, and everything else Slot does, see the [Slot user guide](https://slot-cfw.fyi). For playing on a TV over HDMI, see [Playing on a TV](README.md#playing-on-a-tv) in the README.
 
+- [Game Boy Advance: a third core, armGBA](#game-boy-advance-a-third-core-armgba)
 - [Nintendo DS](#nintendo-ds)
 - [TurboGrafx-16 / TurboExpress](#turbografx-16--turboexpress)
 - [NeoGeo Pocket / NeoGeo Pocket Color](#neogeo-pocket--neogeo-pocket-color)
@@ -32,6 +33,21 @@ For the Game Boy systems, and everything else Slot does, see the [Slot user guid
 - **Cart shells:** each system's carts have a default shell colour. Set `Config/cart_shell.txt` to give a single game a different one.
 - **Two-tone carts:** the Japanese Famicom Mini carts (Super Mario Bros., Dr. Mario, Balloon Fight and the rest of the series) are red in front and muted white behind, as they came; the white back shows when the cart opens to pick a core. To give any game a two-tone shell, add the back colour as a fourth word in `Config/cart_shell.txt`, for example `auto 8e1b2b solid e2dbc8`, or pick Famicom Mini red and white in Cart Studio+.
 - **Save states and resume** work as they do for every other system.
+
+---
+
+## Game Boy Advance: a third core, armGBA
+
+From 3.3, a Game Boy Advance cart's board holds three cores, in a triangle: mGBA at the bottom left, armGBA at the top and gpSP at the bottom right. START on a cart opens it to its board as before; Left and Right walk the chip along the triangle, Up takes it to armGBA at the top and Down back to the socket it came from, and A keeps it.
+
+| | |
+|---|---|
+| **Core** | [armGBA](https://github.com/MagnominusGit/armGBA) by MagnominusGit: a recompiler for the GBA's CPU with mGBA's picture, sound and save chips, made for small handhelds. About one and a half times as fast as mGBA on the RG SP's kind of CPU. |
+| **Saves** | The same `.sav` file as mGBA's and gpSP's, so a game moves between the three cores and keeps its progress. Save states are per core, as always. |
+| **BIOS** | With Nintendo's `gba_bios.bin` in `BIOS/`, games start through its intro, as on gpSP; without it, armGBA's own BIOS starts them straight in. |
+| **Screen** | Color Correction, Frame Blending and the shaders and bezels, as on the other GBA cores. The solar sensor (Boktai) follows the time of day. |
+| **RetroAchievements** (Ultra) | As on mGBA: armGBA describes the game's memory the same way. |
+| **Link play** | Not on armGBA: link play over Wi-Fi uses gpSP, which the game asks for when you open Link. |
 
 ---
 

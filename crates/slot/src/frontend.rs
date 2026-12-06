@@ -1836,20 +1836,27 @@ impl UiFaces {
                 .iter()
                 .map(|r| quick_description_face(&[r.help_for(crate::edition::is_core())]))
                 .collect(),
-            sockets: slot_store::Core::choices(slot_store::Platform::Gba)
+            // Looked up by each core's number: the GBA's three, and the rest as nothing.
+            sockets: slot_store::Core::BY_INDEX
                 .iter()
-                .map(|c| socket_face(*c))
+                .map(|c| match c.runs(slot_store::Platform::Gba) {
+                    true => socket_face(*c),
+                    false => blank_face(),
+                })
                 .collect(),
-            chips: slot_store::Core::choices(slot_store::Platform::Gba)
+            chips: slot_store::Core::BY_INDEX
                 .iter()
-                .map(|c| chip_face(Some(*c)))
+                .map(|c| match c.runs(slot_store::Platform::Gba) {
+                    true => chip_face(Some(*c)),
+                    false => blank_face(),
+                })
                 .collect(),
             blank_chip: chip_face(None),
-            gb_sockets: slot_store::Core::ALL
+            gb_sockets: slot_store::Core::BY_INDEX
                 .iter()
                 .map(|c| slot_ui::gb_socket_face(*c))
                 .collect(),
-            gb_chips: slot_store::Core::ALL
+            gb_chips: slot_store::Core::BY_INDEX
                 .iter()
                 .map(|c| slot_ui::gb_chip_face(Some(*c)))
                 .collect(),
@@ -3181,5 +3188,15 @@ mod tests {
             ),
             Some(BezelArt::Fit3x2)
         );
+    }
+}
+
+/// slotPlus 3.3: a face for a core no GBA board holds, so the faces stay at their cores'
+/// numbers.
+fn blank_face() -> CartFace {
+    CartFace {
+        rgba: vec![0; 4],
+        w: 1,
+        h: 1,
     }
 }

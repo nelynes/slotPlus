@@ -671,10 +671,10 @@ fn a_gb_game_lists_mgba_and_gambatte_only() {
 }
 
 #[test]
-fn a_gba_game_lists_mgba_and_gpsp_only() {
+fn a_gba_game_lists_its_three_cores() {
     assert_eq!(
         resume_names(Platform::Gba, "GBA", "Alpha.gba"),
-        serde_json::json!(["mGBA", "gpSP"])
+        serde_json::json!(["mGBA", "gpSP", "armGBA"])
     );
 }
 

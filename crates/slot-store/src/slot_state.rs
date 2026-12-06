@@ -472,7 +472,7 @@ impl Blending {
 
     pub fn choices(core: Core) -> &'static [Blending] {
         match core {
-            Core::Mgba | Core::Gpsp | Core::Gambatte => &Blending::ALL,
+            Core::Mgba | Core::Gpsp | Core::Armgba | Core::Gambatte => &Blending::ALL,
             #[cfg(feature = "nds")]
             Core::Dsperate => &[Blending::Off],
             // slotPlus's other cores have no frame blending of their own.

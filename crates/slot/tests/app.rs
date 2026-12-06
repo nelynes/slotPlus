@@ -16,7 +16,7 @@ use slot_store::{write_slot_state, Cart, Core, Platform, Shader, SlotState};
 use slot_ui::{
     board_at, board_in, grown, lid_at, lid_from, on_board, opening, shelf_cart_at, Canvas, Draw,
     Icon, Placed, TexId, BOARD_W, CART_H, CART_W, CHIP_H, CHIP_U, CHIP_V, CHIP_W, HINT_EDGE,
-    LID_TURN, MOUTH_H, OUT_H, OUT_W, SLIDE_UP, SOCKET_H, SOCKET_U, SOCKET_V, SOCKET_W, TURN_PAD,
+    LID_TURN, MOUTH_H, OUT_H, OUT_W, SLIDE_UP, SOCKET_H, SOCKET_W, TURN_PAD,
 };
 
 fn play(a: &mut App) {
@@ -856,12 +856,13 @@ fn choosing_a_core_writes_it_and_closes() {
     let (d, mut app) = on_shelf(&["Emerald", "Zzz"]);
     fake_picker_faces(&mut app);
     app.apply(Action::GbaDown(Btn::Start));
+    // slotPlus 3.3: right from mGBA is armGBA, at the top of the GBA's triangle.
     app.apply(Action::GbaDown(Btn::Right));
     app.apply(Action::GbaDown(Btn::A));
 
     assert_eq!(
         slot_store::core_for_platform(d.path(), "Emerald", Platform::Gba, Core::Mgba),
-        Core::Gpsp
+        Core::Armgba
     );
     assert_eq!(
         slot_store::core_for_platform(d.path(), "Zzz", Platform::Gba, Core::Mgba),
@@ -916,6 +917,10 @@ fn the_chip_goes_where_the_arrow_points_and_does_not_wrap() {
         "the shelf shook as well as the chip"
     );
 
+    // slotPlus 3.3: along the triangle, mGBA, armGBA, gpSP.
+    app.apply(Action::GbaDown(Btn::Right));
+    assert_eq!(app.core_picker(), Some(Core::Armgba));
+    let_it_hop(&mut app);
     app.apply(Action::GbaDown(Btn::Right));
     assert_eq!(app.core_picker(), Some(Core::Gpsp));
     let_it_hop(&mut app);
@@ -948,7 +953,7 @@ fn back_mid_hop_turns_round_and_onward_does_nothing() {
     app.update(0.05);
 
     app.apply(Action::GbaDown(Btn::Right));
-    assert_eq!(app.core_picker(), Some(Core::Gpsp));
+    assert_eq!(app.core_picker(), Some(Core::Armgba));
     assert_eq!(
         app.core_picker_chip().unwrap().shake,
         0.0,
@@ -973,7 +978,7 @@ fn a_mid_hop_writes_where_the_chip_is_heading() {
     app.apply(Action::GbaDown(Btn::A));
     assert_eq!(
         slot_store::core_for_platform(d.path(), "Emerald", Platform::Gba, Core::Mgba),
-        Core::Gpsp
+        Core::Armgba
     );
 }
 
@@ -999,7 +1004,9 @@ fn presses_during_the_close_and_keys_the_picker_does_not_use_do_nothing() {
     let (d, mut app) = on_shelf(&["Emerald", "Zzz"]);
     fake_picker_faces(&mut app);
     app.apply(Action::GbaDown(Btn::Start));
-    for key in [Btn::Up, Btn::Down, Btn::Start, Btn::Select] {
+    // slotPlus 3.3: Up and Down are the GBA triangle's (to armGBA at its top), and Down is
+    // refused from a bottom socket; Start and SELECT still do nothing to the chip.
+    for key in [Btn::Down, Btn::Start, Btn::Select] {
         app.apply(Action::GbaDown(key));
         assert_eq!(
             app.core_picker(),
@@ -1191,8 +1198,11 @@ fn alpha_of(out: &[Draw], want: TexId) -> Option<f32> {
 
 fn assert_parts_on_board(out: &[Draw], f: &PickerFaces, board: Placed, when: &str) {
     let zoom = board.w / BOARD_W as f32;
+    // slotPlus 3.3: the GBA's three sockets in a triangle; the faces are mGBA's (bottom
+    // left) and gpSP's (bottom right).
     for (i, socket) in f.sockets.iter().enumerate() {
-        let (x, y) = on_board(board, SOCKET_U[i], SOCKET_V);
+        let (u, v) = slot_ui::GBA_SEATS.socket_uv([0, 2][i], 3);
+        let (x, y) = on_board(board, u, v);
         let (_, at) = tex_at(out, *socket).unwrap_or_else(|| panic!("a socket is missing {when}"));
         assert!(
             near(
@@ -1207,7 +1217,8 @@ fn assert_parts_on_board(out: &[Draw], f: &PickerFaces, board: Placed, when: &st
             "socket {i} at {at:?} {when}"
         );
     }
-    let (cx, cy) = on_board(board, CHIP_U[0], CHIP_V);
+    let (u, v) = slot_ui::GBA_SEATS.chip_uv(0, 3);
+    let (cx, cy) = on_board(board, u, v);
     let want_chip = grown(
         Placed {
             x: cx,
@@ -1301,7 +1312,8 @@ fn the_open_cart_rests_over_the_shelf_with_its_lid_turned() {
     assert!(board_i > mouth, "the board is drawn under the shelf");
 
     for (i, socket) in f.sockets.iter().enumerate() {
-        let (x, y) = on_board(rest, SOCKET_U[i], SOCKET_V);
+        let (u, v) = slot_ui::GBA_SEATS.socket_uv([0, 2][i], 3);
+        let (x, y) = on_board(rest, u, v);
         let (_, at) = tex_at(&out, *socket).expect("a socket is missing");
         assert!(
             near(at, [x.round(), y.round(), SOCKET_W as f32, SOCKET_H as f32]),
@@ -1312,7 +1324,8 @@ fn the_open_cart_rests_over_the_shelf_with_its_lid_turned() {
     let (chip_i, chip, chip_turn) =
         turned_at(&out, f.chips[0]).expect("the chip is not seated in mGBA");
     assert_eq!(chip_turn, 0.0, "a seated chip is tipped");
-    let (cx, cy) = on_board(rest, CHIP_U[0], CHIP_V);
+    let (u, v) = slot_ui::GBA_SEATS.chip_uv(0, 3);
+    let (cx, cy) = on_board(rest, u, v);
     let want_chip = grown(
         Placed {
             x: cx,
@@ -1479,11 +1492,15 @@ fn the_seated_chip_moves_to_the_socket_it_hopped_to() {
     let f = fake_picker_faces(&mut app);
     app.apply(Action::GbaDown(Btn::Start));
     let_it_open(&mut app);
+    // slotPlus 3.3: gpSP is two along the triangle.
+    app.apply(Action::GbaDown(Btn::Right));
+    let_it_hop(&mut app);
     app.apply(Action::GbaDown(Btn::Right));
     let_it_hop(&mut app);
     let out = frame(&app);
 
-    let (x, y) = on_board(board_at(Canvas::FRAMED, 1.0), CHIP_U[1], CHIP_V);
+    let (u, v) = slot_ui::GBA_SEATS.chip_uv(2, 3);
+    let (x, y) = on_board(board_at(Canvas::FRAMED, 1.0), u, v);
     let want = grown(
         Placed {
             x,

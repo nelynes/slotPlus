@@ -659,7 +659,10 @@ impl Session {
         }
         if let (Some(level), Some(emu)) = (self.app.sunlight(), &self.emu) {
             if self.sunlight_sent != Some(level) {
-                emu.set_option(crate::core::SUNLIGHT_OPTION, &level.to_string());
+                emu.set_option(
+                    crate::core::sunlight_option(self.app.core()),
+                    &level.to_string(),
+                );
                 self.sunlight_sent = Some(level);
             }
         }

@@ -13155,7 +13155,7 @@ impl App {
         &self,
         board: Placed,
         seats: Seats,
-        pair: [Core; 2],
+        cores: &[Core],
         sockets: &[TexId],
         chip: Chip,
         faces: &[TexId],
@@ -13164,11 +13164,13 @@ impl App {
         out: &mut Vec<Draw>,
     ) {
         let zoom = seats.zoom(board);
-        for (place, core) in pair.into_iter().enumerate() {
+        let n = cores.len();
+        for (place, core) in cores.iter().enumerate() {
             let Some(tex) = sockets.get(core.index()).copied() else {
                 continue;
             };
-            let (x, y) = seats.at(board, seats.socket_u[place], seats.socket_v);
+            let (u, v) = seats.socket_uv(place, n);
+            let (x, y) = seats.at(board, u, v);
             out.push(Draw::Tex {
                 x: x.round(),
                 y: y.round(),
@@ -13178,11 +13180,15 @@ impl App {
                 alpha: 1.0,
             });
         }
-        let u = seats.chip_u[0] + (seats.chip_u[1] - seats.chip_u[0]) * chip.across;
+        // slotPlus 3.3: from one socket's spot to the other's, across the board or up and
+        // down the triangle.
+        let (u0, v0) = seats.chip_uv(chip.from, n);
+        let (u1, v1) = seats.chip_uv(chip.to, n);
+        let (u, v) = (u0 + (u1 - u0) * chip.along, v0 + (v1 - v0) * chip.along);
         if chip.lift > 0.0 {
             if let Some(tex) = self.core_chip_shadow_face {
                 let (du, dv) = seats.shadow_uv;
-                let (cx, cy) = seats.at(board, u + du, seats.chip_v + dv);
+                let (cx, cy) = seats.at(board, u + du, v + dv);
                 let (w, h) = (SHADOW_W as f32 * zoom, SHADOW_H as f32 * zoom);
                 out.push(Draw::Tex {
                     x: cx - w / 2.0,
@@ -13199,7 +13205,7 @@ impl App {
             None => blank,
         };
         if let Some(tex) = face {
-            let (x, y) = seats.at(board, u, seats.chip_v - HOP_LIFT * chip.lift);
+            let (x, y) = seats.at(board, u, v - HOP_LIFT * chip.lift);
             let body = Placed {
                 x: x + chip.shake,
                 y,
@@ -13272,7 +13278,7 @@ impl App {
                 self.draw_board_chip(
                     board,
                     seats(shell),
-                    picker.pair(),
+                    picker.cores(),
                     sockets,
                     picker.chip(now),
                     chips,
@@ -14061,7 +14067,7 @@ impl App {
         let seat =
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
         let now = self.now();
-        let mut picker = CorePicker::open(Core::pair(cart.platform), seat, now);
+        let mut picker = CorePicker::open(&Core::board(cart.platform), seat, now);
         if self.core_faces_ready() {
             picker.start(now);
         }
@@ -14123,9 +14129,13 @@ impl App {
         if matches!(action, Action::SelectTap | Action::GbaDown(Btn::Select)) {
             return self.print_set();
         }
+        let triangle = self.core_picker.as_ref().is_some_and(CorePicker::triangle);
         let press = match action {
             Action::GbaDown(Btn::Left) | Action::ShelfLeft => Press::Left,
             Action::GbaDown(Btn::Right) | Action::ShelfRight => Press::Right,
+            // slotPlus 3.3: Up and Down reach the top of the GBA's triangle.
+            Action::GbaDown(Btn::Up) if triangle => Press::Up,
+            Action::GbaDown(Btn::Down) if triangle => Press::Down,
             Action::GbaDown(Btn::A) => Press::Keep,
             Action::GbaDown(Btn::B) => Press::Back,
             _ => return,
@@ -14136,7 +14146,7 @@ impl App {
         };
         // slotPlus: a board with only its own core on it: A or B closes it, nothing to move.
         let press = match (picker.alone(), press) {
-            (true, Press::Left | Press::Right) => return,
+            (true, Press::Left | Press::Right | Press::Up | Press::Down) => return,
             (true, _) => Press::Back,
             (false, press) => press,
         };
@@ -17780,7 +17790,8 @@ impl App {
         self.hold_wifi();
         self.update_jobs.ask(UpdateJob::Install(r.clone()));
         self.update_busy = true;
-        let mut picker = CorePicker::open(Core::pair(Platform::Gba), Core::Mgba, self.now());
+        // The update's own two-socket board: Slot's chip hops from mGBA's socket to gpSP's.
+        let mut picker = CorePicker::open(&Core::pair(Platform::Gba), Core::Mgba, self.now());
         picker.start(self.now());
         self.update_picker = Some(picker);
         self.update_seat_at = None;
@@ -18114,7 +18125,7 @@ impl App {
             self.draw_board_chip(
                 board,
                 GBA_SEATS,
-                picker.pair(),
+                picker.cores(),
                 &self.update_sockets,
                 picker.chip(self.now()),
                 &self.update_chips,

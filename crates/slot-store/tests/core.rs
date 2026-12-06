@@ -303,14 +303,18 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 }
 
 #[test]
-fn the_core_list_has_twelve_entries() {
-    // slotPlus: Slot's three, then slotPlus's six, then the experiment, then PokeDaisy's two.
-    assert_eq!(Core::ALL.len(), 12);
+fn the_core_list_has_thirteen_entries() {
+    // slotPlus: Slot's three and armGBA (3.3), then slotPlus's six, then the experiment, then
+    // PokeDaisy's two.
+    assert_eq!(Core::ALL.len(), 13);
 }
 
 #[test]
 fn slotplus_systems_have_one_core_each() {
-    assert_eq!(Core::choices(Platform::Gba), vec![Core::Mgba, Core::Gpsp]);
+    assert_eq!(
+        Core::choices(Platform::Gba),
+        vec![Core::Mgba, Core::Gpsp, Core::Armgba]
+    );
     assert_eq!(Core::choices(Platform::Gb), vec![Core::Mgba, Core::Gambatte]);
     assert_eq!(Core::choices(Platform::Ws), vec![Core::Cygne]);
     assert_eq!(Core::choices(Platform::Lynx), vec![Core::Lynx]);
@@ -349,7 +353,7 @@ fn gearsystem_is_named_and_parsed_the_way_its_library_is() {
     assert_eq!(Core::Gearsystem.as_str(), "gearsystem");
     assert_eq!(Core::parse("Gearsystem"), Some(Core::Gearsystem));
     assert_eq!(Core::Gearsystem.text(), "Gearsystem");
-    assert_eq!(Core::ALL[Core::Gearsystem.index()], Core::Gearsystem);
+    assert_eq!(Core::BY_INDEX[Core::Gearsystem.index()], Core::Gearsystem);
 }
 
 #[test]
@@ -365,7 +369,7 @@ fn a_hucard_always_gets_beetle_pce_fast() {
     assert_eq!(Core::Pce.as_str(), "pce");
     assert_eq!(Core::parse("PCE"), Some(Core::Pce));
     assert_eq!(Core::Pce.text(), "Beetle PCE Fast");
-    assert_eq!(Core::ALL[Core::Pce.index()], Core::Pce);
+    assert_eq!(Core::BY_INDEX[Core::Pce.index()], Core::Pce);
 }
 
 #[test]
@@ -382,5 +386,5 @@ fn a_neogeo_pocket_cart_always_gets_beetle_neopop() {
     assert_eq!(Core::Ngp.as_str(), "ngp");
     assert_eq!(Core::parse("NGP"), Some(Core::Ngp));
     assert_eq!(Core::Ngp.text(), "Beetle NeoPop");
-    assert_eq!(Core::ALL[Core::Ngp.index()], Core::Ngp);
+    assert_eq!(Core::BY_INDEX[Core::Ngp.index()], Core::Ngp);
 }

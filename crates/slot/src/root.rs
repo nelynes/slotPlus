@@ -145,7 +145,7 @@ const GBC_BIOS: (&str, usize) = ("gbc_bios.bin", 0x900);
 
 pub fn bios_crc(root: &Path, platform: Platform, core: Core) -> u32 {
     let (name, len) = match (platform.hardware(), core) {
-        (Platform::Gba, Core::Mgba | Core::Gpsp) if has_real_bios(root) => {
+        (Platform::Gba, Core::Mgba | Core::Gpsp | Core::Armgba) if has_real_bios(root) => {
             (BIOS_FILE, BIOS_BYTES as usize)
         }
         (Platform::Gb, Core::Mgba | Core::Gambatte) => GB_BIOS,

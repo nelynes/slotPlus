@@ -9,8 +9,8 @@ fn opened(seat: Core, at: Millis) -> CorePicker {
     opened_on(GBA, seat, at)
 }
 
-fn opened_on(pair: [Core; 2], seat: Core, at: Millis) -> CorePicker {
-    let mut p = CorePicker::open(pair, seat, at);
+fn opened_on(cores: impl AsRef<[Core]>, seat: Core, at: Millis) -> CorePicker {
+    let mut p = CorePicker::open(cores.as_ref(), seat, at);
     p.start(at);
     p
 }
@@ -143,7 +143,7 @@ fn the_open_is_a_slide_then_a_lift_and_the_board_agrees() {
 
 #[test]
 fn a_picker_waits_until_it_is_started() {
-    let mut p = CorePicker::open(GBA, Core::Mgba, 100);
+    let mut p = CorePicker::open(&GBA, Core::Mgba, 100);
     assert!(p.waiting());
     assert_eq!(p.openness(5_000), 0.0);
     assert_eq!(p.waited(350), 250);
@@ -155,7 +155,7 @@ fn a_picker_waits_until_it_is_started() {
 
 #[test]
 fn a_second_start_keeps_the_first() {
-    let mut p = CorePicker::open(GBA, Core::Mgba, 0);
+    let mut p = CorePicker::open(&GBA, Core::Mgba, 0);
     p.start(300);
     p.start(500);
     assert_eq!(p.openness(300 + OPEN_MS), 1.0);
@@ -163,7 +163,7 @@ fn a_second_start_keeps_the_first() {
 
 #[test]
 fn backing_out_while_waiting_finishes_at_once() {
-    let mut p = CorePicker::open(GBA, Core::Mgba, 0);
+    let mut p = CorePicker::open(&GBA, Core::Mgba, 0);
     p.press(Press::Back, 50);
     assert!(p.finished(50));
 }
@@ -178,7 +178,7 @@ fn a_close_from_rest_takes_the_close_time() {
 
 #[test]
 fn the_arrows_do_nothing_while_the_picker_waits() {
-    let mut p = CorePicker::open(GBA, Core::Mgba, 0);
+    let mut p = CorePicker::open(&GBA, Core::Mgba, 0);
     assert_eq!(p.press(Press::Right, 100), Outcome::Nothing);
     assert_eq!(p.seat(), Core::Mgba, "a hop started while the cart waited");
     let chip = p.chip(100);
@@ -258,4 +258,70 @@ fn back_mid_hop_on_a_game_boy_pair_turns_back_to_mgba() {
     assert!(mid.tip < 0.0, "a chip moving left should lean left");
     assert_eq!(p.chip(400 + HOP_MS).seated, Some(Core::Mgba));
     assert_eq!(p.chip(400 + HOP_MS).across, 0.0);
+}
+
+// slotPlus 3.3: the GBA's board holds three, in a triangle: mGBA bottom left, armGBA at
+// the top, gpSP bottom right.
+
+fn triangle(seat: Core) -> CorePicker {
+    opened_on(Core::board(Platform::Gba), seat, 0)
+}
+
+#[test]
+fn up_from_either_bottom_socket_hops_to_armgba_at_the_top_and_down_goes_back() {
+    let mut p = triangle(Core::Gpsp);
+    assert!(p.triangle());
+    assert_eq!(p.press(Press::Up, 400), Outcome::Nothing);
+    assert_eq!(p.seat(), Core::Armgba);
+    let mid = p.chip(400 + HOP_MS / 2);
+    assert_eq!((mid.from, mid.to), (2, 1));
+    assert!(mid.tip < 0.0, "up and to the left from gpSP, leaning left");
+    let at = 400 + HOP_MS;
+    assert_eq!(p.chip(at).seated, Some(Core::Armgba));
+    assert_eq!(p.press(Press::Down, at), Outcome::Nothing);
+    assert_eq!(p.seat(), Core::Gpsp, "back down to where it came up from");
+    let at = at + HOP_MS;
+    assert_eq!(p.press(Press::Down, at), Outcome::Refused, "nothing below");
+    assert_eq!(p.press(Press::Keep, at), Outcome::Write(Core::Gpsp));
+}
+
+#[test]
+fn left_and_right_walk_the_triangle_and_refuse_at_its_ends() {
+    let mut p = triangle(Core::Mgba);
+    assert_eq!(p.press(Press::Left, 400), Outcome::Refused);
+    let mut at = 400;
+    for want in [Core::Armgba, Core::Gpsp] {
+        assert_eq!(p.press(Press::Right, at), Outcome::Nothing);
+        assert_eq!(p.seat(), want);
+        at += HOP_MS;
+    }
+    assert_eq!(p.press(Press::Right, at), Outcome::Refused);
+    assert_eq!(p.chip(at).across, 2.0);
+}
+
+#[test]
+fn mid_hop_only_back_the_way_it_came_turns_the_chip_round() {
+    let mut p = triangle(Core::Mgba);
+    p.press(Press::Up, 400);
+    let at = 400 + HOP_MS / 2;
+    assert_eq!(
+        p.press(Press::Right, at),
+        Outcome::Nothing,
+        "onward: nothing"
+    );
+    assert_eq!(p.seat(), Core::Armgba);
+    assert_eq!(p.press(Press::Down, at), Outcome::Nothing);
+    assert_eq!(p.seat(), Core::Mgba, "turned round");
+    assert_eq!(p.chip(at + HOP_MS).seated, Some(Core::Mgba));
+}
+
+#[test]
+fn the_chip_rests_in_its_own_socket_of_the_three() {
+    for (place, core) in Core::board(Platform::Gba).into_iter().enumerate() {
+        let chip = triangle(core).chip(0);
+        assert_eq!(
+            (chip.from, chip.to, chip.seated),
+            (place, place, Some(core))
+        );
+    }
 }
