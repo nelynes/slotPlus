@@ -349,6 +349,10 @@ impl Session {
                     continue;
                 }
             }
+            if self.lid_takes(ev) {
+                self.gestures.observe(ev);
+                continue;
+            }
             if self.ds_takes(ev, now) {
                 self.gestures.observe(ev);
                 continue;
@@ -363,6 +367,32 @@ impl Session {
             self.act(action);
         }
         self.sync_pad();
+    }
+
+    /// slotPlus 3.3: with the lid shut on Play-On, the shoulder buttons do what the player
+    /// chose in its More box (Lid Buttons): the volume here, anything else handed to the
+    /// player. They do nothing else meanwhile, and nothing for a moment after the lid shuts.
+    fn lid_takes(&mut self, ev: RawEvent) -> bool {
+        if !self.app.music_dark() {
+            return false;
+        }
+        let (RawEvent::Down(b) | RawEvent::Up(b)) = ev;
+        let Some(i) = [Btn::L1, Btn::R1, Btn::L2, Btn::R2]
+            .iter()
+            .position(|x| *x == b)
+        else {
+            return false;
+        };
+        use crate::music::lid_keys::{self, LidKey};
+        if matches!(ev, RawEvent::Down(_)) && self.app.lid_keys_live() {
+            match lid_keys::key(i) {
+                LidKey::VolumeUp => self.act(Action::VolumeUp),
+                LidKey::VolumeDown => self.act(Action::VolumeDown),
+                LidKey::Nothing => {}
+                job => lid_keys::ask(job),
+            }
+        }
+        true
     }
 
     /// A DS game's own controls, ahead of slot's: L2 swaps its main screen,

@@ -9,7 +9,11 @@ use std::sync::atomic::Ordering;
 
 fn song(path: &std::path::Path) {
     // A second and a half of quiet WAV.
-    let (rate, frames) = (22_050u32, 33_075u32);
+    song_of(path, 33_075);
+}
+
+fn song_of(path: &std::path::Path, frames: u32) {
+    let rate = 22_050u32;
     let mut b = Vec::new();
     b.extend_from_slice(b"RIFF");
     b.extend_from_slice(&(36 + frames * 2).to_le_bytes());
@@ -32,6 +36,10 @@ fn song(path: &std::path::Path) {
     std::fs::write(path, b).unwrap();
 }
 
+/// The player says what's playing through one static for the whole process, so these
+/// tests, each with a player of its own, take turns.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn until(s: &mut Session, what: &str, done: impl Fn(&Session) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while !done(s) {
@@ -43,6 +51,7 @@ fn until(s: &mut Session, what: &str, done: impl Fn(&Session) -> bool) {
 
 #[test]
 fn shutting_the_lid_on_a_playing_song_only_turns_the_screen_off() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let d = common::tmp_root_with_carts(&[]);
     song(&d.path().join("Music/01 Song.wav"));
     common::clocked(d.path());
@@ -114,6 +123,7 @@ fn shutting_the_lid_on_a_playing_song_only_turns_the_screen_off() {
 
 #[test]
 fn shutting_the_lid_with_no_song_playing_sleeps_as_ever() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let d = common::tmp_root_with_carts(&[]);
     song(&d.path().join("Music/01 Song.wav"));
     common::clocked(d.path());
@@ -129,4 +139,46 @@ fn shutting_the_lid_with_no_song_playing_sleeps_as_ever() {
     );
     s.app_mut().apply(Action::LidClose);
     assert!(matches!(s.app().phase(), Phase::Doze { .. }));
+}
+
+/// slotPlus 3.3: with the lid shut on a playing song, the shoulder buttons do Play-On's lid
+/// jobs (by default L2 plays and pauses, and here R1 is the volume), not for a moment
+/// after the lid shuts, and they don't reach the player as its own L and R.
+#[test]
+fn the_shoulder_buttons_do_their_lid_jobs_once_the_lid_has_been_shut_a_moment() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let d = common::tmp_root_with_carts(&[]);
+    // A minute of quiet, so it plays on past the moment the buttons wait.
+    song_of(&d.path().join("Music/01 Song.wav"), 22_050 * 60);
+    common::clocked(d.path());
+    let mut s = Session::boot(d.path().to_path_buf());
+    let (power, _backlight) = common::panel(d.path(), Duration::from_secs(300));
+    s.app_mut().set_power(power);
+    s.feed([RawEvent::Down(Btn::A)], 16);
+    s.feed([RawEvent::Up(Btn::A)], 32);
+    until(&mut s, "seating", |s| {
+        matches!(s.app().phase(), Phase::Playing { .. })
+    });
+    s.feed([RawEvent::Down(Btn::A)], 300);
+    let root = d.path().to_path_buf();
+    until(&mut s, "playing", |_| slot::music::playing(&root));
+    s.feed([RawEvent::Up(Btn::A)], 400);
+
+    s.app_mut().apply(Action::LidClose);
+    assert!(s.app().music_dark());
+    assert!(!s.app().lid_keys_live(), "not straight after the lid shuts");
+    s.feed([RawEvent::Down(Btn::L2)], 500);
+    s.feed([RawEvent::Up(Btn::L2)], 520);
+    for _ in 0..20 {
+        s.update(1.0 / 60.0);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(slot::music::playing(&root), "a press in the first moment does nothing");
+
+    until(&mut s, "the lid buttons", |s| s.app().lid_keys_live());
+    s.feed([RawEvent::Down(Btn::L2)], 5_000);
+    s.feed([RawEvent::Up(Btn::L2)], 5_020);
+    until(&mut s, "L2 to pause the song", |_| {
+        !slot::music::playing(&root)
+    });
 }

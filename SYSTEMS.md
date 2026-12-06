@@ -355,9 +355,9 @@ Inside, every file is a step on a staircase: folders are doors, songs are notes 
 | L1 / R1 | Previous and next song; hold to wind ten seconds at a time |
 | Y (or SELECT) | Play order: in order, repeat all, repeat one, shuffle |
 | Hold SELECT | Switch between the classic look and Monochrome-ish |
-| X | More: Add to Playlist, Delete Playlist, Sleep Timer (10 to 90 minutes), Sort By (name, newest added, year, artist or album) and Jump To (a letter) |
+| X | More: Add to Playlist, Delete Playlist, Sleep Timer (10 to 90 minutes), Sort By (name, newest added, year, artist or album), Jump To (a letter) and Lid Buttons |
 
-The volume is the handheld's own volume buttons. Shut the lid while a song plays and only the screen goes off: the music plays on, the volume buttons still work, and the handheld sleeps once the music stops.
+The volume is the handheld's own volume buttons. Shut the lid while a song plays and only the screen goes off: the music plays on, the volume buttons still work, and the handheld sleeps once the music stops. With the lid shut the shoulder buttons work too, a moment after it shuts: out of the box L1 goes back a song, R1 on a song, L2 plays and pauses and R2 changes the play order. Choose what each does (or nothing) in More → Lid Buttons: Play / Pause, Previous or Next Song, back or on 10 seconds, the volume, or the play order.
 
 ## A wired controller
 

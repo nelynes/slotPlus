@@ -23,6 +23,7 @@ use slot_retro::{AvInfo, ButtonMask, CoreError, RetroCore};
 use super::cover;
 use super::decode::{Song, OUT_RATE};
 use super::library::{self, Entry, Sort};
+use super::lid_keys::{self, LidKey};
 use super::playlists;
 use super::screen::{self, clock, Palette, Pose, Screen, Type, CLASSIC, MONOCHROME};
 
@@ -278,6 +279,8 @@ pub struct MusicPlayer {
     /// slotPlus: tags came in for this folder while he was going through a door; the stairs
     /// are named and sorted again once he stands still.
     relist_due: bool,
+    /// slotPlus 3.3: what L1, R1, L2 and R2 do with the lid shut.
+    lid: [LidKey; 4],
 }
 
 /// slotPlus: a folder's steps' tags, being read.
@@ -303,6 +306,8 @@ pub enum MoreView {
     Lists(usize, Vec<String>),
     /// Delete this playlist? A deletes, B doesn't.
     Delete(PathBuf),
+    /// slotPlus 3.3: what each shoulder button does with the lid shut, and which is picked.
+    Lid(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -312,6 +317,8 @@ pub enum MoreRow {
     JumpTo,
     SortBy,
     SleepTimer,
+    /// slotPlus 3.3: the shoulder buttons with the lid shut.
+    LidButtons,
 }
 
 /// The sleep timer's lengths, in minutes, as Muse's: off, then 10 to 90.
@@ -333,6 +340,7 @@ impl More {
         }
         rows.push(MoreRow::SortBy);
         rows.push(MoreRow::SleepTimer);
+        rows.push(MoreRow::LidButtons);
         rows
     }
 }
@@ -399,6 +407,7 @@ impl MusicPlayer {
             tags: Default::default(),
             tags_job: None,
             relist_due: false,
+            lid: lid_keys::DEFAULT,
         }
     }
 
@@ -800,6 +809,29 @@ impl MusicPlayer {
         }
     }
 
+    /// slotPlus 3.3: the jobs slot handed over from a shoulder button pressed with the lid
+    /// shut. The volume is slot's own, so never comes here.
+    fn lid_jobs(&mut self) {
+        for job in lid_keys::take() {
+            self.lid_job(job);
+        }
+    }
+
+    fn lid_job(&mut self, job: LidKey) {
+        match job {
+            LidKey::PlayPause => self.toggle_pause(),
+            LidKey::Previous => self.skip_back(),
+            LidKey::Next => self.skip_on(),
+            LidKey::WindBack => self.wind(true),
+            LidKey::WindOn => self.wind(false),
+            LidKey::PlayOrder => {
+                self.order = self.order.next();
+                self.keep();
+            }
+            LidKey::Nothing | LidKey::VolumeDown | LidKey::VolumeUp => {}
+        }
+    }
+
     /// slotPlus: X: the More box, for the step he's on.
     fn open_more(&mut self) {
         let on = self
@@ -883,6 +915,8 @@ impl MusicPlayer {
                     if let Some(to) = to {
                         self.hop(to as i32 - self.cursor as i32);
                     }
+                } else if row == Some(MoreRow::LidButtons) && pressed(ButtonMask::A) {
+                    self.set_more_view(MoreView::Lid(0));
                 } else if pressed(ButtonMask::A) {
                     match (row, &more.on) {
                         (Some(MoreRow::AddToPlaylist), _) => {
@@ -919,6 +953,21 @@ impl MusicPlayer {
                     self.more = None;
                     self.say(said);
                     self.relist();
+                }
+            }
+            MoreView::Lid(at) => {
+                if pressed(ButtonMask::B) {
+                    let back = rows
+                        .iter()
+                        .position(|r| *r == MoreRow::LidButtons)
+                        .unwrap_or(0);
+                    self.set_more_view(MoreView::Main(back));
+                } else if way != 0 {
+                    self.set_more_view(MoreView::Lid(step(at, self.lid.len())));
+                } else if side != 0 || pressed(ButtonMask::A) {
+                    self.lid[at] = self.lid[at].step(if side == 0 { 1 } else { side });
+                    lid_keys::publish(self.lid);
+                    self.keep();
                 }
             }
             MoreView::Delete(path) => {
@@ -1216,11 +1265,13 @@ impl MusicPlayer {
             (None, Some(p)) => (rel(p, &self.top), 0, self.position_ms()),
             _ => (String::new(), 0, 0),
         };
+        let lid: Vec<&str> = self.lid.iter().map(|k| k.word()).collect();
         self.kept = format!(
-            "{SAVE_MAGIC}\n{source}\n{index}\n{at}\n{}\n{}\n{}\n",
+            "{SAVE_MAGIC}\n{source}\n{index}\n{at}\n{}\n{}\n{}\n{}\n",
             self.order.word(),
             self.theme.word(),
-            self.sort.word()
+            self.sort.word(),
+            lid.join(" ")
         )
         .into_bytes();
     }
@@ -1243,6 +1294,16 @@ impl MusicPlayer {
                 let order = lines.next().unwrap_or_default();
                 self.theme = Theme::parse(lines.next().unwrap_or_default().trim());
                 self.sort = Sort::parse(lines.next().unwrap_or_default().trim());
+                // slotPlus 3.3: the lid buttons; an older save keeps the defaults.
+                let lid: Vec<LidKey> = lines
+                    .next()
+                    .unwrap_or_default()
+                    .split_whitespace()
+                    .filter_map(LidKey::parse)
+                    .collect();
+                if let Ok(lid) = <[LidKey; 4]>::try_from(lid) {
+                    self.lid = lid;
+                }
                 (source, index, at, order)
             }
             Some(SAVE_MAGIC_1) => {
@@ -1558,6 +1619,7 @@ impl MusicPlayer {
                         MoreRow::JumpTo => "Jump To".to_string(),
                         MoreRow::SortBy => "Sort By".to_string(),
                         MoreRow::SleepTimer => "Sleep Timer".to_string(),
+                        MoreRow::LidButtons => "Lid Buttons".to_string(),
                     })
                     .collect(),
                 *at,
@@ -1578,6 +1640,11 @@ impl MusicPlayer {
                     "A: Delete   B: Keep".to_string(),
                 ],
                 usize::MAX,
+            ),
+            MoreView::Lid(at) => (
+                "WITH THE LID SHUT".into(),
+                lid_keys::BUTTONS.iter().map(|b| b.to_string()).collect(),
+                *at,
             ),
         };
         const SHOWN: usize = 6;
@@ -1624,6 +1691,7 @@ impl MusicPlayer {
                 (MoreView::Main(_), Some(MoreRow::SleepTimer)) => Some(sleep.clone()),
                 (MoreView::Main(_), Some(MoreRow::SortBy)) => Some(sort.to_string()),
                 (MoreView::Main(_), Some(MoreRow::JumpTo)) => Some(more.letter.to_string()),
+                (MoreView::Lid(_), _) => self.lid.get(k).map(|key| key.text().to_string()),
                 _ => None,
             };
             if let Some(value) = value {
@@ -1762,6 +1830,9 @@ impl RetroCore for MusicPlayer {
 
     fn run_frame(&mut self, input: ButtonMask) {
         self.input(input.0);
+        // slotPlus 3.3: what the shoulder buttons do with the lid shut, for slot to read.
+        lid_keys::publish(self.lid);
+        self.lid_jobs();
         let start = samples_at(self.frame);
         self.frame += 1;
         let frames = (samples_at(self.frame) - start) as usize;
@@ -2180,7 +2251,8 @@ mod tests {
                 MoreRow::AddToPlaylist,
                 MoreRow::JumpTo,
                 MoreRow::SortBy,
-                MoreRow::SleepTimer
+                MoreRow::SleepTimer,
+                MoreRow::LidButtons
             ]
         );
         tap(&mut p, ButtonMask::A);
@@ -2247,7 +2319,8 @@ mod tests {
         tap(&mut p, ButtonMask::A);
         assert!(p.song.is_some());
         tap(&mut p, ButtonMask::X);
-        // Up from the top goes round to the last row, the Sleep Timer.
+        // Up from the top goes round to the last rows: Lid Buttons, then the Sleep Timer.
+        tap(&mut p, ButtonMask::UP);
         tap(&mut p, ButtonMask::UP);
         tap(&mut p, ButtonMask::RIGHT);
         assert_eq!(p.sleep_minutes, 10);
@@ -2264,5 +2337,55 @@ mod tests {
         assert!(p.paused, "paused when it ran out");
         assert_eq!(p.sleep_minutes, 0, "and it's off again");
         assert_eq!(p.sleep_text(), None);
+    }
+
+    /// slotPlus 3.3: More's Lid Buttons page sets what each shoulder button does with the
+    /// lid shut; the cart keeps it, and the jobs slot hands over are done.
+    #[test]
+    fn lid_buttons_are_chosen_in_more_kept_by_the_cart_and_done_when_asked() {
+        let (_d, m) = card();
+        let mut p = MusicPlayer::new();
+        p.load(&m).unwrap();
+        assert_eq!(p.lid, lid_keys::DEFAULT);
+        tap(&mut p, ButtonMask::X);
+        let rows = p.more.as_ref().unwrap().rows();
+        let at = rows.iter().position(|r| *r == MoreRow::LidButtons).unwrap();
+        for _ in 0..at {
+            tap(&mut p, ButtonMask::DOWN);
+        }
+        tap(&mut p, ButtonMask::A);
+        assert_eq!(p.more.as_ref().unwrap().view, MoreView::Lid(0));
+        // L1: Previous Song, one on: Next Song. R2 (three down): back one to Play / Pause.
+        tap(&mut p, ButtonMask::RIGHT);
+        for _ in 0..3 {
+            tap(&mut p, ButtonMask::DOWN);
+        }
+        tap(&mut p, ButtonMask::LEFT);
+        assert_eq!(
+            p.lid,
+            [
+                LidKey::Next,
+                LidKey::Next,
+                LidKey::PlayPause,
+                LidKey::VolumeUp
+            ]
+        );
+        tap(&mut p, ButtonMask::B);
+        assert_eq!(p.more.as_ref().unwrap().view, MoreView::Main(at));
+        let mut again = MusicPlayer::new();
+        again.load(&m).unwrap();
+        again.load_save_ram(&p.save_ram().unwrap()).unwrap();
+        assert_eq!(again.lid, p.lid, "the cart remembers them");
+        // The jobs slot hands over (through the queue on the handheld; directly here, as
+        // other tests' players share it).
+        tap(&mut p, ButtonMask::B);
+        through(&mut p, ButtonMask::A);
+        tap(&mut p, ButtonMask::A);
+        assert!(p.song.is_some() && !p.paused());
+        p.lid_job(LidKey::PlayPause);
+        assert!(p.paused(), "Play / Pause");
+        let order = p.order();
+        p.lid_job(LidKey::PlayOrder);
+        assert_ne!(p.order(), order, "Play Order");
     }
 }

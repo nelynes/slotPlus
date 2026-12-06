@@ -706,6 +706,9 @@ pub enum RaScanCommand {
     Stop,
 }
 
+/// slotPlus 3.3: how long after the lid shuts on Play-On its shoulder buttons start working.
+const LID_KEYS_AFTER_MS: Millis = 1_500;
+
 pub struct App {
     phase: Phase,
     shelves: Vec<(Rack, Shelf)>,
@@ -745,6 +748,8 @@ pub struct App {
     core_lid_face: Option<TexId>,
     /// slotPlus: the lid is shut on the music cart, which plays on with the screen off.
     music_dark: bool,
+    /// slotPlus 3.3: when it was shut, so the shoulder buttons wait a moment after.
+    music_dark_at: Millis,
     /// slotPlus: when the heartbeat that keeps `lid.sh` from powering off under Play-On
     /// was last written, while the lid is shut on it.
     lid_awake_at: Option<Millis>,
@@ -1480,6 +1485,7 @@ impl App {
             core_interior_face: None,
             core_lid_face: None,
             music_dark: false,
+            music_dark_at: 0,
             lid_awake_at: None,
             core_faces_for: None,
             core_socket_faces: Vec::new(),
@@ -13900,6 +13906,7 @@ impl App {
     fn darken_for_music(&mut self) {
         self.close_game_menu();
         self.music_dark = true;
+        self.music_dark_at = self.now();
         if let Some(power) = &mut self.power {
             power.darken();
         }
@@ -13923,6 +13930,13 @@ impl App {
 
     pub fn music_dark(&self) -> bool {
         self.music_dark
+    }
+
+    /// slotPlus 3.3: the shoulder buttons do Play-On's lid jobs: the lid has been shut on a
+    /// playing song for a moment, so a press made shutting it or slipping it into a pocket
+    /// doesn't count.
+    pub fn lid_keys_live(&self) -> bool {
+        self.music_dark && self.now() >= self.music_dark_at + LID_KEYS_AFTER_MS
     }
 
     /// slotPlus: while Play-On plays with the lid shut, keep `lid.sh`'s backstop from
