@@ -281,6 +281,8 @@ pub struct MusicPlayer {
     relist_due: bool,
     /// slotPlus 3.3: what L1, R1, L2 and R2 do with the lid shut.
     lid: [LidKey; 4],
+    /// slotPlus 3.3: Accidental Hit Prevention: with the lid shut they must be held a moment.
+    lid_hold: bool,
 }
 
 /// slotPlus: a folder's steps' tags, being read.
@@ -320,6 +322,15 @@ pub enum MoreRow {
     /// slotPlus 3.3: the shoulder buttons with the lid shut.
     LidButtons,
 }
+
+/// slotPlus 3.3: the Lid Buttons page: the four buttons, then Accidental Hit Prevention.
+const LID_ROWS: usize = 5;
+const HIT_ROW: usize = 4;
+/// How the save marks Accidental Hit Prevention on, after the four buttons' jobs.
+const HOLD_WORD: &str = "hold";
+/// Its help, under the page while it's picked.
+const HIT_HELP: &str = "Accidental hit prevention: buttons";
+const HIT_HELP_2: &str = "need a longer press to work.";
 
 /// The sleep timer's lengths, in minutes, as Muse's: off, then 10 to 90.
 const SLEEP_STEPS: [u32; 8] = [0, 10, 20, 30, 45, 60, 75, 90];
@@ -408,6 +419,7 @@ impl MusicPlayer {
             tags_job: None,
             relist_due: false,
             lid: lid_keys::DEFAULT,
+            lid_hold: false,
         }
     }
 
@@ -963,7 +975,11 @@ impl MusicPlayer {
                         .unwrap_or(0);
                     self.set_more_view(MoreView::Main(back));
                 } else if way != 0 {
-                    self.set_more_view(MoreView::Lid(step(at, self.lid.len())));
+                    self.set_more_view(MoreView::Lid(step(at, LID_ROWS)));
+                } else if (side != 0 || pressed(ButtonMask::A)) && at == HIT_ROW {
+                    self.lid_hold = !self.lid_hold;
+                    lid_keys::publish_hold(self.lid_hold);
+                    self.keep();
                 } else if side != 0 || pressed(ButtonMask::A) {
                     self.lid[at] = self.lid[at].step(if side == 0 { 1 } else { side });
                     lid_keys::publish(self.lid);
@@ -1265,7 +1281,10 @@ impl MusicPlayer {
             (None, Some(p)) => (rel(p, &self.top), 0, self.position_ms()),
             _ => (String::new(), 0, 0),
         };
-        let lid: Vec<&str> = self.lid.iter().map(|k| k.word()).collect();
+        let mut lid: Vec<&str> = self.lid.iter().map(|k| k.word()).collect();
+        if self.lid_hold {
+            lid.push(HOLD_WORD);
+        }
         self.kept = format!(
             "{SAVE_MAGIC}\n{source}\n{index}\n{at}\n{}\n{}\n{}\n{}\n",
             self.order.word(),
@@ -1295,12 +1314,9 @@ impl MusicPlayer {
                 self.theme = Theme::parse(lines.next().unwrap_or_default().trim());
                 self.sort = Sort::parse(lines.next().unwrap_or_default().trim());
                 // slotPlus 3.3: the lid buttons; an older save keeps the defaults.
-                let lid: Vec<LidKey> = lines
-                    .next()
-                    .unwrap_or_default()
-                    .split_whitespace()
-                    .filter_map(LidKey::parse)
-                    .collect();
+                let words = lines.next().unwrap_or_default();
+                self.lid_hold = words.split_whitespace().any(|w| w == HOLD_WORD);
+                let lid: Vec<LidKey> = words.split_whitespace().filter_map(LidKey::parse).collect();
                 if let Ok(lid) = <[LidKey; 4]>::try_from(lid) {
                     self.lid = lid;
                 }
@@ -1643,7 +1659,11 @@ impl MusicPlayer {
             ),
             MoreView::Lid(at) => (
                 "WITH THE LID SHUT".into(),
-                lid_keys::BUTTONS.iter().map(|b| b.to_string()).collect(),
+                lid_keys::BUTTONS
+                    .iter()
+                    .map(|b| b.to_string())
+                    .chain(std::iter::once("Hit Prevention".to_string()))
+                    .collect(),
                 *at,
             ),
         };
@@ -1653,7 +1673,11 @@ impl MusicPlayer {
             .min(rows.len().saturating_sub(1))
             .saturating_sub(SHOWN - 1);
         let shown = rows.len().min(SHOWN);
-        let (bw, bh) = (200, 20 + shown as i32 * ROW_H);
+        // slotPlus 3.3: Hit Prevention's help, under the rows while it's picked.
+        let help = matches!(more.view, MoreView::Lid(HIT_ROW));
+        const HELP_H: i32 = 11;
+        let extra = if help { 2 * HELP_H + 2 } else { 0 };
+        let (bw, bh) = (200, 20 + shown as i32 * ROW_H + extra);
         let (bx, by) = ((screen::W as i32 - bw) / 2, ((BAR_Y - bh) / 2).max(2));
         let s = &mut self.screen;
         s.rect(bx, by, bw, bh, pal.back);
@@ -1691,6 +1715,9 @@ impl MusicPlayer {
                 (MoreView::Main(_), Some(MoreRow::SleepTimer)) => Some(sleep.clone()),
                 (MoreView::Main(_), Some(MoreRow::SortBy)) => Some(sort.to_string()),
                 (MoreView::Main(_), Some(MoreRow::JumpTo)) => Some(more.letter.to_string()),
+                (MoreView::Lid(_), _) if k == HIT_ROW => {
+                    Some(if self.lid_hold { "On" } else { "Off" }.to_string())
+                }
                 (MoreView::Lid(_), _) => self.lid.get(k).map(|key| key.text().to_string()),
                 _ => None,
             };
@@ -1699,6 +1726,20 @@ impl MusicPlayer {
                 let vw = s.width(&v, Type::Title);
                 let vx = bx + bw - 7 - vw;
                 s.text(&v, Type::Title, vx, y - 1, (bx + 4, bx + bw - 5), 0, ink);
+            }
+        }
+        if help {
+            let top = by + 16 + shown as i32 * ROW_H + 1;
+            for (i, line) in [HIT_HELP, HIT_HELP_2].iter().enumerate() {
+                s.text(
+                    line,
+                    Type::Small,
+                    bx + 7,
+                    top + i as i32 * HELP_H,
+                    (bx + 4, bx + bw - 5),
+                    0,
+                    pal.dim,
+                );
             }
         }
     }
@@ -1832,6 +1873,7 @@ impl RetroCore for MusicPlayer {
         self.input(input.0);
         // slotPlus 3.3: what the shoulder buttons do with the lid shut, for slot to read.
         lid_keys::publish(self.lid);
+        lid_keys::publish_hold(self.lid_hold);
         self.lid_jobs();
         let start = samples_at(self.frame);
         self.frame += 1;
@@ -2387,5 +2429,29 @@ mod tests {
         let order = p.order();
         p.lid_job(LidKey::PlayOrder);
         assert_ne!(p.order(), order, "Play Order");
+    }
+
+    /// slotPlus 3.3: Hit Prevention, last on the Lid Buttons page, toggles and is kept.
+    #[test]
+    fn hit_prevention_toggles_on_the_lid_page_and_the_cart_keeps_it() {
+        let (_d, m) = card();
+        let mut p = MusicPlayer::new();
+        p.load(&m).unwrap();
+        assert!(!p.lid_hold, "off out of the box");
+        p.more = None;
+        p.set_more_view(MoreView::Main(0));
+        p.open_more();
+        p.set_more_view(MoreView::Lid(0));
+        tap(&mut p, ButtonMask::UP);
+        assert_eq!(p.more.as_ref().unwrap().view, MoreView::Lid(HIT_ROW));
+        tap(&mut p, ButtonMask::RIGHT);
+        assert!(p.lid_hold);
+        let mut again = MusicPlayer::new();
+        again.load(&m).unwrap();
+        again.load_save_ram(&p.save_ram().unwrap()).unwrap();
+        assert!(again.lid_hold, "the cart remembers it");
+        assert_eq!(again.lid, lid_keys::DEFAULT, "and the buttons' jobs");
+        tap(&mut p, ButtonMask::A);
+        assert!(!p.lid_hold, "A turns it off again");
     }
 }

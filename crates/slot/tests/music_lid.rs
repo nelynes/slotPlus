@@ -182,3 +182,68 @@ fn the_shoulder_buttons_do_their_lid_jobs_once_the_lid_has_been_shut_a_moment() 
         !slot::music::playing(&root)
     });
 }
+
+/// slotPlus 3.3: with Accidental Hit Prevention on, a tap of a shoulder button with the lid
+/// shut does nothing; held half a second, it does its job.
+#[test]
+fn with_hit_prevention_a_tap_does_nothing_and_a_hold_works() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let d = common::tmp_root_with_carts(&[]);
+    song_of(&d.path().join("Music/01 Song.wav"), 22_050 * 60);
+    common::clocked(d.path());
+    let mut s = Session::boot(d.path().to_path_buf());
+    let (power, _backlight) = common::panel(d.path(), Duration::from_secs(300));
+    s.app_mut().set_power(power);
+    let mut t = 16;
+    let mut tap = |s: &mut Session, b: Btn| {
+        s.feed([RawEvent::Down(b)], t);
+        for _ in 0..6 {
+            s.update(1.0 / 60.0);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        s.feed([RawEvent::Up(b)], t + 40);
+        for _ in 0..6 {
+            s.update(1.0 / 60.0);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        t += 100;
+    };
+    tap(&mut s, Btn::A);
+    until(&mut s, "seating", |s| {
+        matches!(s.app().phase(), Phase::Playing { .. })
+    });
+    tap(&mut s, Btn::A);
+    let root = d.path().to_path_buf();
+    until(&mut s, "playing", |_| slot::music::playing(&root));
+    // More (X), Up round to Lid Buttons, A, Up round to Hit Prevention, A, then X to close.
+    for b in [Btn::X, Btn::Up, Btn::A, Btn::Up, Btn::A, Btn::X] {
+        tap(&mut s, b);
+    }
+    until(&mut s, "hit prevention on", |_| {
+        slot::music::lid_keys::hold()
+    });
+
+    s.app_mut().apply(Action::LidClose);
+    until(&mut s, "the lid buttons", |s| s.app().lid_keys_live());
+    let now = s.app().now() + 10_000;
+    s.feed([RawEvent::Down(Btn::L2)], now);
+    s.feed([RawEvent::Up(Btn::L2)], now + 100);
+    for _ in 0..30 {
+        s.update(1.0 / 60.0);
+        s.feed([], now + 700);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(slot::music::playing(&root), "a tap does nothing");
+    s.feed([RawEvent::Down(Btn::L2)], now + 1_000);
+    s.feed([], now + 1_300);
+    for _ in 0..10 {
+        s.update(1.0 / 60.0);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(slot::music::playing(&root), "not yet, at 300 ms");
+    s.feed([], now + 1_550);
+    until(&mut s, "a held L2 to pause the song", |_| {
+        !slot::music::playing(&root)
+    });
+    s.feed([RawEvent::Up(Btn::L2)], now + 1_600);
+}

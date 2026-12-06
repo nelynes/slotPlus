@@ -21,6 +21,10 @@ use crate::prefetch::Prefetch;
 use crate::print_scene::Cue;
 
 pub struct Session {
+    /// slotPlus 3.3: when each lid button (L1, R1, L2, R2) went down, while it waits out
+    /// Accidental Hit Prevention, and the time of the input being read.
+    lid_down: [Option<Millis>; 4],
+    lid_now: Millis,
     achievements: slot_achievements::Service,
     /// Slot's Wi-Fi was up last frame, so RetroAchievements hears when it comes back.
     wifi_up: bool,
@@ -76,6 +80,8 @@ impl Session {
 
     pub fn boot_with(root: PathBuf, sink: Box<dyn AudioSink>) -> Self {
         let mut session = Session {
+            lid_down: [None; 4],
+            lid_now: 0,
             achievements: crate::achievement_service(&root),
             wifi_up: false,
             achievement_sets_seen: None,
@@ -297,6 +303,7 @@ impl Session {
     }
 
     pub fn feed(&mut self, events: impl IntoIterator<Item = RawEvent>, now: Millis) {
+        self.lid_now = now;
         let mut actions = Vec::new();
         let latched = self.gestures.ff_latched();
         self.gestures.set_context(self.app.input_context());
@@ -360,6 +367,7 @@ impl Session {
             actions.extend(self.gestures.feed(ev, now));
         }
         actions.extend(self.gestures.tick(now));
+        self.lid_held(now);
         if !latched && self.app.in_game_menu().is_some() {
             actions.extend(self.gestures.drop_ff_latch());
         }
@@ -383,16 +391,47 @@ impl Session {
         else {
             return false;
         };
-        use crate::music::lid_keys::{self, LidKey};
-        if matches!(ev, RawEvent::Down(_)) && self.app.lid_keys_live() {
-            match lid_keys::key(i) {
-                LidKey::VolumeUp => self.act(Action::VolumeUp),
-                LidKey::VolumeDown => self.act(Action::VolumeDown),
-                LidKey::Nothing => {}
-                job => lid_keys::ask(job),
-            }
+        use crate::music::lid_keys;
+        match ev {
+            // With Accidental Hit Prevention on, a press counts once it's been held a
+            // moment (see `lid_held`); let go sooner and it never did.
+            RawEvent::Down(_) if lid_keys::hold() => self.lid_down[i] = Some(self.lid_now),
+            RawEvent::Down(_) => self.lid_job(i),
+            RawEvent::Up(_) => self.lid_down[i] = None,
         }
         true
+    }
+
+    /// slotPlus 3.3: a lid button's job, once the lid has been shut a moment.
+    fn lid_job(&mut self, i: usize) {
+        use crate::music::lid_keys::{self, LidKey};
+        if !self.app.lid_keys_live() {
+            return;
+        }
+        match lid_keys::key(i) {
+            LidKey::VolumeUp => self.act(Action::VolumeUp),
+            LidKey::VolumeDown => self.act(Action::VolumeDown),
+            LidKey::Nothing => {}
+            job => lid_keys::ask(job),
+        }
+    }
+
+    /// slotPlus 3.3: with Accidental Hit Prevention on, a lid button held long enough does
+    /// its job, once per press.
+    fn lid_held(&mut self, now: Millis) {
+        self.lid_now = now;
+        if !self.app.music_dark() {
+            self.lid_down = [None; 4];
+            return;
+        }
+        for i in 0..4 {
+            if let Some(at) = self.lid_down[i] {
+                if now.saturating_sub(at) >= crate::music::lid_keys::HOLD_MS {
+                    self.lid_down[i] = None;
+                    self.lid_job(i);
+                }
+            }
+        }
     }
 
     /// A DS game's own controls, ahead of slot's: L2 swaps its main screen,

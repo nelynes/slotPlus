@@ -6,7 +6,7 @@
 //! session reads it when a shoulder button is pressed with the lid shut, changes the volume
 //! itself, and hands anything else back to the player, which runs on the emulator's thread.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 /// One shoulder button's job with the lid shut.
@@ -114,6 +114,22 @@ static KEYS: AtomicU32 = AtomicU32::new(
     2 | 3 << 4 | 1 << 8 | 8 << 12,
 );
 static ASKED: Mutex<Vec<LidKey>> = Mutex::new(Vec::new());
+static HOLD: AtomicBool = AtomicBool::new(false);
+
+/// slotPlus 3.3: with Accidental Hit Prevention on, a shoulder button with the lid shut
+/// does its job only once it has been held this long, so a knock in a pocket or a bag
+/// does nothing.
+pub const HOLD_MS: u64 = 500;
+
+/// The player says whether Accidental Hit Prevention is on.
+pub fn publish_hold(on: bool) {
+    HOLD.store(on, Ordering::Release);
+}
+
+/// Whether the shoulder buttons must be held a moment with the lid shut.
+pub fn hold() -> bool {
+    HOLD.load(Ordering::Acquire)
+}
 
 /// The player says what the buttons do.
 pub fn publish(keys: [LidKey; 4]) {
