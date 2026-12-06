@@ -181,6 +181,61 @@ fn the_shoulder_buttons_do_their_lid_jobs_once_the_lid_has_been_shut_a_moment() 
     until(&mut s, "L2 to pause the song", |_| {
         !slot::music::playing(&root)
     });
+    // Paused from the lid, it stays awake for the press that plays it again.
+    for _ in 0..30 {
+        s.update(1.0 / 60.0);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(s.app().music_dark(), "a lid pause doesn't put it to sleep");
+    s.feed([RawEvent::Down(Btn::L2)], 6_000);
+    s.feed([RawEvent::Up(Btn::L2)], 6_020);
+    until(&mut s, "L2 to play the song again", |_| {
+        slot::music::playing(&root)
+    });
+    // Left paused, it sleeps in the end, as a shut lid does.
+    s.feed([RawEvent::Down(Btn::L2)], 7_000);
+    s.feed([RawEvent::Up(Btn::L2)], 7_020);
+    until(&mut s, "L2 to pause it again", |_| {
+        !slot::music::playing(&root)
+    });
+    s.update(1.0 / 60.0);
+    s.update(11.0 * 60.0);
+    until(&mut s, "sleep, ten minutes on", |s| !s.app().music_dark());
+}
+
+/// slotPlus 3.3: with the lid shut nobody can see that a song won't play, so Next goes on
+/// past it to one that will, rather than stopping (and so sleeping).
+#[test]
+fn with_the_lid_shut_next_passes_over_a_song_that_wont_play() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let d = common::tmp_root_with_carts(&[]);
+    song_of(&d.path().join("Music/01 Song.wav"), 22_050 * 60);
+    std::fs::write(d.path().join("Music/02 Broken Song.mp3"), b"not a song at all").unwrap();
+    song_of(&d.path().join("Music/03 Song.wav"), 22_050 * 60);
+    common::clocked(d.path());
+    let mut s = Session::boot(d.path().to_path_buf());
+    let (power, _backlight) = common::panel(d.path(), Duration::from_secs(300));
+    s.app_mut().set_power(power);
+    s.feed([RawEvent::Down(Btn::A)], 16);
+    s.feed([RawEvent::Up(Btn::A)], 32);
+    until(&mut s, "seating", |s| {
+        matches!(s.app().phase(), Phase::Playing { .. })
+    });
+    s.feed([RawEvent::Down(Btn::A)], 300);
+    let root = d.path().to_path_buf();
+    until(&mut s, "playing", |_| slot::music::playing(&root));
+    s.feed([RawEvent::Up(Btn::A)], 400);
+
+    s.app_mut().apply(Action::LidClose);
+    until(&mut s, "the lid buttons", |s| s.app().lid_keys_live());
+    s.feed([RawEvent::Down(Btn::R1)], 5_000);
+    s.feed([RawEvent::Up(Btn::R1)], 5_020);
+    for _ in 0..30 {
+        s.update(1.0 / 60.0);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(slot::music::playing(&root), "on to the third song");
+    assert!(s.app().music_dark(), "still playing on with the lid shut");
 }
 
 /// slotPlus 3.3: with Accidental Hit Prevention on, a tap of a shoulder button with the lid

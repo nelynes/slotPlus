@@ -283,6 +283,8 @@ pub struct MusicPlayer {
     lid: [LidKey; 4],
     /// slotPlus 3.3: Accidental Hit Prevention: with the lid shut they must be held a moment.
     lid_hold: bool,
+    /// slotPlus 3.3: a shoulder button paused the song with the lid shut.
+    lid_paused: bool,
 }
 
 /// slotPlus: a folder's steps' tags, being read.
@@ -420,6 +422,7 @@ impl MusicPlayer {
             relist_due: false,
             lid: lid_keys::DEFAULT,
             lid_hold: false,
+            lid_paused: false,
         }
     }
 
@@ -686,8 +689,42 @@ impl MusicPlayer {
 
     fn skip_on(&mut self) {
         match self.following(true) {
-            Some(at) => self.start(at, 0),
+            Some(at) => {
+                self.start(at, 0);
+                self.past_broken(false, true);
+            }
             None => self.stop(),
+        }
+    }
+
+    /// slotPlus 3.3: with the lid shut nobody sees that a song won't play, and a stopped
+    /// player puts the handheld to sleep, so go on (or `back`) to the next one that will.
+    /// With the lid open the trouble is shown, as ever.
+    fn past_broken(&mut self, back: bool, by_hand: bool) {
+        if !lid_keys::dark() {
+            return;
+        }
+        let n = self.queue.len();
+        for _ in 1..n {
+            let Some(at) = self.playing else {
+                return;
+            };
+            if self.song.is_some() || self.trouble.is_none() {
+                return;
+            }
+            // Repeat One would only try the same broken song again.
+            let by_hand = by_hand || self.order == Order::RepeatOne;
+            let next = match back {
+                true => Some((at + n - 1) % n),
+                false => self.following(by_hand),
+            };
+            match next {
+                Some(next) => self.start(next, 0),
+                None => return self.stop(),
+            }
+        }
+        if self.song.is_none() && self.trouble.is_some() {
+            self.stop();
         }
     }
 
@@ -700,6 +737,7 @@ impl MusicPlayer {
         }
         let n = self.queue.len();
         self.start((at + n - 1) % n, 0);
+        self.past_broken(true, true);
     }
 
     fn wind(&mut self, back: bool) {
@@ -831,7 +869,10 @@ impl MusicPlayer {
 
     fn lid_job(&mut self, job: LidKey) {
         match job {
-            LidKey::PlayPause => self.toggle_pause(),
+            LidKey::PlayPause => {
+                self.toggle_pause();
+                self.lid_paused = self.paused;
+            }
             LidKey::Previous => self.skip_back(),
             LidKey::Next => self.skip_on(),
             LidKey::WindBack => self.wind(true),
@@ -1161,6 +1202,7 @@ impl MusicPlayer {
             match self.following(false) {
                 Some(at) => {
                     self.start(at, 0);
+                    self.past_broken(false, false);
                     if let (Some(next), true) = (&mut self.song, left > 0) {
                         next.fill(&mut self.audio[made * 2..]);
                     }
@@ -1884,6 +1926,8 @@ impl RetroCore for MusicPlayer {
         self.take_tags();
         self.tick_sleep();
         set_playing(&self.top, self.song.is_some() && !self.paused);
+        self.lid_paused &= self.paused && self.song.is_some();
+        lid_keys::publish_paused(self.lid_paused);
         self.draw();
     }
 

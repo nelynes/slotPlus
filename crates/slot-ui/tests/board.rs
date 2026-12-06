@@ -778,3 +778,31 @@ fn a_neogeo_pocket_cart_shows_its_own_board_under_its_foot() {
         assert!(x >= 10 && x + sw < slot_ui::NGP_ROM_X, "left of the chip");
     }
 }
+
+#[test]
+fn the_stickers_on_a_gba_board_keep_clear_of_the_three_sockets_and_the_chip_marking() {
+    use slot_ui::shelf_life::{gold_sticker_at, sticker_at, STICKER_H, STICKER_W};
+    let cart = cart("Legend of Zelda, The - The Minish Cap (USA)", "BZME");
+    let back = board_face(&cart);
+    let play = sticker_at(&cart, &back).expect("a play-time spot");
+    let gold = gold_sticker_at(&cart, &back).expect("a gold spot");
+    let apart = |a: (u32, u32, u32, u32), b: (u32, u32, u32, u32)| {
+        a.0 + a.2 <= b.0 || b.0 + b.2 <= a.0 || a.1 + a.3 <= b.1 || b.1 + b.3 <= a.1
+    };
+    let sticker = |(x, y): (u32, u32)| (x, y, STICKER_W, STICKER_H);
+    // The board is drawn 240 units across.
+    let k = BOARD_W as f32 / 240.0;
+    for place in 0..3 {
+        let (u, v) = slot_ui::GBA_SEATS.socket_uv(place, 3);
+        let socket = ((u * k) as u32, (v * k) as u32, SOCKET_W, SOCKET_H);
+        for s in [play, gold] {
+            assert!(apart(sticker(s), socket), "{s:?} under the socket at {socket:?}");
+        }
+    }
+    // Three lines of marking, 13 px apiece, centred on the chip.
+    let marking = (ROM_X, ROM_Y + (ROM_H - 39) / 2, ROM_W, 39);
+    for s in [play, gold] {
+        assert!(apart(sticker(s), marking), "{s:?} over the game's name on the chip");
+    }
+    assert!(apart(sticker(play), sticker(gold)), "side by side, not overlapping");
+}

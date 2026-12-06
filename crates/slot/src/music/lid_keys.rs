@@ -131,6 +131,30 @@ pub fn hold() -> bool {
     HOLD.load(Ordering::Acquire)
 }
 
+static DARK: AtomicBool = AtomicBool::new(false);
+static PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// Slot says whether the lid is shut on Play-On, so nobody can see the screen.
+pub fn publish_dark(dark: bool) {
+    DARK.store(dark, Ordering::Release);
+}
+
+/// Whether the lid is shut on Play-On: a song that won't play is passed over, not shown.
+pub fn dark() -> bool {
+    DARK.load(Ordering::Acquire)
+}
+
+/// The player says whether a shoulder button paused the song, with the lid shut.
+pub fn publish_paused(paused: bool) {
+    PAUSED.store(paused, Ordering::Release);
+}
+
+/// Whether the song is paused from the lid, so slot keeps awake for the press that plays
+/// it again, rather than sleeping as it does when the music stops.
+pub fn paused() -> bool {
+    PAUSED.load(Ordering::Acquire)
+}
+
 /// The player says what the buttons do.
 pub fn publish(keys: [LidKey; 4]) {
     KEYS.store(pack(keys), Ordering::Release);

@@ -1469,7 +1469,8 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
             back.w.saturating_sub(sw + 16),
             back.h.saturating_sub(sh + 12),
         ),
-        Platform::Gba | Platform::Gbav => (224, 56),
+        // slotPlus 3.3: on the big ROM chip, under the gold one, clear of the sockets.
+        Platform::Gba | Platform::Gbav => (60, 16),
         Platform::Ws => (250, 104),
         // Low on the Pokémon mini board, either side of its mark.
         Platform::Pm => (38, 126),
@@ -1506,7 +1507,8 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
     let (sw, sh) = (STICKER_W, STICKER_H);
     let spot = match cart.platform.hardware() {
         Platform::Lynx => (16, back.h.saturating_sub(sh + 12)),
-        Platform::Gba | Platform::Gbav => (224, 27),
+        // slotPlus 3.3: on the big ROM chip, clear of the core picker's three sockets.
+        Platform::Gba | Platform::Gbav => (59, 112),
         Platform::Ws => (66, 114),
         Platform::Pm => (186, 126),
         Platform::Gg => (252, 212),

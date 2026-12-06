@@ -708,6 +708,9 @@ pub enum RaScanCommand {
 
 /// slotPlus 3.3: how long after the lid shuts on Play-On its shoulder buttons start working.
 const LID_KEYS_AFTER_MS: Millis = 1_500;
+/// slotPlus 3.3: how long a song paused from the lid keeps the handheld awake for the press
+/// that plays it again, before it sleeps as a shut lid would.
+const LID_PAUSE_MS: Millis = 10 * 60 * 1_000;
 
 pub struct App {
     phase: Phase,
@@ -750,6 +753,8 @@ pub struct App {
     music_dark: bool,
     /// slotPlus 3.3: when it was shut, so the shoulder buttons wait a moment after.
     music_dark_at: Millis,
+    /// slotPlus 3.3: when the song was found paused from the lid.
+    music_paused_at: Option<Millis>,
     /// slotPlus: when the heartbeat that keeps `lid.sh` from powering off under Play-On
     /// was last written, while the lid is shut on it.
     lid_awake_at: Option<Millis>,
@@ -1486,6 +1491,7 @@ impl App {
             core_lid_face: None,
             music_dark: false,
             music_dark_at: 0,
+            music_paused_at: None,
             lid_awake_at: None,
             core_faces_for: None,
             core_socket_faces: Vec::new(),
@@ -13928,10 +13934,22 @@ impl App {
     /// slotPlus: with the lid shut on the music cart, once the music stops (paused from
     /// outside, or the last song over), the handheld goes to sleep as a shut lid would.
     fn music_dark_ends(&mut self) {
-        if self.music_dark && !self.root.as_deref().is_some_and(crate::music::playing) {
-            self.music_dark = false;
-            self.doze();
+        crate::music::lid_keys::publish_dark(self.music_dark);
+        if !self.music_dark || self.root.as_deref().is_some_and(crate::music::playing) {
+            self.music_paused_at = None;
+            return;
         }
+        // Paused with a shoulder button: stay up a while for the press that plays it again.
+        if crate::music::lid_keys::paused() {
+            let now = self.now();
+            let at = *self.music_paused_at.get_or_insert(now);
+            if now < at + LID_PAUSE_MS {
+                return;
+            }
+        }
+        self.music_paused_at = None;
+        self.music_dark = false;
+        self.doze();
     }
 
     pub fn music_dark(&self) -> bool {
