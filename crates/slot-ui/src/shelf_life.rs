@@ -1507,8 +1507,8 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
     let (sw, sh) = (STICKER_W, STICKER_H);
     let spot = match cart.platform.hardware() {
         Platform::Lynx => (16, back.h.saturating_sub(sh + 12)),
-        // slotPlus 3.3: on the big ROM chip, clear of the core picker's three sockets.
-        Platform::Gba | Platform::Gbav => (59, 112),
+        // slotPlus 3.3: low on the ROM chip, by the pins, clear of the core picker's sockets.
+        Platform::Gba | Platform::Gbav => (59, 130),
         Platform::Ws => (66, 114),
         Platform::Pm => (186, 126),
         Platform::Gg => (252, 212),
