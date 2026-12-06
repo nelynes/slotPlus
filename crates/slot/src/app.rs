@@ -3104,6 +3104,10 @@ impl App {
         if !self.has_guide || self.link_active() {
             hidden.push(QuickRow::Guide);
         }
+        // slotPlus 3.3: the achievement list, for a game whose set is on the card.
+        if !self.playing_has_set() || self.link_active() {
+            hidden.push(QuickRow::AchievementList);
+        }
         let offer = match self.undo_available(self.now()) {
             true => self.pending.as_ref().map(|(what, _)| what),
             false => None,
@@ -3418,6 +3422,7 @@ impl App {
             | QuickRow::States
             | QuickRow::Screenshots
             | QuickRow::Guide
+            | QuickRow::AchievementList
             | QuickRow::Settings
             | QuickRow::ExitGame
             | QuickRow::PlayScreen
@@ -8424,6 +8429,7 @@ impl App {
             QuickRow::States => self.open_states(),
             QuickRow::Screenshots => self.open_shots(),
             QuickRow::Guide => self.open_guide(),
+            QuickRow::AchievementList => self.view_playing_set(),
             QuickRow::ExitGame => self.eject(),
             _ => {
                 if let Some(child) = row.child() {
@@ -8649,6 +8655,7 @@ impl App {
             | QuickRow::States
             | QuickRow::Screenshots
             | QuickRow::Guide
+            | QuickRow::AchievementList
             | QuickRow::Settings
             | QuickRow::ExitGame
             | QuickRow::PlayScreen
@@ -9087,6 +9094,7 @@ impl App {
             | QuickRow::States
             | QuickRow::Screenshots
             | QuickRow::Guide
+            | QuickRow::AchievementList
             | QuickRow::Settings
             | QuickRow::ExitGame
             | QuickRow::PlayScreen
@@ -12685,6 +12693,33 @@ impl App {
             && self.root.is_some()
             && self.set_print.is_none()
             && self.server.is_none()
+    }
+
+    /// slotPlus 3.3: the game being played has its achievement set on the card.
+    fn playing_has_set(&self) -> bool {
+        crate::achievements_on()
+            && self
+                .seated_cart()
+                .is_some_and(|c| self.achievement_sets.contains(&c.rom))
+    }
+
+    /// slotPlus 3.3: Achievements in the in-game menu: the set's printout over the paused
+    /// game, Up and Down to read it, B back to the menu. Earned this session counts, as the
+    /// unlocks are on the card. It's only looked at, so not kept as a picture.
+    fn view_playing_set(&mut self) {
+        if !self.playing_has_set() || self.set_print.is_some() || self.server.is_some() {
+            return;
+        }
+        let (Some(root), Some(cart)) = (self.root.clone(), self.seated_cart().cloned()) else {
+            return;
+        };
+        let now = self.now();
+        self.set_print = Some(crate::set_print::SetPrint::view(
+            root,
+            cart,
+            self.state.zone,
+            now,
+        ));
     }
 
     /// slotPlus: SELECT on the opened cart prints its achievement set.

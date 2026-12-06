@@ -142,18 +142,20 @@ fn keep(path: &Path, face: &UndoFace) -> std::io::Result<()> {
         .map_err(std::io::Error::other)
 }
 
-/// Lay a printout out on a worker and keep it at the path it names.
+/// Lay a printout out on a worker and keep it at the path it names, if it names one.
 fn on_worker<F>(work: F) -> Receiver<Option<Printout>>
 where
-    F: FnOnce() -> Option<(Printout, PathBuf)> + Send + 'static,
+    F: FnOnce() -> Option<(Printout, Option<PathBuf>)> + Send + 'static,
 {
     let (outbox, built) = mpsc::channel();
     let spawned = thread::Builder::new()
         .name("slot-set-print".into())
         .spawn(move || {
             let printout = work().map(|(p, path)| {
-                if let Err(e) = keep(&path, &p.whole()) {
-                    eprintln!("slot: print: could not keep {}: {e}", path.display());
+                if let Some(path) = path {
+                    if let Err(e) = keep(&path, &p.whole()) {
+                        eprintln!("slot: print: could not keep {}: {e}", path.display());
+                    }
                 }
                 p
             });
@@ -172,7 +174,19 @@ impl SetPrint {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs());
             let printout = build(&root, &cart, zone, unix)?;
-            Some((printout, keep_path(&root, &cart, unix, zone)))
+            Some((printout, Some(keep_path(&root, &cart, unix, zone))))
+        });
+        SetPrint::waiting(built, now)
+    }
+
+    /// slotPlus 3.3: the achievement set's printout to look at from the in-game menu: the
+    /// same sheet, not kept as a picture.
+    pub fn view(root: PathBuf, cart: Cart, zone: Zone, now: Millis) -> SetPrint {
+        let built = on_worker(move || {
+            let unix = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            Some((build(&root, &cart, zone, unix)?, None))
         });
         SetPrint::waiting(built, now)
     }
@@ -191,7 +205,7 @@ impl SetPrint {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs());
             let printout = crate::monthly::build(&root, &log, &carts, &month, zone, unix)?;
-            Some((printout, crate::monthly::keep_path(&root, &month)))
+            Some((printout, Some(crate::monthly::keep_path(&root, &month))))
         });
         SetPrint::waiting(built, now)
     }
@@ -200,7 +214,7 @@ impl SetPrint {
     pub fn shot(cart: Cart, shot: slot_store::ShotEntry, clock_24h: bool, now: Millis) -> SetPrint {
         let built = on_worker(move || {
             let printout = build_shot(&cart, &shot, clock_24h)?;
-            Some((printout, shot_keep_path(&shot.path)))
+            Some((printout, Some(shot_keep_path(&shot.path))))
         });
         SetPrint::waiting(built, now)
     }

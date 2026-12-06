@@ -146,6 +146,8 @@ pub enum QuickRow {
     GbBlending,
     Blending,
     Guide,
+    /// slotPlus 3.3: the game's achievement set, as the printout, from the in-game menu.
+    AchievementList,
     ScGuide,
     Network,
     Wifi,
@@ -208,7 +210,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 183 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 184 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -346,6 +348,7 @@ impl QuickRow {
         QuickRow::GbBlending,
         QuickRow::Blending,
         QuickRow::Guide,
+        QuickRow::AchievementList,
         QuickRow::ScGuide,
         QuickRow::Network,
         QuickRow::Wifi,
@@ -646,7 +649,7 @@ impl QuickRow {
         QuickRow::ResumeInsert,
     ];
 
-    pub const PLAY: [QuickRow; 9] = [
+    pub const PLAY: [QuickRow; 10] = [
         QuickRow::Resume,
         QuickRow::UndoSave,
         QuickRow::UndoLoad,
@@ -654,6 +657,7 @@ impl QuickRow {
         QuickRow::States,
         QuickRow::Screenshots,
         QuickRow::Guide,
+        QuickRow::AchievementList,
         QuickRow::Settings,
         QuickRow::ExitGame,
     ];
@@ -800,6 +804,7 @@ impl QuickRow {
             | QuickRow::States
             | QuickRow::Screenshots
             | QuickRow::Guide
+            | QuickRow::AchievementList
             | QuickRow::Settings
             | QuickRow::ExitGame => &QuickRow::PLAY,
             QuickRow::PlayScreen | QuickRow::PlayGameplay | QuickRow::PlayControls => {
@@ -1000,6 +1005,7 @@ impl QuickRow {
             QuickRow::States => "States",
             QuickRow::Screenshots => "Screenshots",
             QuickRow::Guide => "Guide",
+            QuickRow::AchievementList => "Achievements",
             QuickRow::Settings => "Settings",
             QuickRow::ExitGame => "Exit Game",
             QuickRow::General => "Look",
@@ -1160,6 +1166,7 @@ impl QuickRow {
                 | QuickRow::States
                 | QuickRow::Screenshots
                 | QuickRow::Guide
+                | QuickRow::AchievementList
                 | QuickRow::Settings
                 | QuickRow::ExitGame
                 | QuickRow::PlayScreen

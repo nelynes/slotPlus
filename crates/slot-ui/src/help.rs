@@ -201,6 +201,7 @@ impl QuickRow {
             QuickRow::States => "Save states for this game: save, load and see your slots.",
             QuickRow::Screenshots => "Screenshots you've taken of this game.",
             QuickRow::Guide => "This game's guide, from the Guides folder.",
+            QuickRow::AchievementList => "This game's achievements: earned and still to earn.",
             QuickRow::Settings => "Screen, play and control settings, while you play.",
             QuickRow::ExitGame => "Leaves the game and goes back to the shelf.",
             QuickRow::UndoSave => "Puts back the save state you just saved over.",

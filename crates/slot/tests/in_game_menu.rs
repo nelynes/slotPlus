@@ -97,6 +97,7 @@ fn screen_shows_the_palette_only_when_palettes_are_live() {
         QuickRow::States,
         QuickRow::Screenshots,
         QuickRow::Guide,
+        QuickRow::AchievementList,
         QuickRow::UndoSave,
         QuickRow::UndoLoad,
         QuickRow::UndoReset,
@@ -982,5 +983,31 @@ fn a_wonderswan_game_has_no_scale_stretch_or_blending_to_set() {
     assert!(
         !a.in_game_hidden().contains(&QuickRow::Blending),
         "a GBA game keeps Blending"
+    );
+}
+
+/// slotPlus 3.3: Achievements in the in-game menu, for a game whose set is on the card,
+/// opens the set's printout over the paused game; B puts it away, back to the menu.
+#[test]
+fn achievements_shows_the_sets_printout_only_for_a_game_with_a_set() {
+    let (d, mut a) = playing();
+    a.apply(Action::QuickMenu);
+    assert!(
+        a.in_game_hidden().contains(&QuickRow::AchievementList),
+        "no set on the card: no row"
+    );
+    a.apply(Action::QuickMenu);
+    let rom = d.path().join("Games/GBA/Emerald.gba");
+    a.set_achievement_sets(std::sync::Arc::new([rom].into_iter().collect()));
+    go_to(&mut a, QuickRow::AchievementList);
+    assert!(a.set_print().is_none());
+    press(&mut a, Btn::A);
+    assert!(a.set_print().is_some(), "the printout comes up");
+    assert_eq!(a.in_game_menu(), Some(QuickRow::AchievementList), "over the menu");
+    press(&mut a, Btn::B);
+    assert_eq!(
+        a.in_game_menu(),
+        Some(QuickRow::AchievementList),
+        "B is the printout's, not the menu's"
     );
 }
