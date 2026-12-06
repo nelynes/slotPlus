@@ -23,6 +23,8 @@ const STEP: f32 = 48.0;
 /// Held, after `HOLD_MS`, it runs at this many pixels a second.
 const SPEED: f32 = 420.0;
 const HOLD_MS: Millis = 280;
+/// slotPlus 3.3: the in-game achievement list's printer runs this many times as fast.
+const VIEW_PACE: Millis = 3;
 /// How quickly the shown list catches up with where it's going.
 const EASE_MS: f32 = 70.0;
 
@@ -37,6 +39,10 @@ pub struct SetPrint {
     target: f32,
     held: Option<(f32, Millis)>,
     last: Millis,
+    /// slotPlus 3.3: how many times as fast the printer runs, and when its scene began.
+    /// The in-game list runs at 3x: a player in the middle of a game wants it quickly.
+    pace: Millis,
+    began: Millis,
     stop_asked: bool,
     owed: Vec<Cue>,
     /// For tests: run the scene without the printer's textures.
@@ -188,7 +194,16 @@ impl SetPrint {
                 .map_or(0, |d| d.as_secs());
             Some((build(&root, &cart, zone, unix)?, None))
         });
-        SetPrint::waiting(built, now)
+        SetPrint {
+            pace: VIEW_PACE,
+            ..SetPrint::waiting(built, now)
+        }
+    }
+
+    /// slotPlus 3.3: the printer's own clock: real time from when the scene began, run at
+    /// `pace`. Scrolling the list keeps real time.
+    fn clock(&self, now: Millis) -> Millis {
+        self.began + now.saturating_sub(self.began) * self.pace
     }
 
     /// slotPlus: print the monthly summary for `month` ("2026-11").
@@ -230,6 +245,8 @@ impl SetPrint {
             target: 0.0,
             held: None,
             last: now,
+            pace: 1,
+            began: now,
             stop_asked: false,
             owed: Vec::new(),
             bare: false,
@@ -265,15 +282,17 @@ impl SetPrint {
             }
         }
         if (self.tex.is_some() || self.bare) && self.scene.is_none() && !self.stop_asked {
+            self.began = now;
             self.scene = Some(PrintScene::new(now));
         }
+        let t = self.clock(now);
         let up = self.shown.is_some();
         if let Some(scene) = self.scene.as_mut().filter(|_| !up) {
-            scene.hold_print(now);
+            scene.hold_print(t);
         }
         self.glide(now);
         if let Some(scene) = &mut self.scene {
-            self.owed.extend(scene.cues(now));
+            self.owed.extend(scene.cues(t));
         }
     }
 
@@ -310,7 +329,8 @@ impl SetPrint {
     }
 
     fn resting(&self, now: Millis) -> bool {
-        self.scene.as_ref().is_some_and(|s| s.at_rest(now))
+        let t = self.clock(now);
+        self.scene.as_ref().is_some_and(|s| s.at_rest(t))
     }
 
     /// Up or Down pressed (`dir` -1 or 1) or let go (`None`).
@@ -327,8 +347,9 @@ impl SetPrint {
 
     /// A lets the printer get on with it.
     pub fn skip(&mut self, now: Millis) {
+        let t = self.clock(now);
         if let Some(scene) = &mut self.scene {
-            scene.skip(now);
+            scene.skip(t);
         }
     }
 
@@ -336,9 +357,10 @@ impl SetPrint {
     pub fn stop(&mut self, now: Millis) {
         self.stop_asked = true;
         self.held = None;
+        let t = self.clock(now);
         if let Some(scene) = &mut self.scene {
-            scene.stop(now);
-            self.owed.extend(scene.cues(now));
+            scene.stop(t);
+            self.owed.extend(scene.cues(t));
         }
     }
 
@@ -347,11 +369,11 @@ impl SetPrint {
     }
 
     pub fn frame(&self, now: Millis) -> Option<(PrintFrame, PrintTextures)> {
-        Some((self.scene.as_ref()?.frame(now), self.tex?))
+        Some((self.scene.as_ref()?.frame(self.clock(now)), self.tex?))
     }
 
     pub fn finished(&self, now: Millis) -> bool {
-        self.stop_asked && self.scene.as_ref().is_none_or(|s| s.done(now))
+        self.stop_asked && self.scene.as_ref().is_none_or(|s| s.done(self.clock(now)))
     }
 }
 
@@ -392,6 +414,41 @@ mod tests {
             p.poll(t);
             p.take_sheet();
         }
+    }
+
+    /// slotPlus 3.3: the in-game list's printer comes up and goes away three times as fast.
+    #[test]
+    fn the_in_game_view_prints_at_three_times_the_pace() {
+        let settle = |pace: Millis| {
+            let mut p = SetPrint {
+                pace,
+                ..SetPrint::with(long(), 0)
+            };
+            let mut t = 0;
+            p.poll(t);
+            p.take_sheet();
+            while !p.resting(t) {
+                t += 16;
+                p.poll(t);
+                p.take_sheet();
+                assert!(t < 60_000, "never came to rest");
+            }
+            p.stop(t);
+            let stopped = t;
+            while !p.finished(t) {
+                t += 16;
+                p.poll(t);
+            }
+            (stopped, t - stopped)
+        };
+        let (up1, away1) = settle(1);
+        let (up3, away3) = settle(VIEW_PACE);
+        assert!(up3 * 3 <= up1 + 48, "up in {up3} ms against {up1}");
+        assert!(
+            away3 * 3 <= away1 + 48,
+            "away in {away3} ms against {away1}"
+        );
+        assert!(up3 > 0);
     }
 
     #[test]
