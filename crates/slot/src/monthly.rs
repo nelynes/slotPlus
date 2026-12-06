@@ -47,6 +47,29 @@ pub fn keep_path(root: &Path, month: &str) -> PathBuf {
 
 /// Lay out `month` ("2026-11") from the play log, the carts on the card and the
 /// achievements earned; `None` when nothing was played that month.
+/// slotPlus: a game's name on the receipt. A cart's title is only filled in for some
+/// shelves (and then from the ROM header, in capitals cut short), so the file's name is
+/// used, without its No-Intro tags: "Pokemon - Sapphire Version (USA, Europe) (Rev 2)"
+/// prints as "Pokemon - Sapphire Version". Play-On is the one cart with a name of its own.
+fn name_of(cart: &Cart) -> String {
+    match slot_store::music::is_music(cart) {
+        true => cart.title.clone(),
+        false => game_name(&cart.stem),
+    }
+}
+
+/// A ROM file's name without the bracketed tags after it.
+fn game_name(stem: &str) -> String {
+    let cut = stem
+        .char_indices()
+        .find(|&(i, c)| (c == '(' || c == '[') && i > 0)
+        .map_or(stem.len(), |(i, _)| i);
+    match stem[..cut].trim() {
+        "" => stem.to_string(),
+        name => name.to_string(),
+    }
+}
+
 pub fn build(
     root: &Path,
     log: &PlayLog,
@@ -70,7 +93,7 @@ pub fn build(
         .map(|p| {
             let cart = cart_of(&p.system, &p.stem);
             MonthGame {
-                title: cart.map_or_else(|| p.stem.clone(), |c| c.title.clone()),
+                title: cart.map_or_else(|| game_name(&p.stem), name_of),
                 seconds: p.seconds,
                 label: cart
                     .and_then(|c| c.label.as_deref())
@@ -107,4 +130,23 @@ pub fn build(
         achievement_games: by_game,
         printed: crate::set_print::day_text(now, zone),
     }))
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    #[test]
+    fn a_game_prints_by_its_file_name_without_tags() {
+        assert_eq!(
+            game_name("Pokemon - Sapphire Version (USA, Europe) (Rev 2)"),
+            "Pokemon - Sapphire Version"
+        );
+        assert_eq!(
+            game_name("For the Frog the Bell Tolls (Japan) [T-En by Ryanbgstl v1.0] [n]"),
+            "For the Frog the Bell Tolls"
+        );
+        assert_eq!(game_name("Tetris"), "Tetris");
+        assert_eq!(game_name("(Bonus) Disc"), "(Bonus) Disc");
+    }
 }
