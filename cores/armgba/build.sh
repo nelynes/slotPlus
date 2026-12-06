@@ -31,13 +31,17 @@ stamp() {
 
 build() {
 	commit="$1" tarball="$2" work="$3" out="$4"
-	src="$work/armGBA-$commit"
 
 	rm -rf "$work"
 	mkdir -p "$work"
 	tar -xzf "$tarball" -C "$work"
-	if [ ! -f "$src/CMakeLists.txt" ]; then
-		echo "$tarball does not hold armGBA-$commit/CMakeLists.txt" >&2
+	# Upstream renamed armGBA to arqGBA; GitHub's archive folder follows the current name.
+	src=""
+	for name in armGBA arqGBA; do
+		[ -f "$work/$name-$commit/CMakeLists.txt" ] && src="$work/$name-$commit"
+	done
+	if [ -z "$src" ]; then
+		echo "$tarball does not hold armGBA-$commit/ or arqGBA-$commit/CMakeLists.txt" >&2
 		exit 1
 	fi
 

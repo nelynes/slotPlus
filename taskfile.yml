@@ -431,7 +431,10 @@ tasks:
               vendor/armgba-src.tar.gz vendor/armgba-src.sha vendor/armgba-src.meta
         curl -fsSL -o vendor/armgba-src.tar.gz \
           "https://github.com/MagnominusGit/armGBA/archive/{{.ARMGBA_COMMIT}}.tar.gz"
-        tar -tzf vendor/armgba-src.tar.gz | grep "^armGBA-{{.ARMGBA_COMMIT}}/CMakeLists.txt$" > /dev/null
+        # The repo was renamed armGBA -> arqGBA upstream; GitHub redirects the old URL and
+        # names the archive folder after the new name, so accept either.
+        tar -tzf vendor/armgba-src.tar.gz \
+          | grep -E "^ar[mq]GBA-{{.ARMGBA_COMMIT}}/CMakeLists.txt$" > /dev/null
       - task: device:sh
         vars:
           CMD: >-
