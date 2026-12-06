@@ -961,6 +961,8 @@ pub struct App {
     romm_carts: Option<Vec<Cart>>,
     romm_gifts: Vec<(Platform, String)>,
     gifts: crate::romm::Gifts,
+    /// slotPlus 3.3: games just arrived on the card, for their achievement sets.
+    arrivals: Vec<PathBuf>,
     unwrap_scene: Option<UnwrapScene>,
     unwrap_tex: Option<UnwrapTextures>,
     romm_note: Option<String>,
@@ -1327,6 +1329,7 @@ impl App {
             romm_carts: None,
             romm_gifts: Vec::new(),
             gifts: crate::romm::Gifts::default(),
+            arrivals: Vec::new(),
             unwrap_scene: None,
             unwrap_tex: None,
             romm_note: None,
@@ -5535,6 +5538,9 @@ impl App {
     }
 
     /// Note when each game on the card first sat on a shelf, so its dust starts from then.
+    /// slotPlus 3.3: a game the card hasn't seen before has just arrived (from RomM,
+    /// Gamebit or a computer), and its achievement set is fetched for it quietly. Not on a
+    /// card with no log yet, where every game would look new.
     fn see_carts(&mut self) {
         if !self.state.clock_set || self.root.is_none() {
             return;
@@ -5544,6 +5550,22 @@ impl App {
             .carts()
             .map(|c| (c.platform, c.stem.clone()))
             .collect();
+        if !self.play_log.is_empty() {
+            let arrived: Vec<PathBuf> = self
+                .carts()
+                .filter(|c| {
+                    self.play_log
+                        .get(c.platform, &c.stem)
+                        .is_none_or(|r| r.seen.is_none())
+                })
+                .map(|c| c.rom.clone())
+                .collect();
+            for rom in arrived {
+                if !self.arrivals.contains(&rom) {
+                    self.arrivals.push(rom);
+                }
+            }
+        }
         if self
             .play_log
             .see(games.iter().map(|(p, s)| (*p, s.as_str())), now)
@@ -16916,6 +16938,12 @@ impl App {
             self.romm_poll_at = now + ROMM_POLL_MS;
             self.romm_jobs.ask(RommJob::Claim);
         }
+    }
+
+    /// slotPlus 3.3: the games that have just arrived on the card, for the achievements
+    /// service to fetch their sets.
+    pub fn take_arrivals(&mut self) -> Vec<PathBuf> {
+        std::mem::take(&mut self.arrivals)
     }
 
     fn gift_arrived(&mut self, platform: Platform, stem: &str) {

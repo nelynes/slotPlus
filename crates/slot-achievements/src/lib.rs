@@ -70,6 +70,12 @@ struct Status {
     // slotPlus: the game just loaded has its set active; the game shows "Achievements
     // Ready" once.
     set_ready: AtomicBool,
+    // slotPlus 3.3: a game is loaded. Sets for newly arrived games wait while it is.
+    in_game: AtomicBool,
+    // slotPlus 3.3: newly arrived games whose sets are to be fetched quietly from the
+    // shelf, and whether the list changed since the worker last wrote it to the card.
+    arrivals: Mutex<Vec<PathBuf>>,
+    arrivals_changed: AtomicBool,
 }
 
 /// slotPlus: where a Download Achievement Sets run is up to.
@@ -402,6 +408,37 @@ impl Service {
         }
     }
 
+    /// slotPlus 3.3: games that have just arrived on the card (from RomM, Gamebit or a
+    /// computer): their sets and badges are fetched quietly, one game at a time, once slot
+    /// is on the shelf with Wi-Fi up. The list is kept on the card until each is done, so
+    /// a game that arrived just before the handheld went off is fetched next time. Does
+    /// nothing while RetroAchievements aren't signed in.
+    pub fn fetch_arrivals(&self, roms: impl IntoIterator<Item = PathBuf>) {
+        if !self.enabled.load(Ordering::Acquire) {
+            return;
+        }
+        let mut list = self.status.arrivals.lock().unwrap_or_else(|e| e.into_inner());
+        let before = list.len();
+        for rom in roms {
+            if !list.contains(&rom) {
+                list.push(rom);
+            }
+        }
+        if list.len() != before {
+            self.status.arrivals_changed.store(true, Ordering::Release);
+            self.status.reconnect.store(true, Ordering::Release);
+        }
+    }
+
+    /// slotPlus 3.3: how many arrived games still wait for their sets.
+    pub fn arrivals_waiting(&self) -> usize {
+        self.status
+            .arrivals
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
+    }
+
     /// The Wi-Fi worker observed a new connection. Wake retries without blocking the UI.
     pub fn network_available(&self) {
         self.status.reconnect.store(true, Ordering::Release);
@@ -625,6 +662,7 @@ fn run(
                         }
                     }
                     // Only whether a game is in play: the network waits for the shelf.
+                    status.in_game.store(true, Ordering::Release);
                     let _ = loads.send(true);
                 }
                 Ok(Control::Unload(id)) if id == generation => {
@@ -633,6 +671,7 @@ fn run(
                     playing = None;
                     tracking.store(0, Ordering::Release);
                     *status.presence.lock().unwrap() = None;
+                    status.in_game.store(false, Ordering::Release);
                     let _ = loads.send(false);
                 }
                 Ok(_) => {}

@@ -570,6 +570,11 @@ impl Session {
             self.achievement_sets_seen = None;
             self.achievement_awards_seen = None;
         }
+        // slotPlus 3.3: sets for games just arrived on the card, fetched quietly.
+        let arrived = self.app.take_arrivals();
+        if !arrived.is_empty() {
+            self.achievements.fetch_arrivals(arrived);
+        }
         // slotPlus: Download Achievement Sets runs on the achievements worker.
         match self.app.take_ra_scan_command() {
             Some(crate::app::RaScanCommand::Start) => self.achievements.start_scan(),

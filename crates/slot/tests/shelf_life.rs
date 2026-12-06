@@ -535,3 +535,26 @@ fn the_summary_lists_last_months_games_most_played_first() {
         slot::monthly::keep_path(d.path(), "2026-10").ends_with("Screenshots/Monthly/2026-10.png")
     );
 }
+
+/// slotPlus 3.3: a game the card hasn't seen before has just arrived, and is handed on for
+/// its achievement set; one already in the log isn't, and neither is anything on a card
+/// with no log yet (every game would look new).
+#[test]
+fn games_new_to_the_card_are_handed_on_for_their_sets() {
+    let d = common::tmp_root_with_carts(&["Known", "Arrived"]);
+    std::fs::create_dir_all(d.path().join("Saves")).unwrap();
+    std::fs::write(
+        d.path().join("Saves/play_log.txt"),
+        "GBA/Known\tseconds=0\tseen=1700000000\n",
+    )
+    .unwrap();
+    let mut app = common::boot(d.path());
+    let arrived = app.take_arrivals();
+    assert_eq!(arrived.len(), 1, "{arrived:?}");
+    assert!(arrived[0].ends_with("Arrived.gba"), "{arrived:?}");
+    assert!(app.take_arrivals().is_empty(), "handed on once");
+
+    let fresh = common::tmp_root_with_carts(&["One", "Two"]);
+    let mut app = common::boot(fresh.path());
+    assert!(app.take_arrivals().is_empty(), "a card with no log yet");
+}

@@ -289,6 +289,16 @@ pub(crate) fn run(
     // The shelf's trophies: read from the library index once, then kept by scans.
     status.publish_sets(crate::library::with_sets(&dir));
     status.publish_awards(crate::library::awards(&dir));
+    // slotPlus 3.3: arrived games still waiting for their sets from last time.
+    {
+        let kept = crate::scan::read_arrivals(&dir);
+        let mut list = status.arrivals.lock().unwrap_or_else(|e| e.into_inner());
+        for rom in kept {
+            if !list.contains(&rom) {
+                list.push(rom);
+            }
+        }
+    }
     loop {
         match playing.recv_timeout(Duration::from_millis(200)) {
             Ok(mut now_playing) => {
@@ -309,6 +319,18 @@ pub(crate) fn run(
         status
             .pending
             .store(unsynced(), std::sync::atomic::Ordering::Release);
+        // slotPlus 3.3: the arrived games' list, kept on the card as it changes.
+        if status
+            .arrivals_changed
+            .swap(false, std::sync::atomic::Ordering::AcqRel)
+        {
+            let list = status
+                .arrivals
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            crate::scan::write_arrivals(&dir, &list);
+        }
         if in_game {
             continue;
         }
@@ -386,6 +408,30 @@ pub(crate) fn run(
                 if store.unlocks.values().all(|u| u.synced) {
                     let _ = notices.send(Notice::status(0, "Achievements synced"));
                 }
+                return Ok(());
+            }
+            // slotPlus 3.3: then one newly arrived game's set per pass, quietly; a game
+            // started meanwhile has it wait. A network failure leaves it first in line.
+            let next = status
+                .arrivals
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .first()
+                .cloned();
+            if let Some(rom) = next {
+                if status.in_game.load(std::sync::atomic::Ordering::Acquire) {
+                    return Ok(());
+                }
+                crate::scan::fetch_arrival(&root, &dir, auth, &status, &mut http, &rom)?;
+                eprintln!("slot: achievements: fetched the set for {}", rom.display());
+                status
+                    .arrivals
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .retain(|r| r != &rom);
+                status
+                    .arrivals_changed
+                    .store(true, std::sync::atomic::Ordering::Release);
             }
             Ok(())
         })();

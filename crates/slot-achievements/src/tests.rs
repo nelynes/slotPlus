@@ -1880,3 +1880,62 @@ fn earned_between_lists_the_months_achievements_with_their_games() {
     assert_eq!(crate::earned_between(root.path(), 1_500, 3_000).len(), 1);
     assert!(crate::earned_between(root.path(), 3_000, 4_000).is_empty());
 }
+
+/// slotPlus 3.3: a game that has just arrived gets its set and badges quietly, with no
+/// Download Achievement Sets run; something that isn't a tracked ROM asks nothing.
+#[test]
+fn an_arrived_game_gets_its_set_quietly_and_a_stray_file_asks_nothing() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/New.gba");
+    let stray = root.path().join("Games/GBA/notes.txt");
+    std::fs::write(&rom, b"arrived").unwrap();
+    std::fs::write(&stray, b"not a game").unwrap();
+    let (calls, requests) = mpsc::channel();
+    let service = Service::start_with(root.path().into(), Server { calls });
+    wait_for(|| service.enabled.load(Ordering::Acquire));
+    service.fetch_arrivals([stray.clone(), rom.clone(), rom.clone()]);
+    assert_eq!(service.arrivals_waiting(), 2, "each game once");
+    wait_for(|| service.achievement_sets().1.contains(&rom));
+    wait_for(|| service.arrivals_waiting() == 0);
+    let asked: Vec<String> = requests.try_iter().collect();
+    assert_eq!(
+        asked.iter().filter(|r| *r == "gameid").count(),
+        1,
+        "only the game was looked up: {asked:?}"
+    );
+    assert!(asked.iter().any(|r| r.starts_with("badge:")), "{asked:?}");
+    assert_eq!(service.scan_report().state, ScanState::Idle, "no scan shown");
+    let store = Store::open(root.path(), "Player").unwrap();
+    wait_for(|| !store.dir.join(crate::scan::ARRIVALS_FILE).exists());
+}
+
+/// slotPlus 3.3: games still waiting when the handheld went off are fetched next time.
+#[test]
+fn arrivals_left_waiting_are_fetched_after_a_restart() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Later.gba");
+    std::fs::write(&rom, b"later").unwrap();
+    let store = Store::open(root.path(), "Player").unwrap();
+    crate::scan::write_arrivals(&store.dir, std::slice::from_ref(&rom));
+    assert_eq!(crate::scan::read_arrivals(&store.dir), [rom.clone()]);
+    let (calls, _) = mpsc::channel();
+    let service = Service::start_with(root.path().into(), Server { calls });
+    wait_for(|| service.achievement_sets().1.contains(&rom));
+    wait_for(|| !store.dir.join(crate::scan::ARRIVALS_FILE).exists());
+}
+
+/// slotPlus 3.3: with no network, an arrived game stays queued, on the card too.
+#[test]
+fn an_arrival_waits_for_the_network() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Offline.gba");
+    std::fs::write(&rom, b"offline").unwrap();
+    let service = Service::start_with(root.path().into(), Offline);
+    wait_for(|| service.enabled.load(Ordering::Acquire));
+    service.fetch_arrivals([rom.clone()]);
+    let store = Store::open(root.path(), "Player").unwrap();
+    wait_for(|| store.dir.join(crate::scan::ARRIVALS_FILE).exists());
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(service.arrivals_waiting(), 1);
+    assert_eq!(crate::scan::read_arrivals(&store.dir), [rom]);
+}

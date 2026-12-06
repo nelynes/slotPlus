@@ -196,3 +196,90 @@ pub(crate) fn run(
     }
     finish(status, dir, ScanState::Done);
 }
+
+/// slotPlus 3.3: whether a ROM on the card is one sets are looked for: in a tracked
+/// system's folder, of a kind its shelf takes.
+pub(crate) fn tracked(root: &Path, path: &Path) -> bool {
+    library::SYSTEMS.into_iter().any(|platform| {
+        path.parent() == Some(root.join("Games").join(platform.dir_name()).as_path())
+            && slot_store::Platform::ALL
+                .into_iter()
+                .any(|p| p.shelf() == platform && p.accepts(path))
+    })
+}
+
+/// slotPlus 3.3: fetch one newly arrived game's set and badges, quietly, from the network
+/// worker on the shelf. Ok when the game is dealt with (its set saved, or it has none, or
+/// it is gone or isn't a tracked ROM); a network failure is passed on, so the game stays
+/// queued and is tried again. A game whose set is already on the card asks nothing.
+pub(crate) fn fetch_arrival(
+    root: &Path,
+    dir: &Path,
+    auth: &Auth,
+    status: &Status,
+    http: &mut impl Transport,
+    path: &Path,
+) -> Result<(), Failure> {
+    if !path.is_file() || !tracked(root, path) {
+        return Ok(());
+    }
+    let Ok(hash) = library::hash(dir, path) else {
+        return Ok(());
+    };
+    let cached = storage::read::<(Game, BTreeSet<u32>)>(&dir.join(format!("{hash}.json")))
+        .ok()
+        .map(|(game, _)| game)
+        .filter(|game| game.id == 0 || game.supported_console())
+        .filter(|game| game.typed || game.id == 0);
+    let game = match cached {
+        Some(game) => game,
+        None => match network::prefetch(http, auth, dir, &hash) {
+            Ok(game) => game,
+            Err(Failure::Network) => return Err(Failure::Network),
+            // Turned down or not understood: no set to be had for it.
+            Err(_) => return Ok(()),
+        },
+    };
+    let found = has_set(&game);
+    library::checked(dir, path, network::now(), found);
+    if found {
+        status.add_set(path);
+        let mut badges = badges::Queue::empty(dir);
+        badges.enqueue(&game);
+        while let Some(fetched) = badges.fetch_next(http) {
+            match fetched {
+                Err(Failure::Network) => return Err(Failure::Network),
+                // A badge that won't come shows the trophy instead.
+                Ok(()) | Err(_) => {}
+            }
+        }
+    }
+    library::flush();
+    status.publish_awards(library::awards(dir));
+    Ok(())
+}
+
+/// slotPlus 3.3: the arrived games still to fetch, as the card keeps them.
+pub(crate) const ARRIVALS_FILE: &str = "arrivals.txt";
+
+pub(crate) fn read_arrivals(dir: &Path) -> Vec<std::path::PathBuf> {
+    std::fs::read_to_string(dir.join(ARRIVALS_FILE))
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(std::path::PathBuf::from)
+        .collect()
+}
+
+pub(crate) fn write_arrivals(dir: &Path, list: &[std::path::PathBuf]) {
+    let path = dir.join(ARRIVALS_FILE);
+    if list.is_empty() {
+        let _ = std::fs::remove_file(path);
+        return;
+    }
+    let text: String = list
+        .iter()
+        .map(|p| format!("{}\n", p.to_string_lossy()))
+        .collect();
+    let _ = slot_store::atomic_write(&path, text.as_bytes());
+}

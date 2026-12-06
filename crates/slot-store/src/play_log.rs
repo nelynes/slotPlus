@@ -109,6 +109,11 @@ fn key(platform: Platform, stem: &str) -> String {
 }
 
 impl PlayLog {
+    /// slotPlus: no game recorded at all: a card slotPlus hasn't kept a log on yet.
+    pub fn is_empty(&self) -> bool {
+        self.games.is_empty()
+    }
+
     pub fn get(&self, platform: Platform, stem: &str) -> Option<&PlayRecord> {
         self.games.get(&key(platform, stem))
     }
