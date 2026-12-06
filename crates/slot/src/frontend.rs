@@ -541,6 +541,9 @@ struct UpdateText {
 #[derive(Default)]
 struct AboutFace {
     tex: Option<TexId>,
+    /// slotPlus: the credits under the sticker, in a texture of their own; sharing the
+    /// sticker's drew them over it, stretched to its size.
+    credits: Option<TexId>,
     battery: Option<u8>,
 }
 
@@ -2962,7 +2965,7 @@ fn sync_about(app: &mut App, compositor: &mut Compositor, state: &mut AboutFace)
     app.set_sticker_face(id, w, h);
     let credits = slot_ui::quick_description_face(&slot_ui::SLOTPLUS_CREDITS);
     let (w, h) = (credits.w, credits.h);
-    let id = upload(compositor, &mut state.tex, credits);
+    let id = upload(compositor, &mut state.credits, credits);
     app.set_sticker_credits(id, w, h);
 }
 

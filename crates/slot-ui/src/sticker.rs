@@ -791,3 +791,40 @@ pub fn draw_sticker(
         alpha: 1.0,
     });
 }
+
+#[cfg(test)]
+mod credit_tests {
+    use super::*;
+
+    /// slotPlus: the credits under About's sticker sit clear of the footer's slot mouth.
+    #[test]
+    fn the_credits_stay_above_the_footer() {
+        let fields = StickerFields {
+            battery: Some(80),
+            serial: "SP0000000001",
+            version: "1.16.0-plus3.3",
+            baseos: Some("1.0"),
+            model: "rgsp",
+        };
+        let sticker = sticker_face(&fields);
+        let credits = crate::quick_description_face(&SLOTPLUS_CREDITS);
+        let canvas = slot_gfx::Canvas::FRAMED;
+        let mut out = Vec::new();
+        draw_sticker_credits(
+            canvas,
+            Some((TexId::from_raw(1), sticker.w, sticker.h)),
+            Some((TexId::from_raw(2), credits.w, credits.h)),
+            &mut out,
+        );
+        let Some(Draw::Tex { y, h, tex, .. }) = out.first() else {
+            panic!("no credits drawn");
+        };
+        assert_eq!(*tex, TexId::from_raw(2));
+        let mouth = canvas.h - crate::slot_chrome::MOUTH_H;
+        assert!(
+            y + h <= mouth,
+            "credits end at {} past the footer at {mouth}",
+            y + h
+        );
+    }
+}
