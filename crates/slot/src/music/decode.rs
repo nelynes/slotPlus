@@ -40,7 +40,8 @@ pub struct Song {
     ended: bool,
 }
 
-/// slotPlus: what a song's tags say, for Sort By: its year, artist, album and track.
+/// slotPlus: what a song's tags say, for its name in the lists and for Sort By: its title,
+/// year, artist, album and track.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SortTags {
     /// From ID3's TYER or TDRC, MP4's day, Vorbis's DATE or YEAR: the first four
@@ -51,6 +52,8 @@ pub struct SortTags {
     pub album: Option<String>,
     /// The track number ("3", or "3/12" as some tags write it).
     pub track: Option<u32>,
+    /// The song's title, shown in the lists in place of its file's name.
+    pub title: Option<String>,
 }
 
 /// slotPlus: a song's tags; only the tags are read, none of the sound.
@@ -95,6 +98,9 @@ pub fn sort_tags(path: &Path) -> SortTags {
                     }
                     Some(StandardTagKey::Album) => {
                         out.album.get_or_insert_with(|| v.to_string());
+                    }
+                    Some(StandardTagKey::TrackTitle) => {
+                        out.title.get_or_insert_with(|| v.to_string());
                     }
                     Some(StandardTagKey::TrackNumber) => {
                         out.track = out

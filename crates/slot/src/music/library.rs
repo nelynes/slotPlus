@@ -193,6 +193,19 @@ fn added(p: &Path) -> std::time::SystemTime {
         .unwrap_or(std::time::UNIX_EPOCH)
 }
 
+/// slotPlus: name each song by its title tag, where `tags` has one; a song without keeps its
+/// file's name. Folders and playlists keep theirs. Done before sorting, so Sort By Name and
+/// Jump To's letters go by the names shown.
+pub fn titled(entries: &mut [Entry], tags: &HashMap<PathBuf, Tags>) {
+    for e in entries.iter_mut() {
+        if let Entry::Song { name, path } = e {
+            if let Some(title) = tags.get(path.as_path()).and_then(|t| t.title.as_ref()) {
+                *name = title.clone();
+            }
+        }
+    }
+}
+
 /// Put a folder's steps in `by`'s order. `tags` holds the tags read so far; an entry
 /// without the one the order goes by comes after those with it.
 pub fn sort(entries: &mut [Entry], by: Sort, tags: &HashMap<PathBuf, Tags>) {

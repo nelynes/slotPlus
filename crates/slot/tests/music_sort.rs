@@ -184,9 +184,26 @@ fn more_sorts_the_stairs_by_year_once_the_years_are_read_and_keeps_the_choice() 
     std::fs::create_dir_all(&m).unwrap();
     std::fs::copy(fixture("year1999.mp3"), m.join("a.mp3")).unwrap();
     std::fs::copy(fixture("year2012.mp3"), m.join("b.mp3")).unwrap();
+    // slotPlus 3.3: the songs go by their titles once the tags are in; these two start
+    // with different letters, so Jump To is offered and Sort By is two rows down.
+    std::fs::copy(fixture("tag_title_night_drive.mp3"), m.join("c.mp3")).unwrap();
     let mut p = MusicPlayer::new();
     p.load(&m).unwrap();
-    assert_eq!(names(&p), ["a", "b"]);
+    let (old, new) = (
+        ["Night Drive", "Year 1999", "Year 2012"],
+        ["Year 2012", "Year 1999", "Night Drive"],
+    );
+    for _ in 0..600 {
+        if names(&p) == old {
+            break;
+        }
+        p.run_frame(ButtonMask(0));
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert_eq!(names(&p), old);
+    for _ in 0..60 {
+        p.run_frame(ButtonMask(0));
+    }
     // More: Jump To, Sort By, Sleep Timer (he's on a song, so Add to Playlist first).
     tap(&mut p, ButtonMask::X);
     tap(&mut p, ButtonMask::DOWN);
@@ -196,11 +213,11 @@ fn more_sorts_the_stairs_by_year_once_the_years_are_read_and_keeps_the_choice() 
     tap(&mut p, ButtonMask::X);
     for _ in 0..200 {
         p.run_frame(ButtonMask(0));
-        if names(&p) == ["b", "a"] {
+        if names(&p) == new {
             break;
         }
     }
-    assert_eq!(names(&p), ["b", "a"], "2012 first");
+    assert_eq!(names(&p), new, "2012 first");
     // The cart's save keeps it.
     let kept = p.serialize().unwrap();
     let mut q = MusicPlayer::new();
@@ -208,11 +225,11 @@ fn more_sorts_the_stairs_by_year_once_the_years_are_read_and_keeps_the_choice() 
     q.unserialize(&kept).unwrap();
     for _ in 0..200 {
         q.run_frame(ButtonMask(0));
-        if names(&q) == ["b", "a"] {
+        if names(&q) == new {
             break;
         }
     }
-    assert_eq!(names(&q), ["b", "a"]);
+    assert_eq!(names(&q), new);
 }
 
 #[test]
@@ -236,4 +253,61 @@ fn jump_to_takes_him_to_the_first_step_under_a_letter() {
         p.run_frame(ButtonMask(0));
     }
     assert_eq!(p.entries()[p.cursor()].name(), "Cherry");
+}
+
+/// slotPlus 3.3: a song is listed by its title tag; one without keeps its file's name.
+#[test]
+fn songs_are_listed_by_their_titles_and_sorted_by_them() {
+    let d = tempfile::tempdir().unwrap();
+    let m = d.path().join("Music");
+    std::fs::create_dir_all(m.join("Albums")).unwrap();
+    std::fs::copy(fixture("year1999.mp3"), m.join("Albums/01.mp3")).unwrap();
+    // File names in the opposite order to the titles.
+    std::fs::copy(
+        fixture("tag_title_night_drive.mp3"),
+        m.join("01 nd_final.mp3"),
+    )
+    .unwrap();
+    std::fs::copy(fixture("tag_title_hikari.flac"), m.join("02 track.flac")).unwrap();
+    std::fs::copy(fixture("cover.mp3"), m.join("03 Abc untitled.mp3")).unwrap();
+    let t = library::tags_of(
+        &library::list(&m)
+            .into_iter()
+            .find(|e| e.name() == "01 nd_final")
+            .unwrap(),
+    );
+    assert_eq!(t.title.as_deref(), Some("Night Drive"));
+    let mut e = library::list(&m);
+    let tags = e
+        .iter()
+        .map(|e| (e.path().to_path_buf(), library::tags_of(e)))
+        .collect();
+    library::titled(&mut e, &tags);
+    library::sort(&mut e, Sort::Name, &tags);
+    let names: Vec<_> = e.iter().map(Entry::name).collect();
+    // The folder keeps its name and comes first; the songs go by title, A to Z.
+    assert_eq!(
+        names,
+        ["Albums", "03 Abc untitled", "Night Drive", "光の街"]
+    );
+}
+
+/// slotPlus 3.3: the player shows file names at once, and titles once the tags are read.
+#[test]
+fn the_player_names_songs_by_title_once_their_tags_are_in() {
+    let d = tempfile::tempdir().unwrap();
+    let m = d.path().join("Music");
+    std::fs::create_dir_all(&m).unwrap();
+    std::fs::copy(fixture("tag_title_night_drive.mp3"), m.join("b.mp3")).unwrap();
+    std::fs::copy(fixture("cover.mp3"), m.join("a.mp3")).unwrap();
+    let mut p = MusicPlayer::new();
+    p.load(&m).unwrap();
+    for _ in 0..600 {
+        if names(&p).iter().any(|n| n == "Night Drive") {
+            break;
+        }
+        p.run_frame(ButtonMask(0));
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert_eq!(names(&p), ["a", "Night Drive"]);
 }

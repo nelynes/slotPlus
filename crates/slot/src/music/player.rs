@@ -270,10 +270,14 @@ pub struct MusicPlayer {
     note: Option<(String, u64)>,
     /// slotPlus: the stairs' order (More → Sort By), kept with the cart's save.
     sort: Sort,
-    /// slotPlus: the tags read so far, for Sort By Year, Artist and Album, and those being
-    /// read for a folder, off the player's thread.
+    /// slotPlus: the tags read so far, for songs' titles and Sort By Year, Artist and Album,
+    /// and those being read for a folder, off the player's thread. Kept while the cart is
+    /// in, so a folder is read once.
     tags: std::collections::HashMap<PathBuf, library::Tags>,
     tags_job: Option<(PathBuf, TagsJob)>,
+    /// slotPlus: tags came in for this folder while he was going through a door; the stairs
+    /// are named and sorted again once he stands still.
+    relist_due: bool,
 }
 
 /// slotPlus: a folder's steps' tags, being read.
@@ -394,6 +398,7 @@ impl MusicPlayer {
             sort: Sort::Name,
             tags: Default::default(),
             tags_job: None,
+            relist_due: false,
         }
     }
 
@@ -939,15 +944,17 @@ impl MusicPlayer {
         }
     }
 
-    /// slotPlus: a folder's steps in the stairs' order. An order that goes by the songs'
-    /// tags reads those it doesn't know yet on a thread of its own, and puts the stairs in
-    /// order when they're in.
+    /// slotPlus: a folder's steps in the stairs' order, its songs named by their titles.
+    /// The songs' tags it doesn't know yet (and a folder's or playlist's, for an order that
+    /// goes by tags) are read on a thread of its own; until they're in, songs go by their
+    /// files' names, and the stairs are named and put in order again when they are.
     fn listing(&mut self, dir: &Path) -> Vec<Entry> {
         let mut entries = library::list(dir);
-        if self.sort.reads_tags() {
+        let wanted = |e: &Entry| self.sort.reads_tags() || matches!(e, Entry::Song { .. });
+        {
             let missing: Vec<Entry> = entries
                 .iter()
-                .filter(|e| !self.tags.contains_key(e.path()))
+                .filter(|e| wanted(e) && !self.tags.contains_key(e.path()))
                 .cloned()
                 .collect();
             let busy = self.tags_job.as_ref().is_some_and(|(d, _)| d == dir);
@@ -968,12 +975,17 @@ impl MusicPlayer {
                 }
             }
         }
+        library::titled(&mut entries, &self.tags);
         library::sort(&mut entries, self.sort, &self.tags);
         entries
     }
 
-    /// slotPlus: take tags that have been read, and sort the stairs by them.
+    /// slotPlus: take tags that have been read, and name and sort the stairs by them.
     fn take_tags(&mut self) {
+        if self.relist_due && !self.walking() {
+            self.relist_due = false;
+            self.relist();
+        }
         let Some((dir, rx)) = &self.tags_job else {
             return;
         };
@@ -982,8 +994,11 @@ impl MusicPlayer {
             Ok(got) => {
                 self.tags.extend(got);
                 self.tags_job = None;
-                if dir == self.dir && self.sort.reads_tags() && !self.walking() {
-                    self.relist();
+                if dir == self.dir {
+                    match self.walking() {
+                        true => self.relist_due = true,
+                        false => self.relist(),
+                    }
                 }
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => self.tags_job = None,
