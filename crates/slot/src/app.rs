@@ -3135,8 +3135,8 @@ impl App {
             ]);
         }
         // A DS game records no rewind (its states are ~6 MB each), so it
-        // offers none.
-        if platform == Platform::Nds {
+        // offers none. Nor does PICO-8: see `records_rewind`.
+        if matches!(platform, Platform::Nds | Platform::Pico8) {
             hidden.extend([QuickRow::Rewind, QuickRow::ScRewind]);
         }
         if !self.left_stick {
@@ -6700,9 +6700,12 @@ impl App {
 
     /// Whether rewind is recorded. Not for a DS game: its states are about
     /// 6 MB, and taking one as often as rewind does costs the 3D games the
-    /// time they have to spare on the H700.
+    /// time they have to spare on the H700. Nor for PICO-8 (slotPlus 3.3):
+    /// fake-08 saves the whole Lua heap, several frames' work for a big cart,
+    /// so taking one every other frame held Forlorn Shores to about 35 fps.
     pub fn records_rewind(&self) -> bool {
-        self.state.rewind && self.playing_platform() != Platform::Nds
+        self.state.rewind
+            && !matches!(self.playing_platform(), Platform::Nds | Platform::Pico8)
     }
 
     pub fn picture_rect(&self) -> [f32; 4] {

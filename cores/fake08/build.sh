@@ -68,8 +68,9 @@ build() {
         [ -f "$src/platform/libretro/Makefile" ] || { echo "$tarball does not hold fake-08/" >&2; exit 1; }
 
         # The patches go on in order: load, states, bound-lua, stderr (each builds on the last),
-        # then slotPlus's arm (overlapping memcpy and byte conversions on the device).
-        for p in load states bound-lua stderr arm; do
+        # then slotPlus's arm (overlapping memcpy and byte conversions on the device) and env
+        # (z8lua's global fallback only for a local _ENV).
+        for p in load states bound-lua stderr arm env; do
                 (cd "$src" && patch -p1 --quiet <"$here/$p.patch")
         done
 

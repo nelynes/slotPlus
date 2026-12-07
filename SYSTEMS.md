@@ -358,7 +358,7 @@ In Gamebit, the PokeDaisy folder is one system with all three systems' games in 
 | **Label art** | None needed: each cart carries its own label picture, and its code names the game and its author. Both are read from the cart. |
 | **Picture** | Sharp and square: at 3x, or filling the screen's height (L1 and R1, below), kept per game. No shader, overlay or bezel yet. |
 | **Cart** | A fantasy cartridge (PICO-8 has no real one): light grey, a ribbed grip along the top, the cart's own label picture in a dark window, and its name and author on a paper strip below. START opens it to a board with the game's name on the big chip and the play-time sticker. |
-| **Saves** | A game's own saved data (PICO-8's cart data) is kept in `Saves/PICO8/cdata/`, plus save states and the resume state. |
+| **Saves** | A game's own saved data (PICO-8's cart data) is kept in `Saves/PICO8/cdata/`, plus save states and the resume state. There is no rewind for PICO-8 games: fake-08 saves a game's whole program state, and taking one as often as rewind does slowed bigger games down. |
 
 ### Controls
 
@@ -376,7 +376,7 @@ PICO-8 has no L or R, so L1 and R1 size the picture, as on the Game Boy.
 
 ### Splore
 
-With `pico8_64` and `pico8.dat` from your copy of PICO-8 (its Raspberry Pi download) in `Bios/`, a Splore cart leads the PICO-8 shelf. Put it in and slot saves everything and steps aside for PICO-8 itself, in Splore: browse, favourite and play the games on PICO-8's forum. Press Menu or the power button to leave PICO-8, and slot starts again on the shelf, where every game you played in Splore is now a cart of its own, played on fake-08 with resume, states and rewind like any other. A cart you delete from the shelf stays deleted unless you play it in Splore again later.
+With `pico8_64` and `pico8.dat` from your copy of PICO-8 (its Raspberry Pi download) in `Bios/`, a Splore cart leads the PICO-8 shelf. Put it in and slot saves everything and steps aside for PICO-8 itself, in Splore: browse, favourite and play the games on PICO-8's forum. Press Menu or the power button to leave PICO-8, and slot starts again on the shelf, where every game you played in Splore is now a cart of its own, played on fake-08 with resume and states like any other. A cart you delete from the shelf stays deleted unless you play it in Splore again later.
 
 Splore needs Wi-Fi: with a network saved and Wi-Fi on, slot connects as Splore goes in, waiting up to 10 seconds. While PICO-8 runs, slot isn't running: the volume keys, the in-game menu and the lid's settings are PICO-8's and the handheld's own until you're back. PICO-8 keeps its settings, its favourites and what it downloads in `Saves/PICO8/`, with fake-08's cart data, so a game keeps its saved data whichever one plays it. Its log is `Logs/pico8.log`.
 
