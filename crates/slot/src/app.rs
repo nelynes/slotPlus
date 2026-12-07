@@ -6009,7 +6009,8 @@ impl App {
 
     pub fn source_rect(&self) -> [f32; 4] {
         match self.playing_platform().hardware() {
-            Platform::Gba | Platform::Gb | Platform::Gbc => self.picture().1,
+            // slotPlus 3.3: PICO-8's square, as `picture` lays it out.
+            Platform::Gba | Platform::Gb | Platform::Gbc | Platform::Pico8 => self.picture().1,
             Platform::Nds => self.ds_parts().0.src,
             _ => video_mode::source_rect_shown(
                 self.platform,

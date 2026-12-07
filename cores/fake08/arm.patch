@@ -1,0 +1,50 @@
+slotPlus's own fix (MIT, as the rest of fake-08), applied after plorpOS's four.
+
+PICO-8's memcpy() is allowed to overlap (it is a move). fake-08 used C's memcpy,
+which on overlap is undefined: on x86 glibc it happened to move, on the H700
+(aarch64) it smears the copy, so carts such as Forlorn Shores came up garbled
+on the device only. poke() and line(c) also turned Lua numbers into bytes by
+way of double, which is undefined when out of range; they now use fix32's own
+byte conversion, which wraps like PICO-8.
+
+--- a/source/picoluaapi.cpp
++++ b/source/picoluaapi.cpp
+@@ -111,7 +111,7 @@
+     else if (lua_gettop(L) == 1) {
+         fix32 c = lua_tonumber(L,1);
+ 
+-        _graphicsForLuaApi->line(c);
++        _graphicsForLuaApi->line((uint8_t)c);
+     }
+     else if (lua_gettop(L) == 2) {
+         int x1 = lua_tonumber(L,1);
+@@ -1123,7 +1123,7 @@
+     uint16_t dest = (uint16_t)lua_tointeger(L,1);
+     uint8_t val = 0;
+     if (numArgs > 1) {
+-        val = lua_tonumber(L,2);
++        val = (uint8_t)lua_tonumber(L,2);
+     }
+ 
+     _vmForLuaApi->vm_poke(dest, val);
+@@ -1135,7 +1135,7 @@
+             effectiveNumArgs = 8192;
+         }
+         for(int i = 1; i <= effectiveNumArgs; i++) {
+-            val = lua_tonumber(L, 2 + i);
++            val = (uint8_t)lua_tonumber(L, 2 + i);
+             _vmForLuaApi->vm_poke(dest + i, val);
+         }
+     }
+--- a/source/vm.cpp
++++ b/source/vm.cpp
+@@ -1157,7 +1157,8 @@
+         return;
+     }
+ 
+-    memcpy(&_memory->data[destaddr], &_memory->data[sourceaddr], len);
++    // PICO-8's memcpy may overlap; C's memcpy then differs by CPU.
++    memmove(&_memory->data[destaddr], &_memory->data[sourceaddr], len);
+ }
+ 
+ void Vm::update_prng()
