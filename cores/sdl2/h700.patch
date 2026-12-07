@@ -1,0 +1,523 @@
+From plorpOS (https://github.com/thwonp/plorpOS, mk/patches/sdl2-h700.patch at 0d1b8fd), zlib
+licence like SDL itself: a "mali" video driver (one fullscreen EGL window on /dev/fb0 through the
+Mali blob's fbdev winsys), and the built-in pad's d-pad hat counted as a joystick.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c930ead..b5b9a34 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -474,6 +474,7 @@ set_option(SDL_WASAPI              "Use the Windows WASAPI audio driver" ${WINDO
+ set_option(SDL_RENDER_D3D          "Enable the Direct3D render driver" ${WINDOWS})
+ set_option(SDL_RENDER_METAL        "Enable the Metal render driver" ${APPLE})
+ set_option(SDL_VIVANTE             "Use Vivante EGL video driver" ${UNIX_SYS})
++set_option(SDL_MALI                "Use Mali fbdev EGL video driver" OFF)
+ dep_option(SDL_VULKAN              "Enable Vulkan support" ON "ANDROID OR APPLE OR LINUX OR WINDOWS" OFF)
+ set_option(SDL_METAL               "Enable Metal support" ${APPLE})
+ set_option(SDL_KMSDRM              "Use KMS DRM video driver" ${UNIX_SYS})
+@@ -1501,6 +1502,12 @@ elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
+     CheckOpenGLES()
+     CheckWayland()
+     CheckVivante()
++    if(SDL_MALI AND SDL_VIDEO_OPENGL_EGL)
++      set(HAVE_SDL_VIDEO TRUE)
++      set(SDL_VIDEO_DRIVER_MALI 1)
++      file(GLOB MALI_SOURCES ${SDL2_SOURCE_DIR}/src/video/mali-fbdev/*.c)
++      list(APPEND SOURCE_FILES ${MALI_SOURCES})
++    endif()
+     # FIXME: implement CheckVulkan()
+     if(SDL_VULKAN)
+       set(SDL_VIDEO_VULKAN 1)
+diff --git a/include/SDL_config.h.cmake b/include/SDL_config.h.cmake
+index ffcafd8..5730bf4 100644
+--- a/include/SDL_config.h.cmake
++++ b/include/SDL_config.h.cmake
+@@ -417,6 +417,7 @@
+ #cmakedefine SDL_VIDEO_DRIVER_WAYLAND @SDL_VIDEO_DRIVER_WAYLAND@
+ #cmakedefine SDL_VIDEO_DRIVER_RPI @SDL_VIDEO_DRIVER_RPI@
+ #cmakedefine SDL_VIDEO_DRIVER_VIVANTE @SDL_VIDEO_DRIVER_VIVANTE@
++#cmakedefine SDL_VIDEO_DRIVER_MALI @SDL_VIDEO_DRIVER_MALI@
+ #cmakedefine SDL_VIDEO_DRIVER_VIVANTE_VDK @SDL_VIDEO_DRIVER_VIVANTE_VDK@
+ #cmakedefine SDL_VIDEO_DRIVER_OS2 @SDL_VIDEO_DRIVER_OS2@
+ #cmakedefine SDL_VIDEO_DRIVER_QNX @SDL_VIDEO_DRIVER_QNX@
+diff --git a/src/core/linux/SDL_evdev_capabilities.c b/src/core/linux/SDL_evdev_capabilities.c
+index e1b5d74..3ece27c 100644
+--- a/src/core/linux/SDL_evdev_capabilities.c
++++ b/src/core/linux/SDL_evdev_capabilities.c
+@@ -104,6 +104,14 @@ SDL_EVDEV_GuessDeviceClass(const unsigned long bitmask_ev[NBITS(EV_MAX)],
+         }
+     }
+ 
++    /* plorpOS: a built-in gamepad that reports its d-pad as a hat and has no
++     * ABS_X/ABS_Y (Anbernic H700 stock kernel, "ANBERNIC-keys") is still a
++     * joystick. Gamepad face and start buttons together mean a gamepad. */
++    if (test_bit(EV_KEY, bitmask_ev) &&
++        test_bit(BTN_A, bitmask_key) && test_bit(BTN_START, bitmask_key)) {
++        devclass |= SDL_UDEV_DEVICE_JOYSTICK;
++    }
++
+     if (test_bit(EV_REL, bitmask_ev) &&
+         test_bit(REL_X, bitmask_rel) && test_bit(REL_Y, bitmask_rel) &&
+         test_bit(BTN_MOUSE, bitmask_key)) {
+diff --git a/src/render/opengles2/SDL_render_gles2.c b/src/render/opengles2/SDL_render_gles2.c
+index 43aebda..ffe80a9 100644
+--- a/src/render/opengles2/SDL_render_gles2.c
++++ b/src/render/opengles2/SDL_render_gles2.c
+@@ -23,6 +23,7 @@
+ #if SDL_VIDEO_RENDER_OGL_ES2
+ 
+ #include "SDL_hints.h"
++#include <dlfcn.h>
+ #include "../../video/SDL_sysvideo.h" /* For SDL_GL_SwapWindowWithResult */
+ #include "SDL_opengles2.h"
+ #include "../SDL_sysrender.h"
+@@ -141,6 +142,12 @@ typedef struct
+     int drawableh;
+     GLES2_ProgramCacheEntry *program;
+     GLfloat projection[4][4];
++    /* plorpOS: a portrait panel shown landscape (the RG28XX's 480x640, mounted
++     * a quarter turn counter-clockwise). With SDL_PANEL_CCW=90 the mali video
++     * driver makes the window the landscape picture and this turns it onto
++     * the panel: logical (x, y) lands on panel pixel (y, W - 1 - x), W the
++     * window's width. Off by default. */
++    SDL_bool rot90;
+ } GLES2_DrawStateCache;
+ 
+ typedef struct GLES2_RenderData
+@@ -929,13 +936,31 @@ static int SetDrawState(GLES2_RenderData *data, const SDL_RenderCommand *cmd, co
+ 
+     if (data->drawstate.viewport_dirty) {
+         const SDL_Rect *viewport = &data->drawstate.viewport;
+-        data->glViewport(viewport->x,
+-                         data->drawstate.target ? viewport->y : (data->drawstate.drawableh - viewport->y - viewport->h),
+-                         viewport->w, viewport->h);
++        const SDL_bool rot = data->drawstate.rot90 && !data->drawstate.target;
++        if (rot) {
++            /* The panel's height is the logical width, so a logical rect
++             * (x, y, w, h) is the GL rect (y, x, h, w), origin bottom-left. */
++            data->glViewport(viewport->y, viewport->x, viewport->h, viewport->w);
++        } else {
++            data->glViewport(viewport->x,
++                             data->drawstate.target ? viewport->y : (data->drawstate.drawableh - viewport->y - viewport->h),
++                             viewport->w, viewport->h);
++        }
+         if (viewport->w && viewport->h) {
+-            data->drawstate.projection[0][0] = 2.0f / viewport->w;
+-            data->drawstate.projection[1][1] = (data->drawstate.target ? 2.0f : -2.0f) / viewport->h;
+-            data->drawstate.projection[3][1] = data->drawstate.target ? -1.0f : 1.0f;
++            if (rot) {
++                /* clip x = 2y/h - 1, clip y = 2x/w - 1 */
++                data->drawstate.projection[0][0] = 0.0f;
++                data->drawstate.projection[1][0] = 2.0f / viewport->h;
++                data->drawstate.projection[0][1] = 2.0f / viewport->w;
++                data->drawstate.projection[1][1] = 0.0f;
++                data->drawstate.projection[3][1] = -1.0f;
++            } else {
++                data->drawstate.projection[1][0] = 0.0f;
++                data->drawstate.projection[0][1] = 0.0f;
++                data->drawstate.projection[0][0] = 2.0f / viewport->w;
++                data->drawstate.projection[1][1] = (data->drawstate.target ? 2.0f : -2.0f) / viewport->h;
++                data->drawstate.projection[3][1] = data->drawstate.target ? -1.0f : 1.0f;
++            }
+         }
+         data->drawstate.viewport_dirty = SDL_FALSE;
+     }
+@@ -952,9 +977,13 @@ static int SetDrawState(GLES2_RenderData *data, const SDL_RenderCommand *cmd, co
+     if (data->drawstate.cliprect_enabled && data->drawstate.cliprect_dirty) {
+         const SDL_Rect *viewport = &data->drawstate.viewport;
+         const SDL_Rect *rect = &data->drawstate.cliprect;
+-        data->glScissor(viewport->x + rect->x,
+-                        data->drawstate.target ? viewport->y + rect->y : data->drawstate.drawableh - viewport->y - rect->y - rect->h,
+-                        rect->w, rect->h);
++        if (data->drawstate.rot90 && !data->drawstate.target) {
++            data->glScissor(viewport->y + rect->y, viewport->x + rect->x, rect->h, rect->w);
++        } else {
++            data->glScissor(viewport->x + rect->x,
++                            data->drawstate.target ? viewport->y + rect->y : data->drawstate.drawableh - viewport->y - rect->y - rect->h,
++                            rect->w, rect->h);
++        }
+         data->drawstate.cliprect_dirty = SDL_FALSE;
+     }
+ 
+@@ -1915,6 +1944,36 @@ static int GLES2_RenderReadPixels(SDL_Renderer *renderer, const SDL_Rect *rect,
+ 
+     SDL_GetRendererOutputSize(renderer, &w, &h);
+ 
++    if (data->drawstate.rot90 && !renderer->target) {
++        /* Read the panel's rect, then turn it back: logical (c, r) of the rect
++         * is GL pixel (r, c) of the panel's (y, x, h, w), rows bottom-up. */
++        const int bpp = SDL_BYTESPERPIXEL(temp_format);
++        Uint8 *phys = SDL_malloc(buflen);
++        int r, c;
++
++        if (!phys) {
++            SDL_free(temp_pixels);
++            return SDL_OutOfMemory();
++        }
++        data->glReadPixels(rect->y, rect->x, rect->h, rect->w, GL_RGBA, GL_UNSIGNED_BYTE, phys);
++        if (GL_CheckError("glReadPixels()", renderer) < 0) {
++            SDL_free(phys);
++            SDL_free(temp_pixels);
++            return -1;
++        }
++        for (r = 0; r < rect->h; r++) {
++            for (c = 0; c < rect->w; c++) {
++                SDL_memcpy((Uint8 *)temp_pixels + (size_t)r * temp_pitch + (size_t)c * bpp,
++                           phys + ((size_t)c * rect->h + r) * bpp, bpp);
++            }
++        }
++        SDL_free(phys);
++        status = SDL_ConvertPixels(rect->w, rect->h, temp_format, temp_pixels, temp_pitch,
++                                   pixel_format, pixels, pitch);
++        SDL_free(temp_pixels);
++        return status;
++    }
++
+     data->glReadPixels(rect->x, renderer->target ? rect->y : (h - rect->y) - rect->h,
+                        rect->w, rect->h, GL_RGBA, GL_UNSIGNED_BYTE, temp_pixels);
+     if (GL_CheckError("glReadPixels()", renderer) < 0) {
+@@ -2216,6 +2275,18 @@ static SDL_Renderer *GLES2_CreateRenderer(SDL_Window *window, Uint32 flags)
+     data->drawstate.clear_color = 0xFFFFFFFF;
+     data->drawstate.projection[3][0] = -1.0f;
+     data->drawstate.projection[3][3] = 1.0f;
++    {
++        const char *ccw = SDL_getenv("SDL_PANEL_CCW");
++        data->drawstate.rot90 = (ccw && SDL_atoi(ccw) == 90) ? SDL_TRUE : SDL_FALSE;
++        if (data->drawstate.rot90) {
++            /* We turn our own drawing: glrot.so (preloaded into ports, see
++             * plorpOS tools/glrot.c) leaves this window alone. */
++            void (*off)(void) = (void (*)(void))dlsym(RTLD_DEFAULT, "glrot_disable");
++            if (off) {
++                off();
++            }
++        }
++    }
+ 
+     GL_CheckError("", renderer);
+ 
+diff --git a/src/video/SDL_sysvideo.h b/src/video/SDL_sysvideo.h
+index 344efec..966c3df 100644
+--- a/src/video/SDL_sysvideo.h
++++ b/src/video/SDL_sysvideo.h
+@@ -478,6 +478,7 @@ extern VideoBootStrap DUMMY_evdev_bootstrap;
+ extern VideoBootStrap Wayland_bootstrap;
+ extern VideoBootStrap NACL_bootstrap;
+ extern VideoBootStrap VIVANTE_bootstrap;
++extern VideoBootStrap MALI_bootstrap;
+ extern VideoBootStrap Emscripten_bootstrap;
+ extern VideoBootStrap QNX_bootstrap;
+ extern VideoBootStrap OFFSCREEN_bootstrap;
+diff --git a/src/video/SDL_video.c b/src/video/SDL_video.c
+index 04a1fdf..2810112 100644
+--- a/src/video/SDL_video.c
++++ b/src/video/SDL_video.c
+@@ -78,6 +78,9 @@ static VideoBootStrap *bootstrap[] = {
+ #ifdef SDL_VIDEO_DRIVER_VIVANTE
+     &VIVANTE_bootstrap,
+ #endif
++#if defined(SDL_VIDEO_DRIVER_MALI) && defined(SDL_VIDEO_OPENGL_EGL)
++    &MALI_bootstrap,
++#endif
+ #ifdef SDL_VIDEO_DRIVER_DIRECTFB
+     &DirectFB_bootstrap,
+ #endif
+diff --git a/src/video/mali-fbdev/SDL_malivideo.c b/src/video/mali-fbdev/SDL_malivideo.c
+new file mode 100644
+index 0000000..0c65526
+--- /dev/null
++++ b/src/video/mali-fbdev/SDL_malivideo.c
+@@ -0,0 +1,295 @@
++/*
++  Simple DirectMedia Layer
++  Copyright (C) 1997-2024 Sam Lantinga <slouken@libsdl.org>
++
++  This software is provided 'as-is', without any express or implied
++  warranty.  In no event will the authors be held liable for any damages
++  arising from the use of this software.
++
++  Permission is granted to anyone to use this software for any purpose,
++  including commercial applications, and to alter it and redistribute it
++  freely, subject to the following restrictions:
++
++  1. The origin of this software must not be misrepresented; you must not
++     claim that you wrote the original software. If you use this software
++     in a product, an acknowledgment in the product documentation would be
++     appreciated but is not required.
++  2. Altered source versions must be plainly marked as such, and must not be
++     misrepresented as being the original software.
++  3. This notice may not be removed or altered from any source distribution.
++*/
++
++/* Mali fbdev EGL video driver: one fullscreen window on /dev/fb0, drawn by
++ * the ARM Mali blob's fbdev winsys, whose native window is just a size.
++ * Altered source (plorpOS, H700 on BaseOS), modelled on the vivante driver. */
++
++#include "../../SDL_internal.h"
++
++#if defined(SDL_VIDEO_DRIVER_MALI) && defined(SDL_VIDEO_OPENGL_EGL)
++
++#include <dlfcn.h>
++#include <fcntl.h>
++#include <linux/fb.h>
++#include <sys/ioctl.h>
++#include <unistd.h>
++
++#include "../SDL_sysvideo.h"
++#include "../SDL_egl_c.h"
++#include "../../events/SDL_keyboard_c.h"
++#include "../../events/SDL_mouse_c.h"
++
++#ifdef SDL_INPUT_LINUXEV
++#include "../../core/linux/SDL_evdev.h"
++#endif
++
++/* The Mali fbdev winsys reads its native window as this struct. */
++struct mali_native_window
++{
++    unsigned short width;
++    unsigned short height;
++};
++
++typedef struct SDL_WindowData
++{
++    struct mali_native_window native;
++    EGLSurface egl_surface;
++} SDL_WindowData;
++
++static int MALI_VideoInit(_THIS)
++{
++    struct fb_var_screeninfo v;
++    SDL_DisplayMode mode;
++    int fd = open("/dev/fb0", O_RDONLY | O_CLOEXEC);
++
++    if (fd < 0) {
++        return SDL_SetError("mali: can't open /dev/fb0");
++    }
++    if (ioctl(fd, FBIOGET_VSCREENINFO, &v) < 0) {
++        close(fd);
++        return SDL_SetError("mali: FBIOGET_VSCREENINFO failed");
++    }
++    close(fd);
++
++    SDL_zero(mode);
++    mode.w = v.xres;
++    mode.h = v.yres;
++    /* plorpOS: a portrait panel shown landscape (SDL_PANEL_CCW=90, the
++     * RG28XX). The display, and every window, is the landscape picture; the
++     * GLES2 renderer turns it onto the panel, and the EGL surface stays the
++     * panel's own (MALI_CreateWindow). */
++    {
++        const char *ccw = SDL_getenv("SDL_PANEL_CCW");
++        if (ccw && SDL_atoi(ccw) == 90 && v.yres > v.xres) {
++            mode.w = v.yres;
++            mode.h = v.xres;
++        }
++    }
++    mode.format = v.bits_per_pixel == 16 ? SDL_PIXELFORMAT_RGB565 : SDL_PIXELFORMAT_ARGB8888;
++    mode.refresh_rate = 60;
++    if (SDL_AddBasicVideoDisplay(&mode) < 0) {
++        return -1;
++    }
++#ifdef SDL_INPUT_LINUXEV
++    if (SDL_EVDEV_Init() < 0) {
++        return -1;
++    }
++#endif
++    return 0;
++}
++
++static void MALI_VideoQuit(_THIS)
++{
++#ifdef SDL_INPUT_LINUXEV
++    SDL_EVDEV_Quit();
++#endif
++}
++
++static int MALI_SetDisplayMode(_THIS, SDL_VideoDisplay *display, SDL_DisplayMode *mode)
++{
++    return 0;
++}
++
++static int MALI_GLES_LoadLibrary(_THIS, const char *path)
++{
++    return SDL_EGL_LoadLibrary(_this, path, EGL_DEFAULT_DISPLAY, 0);
++}
++
++static int MALI_CreateWindow(_THIS, SDL_Window *window)
++{
++    SDL_DisplayMode *mode = &SDL_GetDisplayForWindow(window)->desktop_mode;
++    SDL_WindowData *data;
++
++    if (!_this->egl_data && SDL_GL_LoadLibrary(NULL) < 0) {
++        return -1;
++    }
++    data = (SDL_WindowData *)SDL_calloc(1, sizeof(*data));
++    if (!data) {
++        return SDL_OutOfMemory();
++    }
++    window->driverdata = data;
++
++    /* Always the whole panel: the winsys has no notion of position. */
++    window->x = 0;
++    window->y = 0;
++    window->w = mode->w;
++    window->h = mode->h;
++    window->flags |= SDL_WINDOW_FULLSCREEN | SDL_WINDOW_OPENGL;
++    data->native.width = mode->w;
++    data->native.height = mode->h;
++    {
++        const char *ccw = SDL_getenv("SDL_PANEL_CCW");
++        if (ccw && SDL_atoi(ccw) == 90 && mode->w > mode->h) {
++            data->native.width = mode->h;   /* the panel itself */
++            data->native.height = mode->w;
++        }
++    }
++
++    data->egl_surface = SDL_EGL_CreateSurface(_this, (NativeWindowType)&data->native);
++    if (data->egl_surface == EGL_NO_SURFACE) {
++        return SDL_SetError("mali: can't create EGL surface");
++    }
++    SDL_SetMouseFocus(window);
++    SDL_SetKeyboardFocus(window);
++    return 0;
++}
++
++static void MALI_DestroyWindow(_THIS, SDL_Window *window)
++{
++    SDL_WindowData *data = window->driverdata;
++
++    if (data) {
++        if (data->egl_surface != EGL_NO_SURFACE) {
++            SDL_EGL_MakeCurrent(_this, EGL_NO_SURFACE, EGL_NO_CONTEXT);
++            SDL_EGL_DestroySurface(_this, data->egl_surface);
++        }
++        SDL_free(data);
++        window->driverdata = NULL;
++    }
++}
++
++static void MALI_PumpEvents(_THIS)
++{
++#ifdef SDL_INPUT_LINUXEV
++    SDL_EVDEV_Poll();
++#endif
++}
++
++static SDL_EGL_CreateContext_impl(MALI)
++static SDL_EGL_SwapWindow_impl(MALI)
++static SDL_EGL_MakeCurrent_impl(MALI)
++
++/* Raw-GL apps on a turned panel: glrot.so (plorpOS tools/glrot.c), preloaded
++ * into ports only there, draws their frame turned. Found by name, so without
++ * it nothing here does anything. */
++static void (*glrot_mc)(int, int);
++static void (*glrot_sw)(int);
++static void *(*glrot_gp)(const char *);
++static SDL_bool glrot_looked;
++
++static void glrot_look(void)
++{
++    if (glrot_looked) {
++        return;
++    }
++    glrot_looked = SDL_TRUE;
++    glrot_mc = (void (*)(int, int))dlsym(RTLD_DEFAULT, "glrot_make_current");
++    glrot_sw = (void (*)(int))dlsym(RTLD_DEFAULT, "glrot_swap");
++    glrot_gp = (void *(*)(const char *))dlsym(RTLD_DEFAULT, "glrot_getproc");
++}
++
++static int MALI_GLES_MakeCurrentRot(_THIS, SDL_Window *window, SDL_GLContext context)
++{
++    int r = MALI_GLES_MakeCurrent(_this, window, context);
++    SDL_WindowData *data = window ? (SDL_WindowData *)window->driverdata : NULL;
++
++    glrot_look();
++    /* Only a window whose panel is turned: native size is not the window's. */
++    if (r == 0 && context && data && glrot_mc && data->native.width != window->w) {
++        glrot_mc(window->w, window->h);
++    }
++    return r;
++}
++
++/* A new context is current without GL_MakeCurrent (SDL_GL_CreateContext). */
++static SDL_GLContext MALI_GLES_CreateContextRot(_THIS, SDL_Window *window)
++{
++    SDL_GLContext context = MALI_GLES_CreateContext(_this, window);
++    SDL_WindowData *data = window ? (SDL_WindowData *)window->driverdata : NULL;
++
++    glrot_look();
++    if (context && data && glrot_mc && data->native.width != window->w) {
++        glrot_mc(window->w, window->h);
++    }
++    return context;
++}
++
++static int MALI_GLES_SwapWindowRot(_THIS, SDL_Window *window)
++{
++    int r;
++
++    glrot_look();
++    if (glrot_sw) {
++        glrot_sw(0);
++    }
++    r = MALI_GLES_SwapWindow(_this, window);
++    if (glrot_sw) {
++        glrot_sw(1);
++    }
++    return r;
++}
++
++static void *MALI_GL_GetProcAddress(_THIS, const char *proc)
++{
++    void *p = NULL;
++
++    glrot_look();
++    if (glrot_gp) {
++        p = glrot_gp(proc);
++    }
++    return p ? p : SDL_EGL_GetProcAddress(_this, proc);
++}
++
++static void MALI_Destroy(SDL_VideoDevice *device)
++{
++    SDL_free(device);
++}
++
++static SDL_VideoDevice *MALI_Create(void)
++{
++    SDL_VideoDevice *device;
++
++    if (access("/dev/mali0", F_OK) != 0) {
++        return NULL;
++    }
++    device = (SDL_VideoDevice *)SDL_calloc(1, sizeof(SDL_VideoDevice));
++    if (!device) {
++        SDL_OutOfMemory();
++        return NULL;
++    }
++    device->free = MALI_Destroy;
++    device->VideoInit = MALI_VideoInit;
++    device->VideoQuit = MALI_VideoQuit;
++    device->SetDisplayMode = MALI_SetDisplayMode;
++    device->CreateSDLWindow = MALI_CreateWindow;
++    device->DestroyWindow = MALI_DestroyWindow;
++    device->PumpEvents = MALI_PumpEvents;
++    device->GL_LoadLibrary = MALI_GLES_LoadLibrary;
++    device->GL_GetProcAddress = MALI_GL_GetProcAddress;
++    device->GL_UnloadLibrary = SDL_EGL_UnloadLibrary;
++    device->GL_CreateContext = MALI_GLES_CreateContextRot;
++    device->GL_MakeCurrent = MALI_GLES_MakeCurrentRot;
++    device->GL_SetSwapInterval = SDL_EGL_SetSwapInterval;
++    device->GL_GetSwapInterval = SDL_EGL_GetSwapInterval;
++    device->GL_SwapWindow = MALI_GLES_SwapWindowRot;
++    device->GL_DeleteContext = SDL_EGL_DeleteContext;
++    return device;
++}
++
++VideoBootStrap MALI_bootstrap = {
++    "mali",
++    "Mali fbdev EGL video driver",
++    MALI_Create,
++    NULL /* no ShowMessageBox implementation */
++};
++
++#endif /* SDL_VIDEO_DRIVER_MALI && SDL_VIDEO_OPENGL_EGL */

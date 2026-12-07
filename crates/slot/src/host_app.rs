@@ -122,6 +122,10 @@ impl ApplicationHandler for Slot {
                     events.exit();
                     return;
                 }
+                // slotPlus 3.3: the player's own PICO-8 runs on the handheld only.
+                if let Some(to) = self.frontend.take_hand_off() {
+                    eprintln!("slot: {to:?} runs on the handheld only");
+                }
                 if self.frontend.repairing() {
                     self.frontend.repair();
                 }

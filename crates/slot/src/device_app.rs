@@ -97,6 +97,8 @@ pub fn run() {
             return;
         }
     }
+    // slotPlus 3.3: back from the player's own PICO-8, with Splore's carts to bring in.
+    slot::pico8_native::came_back(&root);
     let platform = DevicePlatform::new(root.clone());
     eprintln!("slot: {}", platform.report());
     platform.trace_boot();
@@ -183,6 +185,13 @@ pub fn run() {
         }
         if frontend.relaunching() {
             frontend.relaunch();
+            return;
+        }
+        // slotPlus 3.3: Splore: save as for a relaunch, then become PICO-8's run script.
+        if let Some(to) = frontend.take_hand_off() {
+            frontend.relaunch();
+            let e = slot::pico8_native::hand_off(&root, to);
+            eprintln!("slot: could not hand off to {to:?}: {e}");
             return;
         }
         if frontend.repairing() {

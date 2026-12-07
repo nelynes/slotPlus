@@ -15,6 +15,7 @@ For the Game Boy systems, and everything else Slot does, see the [Slot user guid
 - [WonderSwan / WonderSwan Color](#wonderswan--wonderswan-color)
 - [Pokémon mini](#pokémon-mini)
 - [PokeDaisy](#pokedaisy)
+- [PICO-8](#pico-8)
 - [Play-On, the music cart](#play-on-the-music-cart)
 - [A wired controller](#a-wired-controller)
 
@@ -344,6 +345,38 @@ A shelf for Pokémon games played on [PokeDaisy](https://gitlab.com/pokedaisy/po
 X and Y aren't turbo buttons on this shelf: they open PokeDaisy's companion and quick menu.
 
 In Gamebit, the PokeDaisy folder is one system with all three systems' games in it. A game there that's also on its own system's shelf shares its save with it: deleting it with its files keeps that save, and renaming it copies the save so both keep playing from it. A label it borrows from its system's folder shows, but Gamebit never changes or deletes it; uploading a label gives the game its own, in `Labels/PokeDaisy/`.
+
+## PICO-8
+
+[PICO-8](https://www.lexaloffle.com/pico-8.php) is Lexaloffle's fantasy console: tiny games on a 128x128 screen in 16 colours. Its games are played on [fake-08](https://github.com/jtothebell/fake-08), an open PICO-8 player, so the shelf needs nothing else. If you own PICO-8, you can add Splore, its own browser of the games people share on its forum (see below).
+
+| | |
+|---|---|
+| **Games** | `.p8` and `.p8.png` carts in `Games/PICO8/`. |
+| **BIOS** | Not needed. For Splore, `pico8_64` and `pico8.dat` from PICO-8's Raspberry Pi download, in `Bios/`. |
+| **Core** | fake-08. |
+| **Label art** | None needed: each cart carries its own label picture, and its code names the game and its author. Both are read from the cart. |
+| **Picture** | Shown at 3x, sharp. No shader, overlay or bezel yet. |
+| **Cart** | A fantasy cartridge (PICO-8 has no real one): light grey, a ribbed grip along the top, the cart's own label picture in a dark window, and its name and author on a paper strip below. START opens it to a board with the game's name on the big chip and the play-time sticker. |
+| **Saves** | A game's own saved data (PICO-8's cart data) is kept in `Saves/PICO8/cdata/`, plus save states and the resume state. |
+
+### Controls
+
+| Press | Does |
+|-------|------|
+| D-pad | D-pad |
+| B | O |
+| A | X |
+| Start | PICO-8's pause menu |
+| Hold X / Y | Turbo A / turbo B |
+
+PICO-8 has no L or R, so L1 and R1 stay slot's.
+
+### Splore
+
+With `pico8_64` and `pico8.dat` from your copy of PICO-8 (its Raspberry Pi download) in `Bios/`, a Splore cart leads the PICO-8 shelf. Put it in and slot saves everything and steps aside for PICO-8 itself, in Splore: browse, favourite and play the games on PICO-8's forum. Hold Menu to leave PICO-8, and slot starts again on the shelf, where every game you played in Splore is now a cart of its own, played on fake-08 with resume, states and rewind like any other. A cart you delete from the shelf stays deleted unless you play it in Splore again later.
+
+Splore needs Wi-Fi. While PICO-8 runs, slot isn't running: the volume keys, the in-game menu and the lid's settings are PICO-8's and the handheld's own until you're back. PICO-8 keeps its settings, its favourites and what it downloads in `Saves/PICO8/`, with fake-08's cart data, so a game keeps its saved data whichever one plays it. Its log is `Logs/pico8.log`.
 
 ## Play-On, the music cart
 

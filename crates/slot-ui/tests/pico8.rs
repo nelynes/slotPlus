@@ -26,7 +26,9 @@ fn text_cart(dir: &std::path::Path) -> std::path::PathBuf {
          -- star hop\n-- by someone\nfunction _draw() end\n__label__\n",
     );
     for y in 0..128 {
-        let row: String = (0..128).map(|x| if (x, y) == (0, 0) { 'c' } else { '8' }).collect();
+        let row: String = (0..128)
+            .map(|x| if (x, y) == (0, 0) { 'c' } else { '8' })
+            .collect();
         text.push_str(&row);
         text.push('\n');
     }
@@ -42,10 +44,16 @@ fn a_pico8_carts_label_shows_its_picture_in_the_window() {
     let face = slot_ui::cart_face(&cart);
     assert_eq!((face.w, face.h), (264, 336));
     // The window's middle is the label's red.
-    let (x, y) = (PICO8_LABEL_X + PICO8_LABEL_W / 2, PICO8_LABEL_Y + PICO8_LABEL_W / 2);
+    let (x, y) = (
+        PICO8_LABEL_X + PICO8_LABEL_W / 2,
+        PICO8_LABEL_Y + PICO8_LABEL_W / 2,
+    );
     let i = ((y * face.w + x) * 4) as usize;
     let px = &face.rgba[i..i + 3];
-    assert!(px[0] > 200 && px[1] < 60 && px[2] < 110, "red in the window, not {px:?}");
+    assert!(
+        px[0] > 200 && px[1] < 60 && px[2] < 110,
+        "red in the window, not {px:?}"
+    );
 }
 
 #[test]

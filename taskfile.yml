@@ -19,6 +19,10 @@ vars:
   FAKE08_COMMIT: 814991a2571ad3970e386cef48f3b148aa1c27b9
   FAKE08_Z8LUA_COMMIT: e6928578d46b61fd5ea30cfcf547e855a30a0553
   FAKE08_COMMITS: "{{.FAKE08_COMMIT}},{{.FAKE08_Z8LUA_COMMIT}}"
+  # slotPlus 3.3: SDL2 for the player's own PICO-8 (BaseOS has no aarch64 SDL2), as plorpOS
+  # builds it, and the release tarball's sha256.
+  SDL2_VERSION: 2.30.8
+  SDL2_SHA256: 380c295ea76b9bd72d90075793971c8bcb232ba0a69a9b14da4ae8f603350058
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
   # PokeDaisy v1.6.2.2 (2026-11-26), and the submodules that commit pins: mGBA, armGBA, zlib
   POKEDAISY_COMMIT: fd7fbf65ff1c5f37d4f0dcc3a4e7ec55bb4b285d
@@ -577,6 +581,30 @@ tasks:
       - cp vendor/fake08_libretro.so.meta vendor/fake08-src.meta
       - 'echo "built vendor/fake08_libretro.so from vendor/fake08-src.tar.gz @ {{.FAKE08_COMMIT}}"'
 
+  core:sdl2:
+    desc: >-
+        Build SDL2 for the player's own PICO-8 on the H700 handhelds (fbdev Mali EGL, ALSA),
+        from its pinned release tarball, which ships beside it as its source
+    status:
+      - test -f vendor/libSDL2-2.0.so.0
+      - test -f vendor/sdl2-src.tar.gz
+      - test "$(cat vendor/libSDL2-2.0.so.0.meta 2>/dev/null)" = "$(sh cores/sdl2/build.sh stamp {{.SDL2_VERSION}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        rm -f vendor/libSDL2-2.0.so.0 vendor/libSDL2-2.0.so.0.meta vendor/sdl2-src.tar.gz
+        curl -fsSL -o vendor/sdl2-src.tar.gz \
+          "https://github.com/libsdl-org/SDL/releases/download/release-{{.SDL2_VERSION}}/SDL2-{{.SDL2_VERSION}}.tar.gz"
+        echo "{{.SDL2_SHA256}}  vendor/sdl2-src.tar.gz" | sha256sum -c -
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/sdl2/build.sh build {{.SDL2_VERSION}} vendor/sdl2-src.tar.gz
+            target-device/sdl2 vendor/libSDL2-2.0.so.0
+      - file vendor/libSDL2-2.0.so.0 | grep -q aarch64
+      - 'echo "built vendor/libSDL2-2.0.so.0 (SDL {{.SDL2_VERSION}})"'
+
   core:pokedaisy:
     desc: >-
         Build PokeDaisy's two aarch64 linux cores (GBA on armGBA, GB/GBC on mGBA) for the
@@ -874,6 +902,7 @@ tasks:
       - core:pokemini
       - core:pokedaisy
       - core:fake08
+      - core:sdl2
       - core:dsperate
       - fsck:exfat
       - task: build:device
@@ -921,6 +950,11 @@ tasks:
       - cp vendor/dsperate_libretro.so {{.OUT}}/System/
       - cp vendor/pokemini_libretro.so {{.OUT}}/System/
       - cp vendor/fake08_libretro.so {{.OUT}}/System/
+      # slotPlus 3.3: what the player's own PICO-8 runs with (see System/pico8/run.sh).
+      - mkdir -p {{.OUT}}/System/pico8/lib
+      - cp vendor/libSDL2-2.0.so.0 {{.OUT}}/System/pico8/lib/
+      - cp pico8/run.sh pico8/wget {{.OUT}}/System/pico8/
+      - chmod +x {{.OUT}}/System/pico8/run.sh {{.OUT}}/System/pico8/wget
       - cp vendor/pokedaisy_gba_libretro.so vendor/pokedaisy_gbc_libretro.so {{.OUT}}/System/
       - cp vendor/gambatte_libretro.so {{.OUT}}/System/
       - cp vendor/fsck.exfat {{.OUT}}/System/
@@ -1000,6 +1034,8 @@ tasks:
         for p in cores/fake08/*.patch; do
           cp "$p" "{{.OUT}}/System/licenses/fake08-$(basename "$p")"
         done
+        cp vendor/sdl2-src.tar.gz "{{.OUT}}/System/licenses/sdl2-{{.SDL2_VERSION}}.tar.gz"
+        cp cores/sdl2/h700.patch "{{.OUT}}/System/licenses/sdl2-h700.patch"
       - |
         set -euo pipefail
         sha="$(cat vendor/pokedaisy-src.sha)"

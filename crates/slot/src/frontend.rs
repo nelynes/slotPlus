@@ -1691,6 +1691,11 @@ impl Frontend {
         self.session.app().relaunching()
     }
 
+    /// slotPlus 3.3: the program slot is to step aside for, if it's time.
+    pub fn take_hand_off(&mut self) -> Option<crate::app::HandOff> {
+        self.session.app_mut().take_hand_off()
+    }
+
     pub fn relaunch(&mut self) {
         self.session.close_audio();
         self.session.relaunch();

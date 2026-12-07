@@ -795,6 +795,8 @@ pub struct App {
     link_transport: Option<(u16, Box<dyn LinkChannel>)>,
     restarting: bool,
     relaunching: bool,
+    /// slotPlus 3.3: the program slot is to step aside for, once it has saved.
+    hand_off: Option<HandOff>,
     repairing: bool,
     repair_prompt: bool,
     reset_prompt: Option<QuickRow>,
@@ -1154,6 +1156,13 @@ const CORE_WALLPAPERS: &str = "wallpapers";
 
 /// slotPlus Core: Fast Forward's one speed when it's on: 4×, in quarters.
 const CORE_FF_SPEED: u8 = 16;
+
+/// slotPlus 3.3: a program slot steps aside for, saving first and starting again after.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HandOff {
+    /// The player's own PICO-8, in Splore.
+    Splore,
+}
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
@@ -1532,6 +1541,7 @@ impl App {
             link_transport: None,
             restarting: false,
             relaunching: false,
+            hand_off: None,
             repairing: false,
             repair_prompt: false,
             reset_prompt: None,
@@ -5457,7 +5467,13 @@ impl App {
     }
 
     pub fn single_cart(&self) -> bool {
-        self.carts().count() == 1
+        // slotPlus 3.3: Splore alone isn't a single cart to start in: slot steps aside for it,
+        // and would only start it again on coming back.
+        let mut carts = self.carts();
+        carts
+            .next()
+            .is_some_and(|c| !slot_store::pico8::is_splore(c))
+            && carts.next().is_none()
     }
 
     pub fn set_faces(&mut self, faces: Vec<TexId>) {
@@ -7057,6 +7073,29 @@ impl App {
 
     pub fn relaunching(&self) -> bool {
         self.relaunching
+    }
+
+    /// slotPlus 3.3: whether Splore is all the way into the slot, so slot can step aside for
+    /// the player's own PICO-8.
+    pub fn splore_seated(&self) -> bool {
+        matches!(self.phase, Phase::Inserting { t, .. } if t >= INSERT_S)
+            && self.seated_cart().is_some_and(slot_store::pico8::is_splore)
+    }
+
+    /// slotPlus 3.3: step aside for another program. The cart comes out of the slot first, and
+    /// is saved as out, so slot comes back to the shelf afterwards rather than starting the
+    /// program again.
+    pub fn begin_hand_off(&mut self, to: HandOff) {
+        eprintln!("slot: handing off to {to:?}");
+        self.state.cart = None;
+        self.state.cart_platform = None;
+        self.phase = Phase::Shelf;
+        self.persist();
+        self.hand_off = Some(to);
+    }
+
+    pub fn take_hand_off(&mut self) -> Option<HandOff> {
+        self.hand_off.take()
     }
 
     pub fn restart(&mut self) {

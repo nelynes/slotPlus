@@ -1,0 +1,6 @@
+#!/bin/sh
+# slotPlus 3.3: wget, for the player's own PICO-8 alone (System/pico8/run.sh puts it first on
+# PICO-8's PATH). Splore fetches its lists and carts with `wget "URL" -q -O FILE`, and the same
+# with --post-file=F; BaseOS's BusyBox wget has no HTTPS, so slot fetches them instead, with the
+# HTTPS it uses for everything else.
+exec "${SLOT_EXE:-/mnt/sdcard/System/slot}" --fetch "$@"

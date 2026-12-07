@@ -940,6 +940,18 @@ impl Session {
             Phase::Inserting { cart, .. } => cart.clone(),
             _ => return,
         };
+        // slotPlus 3.3: Splore is the player's own PICO-8, not a core: slot steps aside for it
+        // once the cart is in.
+        if self
+            .app
+            .seated_cart()
+            .is_some_and(slot_store::pico8::is_splore)
+        {
+            if self.app.splore_seated() {
+                self.app.begin_hand_off(crate::app::HandOff::Splore);
+            }
+            return;
+        }
         if self.emu.is_none() && self.opening.is_none() {
             let (_, serial) = self.app.link_mode(&stem);
             self.spawn_core(&stem, serial);

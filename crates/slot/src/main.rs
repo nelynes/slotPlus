@@ -23,6 +23,19 @@ fn main() {
         slot::bootlogo::remember(card);
         return;
     }
+    // slotPlus 3.3: watching the player's own PICO-8 for Menu (System/pico8/run.sh).
+    if first.as_deref() == Some("--pico8-guard") {
+        let Some(pid) = args.next().and_then(|p| p.parse().ok()) else {
+            eprintln!("slot: --pico8-guard needs PICO-8's pid");
+            std::process::exit(2);
+        };
+        slot::pico8_native::guard(pid);
+        return;
+    }
+    // slotPlus 3.3: Splore's downloads, over HTTPS (System/pico8/wget).
+    if first.as_deref() == Some("--fetch") {
+        std::process::exit(slot::pico8_native::fetch(args));
+    }
     if first.as_deref() == Some("--init-root") {
         let Some(dir) = args.next() else {
             eprintln!("slot: --init-root needs a directory");
