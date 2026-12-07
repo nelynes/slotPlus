@@ -1157,7 +1157,7 @@ const CORE_FF_SPEED: u8 = 16;
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
-const CORE_HIDDEN: [QuickRow; 62] = [
+const CORE_HIDDEN: [QuickRow; 63] = [
     // Look: only the one Shelf Life switch.
     // No RetroAchievements in Core, so nothing to stamp.
     QuickRow::Stamps,
@@ -1230,6 +1230,8 @@ const CORE_HIDDEN: [QuickRow; 62] = [
     QuickRow::States,
     QuickRow::Screenshots,
     QuickRow::Guide,
+    // slotPlus 3.3: no RetroAchievements in Core, so no set to read in a game.
+    QuickRow::AchievementList,
 ];
 
 /// slotPlus Core: Retro, a system's original screen: the Game Boy family's unlit pixels
