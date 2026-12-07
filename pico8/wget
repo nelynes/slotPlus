@@ -3,4 +3,7 @@
 # PICO-8's PATH). Splore fetches its lists and carts with `wget "URL" -q -O FILE`, and the same
 # with --post-file=F; BaseOS's BusyBox wget has no HTTPS, so slot fetches them instead, with the
 # HTTPS it uses for everything else.
-exec "${SLOT_EXE:-/mnt/sdcard/System/slot}" --fetch "$@"
+# BaseOS starts slot through the dynamic loader; SLOT_LOADER says which, as run.sh found it.
+slot=${SLOT_EXE:-/mnt/sdcard/System/slot}
+if [ -n "${SLOT_LOADER:-}" ]; then exec "$SLOT_LOADER" "$slot" --fetch "$@"; fi
+exec "$slot" --fetch "$@"

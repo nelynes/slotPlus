@@ -5,7 +5,7 @@
 //! everything, as it does before starting again for a TV, and then becomes
 //! `System/pico8/run.sh` (the same process, so BaseOS sees nothing stop). The script runs PICO-8
 //! with what it needs (the SDL2 slotPlus ships, its button layout, a `wget` that speaks HTTPS),
-//! and this program again as `--pico8-guard`, which ends PICO-8 when Menu is held. Then the
+//! and this program again as `--pico8-guard`, which ends PICO-8 at Menu or power. Then the
 //! script becomes slot again, which brings the carts played in Splore onto the shelf.
 
 use std::path::Path;
@@ -17,9 +17,6 @@ use crate::app::HandOff;
 
 /// The script slot becomes, on the card.
 pub const RUN: &str = "System/pico8/run.sh";
-/// How long Menu is held to leave PICO-8.
-#[cfg(unix)]
-const HOLD: Duration = Duration::from_millis(800);
 
 /// Become the run script. Returns only if that fails, with why.
 #[cfg(unix)]
@@ -29,6 +26,7 @@ pub fn hand_off(root: &Path, to: HandOff) -> std::io::Error {
         Ok(exe) => exe,
         Err(e) => return e,
     };
+    let (loader, slot) = how_started(&exe, std::env::args_os().next().map(Into::into));
     let what = match to {
         HandOff::Splore => "splore",
     };
@@ -36,12 +34,36 @@ pub fn hand_off(root: &Path, to: HandOff) -> std::io::Error {
     eprintln!("slot: becoming {RUN} for {what}");
     std::process::Command::new("/bin/sh")
         .arg(root.join(RUN))
-        .arg(exe)
+        .arg(loader.unwrap_or_default())
+        .arg(slot)
         .arg(root)
         .arg(what)
         .arg("--")
         .args(std::env::args_os().skip(1))
         .exec()
+}
+
+/// How this program was started: BaseOS runs slot through the dynamic loader
+/// (`ld-linux-aarch64.so.1 /mnt/sdcard/System/slot`), so its `/proc/self/exe` is the loader and
+/// slot itself is its first argument. The loader, if any, and slot's own path, to start slot
+/// again the same way.
+pub fn how_started(
+    exe: &Path,
+    argv0: Option<std::path::PathBuf>,
+) -> (Option<std::path::PathBuf>, std::path::PathBuf) {
+    let through_loader = exe
+        .file_name()
+        .is_some_and(|n| n.to_string_lossy().starts_with("ld-linux"));
+    match (through_loader, argv0) {
+        (true, Some(slot)) => {
+            let slot = match slot.is_absolute() {
+                true => slot,
+                false => std::env::current_dir().unwrap_or_default().join(slot),
+            };
+            (Some(exe.to_path_buf()), slot)
+        }
+        _ => (None, exe.to_path_buf()),
+    }
 }
 
 #[cfg(not(unix))]
@@ -78,7 +100,9 @@ pub fn came_back(root: &Path) {
     }
 }
 
-/// `slot --pico8-guard PID`: end PICO-8 when Menu is held, and stop when it does.
+/// `slot --pico8-guard PID`: end PICO-8 when Menu or power is pressed, and stop when it ends.
+/// PICO-8 uses neither, and with slot stepped aside nothing else answers them, so either is
+/// the way back to the shelf (where power puts the handheld to sleep as ever).
 #[cfg(unix)]
 pub fn guard(pid: i32) {
     use std::io::Read;
@@ -97,9 +121,8 @@ pub fn guard(pid: i32) {
                 .ok()
         })
         .collect();
-    eprintln!("slot: pico8 guard: watching {} for Menu", files.len());
+    eprintln!("slot: pico8 guard: watching {nodes:?} for Menu and power");
     let alive = || Path::new(&format!("/proc/{pid}")).exists();
-    let mut held_since: Option<Instant> = None;
     let mut buf = [0u8; 24 * 32];
     while alive() {
         let mut polls: Vec<libc::pollfd> = files
@@ -120,22 +143,20 @@ pub fn guard(pid: i32) {
                     let Some(ev) = crate::input::evdev::decode(packet) else {
                         continue;
                     };
-                    if ev.kind != 1 || keymap.btn(ev.code) != Some(slot_input::Btn::Menu) {
-                        continue;
-                    }
-                    held_since = match ev.value {
-                        0 => None,
-                        _ => held_since.or(Some(Instant::now())),
+                    let btn = match ev.kind {
+                        1 if ev.value == 1 => keymap.btn(ev.code),
+                        _ => None,
                     };
+                    if let Some(btn @ (slot_input::Btn::Menu | slot_input::Btn::Power)) = btn {
+                        eprintln!("slot: pico8 guard: {btn:?}, ending PICO-8");
+                        end(pid);
+                        return;
+                    }
                 }
             }
         }
-        if held_since.is_some_and(|at| at.elapsed() >= HOLD) {
-            eprintln!("slot: pico8 guard: Menu held, ending PICO-8");
-            end(pid);
-            return;
-        }
     }
+    eprintln!("slot: pico8 guard: PICO-8 ended");
 }
 
 #[cfg(not(unix))]
@@ -205,4 +226,21 @@ fn end(pid: i32) {
         std::thread::sleep(Duration::from_millis(50));
     }
     unsafe { libc::kill(pid, libc::SIGKILL) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn slot_started_through_the_loader_is_started_again_through_it() {
+        let loader = Path::new("/usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1");
+        let slot = PathBuf::from("/mnt/sdcard/System/slot");
+        assert_eq!(
+            how_started(loader, Some(slot.clone())),
+            (Some(loader.to_path_buf()), slot.clone())
+        );
+        assert_eq!(how_started(&slot, Some(slot.clone())), (None, slot));
+    }
 }

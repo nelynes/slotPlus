@@ -947,7 +947,7 @@ impl Session {
             .seated_cart()
             .is_some_and(slot_store::pico8::is_splore)
         {
-            if self.app.splore_seated() {
+            if self.app.splore_ready() {
                 self.app.begin_hand_off(crate::app::HandOff::Splore);
             }
             return;

@@ -797,6 +797,8 @@ pub struct App {
     relaunching: bool,
     /// slotPlus 3.3: the program slot is to step aside for, once it has saved.
     hand_off: Option<HandOff>,
+    /// slotPlus 3.3: when Splore was all the way in, waiting for Wi-Fi.
+    splore_since: Option<Millis>,
     repairing: bool,
     repair_prompt: bool,
     reset_prompt: Option<QuickRow>,
@@ -1156,6 +1158,9 @@ const CORE_WALLPAPERS: &str = "wallpapers";
 
 /// slotPlus Core: Fast Forward's one speed when it's on: 4×, in quarters.
 const CORE_FF_SPEED: u8 = 16;
+
+/// slotPlus 3.3: how long Splore waits in the slot for Wi-Fi before PICO-8 starts anyway.
+const SPLORE_WIFI_WAIT_MS: Millis = 10_000;
 
 /// slotPlus 3.3: a program slot steps aside for, saving first and starting again after.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1542,6 +1547,7 @@ impl App {
             restarting: false,
             relaunching: false,
             hand_off: None,
+            splore_since: None,
             repairing: false,
             repair_prompt: false,
             reset_prompt: None,
@@ -7082,11 +7088,25 @@ impl App {
             && self.seated_cart().is_some_and(slot_store::pico8::is_splore)
     }
 
+    /// slotPlus 3.3: whether slot can step aside for Splore now: it's all the way in, and Wi-Fi
+    /// is up, or won't come (switched off, nothing saved), or hasn't in `SPLORE_WIFI_WAIT_MS`.
+    /// Slot leaves Wi-Fi as it is when it steps aside, and PICO-8 can't bring it up itself.
+    pub fn splore_ready(&mut self) -> bool {
+        if !self.splore_seated() {
+            self.splore_since = None;
+            return false;
+        }
+        let now = self.now();
+        let since = *self.splore_since.get_or_insert(now);
+        self.wifi_up() || !self.wifi_wanted() || now.saturating_sub(since) >= SPLORE_WIFI_WAIT_MS
+    }
+
     /// slotPlus 3.3: step aside for another program. The cart comes out of the slot first, and
     /// is saved as out, so slot comes back to the shelf afterwards rather than starting the
     /// program again.
     pub fn begin_hand_off(&mut self, to: HandOff) {
-        eprintln!("slot: handing off to {to:?}");
+        eprintln!("slot: handing off to {to:?} (wifi up: {})", self.wifi_up());
+        self.splore_since = None;
         self.state.cart = None;
         self.state.cart_platform = None;
         self.phase = Phase::Shelf;
@@ -14481,6 +14501,13 @@ impl App {
     }
 
     fn wifi_wanted(&self) -> bool {
+        // slotPlus 3.3: Splore browses the BBS once slot has stepped aside, so Wi-Fi comes up
+        // while its cart goes in, and stays up through the hand-off.
+        if matches!(self.phase, Phase::Inserting { .. })
+            && self.seated_cart().is_some_and(slot_store::pico8::is_splore)
+        {
+            return !self.shutting_down() && !self.state.wifi_off && self.has_saved();
+        }
         matches!(
             self.phase,
             Phase::Shelf

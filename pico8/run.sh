@@ -1,7 +1,11 @@
 #!/bin/sh
 # slotPlus 3.3: the player's own PICO-8, then slot again.
 #
-#   run.sh SLOT ROOT splore -- SLOT'S ARGUMENTS
+#   run.sh LOADER SLOT ROOT splore -- SLOT'S ARGUMENTS
+#
+# LOADER is the dynamic loader BaseOS starts slot through (`ld-linux-aarch64.so.1 SLOT ...`), or
+# empty when slot runs by itself; slot is started again, and asked to watch and fetch, the same
+# way.
 #
 # Slot becomes this script (`pico8_native::hand_off`) once it has saved everything, so BaseOS,
 # which starts slot and starts it again when it stops, sees nothing stop. PICO-8 runs with:
@@ -11,13 +15,14 @@
 #   - wget beside this script first on its PATH, which hands Splore's downloads to slot itself,
 #     as BaseOS's wget has no HTTPS;
 #   - Saves/PICO8 as its home (config, cart data, Splore's downloads), shared with fake-08.
-# Slot watches for Menu meanwhile (`slot --pico8-guard`): held, it ends PICO-8. Then this script
-# becomes slot again, which brings the carts played in Splore onto the shelf.
+# Slot watches for Menu and power meanwhile (`slot --pico8-guard`): either ends PICO-8. Then
+# this script becomes slot again, which brings the carts played in Splore onto the shelf.
 
-slot=$1
-root=$2
-what=$3
-shift 3
+loader=$1
+slot=$2
+root=$3
+what=$4
+shift 4
 [ "${1:-}" = "--" ] && shift
 
 here=$root/System/pico8
@@ -25,8 +30,12 @@ home=$root/Saves/PICO8
 log=$root/Logs/pico8.log
 mkdir -p "$home/carts" "$home/desktop" "$root/Logs"
 
+run_slot() {
+	if [ -n "$loader" ]; then "$loader" "$slot" "$@"; else "$slot" "$@"; fi
+}
+
 back() {
-	exec "$slot" "$@"
+	if [ -n "$loader" ]; then exec "$loader" "$slot" "$@"; else exec "$slot" "$@"; fi
 }
 
 bin=$root/Bios/pico8_64
@@ -58,13 +67,14 @@ echo "slot: pico8: $what, $(date)" >>"$log"
 LD_LIBRARY_PATH="$here/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
 PATH="$here:$PATH" \
 SLOT_EXE="$slot" \
+SLOT_LOADER="$loader" \
 SDL_VIDEODRIVER=mali \
 SDL_AUDIODRIVER=alsa \
 SDL_GAMECONTROLLERCONFIG="19000000010000000100000000010000,ANBERNIC-keys,a:b0,b:b1,y:b2,x:b3,leftshoulder:b4,rightshoulder:b5,back:b6,start:b7,lefttrigger:b9,righttrigger:b10,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,platform:Linux," \
 	"$bin" -home "$home" -root_path "$home/carts" -desktop "$home/desktop" \
 	-joystick 0 -pixel_perfect 1 "$1" >>"$log" 2>&1 &
 pico8=$!
-"$slot" --pico8-guard "$pico8" &
+run_slot --pico8-guard "$pico8" >>"$log" 2>&1 &
 guard=$!
 wait "$pico8"
 echo "slot: pico8: ended ($?)" >>"$log"
