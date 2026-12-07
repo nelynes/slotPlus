@@ -1,0 +1,56 @@
+slotPlus's own fix (MIT, as the rest of fake-08), applied last.
+
+When a cart fails, fake-08 drops to its own cart picker and keeps running.
+A frontend that saves a resume state on the way out then keeps the picker,
+and restoring it brings the picker back every time that game goes in, even
+once the cart itself is fixed (Slimeclimb, before env.patch). fake-08 now
+gives no state while its own picker or settings cart runs, and refuses one
+that holds the picker, so the frontend sets it aside and starts the game.
+
+--- a/platform/libretro/libretro.cpp
++++ b/platform/libretro/libretro.cpp
+@@ -2,6 +2,7 @@
+ #include <string.h>
+ #include <array>
+ #include <vector>
++#include <algorithm>
+ 
+ #include "libretro.h"
+ #include "libretro_core_options.h"
+@@ -540,8 +541,26 @@
+ 
+ #define SAVE_STATE_HEADER_SIZE 4
+ 
++// slotPlus: fake-08's own cart picker (where it lands when a cart fails to
++// load) and settings carts are not the game. A state of them, kept as a
++// resume, brings the picker back every time the game goes in.
++static bool runningOwnCart()
++{
++    return _vm->CurrentCartFilename().find("__FAKE08-") != std::string::npos;
++}
++
++static bool holdsOwnCart(const void *data, size_t size)
++{
++    static const char mark[] = "welcome to fake-08";
++    const char *begin = (const char *)data, *end = begin + size;
++    return std::search(begin, end, mark, mark + sizeof(mark) - 1) != end;
++}
++
+ EXPORT bool retro_serialize(void *data, size_t size)
+ {
++    if (runningOwnCart()) {
++        return false;
++    }
+     if (log_cb) {
+         log_cb(RETRO_LOG_INFO, "retro_serialize. Checking size\n");
+     }
+@@ -683,6 +702,9 @@
+ 
+ EXPORT bool retro_unserialize(const void *data, size_t size)
+ {
++    if (holdsOwnCart(data, size)) {
++        return false;
++    }
+     if (log_cb) {
+         log_cb(RETRO_LOG_INFO, "lua deserialize\n");
+     }
