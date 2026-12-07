@@ -131,7 +131,7 @@ pub fn picture_for(
     }
     if !matches!(
         platform.hardware(),
-        Platform::Gba | Platform::Gb | Platform::Gbc
+        Platform::Gba | Platform::Gb | Platform::Gbc | Platform::Pico8
     ) {
         return (Sizing::Band, source_rect(platform, mode));
     }
@@ -140,6 +140,14 @@ pub fn picture_for(
     let y = SRC_H.saturating_sub(h) as f32 / 2.0 / SRC_H as f32;
     let (fw, fh) = (w as f32 / SRC_W as f32, h as f32 / SRC_H as f32);
     let crop = [x, y, fw, fh];
+    // slotPlus 3.3: PICO-8's square, at a whole size (3x on 640x480), or filling the height
+    // and still square: L1 and R1 switch them, as on the Game Boy.
+    if platform == Platform::Pico8 {
+        return match mode {
+            VideoMode::Actual => (Sizing::Integer, crop),
+            VideoMode::Stretch => (Sizing::Fit, crop),
+        };
+    }
     let window = [x, 0.0, fw, 1.0];
     if platform.hardware() == Platform::Gba {
         let sizing = match scale {

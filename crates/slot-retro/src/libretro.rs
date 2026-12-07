@@ -956,7 +956,12 @@ impl RetroCore for LibretroCore {
         }
         self.loaded = true;
         let mut av = SystemAvInfo::default();
-        unsafe { (self.api.get_system_av_info)(&mut av) };
+        // slotPlus 3.3: with the host bound, as for load_game: fake-08 sets its pixel format
+        // (RGB565) from here, not from load_game, and unheard it was drawn as XRGB8888.
+        {
+            let _a = Active::bind(&mut self.host);
+            unsafe { (self.api.get_system_av_info)(&mut av) };
+        }
         self.av = AvInfo {
             fps: av.timing.fps,
             sample_rate: av.timing.sample_rate,

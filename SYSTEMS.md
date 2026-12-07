@@ -356,7 +356,7 @@ In Gamebit, the PokeDaisy folder is one system with all three systems' games in 
 | **BIOS** | Not needed. For Splore, `pico8_64` and `pico8.dat` from PICO-8's Raspberry Pi download, in `Bios/`. |
 | **Core** | fake-08. |
 | **Label art** | None needed: each cart carries its own label picture, and its code names the game and its author. Both are read from the cart. |
-| **Picture** | Shown at 3x, sharp. No shader, overlay or bezel yet. |
+| **Picture** | Sharp and square: at 3x, or filling the screen's height (L1 and R1, below), kept per game. No shader, overlay or bezel yet. |
 | **Cart** | A fantasy cartridge (PICO-8 has no real one): light grey, a ribbed grip along the top, the cart's own label picture in a dark window, and its name and author on a paper strip below. START opens it to a board with the game's name on the big chip and the play-time sticker. |
 | **Saves** | A game's own saved data (PICO-8's cart data) is kept in `Saves/PICO8/cdata/`, plus save states and the resume state. |
 
@@ -369,8 +369,10 @@ In Gamebit, the PokeDaisy folder is one system with all three systems' games in 
 | A | X |
 | Start | PICO-8's pause menu |
 | Hold X / Y | Turbo A / turbo B |
+| L1 | Fill the screen's height, still square |
+| R1 | Back to 3x |
 
-PICO-8 has no L or R, so L1 and R1 stay slot's.
+PICO-8 has no L or R, so L1 and R1 size the picture, as on the Game Boy.
 
 ### Splore
 

@@ -49,6 +49,26 @@ pub fn is_splore(cart: &Cart) -> bool {
         && cart.rom.file_name().is_some_and(|n| n == BINARY)
 }
 
+/// When slot stepped aside for Splore (unix seconds), so the time spent there counts as
+/// Splore's play time once slot is back.
+const SINCE: &str = "splore-since.txt";
+
+/// Note that Splore starts now.
+pub fn mark_started(root: &Path, now: u64) {
+    let home = home(root);
+    let _ = std::fs::create_dir_all(&home);
+    let _ = std::fs::write(home.join(SINCE), format!("{now}\n"));
+}
+
+/// Back from Splore: the seconds spent there, if slot stepped aside for it (at most a day, in
+/// case the clock jumped), and the note is gone.
+pub fn take_played(root: &Path, now: u64) -> Option<u64> {
+    let path = home(root).join(SINCE);
+    let since: u64 = std::fs::read_to_string(&path).ok()?.trim().parse().ok()?;
+    let _ = std::fs::remove_file(&path);
+    Some(now.saturating_sub(since).min(24 * 60 * 60))
+}
+
 /// Where the carts already brought onto the shelf are noted, one per line: the cart's id, and
 /// the time of the note Splore wrote when it was last played.
 const KEPT: &str = "splore-kept.txt";
@@ -153,6 +173,21 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(d.path().join("Bios")).unwrap();
         d
+    }
+
+    #[test]
+    fn the_time_in_splore_is_read_back_once() {
+        let d = card();
+        assert_eq!(take_played(d.path(), 100), None);
+        mark_started(d.path(), 1_000);
+        assert_eq!(take_played(d.path(), 1_600), Some(600));
+        assert_eq!(take_played(d.path(), 1_700), None, "only once");
+        mark_started(d.path(), 1_000);
+        assert_eq!(
+            take_played(d.path(), 999_999),
+            Some(24 * 60 * 60),
+            "a jumped clock"
+        );
     }
 
     #[test]

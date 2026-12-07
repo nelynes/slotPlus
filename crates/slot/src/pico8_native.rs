@@ -93,8 +93,21 @@ fn close_on_exec() {
     }
 }
 
-/// Back from PICO-8: bring the carts played in Splore onto the shelf.
+/// Back from PICO-8: count the time spent in Splore as its play time, and bring the carts
+/// played there onto the shelf.
 pub fn came_back(root: &Path) {
+    use slot_store::{pico8, Platform};
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    if let Some(seconds) = pico8::take_played(root, now) {
+        let month = slot_store::play_log::month_key(now as i64);
+        let _ = slot_store::play_log::update_play_log(root, |log| {
+            log.add_play(Platform::Pico8, pico8::SPLORE_STEM, seconds, now);
+            log.add_month(Platform::Pico8, pico8::SPLORE_STEM, &month, seconds);
+        });
+        eprintln!("slot: splore: {seconds} s played");
+    }
     for name in slot_store::pico8::keep_splore_carts(root) {
         eprintln!("slot: splore: {name} onto the PICO-8 shelf");
     }

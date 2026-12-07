@@ -3106,11 +3106,14 @@ impl App {
         // slotPlus: PokeDaisy draws its own canvas over the whole screen, so the picture's
         // settings have nothing to change there.
         // slotPlus 3.3: PICO-8 has only O and X, and no screen settings of its own yet: no
-        // shader, overlay, bezel, palette, colour correction or blending.
+        // shader, overlay, bezel, palette, colour correction or blending. Its size is L1 and R1
+        // (actual, filled), so no Scale or Stretch either.
         if platform == Platform::Pico8 {
             hidden.extend([
                 QuickRow::GameL,
                 QuickRow::GameR,
+                QuickRow::Scale,
+                QuickRow::Stretch,
                 QuickRow::Shader,
                 QuickRow::Overlay,
                 QuickRow::Bezel,
@@ -5527,6 +5530,10 @@ impl App {
     /// to come wrapped still comes unwrapped when the card holds a save for it.
     pub fn face_look(&self, cart: &Cart) -> slot_ui::shelf_life::Look {
         use slot_ui::shelf_life::{dust_level, wear_level, Look};
+        // slotPlus 3.3: Splore isn't a game: never wrapped, dusty, worn or stamped.
+        if slot_store::pico8::is_splore(cart) {
+            return Look::default();
+        }
         let record = self.play_log.get(cart.platform, &cart.stem);
         let recent = self
             .state
@@ -5620,6 +5627,8 @@ impl App {
                         .get(c.platform, &c.stem)
                         .is_none_or(|r| r.seen.is_none())
                 })
+                // slotPlus 3.3: RetroAchievements has no PICO-8 sets.
+                .filter(|c| c.platform != Platform::Pico8)
                 .map(|c| c.rom.clone())
                 .collect();
             for rom in arrived {
@@ -6268,7 +6277,12 @@ impl App {
         matches!(self.phase, Phase::Playing { .. })
             && matches!(
                 self.platform.hardware(),
-                Platform::Gb | Platform::Gbc | Platform::Gg | Platform::Ngp | Platform::Tg16
+                Platform::Gb
+                    | Platform::Gbc
+                    | Platform::Gg
+                    | Platform::Ngp
+                    | Platform::Tg16
+                    | Platform::Pico8
             )
             && !self.platform.is_pokedaisy()
     }
@@ -7107,6 +7121,9 @@ impl App {
     pub fn begin_hand_off(&mut self, to: HandOff) {
         eprintln!("slot: handing off to {to:?} (wifi up: {})", self.wifi_up());
         self.splore_since = None;
+        if let Some(root) = &self.root {
+            slot_store::pico8::mark_started(root, self.unix_now());
+        }
         self.state.cart = None;
         self.state.cart_platform = None;
         self.phase = Phase::Shelf;
