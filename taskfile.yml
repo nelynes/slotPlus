@@ -14,6 +14,11 @@ vars:
   GEARSYSTEM_COMMIT: 7babc530c30b5bfd06f300a899e44074f8cadcbc
   # PokeMini (libretro), 2026-07-31
   POKEMINI_COMMIT: 132111b76343559860532a1ccc094f93f1ed5650
+  # slotPlus 3.3: fake-08 (jtothebell/fake-08 master, 2026-06-13, as plorpOS and ROCKNIX pin it)
+  # and its z8lua submodule at the commit that tree points to.
+  FAKE08_COMMIT: 814991a2571ad3970e386cef48f3b148aa1c27b9
+  FAKE08_Z8LUA_COMMIT: e6928578d46b61fd5ea30cfcf547e855a30a0553
+  FAKE08_COMMITS: "{{.FAKE08_COMMIT}},{{.FAKE08_Z8LUA_COMMIT}}"
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
   # PokeDaisy v1.6.2.2 (2026-11-26), and the submodules that commit pins: mGBA, armGBA, zlib
   POKEDAISY_COMMIT: fd7fbf65ff1c5f37d4f0dcc3a4e7ec55bb4b285d
@@ -540,6 +545,38 @@ tasks:
       - cp vendor/pokemini_libretro.so.meta vendor/pokemini-src.meta
       - 'echo "built vendor/pokemini_libretro.so from vendor/pokemini-src.tar.gz @ {{.POKEMINI_COMMIT}}"'
 
+  core:fake08:
+    desc: >-
+        Build the aarch64 linux fake-08 (PICO-8) core for the PICO-8 shelf, with plorpOS's
+        patches, from one source tarball put together from fake-08's and z8lua's pinned archives,
+        which ships beside it as its source
+    status:
+      - test -f vendor/fake08_libretro.so
+      - test -f vendor/fake08-src.tar.gz
+      - test "$(cat vendor/fake08-src.sha 2>/dev/null)" = "{{.FAKE08_COMMIT}}"
+      - test "$(cat vendor/fake08_libretro.so.meta 2>/dev/null)" = "$(sh cores/fake08/build.sh stamp {{.FAKE08_COMMITS}})"
+      - test "$(cat vendor/fake08-src.meta 2>/dev/null)" = "$(sh cores/fake08/build.sh stamp {{.FAKE08_COMMITS}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor target-device/fake08-archives
+        rm -f vendor/fake08_libretro.so vendor/fake08_libretro.so.meta \
+              vendor/fake08-src.tar.gz vendor/fake08-src.sha vendor/fake08-src.meta
+        a=target-device/fake08-archives
+        curl -fsSL -o $a/fake08.tar.gz "https://github.com/jtothebell/fake-08/archive/{{.FAKE08_COMMIT}}.tar.gz"
+        curl -fsSL -o $a/z8lua.tar.gz "https://github.com/jtothebell/z8lua/archive/{{.FAKE08_Z8LUA_COMMIT}}.tar.gz"
+        sh cores/fake08/build.sh assemble {{.FAKE08_COMMITS}} $a/fake08.tar.gz $a/z8lua.tar.gz \
+          vendor/fake08-src.tar.gz
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/fake08/build.sh build {{.FAKE08_COMMITS}} vendor/fake08-src.tar.gz
+            target-device/fake08 vendor/fake08_libretro.so
+      - file vendor/fake08_libretro.so | grep -q aarch64
+      - echo "{{.FAKE08_COMMIT}}" > vendor/fake08-src.sha
+      - cp vendor/fake08_libretro.so.meta vendor/fake08-src.meta
+      - 'echo "built vendor/fake08_libretro.so from vendor/fake08-src.tar.gz @ {{.FAKE08_COMMIT}}"'
+
   core:pokedaisy:
     desc: >-
         Build PokeDaisy's two aarch64 linux cores (GBA on armGBA, GB/GBC on mGBA) for the
@@ -836,6 +873,7 @@ tasks:
       - core:pce
       - core:pokemini
       - core:pokedaisy
+      - core:fake08
       - core:dsperate
       - fsck:exfat
       - task: build:device
@@ -868,6 +906,7 @@ tasks:
       - file vendor/pce_libretro.so | grep -q aarch64
       - file vendor/dsperate_libretro.so | grep -q aarch64
       - file vendor/pokemini_libretro.so | grep -q aarch64
+      - file vendor/fake08_libretro.so | grep -q aarch64
       - file vendor/pokedaisy_gba_libretro.so | grep -q aarch64
       - file vendor/pokedaisy_gbc_libretro.so | grep -q aarch64
       - file vendor/gambatte_libretro.so | grep -q aarch64
@@ -881,6 +920,7 @@ tasks:
       - cp vendor/pce_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_libretro.so {{.OUT}}/System/
       - cp vendor/pokemini_libretro.so {{.OUT}}/System/
+      - cp vendor/fake08_libretro.so {{.OUT}}/System/
       - cp vendor/pokedaisy_gba_libretro.so vendor/pokedaisy_gbc_libretro.so {{.OUT}}/System/
       - cp vendor/gambatte_libretro.so {{.OUT}}/System/
       - cp vendor/fsck.exfat {{.OUT}}/System/
@@ -954,6 +994,12 @@ tasks:
         sha="$(cat vendor/pokemini-src.sha)"
         cp vendor/pokemini-src.tar.gz "{{.OUT}}/System/licenses/pokemini-${sha}.tar.gz"
         cp vendor/pokemini-src.meta "{{.OUT}}/System/licenses/pokemini-${sha}.meta"
+        sha="$(cat vendor/fake08-src.sha)"
+        cp vendor/fake08-src.tar.gz "{{.OUT}}/System/licenses/fake08-${sha}.tar.gz"
+        cp vendor/fake08-src.meta "{{.OUT}}/System/licenses/fake08-${sha}.meta"
+        for p in cores/fake08/*.patch; do
+          cp "$p" "{{.OUT}}/System/licenses/fake08-$(basename "$p")"
+        done
       - |
         set -euo pipefail
         sha="$(cat vendor/pokedaisy-src.sha)"
