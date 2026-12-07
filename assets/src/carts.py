@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1364,6 +1364,128 @@ def pokemini():
     rgba_colour(board, balpha).save(os.path.join(ASSETS, "pm_board.png"))
 
 
+# --------------------------------------------------------------------------
+# slotPlus 3.3: the PICO-8 cart, a fantasy cartridge (PICO-8 has no real one): a
+# chunky portrait shell in light plastic, a ribbed grip along the top, and one
+# tall recessed well that takes the label - the cart's own 128x128 picture in a
+# dark window, with its title and author on a paper strip below, both put
+# together by `slot_ui::cart`. No makers' names or marks.
+
+P8_W, P8_H = 264, 336
+# The label well, as the code's PICO8_LABEL_* constants: x, y, w, h.
+P8_LABEL = (24, 34, 216, 282)
+P8_LABEL_R = 6
+
+
+def pico8():
+    w, h = P8_W, P8_H
+    c = Canvas(w, h)
+    body = f(c.rrect(c.layer(), 0, 0, w, h, 14))
+    lx, ly, lw, lh = P8_LABEL
+    well = f(c.rrect(c.layer(), lx, ly, lx + lw, ly + lh, P8_LABEL_R))
+    rim_band = f(c.rrect(c.layer(), lx - 6, ly - 6, lx + lw + 6, ly + lh + 6, P8_LABEL_R + 5))
+    grip = f(c.rrect(c.layer(), 10, 6, w - 10, 24, 4))
+    ribs = c.layer()
+    for k in range(19):
+        x = 22 + k * (w - 44) / 18
+        c.rrect(ribs, x - 1.4, 9, x + 1.4, 21, 1.0)
+
+    height = bevel(body, 4.0) * 2.6
+    height += soft(rim_band, 0.8) * 0.7
+    height -= soft(well, 0.6) * 1.8
+    height += soft(grip, 0.7) * 0.9
+    height -= soft(f(ribs), 0.4) * 1.1
+    occl = soft(well, 1.8) * 6 + soft(f(ribs), 0.5) * 10
+    neutral = shade(height, body, well, seed=131, occlusion=occl)
+    rgba(neutral, body).save(os.path.join(ASSETS, "pico8_neutral.png"))
+    rgba(clear_from(neutral, body, 132), body).save(os.path.join(ASSETS, "pico8_clear.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "pico8_cart.png"))
+    interior(c, body, 133, [(30, 40, 7), (w - 30, 40, 7), (30, h - 30, 7), (w - 30, h - 30, 7)]).save(
+        os.path.join(ASSETS, "pico8_interior.png"))
+    pico8_board(c)
+
+
+# The PICO-8 cart's board: a fantasy one, in the spirit of the others. One big
+# square chip with legs on all four sides (the game's name goes on it), a smaller
+# chip beside it, a few small parts, a clear patch for the play-time sticker, the
+# slotPlus mark, and a row of contacts along the foot.
+
+P8_GREEN = np.array([24, 116, 70], np.float32)
+P8_TRACE = np.array([52, 150, 96], np.float32)
+# Where the chip's marking goes; `slot_ui::board` writes the game's name there.
+P8_ROM = (40, 44, 150, 154)
+P8_BOARD = (16, 16, 248, 322)
+
+
+def pico8_pcb(c):
+    rng = np.random.default_rng(141)
+    x0, y0, x1, y1 = P8_BOARD
+    region = f(c.rrect(c.layer(), x0, y0, x1, y1, 6))
+    rgb = np.ones((c.H, c.W, 3), np.float32) * P8_GREEN
+    blotch = ndimage.gaussian_filter(rng.normal(0, 1, (c.H // 8 + 1, c.W // 8 + 1)), 2.2)
+    blotch = np.kron(blotch / max(blotch.std(), 1e-6), np.ones((8, 8)))[: c.H, : c.W]
+    rgb += (blotch * 6.0)[..., None].astype(np.float32)
+    rgb += grain((c.H, c.W), 142, 4.0)[..., None]
+
+    count = 20
+    fx0, fx1 = x0 + 12, x1 - 12
+    pitch = (fx1 - fx0) / count
+    finger_x = [fx0 + pitch * (k + 0.5) for k in range(count)]
+    via_y = 284
+    rx0, ry0, rx1, ry1 = P8_ROM
+
+    # Traces: up from the vias over the contacts, round the sticker's patch on the
+    # right, and in under the chips.
+    traces = c.layer()
+    d = ImageDraw.Draw(traces)
+    for k, fx in enumerate(finger_x):
+        if fx < 160:
+            # Left half: straight up the side, then in under the big chip.
+            tx = rx0 + 6 + k * 9.0
+            side = 30 + k * 1.2
+            route(d, [(fx, via_y), (fx, 270 - k * 1.5), (side, 250 - k * 3), (side, 176), (tx, 168), (tx, ry1 + 4)], 1.1)
+        else:
+            tx = 176 + (k - 12) * 6.0
+            route(d, [(fx, via_y), (fx, 250), (tx, 214), (tx, 104)], 1.1)
+    for k in range(8):
+        y = ry0 + 10 + k * 11.0
+        route(d, [(rx1 + 4, y), (rx1 + 10, y), (168, 60 + k * 4.5)], 1.0)
+    rgb = paint(rgb, soft(f(traces), 0.2), P8_TRACE, 0.85)
+
+    rgb = silk_text(c, rgb, rx0 + 4, ry0 - 12, "U1", 7)
+    rgb = chip_with_legs(c, rgb, rx0, ry0, rx1, ry1, "lrtb", 3.0, leg=4.0, seed=143)
+    rgb = silk_text(c, rgb, 196, 50, "U2", 7)
+    rgb = chip_with_legs(c, rgb, 174, 60, 222, 100, "lr", 2.6, leg=3.5, seed=144)
+
+    for (x, y, v, lab, at) in [
+        (180, 118, False, "C1", (210, 120)),
+        (180, 134, False, "C2", (210, 136)),
+        (60, 172, False, "R1", (52, 166)),
+        (96, 172, False, "R2", (88, 166)),
+        (226, 160, True, "C3", (226, 154)),
+    ]:
+        rgb = passive(c, rgb, x, y, v, lab, at)
+
+    pts = [(fx, via_y) for fx in finger_x]
+    pts += [(164, 60), (164, 150), (230, 120), (40, 170), (140, 170), (230, 200)]
+    rgb = vias(c, rgb, pts, r=2.4)
+
+    # The board's mark, below the sticker's patch.
+    rgb = silk_mark(c, rgb, 232, 262, year_px=8, name_px=10)
+
+    dist = ndimage.distance_transform_edt(region > 0.5) / S
+    rgb = rgb * (1 - 0.35 * np.clip(1.6 - dist, 0, 1))[..., None]
+    rgb = rgb * region[..., None]
+    alpha = region
+    rgb, alpha = fingers(c, fx0, fx1, 294, 320, count, rgb, alpha, width=0.6)
+    return rgb, alpha
+
+
+def pico8_board(c=None):
+    board, balpha = pico8_pcb(c or Canvas(P8_W, P8_H))
+    rgba_colour(board, balpha).save(os.path.join(ASSETS, "pico8_board.png"))
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -1375,6 +1497,8 @@ MOULDS = {
     "tg16": turbochip,
     "nds": ds_card,
     "nds_board": nds_board,
+    "pico8": pico8,
+    "pico8_board": pico8_board,
 }
 
 if __name__ == "__main__":

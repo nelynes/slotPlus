@@ -135,10 +135,16 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
     if platforms.contains(&Platform::Gba) && crate::music::has_music(root) {
         carts.push(crate::music::music_cart(root));
     }
-    // By shelf, then by name: the PokeDaisy shelf's three systems' carts sort together.
+    // slotPlus 3.3: Splore, with the player's own PICO-8 on the card.
+    if platforms.contains(&Platform::Pico8) {
+        carts.extend(crate::pico8::splore_cart(root));
+    }
+    // By shelf, then by name: the PokeDaisy shelf's three systems' carts sort together. Splore
+    // leads its shelf.
     carts.sort_by_key(|c| {
         (
             c.platform.shelf() as u8,
+            !crate::pico8::is_splore(c),
             sort_key(&c.stem),
             c.platform as u8,
         )

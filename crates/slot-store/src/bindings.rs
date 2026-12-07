@@ -272,6 +272,8 @@ impl GameButton {
                 &GameButton::GAME_BOY
             }
             Platform::Pm => &GameButton::POKEMON_MINI,
+            // PICO-8's d-pad, O (B), X (A) and pause (Start); L1 and R1 stay slot's.
+            Platform::Pico8 => &GameButton::GAME_BOY,
             // PokeDaisy takes X (its companion) and Y (its quick menu) from the turbo buttons.
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => &GameButton::ALL,
         }

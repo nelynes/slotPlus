@@ -28,10 +28,12 @@ pub enum Core {
     /// slotPlus 3.3: armGBA, a GBA recompiler with mGBA's picture and sound, the third
     /// choice for Game Boy Advance games. Last here so the others keep their numbers.
     Armgba,
+    /// slotPlus 3.3: fake-08, the open PICO-8 player, for the PICO-8 shelf.
+    Fake08,
 }
 
 impl Core {
-    pub const ALL: [Core; 13] = [
+    pub const ALL: [Core; 14] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Armgba,
@@ -45,12 +47,13 @@ impl Core {
         Core::Pokemini,
         Core::PokedaisyGba,
         Core::PokedaisyGbc,
+        Core::Fake08,
     ];
 
     /// slotPlus 3.3: every core in the order of its number (`index`), for lists looked up
     /// by it. `ALL` is in the picker's order, which no longer matches since armGBA came in
     /// last with a number of its own and sits beside gpSP.
-    pub const BY_INDEX: [Core; 14] = [
+    pub const BY_INDEX: [Core; 15] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
@@ -65,6 +68,7 @@ impl Core {
         Core::Dsperate,
         Core::Music,
         Core::Armgba,
+        Core::Fake08,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -83,6 +87,7 @@ impl Core {
             Core::Dsperate => "dsperate",
             Core::Music => "music",
             Core::Armgba => "armgba",
+            Core::Fake08 => "fake08",
         }
     }
 
@@ -105,6 +110,7 @@ impl Core {
             Core::Dsperate => "DSperate",
             Core::Music => "slotPlus Music",
             Core::Armgba => "armGBA",
+            Core::Fake08 => "fake-08",
         }
     }
 
@@ -124,6 +130,7 @@ impl Core {
             "dsperate" => Some(Core::Dsperate),
             "music" => Some(Core::Music),
             "armgba" => Some(Core::Armgba),
+            "fake08" => Some(Core::Fake08),
             _ => None,
         }
     }
@@ -149,6 +156,7 @@ impl Core {
             Core::Pokemini => platform == Platform::Pm,
             Core::PokedaisyGba => platform == Platform::PdGba,
             Core::PokedaisyGbc => matches!(platform, Platform::PdGb | Platform::PdGbc),
+            Core::Fake08 => platform == Platform::Pico8,
             Core::Music => false,
         }
     }
@@ -191,6 +199,7 @@ impl Core {
             Platform::PdGba => Core::PokedaisyGba,
             Platform::PdGb | Platform::PdGbc => Core::PokedaisyGbc,
             Platform::Nds => Core::Dsperate,
+            Platform::Pico8 => Core::Fake08,
         }
     }
 }

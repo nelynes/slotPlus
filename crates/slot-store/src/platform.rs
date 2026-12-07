@@ -21,10 +21,13 @@ pub enum Platform {
     PdGb,
     PdGbc,
     Nds,
+    /// slotPlus 3.3: PICO-8, Lexaloffle's fantasy console: a 128x128 screen, 16 colours, run by
+    /// fake-08 (or the player's own PICO-8). Its carts are `.p8` text or `.p8.png` pictures.
+    Pico8,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 14] = [
+    pub const ALL: [Platform; 15] = [
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
@@ -39,6 +42,7 @@ impl Platform {
         Platform::PdGba,
         Platform::PdGb,
         Platform::PdGbc,
+        Platform::Pico8,
     ];
     #[cfg(feature = "nds")]
     pub const ALL: [Platform; 7] = [
@@ -64,6 +68,7 @@ impl Platform {
             Platform::Nds => "Nintendo DS",
             Platform::Gbav => "Game Boy Advance Video",
             Platform::Pm => "Pokémon mini",
+            Platform::Pico8 => "PICO-8",
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => "PokeDaisy",
             #[cfg(feature = "nds")]
             Platform::Nds => "Nintendo DS",
@@ -83,6 +88,7 @@ impl Platform {
             Platform::Nds => "NDS",
             Platform::Gbav => "GBAV",
             Platform::Pm => "PokeMini",
+            Platform::Pico8 => "PICO8",
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => "PokeDaisy",
             #[cfg(feature = "nds")]
             Platform::Nds => "NDS",
@@ -150,6 +156,8 @@ impl Platform {
             // TurboGrafx-16 and PC Engine HuCards, as the TurboExpress played.
             Platform::Tg16 => &["pce"],
             Platform::Pm => &["min"],
+            // A `.p8.png` reads as `png`: `accepts` asks for the `.p8` before it.
+            Platform::Pico8 => &["p8", "png"],
             Platform::Nds => &["nds"],
         }
     }
@@ -168,6 +176,7 @@ impl Platform {
             Platform::Ws => (224, 144),
             Platform::Lynx => (160, 102),
             Platform::Pm => (96, 64),
+            Platform::Pico8 => (128, 128),
         }
     }
 
@@ -207,7 +216,9 @@ impl Platform {
             | Platform::Lynx
             | Platform::Gg
             | Platform::Ngp
-            | Platform::Pm => (240, 160),
+            | Platform::Pm
+            // 128x128 fits, and lands at 3x (384x384) on a 640x480 panel.
+            | Platform::Pico8 => (240, 160),
             // PokeDaisy draws its own canvas round the game: 240x160 while playing, 360x240 for its
             // companion and menus, 480x320 for its GBA quick menu (`pokedaisy_panel` is the
             // 720x480 canvas). Each frame is centred in this buffer and fills the screen.
@@ -222,6 +233,13 @@ impl Platform {
     }
 
     pub fn accepts(self, path: &Path) -> bool {
+        // A PICO-8 picture cart is `<name>.p8.png`; any other `.png` (a label, a screenshot) is
+        // not a cart.
+        if self == Platform::Pico8 {
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            let name = name.to_ascii_lowercase();
+            return name.ends_with(".p8") || (name.ends_with(".p8.png") && name.len() > 7);
+        }
         path.extension()
             .and_then(|e| e.to_str())
             .is_some_and(|ext| {

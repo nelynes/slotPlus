@@ -22,6 +22,7 @@ mod nds_header;
 pub mod overlay;
 mod platform;
 pub mod music;
+pub mod pico8;
 pub mod play_log;
 mod ring;
 mod scan;

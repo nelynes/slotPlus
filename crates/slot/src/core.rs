@@ -148,6 +148,8 @@ fn open_named(
 ) -> Option<Box<dyn RetroCore>> {
     let bios = root::bios_dir(root);
     let saves = save_dir_for(root, core);
+    // slotPlus 3.3: a core given a folder of its own makes files in it, not the folder.
+    let _ = std::fs::create_dir_all(&saves);
     for path in paths {
         if !path.exists() {
             continue;
@@ -265,6 +267,7 @@ pub fn colour_option(
         | Core::Pokemini
         | Core::PokedaisyGba
         | Core::PokedaisyGbc
+        | Core::Fake08
         | Core::Music => None,
         Core::Gpsp => Some((
             "gpsp_color_correction",
@@ -399,6 +402,8 @@ fn has_frameskip(which: Core) -> bool {
             | Core::Music
             // slotPlus 3.3: armGBA's is `armgba_frame_skip`, set with its other options.
             | Core::Armgba
+            // slotPlus 3.3: fake-08 has none.
+            | Core::Fake08
     )
 }
 
@@ -407,7 +412,9 @@ fn has_frameskip(which: Core) -> bool {
 /// in the save directory when the game is unloaded, so the core has to be
 /// stopped before the handheld powers off.
 pub fn writes_own_saves(which: Core) -> bool {
-    which == Core::Ngp
+    // slotPlus 3.3: fake-08 writes a PICO-8 game's cart data (`cdata/<id>.p8d.txt`) when the
+    // game is unloaded.
+    matches!(which, Core::Ngp | Core::Fake08)
 }
 
 /// The directory a core is told to save in. A core that writes its own save
@@ -416,6 +423,8 @@ pub fn writes_own_saves(which: Core) -> bool {
 pub fn save_dir_for(root: &Path, which: Core) -> PathBuf {
     match which {
         Core::Ngp => root::saves_dir(root).join(Platform::Ngp.dir_name()),
+        // slotPlus 3.3: fake-08 keeps its cart data, settings and log here, not loose in Saves/.
+        Core::Fake08 => root::saves_dir(root).join(Platform::Pico8.dir_name()),
         _ => root::saves_dir(root),
     }
 }
@@ -601,6 +610,10 @@ pub fn apply_core_options(
         core.set_option("pokemini_screen_shake_lv", "0");
         core.set_option("pokemini_rumble_lv", "10");
     }
+    if which == Core::Fake08 {
+        // Slot scales the 128x128 picture itself.
+        core.set_option("fake08_video_scale", "1x");
+    }
     if which == Core::Gambatte {
         core.set_option("gambatte_gb_hwmode", "Auto");
         for (key, value) in palette_options(which, palette.unwrap_or(GbColors::Auto)) {
@@ -717,12 +730,14 @@ mod tests {
     }
 
     #[test]
-    fn only_beetle_neopop_writes_its_own_saves_and_it_writes_them_in_saves_ngp() {
+    fn beetle_neopop_and_fake08_write_their_own_saves_in_folders_of_their_own() {
         for which in Core::ALL {
-            assert_eq!(writes_own_saves(which), which == Core::Ngp, "{which:?}");
+            let own = matches!(which, Core::Ngp | Core::Fake08);
+            assert_eq!(writes_own_saves(which), own, "{which:?}");
         }
         let root = Path::new("/sd");
         assert_eq!(save_dir_for(root, Core::Ngp), Path::new("/sd/Saves/NGP"));
+        assert_eq!(save_dir_for(root, Core::Fake08), Path::new("/sd/Saves/PICO8"));
         assert_eq!(save_dir_for(root, Core::Mgba), Path::new("/sd/Saves"));
         assert_eq!(save_dir_for(root, Core::Gearsystem), Path::new("/sd/Saves"));
     }

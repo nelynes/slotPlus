@@ -87,6 +87,7 @@ fn tags_are_the_four_platforms() {
             "Lynx",
             "NDS",
             "NGP",
+            "PICO8",
             "PokeDaisy",
             "PokeMini",
             "TG16",

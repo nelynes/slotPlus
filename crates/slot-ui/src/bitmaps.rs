@@ -16,12 +16,14 @@ pub enum Mould {
     Tg16,
     Nds,
     Pm,
+    /// slotPlus 3.3: the PICO-8 cart, a fantasy cartridge (assets/src/carts.py pico8).
+    Pico8,
     #[cfg(feature = "nds")]
     Ds,
 }
 
 impl Mould {
-    pub const ALL: [Mould; 10] = [
+    pub const ALL: [Mould; 11] = [
         Mould::Gba,
         Mould::Notched,
         Mould::Rounded,
@@ -32,10 +34,11 @@ impl Mould {
         Mould::Tg16,
         Mould::Nds,
         Mould::Pm,
+        Mould::Pico8,
     ];
 
     /// The shapes slotPlus adds to Slot's three, each its own set of art.
-    pub const EXTRA: [Mould; 7] = [
+    pub const EXTRA: [Mould; 8] = [
         Mould::Ws,
         Mould::Lynx,
         Mould::Gg,
@@ -43,6 +46,7 @@ impl Mould {
         Mould::Tg16,
         Mould::Nds,
         Mould::Pm,
+        Mould::Pico8,
     ];
 
     pub fn index(self) -> usize {
@@ -61,6 +65,7 @@ impl Mould {
             Mould::Tg16 => (TG16_CART_W, TG16_CART_H),
             Mould::Nds => (NDS_CART_W, NDS_CART_H),
             Mould::Pm => (PM_CART_W, PM_CART_H),
+            Mould::Pico8 => (PICO8_CART_W, PICO8_CART_H),
         }
     }
 }
@@ -91,6 +96,10 @@ pub const NDS_CART_H: u32 = 304;
 /// below it. tools/cart_art/pokemini.py draws it.
 pub const PM_CART_W: u32 = 300;
 pub const PM_CART_H: u32 = 262;
+/// slotPlus 3.3: a PICO-8 cart, a fantasy one: portrait, about a Game Boy pak's height, a
+/// ribbed grip along the top and one tall label well. assets/src/carts.py pico8 draws it.
+pub const PICO8_CART_W: u32 = 264;
+pub const PICO8_CART_H: u32 = 336;
 pub const BOARD_W: u32 = GBA_CART_W;
 pub const BOARD_H: u32 = GBA_CART_H;
 pub const SOCKET_W: u32 = 64;
@@ -198,6 +207,11 @@ const PM_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/pm_clear.png");
 const PM_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/pm_interior.png");
 const PM_BOARD_PNG: &[u8] = include_bytes!("../../../assets/pm_board.png");
 const PM_DECAL_PNG: &[u8] = include_bytes!("../../../assets/pm_decal.png");
+const PICO8_CART_PNG: &[u8] = include_bytes!("../../../assets/pico8_cart.png");
+const PICO8_SHELL_PNG: &[u8] = include_bytes!("../../../assets/pico8_neutral.png");
+const PICO8_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/pico8_clear.png");
+const PICO8_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/pico8_interior.png");
+const PICO8_BOARD_PNG: &[u8] = include_bytes!("../../../assets/pico8_board.png");
 const WS_DECAL_PNG: &[u8] = include_bytes!("../../../assets/ws_decal.png");
 const LYNX_DECAL_PNG: &[u8] = include_bytes!("../../../assets/lynx_decal.png");
 /// slotPlus: what is printed on the back of a HuCard (assets/src/hucard_back.py).
@@ -238,6 +252,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
+    static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
     let (bytes, slot) = match mould {
         Mould::Ws => (WS_CART_PNG, &WS),
         Mould::Lynx => (LYNX_CART_PNG, &LYNX),
@@ -246,6 +261,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
         Mould::Tg16 => (TG16_CART_PNG, &TG16),
         Mould::Nds => (NDS_CART_PNG, &NDS),
         Mould::Pm => (PM_CART_PNG, &PM),
+        Mould::Pico8 => (PICO8_CART_PNG, &PICO8),
         other => panic!("{other:?} is not a slotPlus mould"),
     };
     let (w, h) = mould.size();
@@ -261,6 +277,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
+    static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
     let (bytes, slot) = match mould {
         Mould::Ws => (WS_INTERIOR_PNG, &WS),
         Mould::Lynx => (LYNX_INTERIOR_PNG, &LYNX),
@@ -269,6 +286,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
         Mould::Tg16 => (TG16_INTERIOR_PNG, &TG16),
         Mould::Nds => (NDS_INTERIOR_PNG, &NDS),
         Mould::Pm => (PM_INTERIOR_PNG, &PM),
+        Mould::Pico8 => (PICO8_INTERIOR_PNG, &PICO8),
         other => panic!("{other:?} is not a slotPlus mould"),
     };
     let (w, h) = mould.size();
@@ -284,6 +302,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
+    static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
     let (bytes, slot) = match mould {
         Mould::Ws => (WS_BOARD_PNG, &WS),
         Mould::Lynx => (LYNX_BOARD_PNG, &LYNX),
@@ -292,6 +311,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
         Mould::Tg16 => (TG16_BOARD_PNG, &TG16),
         Mould::Nds => (NDS_BOARD_PNG, &NDS),
         Mould::Pm => (PM_BOARD_PNG, &PM),
+        Mould::Pico8 => (PICO8_BOARD_PNG, &PICO8),
         other => panic!("{other:?} is not a slotPlus mould"),
     };
     let (w, h) = mould.size();
@@ -750,7 +770,11 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
     static NDS_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
     static PM_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
+    static PICO8_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     let (bytes, w, h, slot) = match (mould, clear) {
+        (Mould::Pico8, false) => (PICO8_SHELL_PNG, PICO8_CART_W, PICO8_CART_H, &PICO8),
+        (Mould::Pico8, true) => (PICO8_CLEAR_PNG, PICO8_CART_W, PICO8_CART_H, &PICO8_CLEAR),
         (Mould::Pm, false) => (PM_SHELL_PNG, PM_CART_W, PM_CART_H, &PM),
         (Mould::Pm, true) => (PM_CLEAR_PNG, PM_CART_W, PM_CART_H, &PM_CLEAR),
         (Mould::Ws, false) => (WS_SHELL_PNG, WS_CART_W, WS_CART_H, &WS),

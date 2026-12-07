@@ -43,6 +43,8 @@ pub fn target_dir(slug: &str) -> Option<Platform> {
         "neo-geo-pocket" | "neo-geo-pocket-color" => Some(Platform::Ngp),
         "tg16" => Some(Platform::Tg16),
         "pokemon-mini" => Some(Platform::Pm),
+        // slotPlus 3.3.
+        "pico-8" => Some(Platform::Pico8),
         "nds" => Some(Platform::Nds),
         _ => None,
     }

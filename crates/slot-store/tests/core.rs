@@ -303,10 +303,18 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 }
 
 #[test]
-fn the_core_list_has_thirteen_entries() {
+fn the_core_list_has_fourteen_entries() {
     // slotPlus: Slot's three and armGBA (3.3), then slotPlus's six, then the experiment, then
-    // PokeDaisy's two.
-    assert_eq!(Core::ALL.len(), 13);
+    // PokeDaisy's two, then fake-08 (3.3).
+    assert_eq!(Core::ALL.len(), 14);
+}
+
+#[test]
+fn pico8_plays_on_fake08() {
+    assert_eq!(Core::choices(Platform::Pico8), vec![Core::Fake08]);
+    assert_eq!(Core::default_for(Platform::Pico8), Core::Fake08);
+    assert_eq!(Core::parse("fake08"), Some(Core::Fake08));
+    assert_eq!(Core::BY_INDEX[Core::Fake08.index()], Core::Fake08);
 }
 
 #[test]

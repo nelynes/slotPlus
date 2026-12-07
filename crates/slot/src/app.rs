@@ -1157,7 +1157,7 @@ const CORE_FF_SPEED: u8 = 16;
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
-const CORE_HIDDEN: [QuickRow; 62] = [
+const CORE_HIDDEN: [QuickRow; 63] = [
     // Look: only the one Shelf Life switch.
     // No RetroAchievements in Core, so nothing to stamp.
     QuickRow::Stamps,
@@ -1230,6 +1230,8 @@ const CORE_HIDDEN: [QuickRow; 62] = [
     QuickRow::States,
     QuickRow::Screenshots,
     QuickRow::Guide,
+    // slotPlus 3.3: no RetroAchievements in Core, so no set to read in a game.
+    QuickRow::AchievementList,
 ];
 
 /// slotPlus Core: Retro, a system's original screen: the Game Boy family's unlit pixels
@@ -3087,6 +3089,20 @@ impl App {
         }
         // slotPlus: PokeDaisy draws its own canvas over the whole screen, so the picture's
         // settings have nothing to change there.
+        // slotPlus 3.3: PICO-8 has only O and X, and no screen settings of its own yet: no
+        // shader, overlay, bezel, palette, colour correction or blending.
+        if platform == Platform::Pico8 {
+            hidden.extend([
+                QuickRow::GameL,
+                QuickRow::GameR,
+                QuickRow::Shader,
+                QuickRow::Overlay,
+                QuickRow::Bezel,
+                QuickRow::Palette,
+                QuickRow::ColourCorrection,
+                QuickRow::Blending,
+            ]);
+        }
         if platform.is_pokedaisy() {
             hidden.extend([
                 QuickRow::Shader,
@@ -3906,12 +3922,17 @@ impl App {
             Platform::Tg16 => &mut self.state.bezel_tg16,
             Platform::Nds => &mut self.state.bezel_nds,
             Platform::Pm => &mut self.state.bezel_pm,
+            // slotPlus 3.3: PICO-8 has no Bezel row (`in_game_hidden`) and no bezel
+            // (`resolved_bezel`); this is never reached for it.
+            Platform::Pico8 => &mut self.state.bezel_pm,
         }
     }
 
     pub fn resolved_bezel(&self, platform: Platform) -> BezelPick {
         let pick = match platform {
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => return BezelPick::None,
+            // slotPlus 3.3: no PICO-8 bezels yet.
+            Platform::Pico8 => return BezelPick::None,
             Platform::Gba | Platform::Gbav => &self.state.bezel_gba,
             #[cfg(feature = "nds")]
             Platform::Nds => &self.state.bezel_gba,
@@ -3986,7 +4007,8 @@ impl App {
             | Platform::Ngp
             | Platform::Tg16
             | Platform::Nds
-            | Platform::Pm => &mut self.state.overlay_gbc,
+            | Platform::Pm
+            | Platform::Pico8 => &mut self.state.overlay_gbc,
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => &mut self.state.overlay_gbc,
         }
     }
@@ -4004,7 +4026,8 @@ impl App {
             | Platform::Ngp
             | Platform::Tg16
             | Platform::Nds
-            | Platform::Pm => return None,
+            | Platform::Pm
+            | Platform::Pico8 => return None,
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => return None,
         };
         let name = pick.as_deref()?;
@@ -6872,6 +6895,8 @@ impl App {
             // slotPlus: PokeDaisy's canvas is drawn at 1.5x to 3x, under its companion's text:
             // no shader.
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => Shader::Off,
+            // slotPlus 3.3: PICO-8's picture is drawn sharp; it has no LCD to look like.
+            Platform::Pico8 => Shader::Off,
         }
     }
 
@@ -6929,7 +6954,8 @@ impl App {
             | Platform::Ngp
             | Platform::Tg16
             | Platform::Nds
-            | Platform::Pm => false,
+            | Platform::Pm
+            | Platform::Pico8 => false,
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => false,
         }
     }
@@ -9254,7 +9280,7 @@ impl App {
             Platform::Tg16 => (&mut self.state.shader_tg16, &Shader::TG16[..]),
             Platform::Nds => (&mut self.state.shader_nds, &Shader::NDS[..]),
             Platform::Pm => (&mut self.state.shader_pm, &Shader::PM[..]),
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => return,
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::Pico8 => return,
         };
         *shader = shader.step(choices, right);
         let said = match *shader {
@@ -9317,7 +9343,8 @@ impl App {
                 | Platform::Ngp
                 | Platform::Tg16
                 | Platform::Nds
-                | Platform::Pm => return true,
+                | Platform::Pm
+                | Platform::Pico8 => return true,
                 Platform::PdGba | Platform::PdGb | Platform::PdGbc => return true,
             };
             self.change_setting(row, true);
@@ -19525,7 +19552,8 @@ pub fn overlay_slot(platform: Platform) -> usize {
         | Platform::Ngp
         | Platform::Tg16
         | Platform::Nds
-        | Platform::Pm => 3,
+        | Platform::Pm
+        | Platform::Pico8 => 3,
         Platform::PdGba | Platform::PdGb | Platform::PdGbc => 3,
     }
 }
@@ -19544,6 +19572,8 @@ fn bezel_slot(platform: Platform) -> usize {
         Platform::Tg16 => 7,
         Platform::Nds => 8,
         Platform::Pm => 5,
+        // No PICO-8 bezels yet; never asked for.
+        Platform::Pico8 => 5,
         Platform::PdGba => 0,
         Platform::PdGb => 1,
         Platform::PdGbc => 2,

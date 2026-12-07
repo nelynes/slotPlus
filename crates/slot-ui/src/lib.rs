@@ -28,6 +28,7 @@ pub mod liner;
 mod link_art;
 mod network_menu;
 pub mod palette;
+pub mod pico8;
 mod plate;
 mod polaroids;
 mod power_menu;
@@ -84,6 +85,8 @@ pub use cart::{
     GB_LABEL_W, GB_LABEL_X, GB_LABEL_Y, LABEL_H, LABEL_W, LABEL_WELL, LABEL_X, LABEL_Y,
     hand_reveal, writes_by_hand, HandReveal,
 };
+// slotPlus 3.3.
+pub use cart::{pico8_label, PICO8_LABEL_H, PICO8_LABEL_W, PICO8_LABEL_X, PICO8_LABEL_Y};
 pub use cart::{
     gg_label_panel, inserts_turned, label_art, label_on_card, GG_CART_H, GG_CART_W, GG_LABEL_H, GG_LABEL_W, GG_LABEL_X, GG_LABEL_Y,
 };

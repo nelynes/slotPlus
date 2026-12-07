@@ -94,6 +94,8 @@ pub const NDS_SHELL: Shell = shell([0x3a, 0x3b, 0x3f], Finish::Solid);
 
 /// A Pokémon mini cart: frosted clear plastic, the board showing through under the hood.
 pub const PM_SHELL: Shell = shell([0xdc, 0xdf, 0xe2], Finish::Translucent);
+/// slotPlus 3.3: a PICO-8 cart's fantasy plastic, a warm light grey.
+pub const PICO8_SHELL: Shell = shell([0xd8, 0xd2, 0xc6], Finish::Solid);
 
 pub const DUAL_MODE_SHELL: Shell = shell([0x33, 0x30, 0x31], Finish::Solid);
 
@@ -136,6 +138,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Tg16 => TG16_SHELL,
         Platform::Nds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
+        Platform::Pico8 => PICO8_SHELL,
         Platform::Gb | Platform::Gbc | Platform::PdGb | Platform::PdGbc => gb_shell_for(&cart.rom),
     }
 }

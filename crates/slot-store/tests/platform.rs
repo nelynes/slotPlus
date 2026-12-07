@@ -20,7 +20,8 @@ fn every_platform_has_a_directory() {
             "PokeMini",
             "PokeDaisy",
             "PokeDaisy",
-            "PokeDaisy"
+            "PokeDaisy",
+            "PICO8"
         ]
     );
 }
@@ -44,7 +45,8 @@ fn every_platform_is_a_shelf_of_its_own() {
             Platform::Pm,
             Platform::PdGba,
             Platform::PdGb,
-            Platform::PdGbc
+            Platform::PdGbc,
+            Platform::Pico8
         ]
     );
     for (i, p) in Platform::ALL.iter().enumerate() {

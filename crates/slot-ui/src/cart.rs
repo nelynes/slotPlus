@@ -60,6 +60,13 @@ pub const PM_LABEL_H: u32 = 136;
 const PM_LABEL_TOP_R: u32 = 6;
 const PM_LABEL_BOTTOM_R: u32 = 26;
 
+// slotPlus 3.3: PICO-8, one tall well for the label (the cart's picture in a dark window, its
+// name and author on a strip below), as assets/src/carts.py pico8 draws it.
+pub const PICO8_LABEL_X: u32 = 24;
+pub const PICO8_LABEL_Y: u32 = 34;
+pub const PICO8_LABEL_W: u32 = 216;
+pub const PICO8_LABEL_H: u32 = 282;
+
 /// Whether a point of a mould's label box is on the label: a Pokémon mini label has
 /// rounded corners, every other label fills its box.
 fn on_label_at(mould: Mould, x: u32, y: u32, w: u32, h: u32) -> bool {
@@ -241,6 +248,7 @@ pub fn mould_of(cart: &Cart) -> Mould {
         Platform::Tg16 => Mould::Tg16,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
+        Platform::Pico8 => Mould::Pico8,
         _ => match gb_shell_of(cart) {
             None => Mould::Gba,
             Some(GbShell::Notched) => Mould::Notched,
@@ -269,6 +277,7 @@ pub fn mould_for(platform: Platform) -> Mould {
         Platform::Tg16 => Mould::Tg16,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
+        Platform::Pico8 => Mould::Pico8,
         // slotPlus: a PokeDaisy cart is its own system's cart.
         Platform::PdGba => Mould::Gba,
         Platform::PdGb | Platform::PdGbc => Mould::Notched,
@@ -340,6 +349,7 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
         | Platform::Tg16
         | Platform::Nds
         | Platform::Pm
+        | Platform::Pico8
         | Platform::PdGba => None,
         Platform::Gb | Platform::Gbc | Platform::PdGb | Platform::PdGbc => {
             Some(match cart.shell.map(|c| c.outline) {
@@ -431,6 +441,7 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Tg16 => (TG16_LABEL_X, TG16_LABEL_Y, TG16_LABEL_W, TG16_LABEL_H),
                     Mould::Nds => (NDS_LABEL_X, NDS_LABEL_Y, NDS_LABEL_W, NDS_LABEL_H),
                     Mould::Pm => (PM_LABEL_X, PM_LABEL_Y, PM_LABEL_W, PM_LABEL_H),
+                    Mould::Pico8 => (PICO8_LABEL_X, PICO8_LABEL_Y, PICO8_LABEL_W, PICO8_LABEL_H),
                     _ => (LYNX_LABEL_X, LYNX_LABEL_Y, LYNX_LABEL_W, LYNX_LABEL_H),
                 },
                 mask: extra_mask(mould),
@@ -713,6 +724,12 @@ pub fn hand_reveal(cart: &Cart, frames: u32) -> Option<HandReveal> {
 
 pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     let s = spec(shape_of(cart));
+    // slotPlus 3.3: a PICO-8 cart's label is its own picture, name and author, read from the
+    // cart; never written by hand.
+    let art = match cart.platform {
+        Platform::Pico8 => Some(pico8_label(cart, PICO8_LABEL_W, PICO8_LABEL_H)),
+        _ => art,
+    };
     if art.is_none() {
         if let Some(face) = handwritten(&s, cart) {
             return face;
@@ -799,7 +816,106 @@ pub fn label_text(cart: &Cart) -> String {
     if slot_store::music::is_music(cart) {
         return slot_store::music::MUSIC_CAPTION.to_string();
     }
+    // slotPlus 3.3: a PICO-8 cart's name is the one its code gives.
+    // A picture cart's stem keeps the `.p8` of `<name>.p8.png`, which isn't shown.
+    if slot_store::pico8::is_splore(cart) {
+        return slot_store::pico8::SPLORE_STEM.to_string();
+    }
+    if cart.platform == Platform::Pico8 {
+        if let Some(title) = crate::pico8::cached(&cart.rom).title.clone() {
+            return title;
+        }
+        let stem = &cart.stem;
+        let bare = match stem.len() > 3 && stem[stem.len() - 3..].eq_ignore_ascii_case(".p8") {
+            true => &stem[..stem.len() - 3],
+            false => stem.as_str(),
+        };
+        return clean_label(bare);
+    }
     clean_label(&cart.stem)
+}
+
+/// slotPlus 3.3: a PICO-8 cart's label, `w` by `h`: the cart's 128x128 picture at 1.5x in a dark
+/// window across the top, then a gap where the well's plastic shows, then a paper strip with the
+/// game's name and its author. A cart with no picture gets an empty window.
+pub fn pico8_label(cart: &Cart, w: u32, h: u32) -> Vec<u8> {
+    const WINDOW: [u8; 3] = [0x1e, 0x1e, 0x24];
+    const PAPER: [u8; 3] = [0xf5, 0xf0, 0xe4];
+    const INK: [u8; 3] = [0x28, 0x28, 0x30];
+    const FAINT: [u8; 3] = [0x78, 0x74, 0x6e];
+    const GAP: u32 = 8;
+    // Splore's is slotPlus's own picture; it has no cart to read.
+    let info = match slot_store::pico8::is_splore(cart) {
+        true => std::sync::Arc::new(crate::pico8::splore()),
+        false => crate::pico8::cached(&cart.rom),
+    };
+    let mut rgba = vec![0u8; (w * h * 4) as usize];
+    let fill = |rgba: &mut [u8], y0: u32, y1: u32, c: [u8; 3]| {
+        for y in y0..y1.min(h) {
+            for x in 0..w {
+                let i = ((y * w + x) * 4) as usize;
+                rgba[i..i + 4].copy_from_slice(&[c[0], c[1], c[2], 255]);
+            }
+        }
+    };
+    // The window: square, the label's width.
+    let side = w;
+    fill(&mut rgba, 0, side, WINDOW);
+    let picture = crate::pico8::LABEL_PX as u32;
+    let shown = side * 8 / 9;
+    let margin = (side - shown) / 2;
+    if let Some(label) = &info.label {
+        for y in 0..shown {
+            for x in 0..shown {
+                let (sx, sy) = (x * picture / shown, y * picture / shown);
+                let src = ((sy * picture + sx) * 4) as usize;
+                let dst = (((margin + y) * w + margin + x) * 4) as usize;
+                rgba[dst..dst + 4].copy_from_slice(&label[src..src + 4]);
+            }
+        }
+    }
+    // The strip, with the name and the author on it.
+    let top = side + GAP;
+    if top >= h {
+        return rgba;
+    }
+    fill(&mut rgba, top, h, PAPER);
+    let strip_h = h - top;
+    let title = label_text(cart);
+    if let Some(font) = text::label_font() {
+        let author = info.author.as_deref().unwrap_or("");
+        let lines = [(title.as_str(), INK, 0.56), (author, FAINT, 0.30)];
+        let mut y = top;
+        let has_author = !lines[1].0.is_empty();
+        for (k, (words, ink, share)) in lines.into_iter().enumerate() {
+            if words.is_empty() {
+                continue;
+            }
+            let band = match (k, has_author) {
+                (0, true) => strip_h * 3 / 5,
+                (0, false) => strip_h,
+                _ => strip_h - strip_h * 3 / 5,
+            };
+            let max_px = strip_h as f32 * share;
+            let room = (w - 2 * PAD) as f32;
+            let layout = text::fit_box(font, words, room, band as f32, 1, max_px, MIN_PX);
+            let mut part = vec![0u8; (w * band * 4) as usize];
+            text::draw_centred(&mut part, w, band, &layout, ink);
+            for (i, px) in part.chunks_exact(4).enumerate() {
+                if px[3] == 0 {
+                    continue;
+                }
+                let d = (((y + i as u32 / w) * w + i as u32 % w) * 4) as usize;
+                let a = u32::from(px[3]);
+                for c in 0..3 {
+                    let under = u32::from(rgba[d + c]) * (255 - a);
+                    rgba[d + c] = ((u32::from(px[c]) * a + under + 127) / 255) as u8;
+                }
+            }
+            y += band;
+        }
+    }
+    rgba
 }
 
 fn luma(px: &[u8]) -> u32 {
@@ -898,7 +1014,14 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         Mould::Notched => "GAME BOY",
         Mould::Rounded => "GAME BOY COLOR",
         // The slotPlus moulds carry their markings in their art.
-        Mould::Ws | Mould::Lynx | Mould::Gg | Mould::Ngp | Mould::Tg16 | Mould::Nds | Mould::Pm => return,
+        Mould::Ws
+        | Mould::Lynx
+        | Mould::Gg
+        | Mould::Ngp
+        | Mould::Tg16
+        | Mould::Nds
+        | Mould::Pm
+        | Mould::Pico8 => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
     };
@@ -1079,7 +1202,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Ngp
             | Mould::Tg16
             | Mould::Nds
-            | Mould::Pm => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
+            | Mould::Pm
+            | Mould::Pico8 => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
             Mould::Notched | Mould::Rounded => {
                 let room = (lh - 2 * PAD) as f32;
                 (room / MAX_LINES as f32, room)
@@ -1158,6 +1282,7 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Gg => 14.0,
         Mould::Ngp => 6.0,
         Mould::Nds => 4.0,
+        Mould::Pico8 => 6.0,
         _ => 0.0,
     }
 }

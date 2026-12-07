@@ -100,9 +100,11 @@ fn each_cart_has_its_own_mould() {
             Mould::Ngp,
             Mould::Tg16,
             Mould::Nds,
-            Mould::Pm
+            Mould::Pm,
+            Mould::Pico8
         ]
     );
+    assert_eq!(mould_for(Platform::Pico8), Mould::Pico8);
     for (i, m) in Mould::ALL.iter().enumerate() {
         assert_eq!(m.index(), i);
     }

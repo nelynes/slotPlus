@@ -77,6 +77,11 @@ pub const PM_ROM_X: u32 = 95;
 pub const PM_ROM_Y: u32 = 24;
 pub const PM_ROM_W: u32 = 102;
 pub const PM_ROM_H: u32 = 46;
+/// slotPlus 3.3: the big square chip on a PICO-8 cart's board (assets/src/carts.py P8_ROM).
+pub const PICO8_ROM_X: u32 = 40;
+pub const PICO8_ROM_Y: u32 = 44;
+pub const PICO8_ROM_W: u32 = 110;
+pub const PICO8_ROM_H: u32 = 110;
 /// slotPlus: the same on the Game Gear board's tall chip, as `GG_ROM` in carts.py.
 pub const GG_ROM_X: u32 = 136;
 pub const GG_ROM_Y: u32 = 112;
@@ -111,6 +116,8 @@ pub fn shows_board_alone(platform: slot_store::Platform) -> bool {
             | slot_store::Platform::PdGba
             | slot_store::Platform::PdGb
             | slot_store::Platform::PdGbc
+            // slotPlus 3.3: PICO-8 carts play on fake-08 alone.
+            | slot_store::Platform::Pico8
     )
 }
 
@@ -153,6 +160,10 @@ pub fn board_face(cart: &Cart) -> CartFace {
         slot_store::Platform::Pm => {
             Some((bitmaps::Mould::Pm, (PM_ROM_X, PM_ROM_Y, PM_ROM_W, PM_ROM_H)))
         }
+        slot_store::Platform::Pico8 => Some((
+            bitmaps::Mould::Pico8,
+            (PICO8_ROM_X, PICO8_ROM_Y, PICO8_ROM_W, PICO8_ROM_H),
+        )),
         slot_store::Platform::Gg => {
             Some((bitmaps::Mould::Gg, (GG_ROM_X, GG_ROM_Y, GG_ROM_W, GG_ROM_H)))
         }
@@ -173,7 +184,12 @@ pub fn board_face(cart: &Cart) -> CartFace {
             w: fw,
             h: fh,
         };
-        let mark = marking_sized(&rom_marking(&cart.stem), w, h);
+        // slotPlus 3.3: a PICO-8 chip carries the name the cart's code gives.
+        let name = match cart.platform {
+            slot_store::Platform::Pico8 => crate::cart::label_text(cart),
+            _ => cart.stem.clone(),
+        };
+        let mark = marking_sized(&rom_marking(&name), w, h);
         over(&mut face, &mark, x, y);
         if cart.platform == slot_store::Platform::Ngp {
             keep_foot(
