@@ -821,6 +821,9 @@ pub struct App {
     core: Core,
     colour_pending: Option<bool>,
     palette_live: bool,
+    /// slotPlus 3.3: whether the game in play started on armGBA's Game Boy Color (the palette
+    /// was Auto) rather than an original Game Boy (`palette_waits`).
+    palette_started_coloured: bool,
     palette_pending: Option<GbColors>,
     sunlight_manual: Option<u8>,
     link_player: Option<u8>,
@@ -1574,6 +1577,7 @@ impl App {
             core: Core::default(),
             colour_pending: None,
             palette_live: false,
+            palette_started_coloured: true,
             palette_pending: None,
             sunlight_manual: None,
             link_player: None,
@@ -3239,7 +3243,44 @@ impl App {
     }
 
     pub fn gb_colors_label(&self) -> &'static str {
-        self.state.gb_colors().label()
+        self.shown_gb_colors().label()
+    }
+
+    /// slotPlus 3.3: the palette as the game in play shows it: on armGBA, one of its five
+    /// looks (`GbColors::on_armgba`).
+    fn shown_gb_colors(&self) -> GbColors {
+        match self.palette_live && self.core == Core::Armgba {
+            true => self.state.gb_colors().on_armgba(),
+            false => self.state.gb_colors(),
+        }
+    }
+
+    /// Steps the Game Boy palette, kept for the card. In a game on armGBA (`in_game`) only
+    /// through the five looks it has; a step that changes armGBA's console says it shows when
+    /// the game starts again.
+    fn step_gb_colors(&mut self, right: bool, in_game: bool) -> GbColors {
+        let armgba = in_game && self.palette_live && self.core == Core::Armgba;
+        let from = self.state.gb_colors();
+        let to = match (armgba, right) {
+            (true, _) => from.step_on_armgba(right),
+            (false, true) => from.next(),
+            (false, false) => from.prev(),
+        };
+        self.state.set_gb_colors(to);
+        self.palette_pending = Some(to);
+        self.persist();
+        if self.palette_waits(to) {
+            self.hud.toast(Toast::PaletteNextStart, self.now());
+        }
+        to
+    }
+
+    /// Whether, on armGBA, `to` asks for another console than the game started on (its Game
+    /// Boy Color for Auto, else an original Game Boy), which only a restart brings.
+    fn palette_waits(&self, to: GbColors) -> bool {
+        self.palette_live
+            && self.core == Core::Armgba
+            && crate::core::armgba_colours_it(to) != self.palette_started_coloured
     }
 
     pub fn set_quick_palette_faces(&mut self, dim: (TexId, u32, u32), lit: (TexId, u32, u32)) {
@@ -7266,6 +7307,7 @@ impl App {
 
     pub fn set_palette_live(&mut self, live: bool) {
         self.palette_live = live;
+        self.palette_started_coloured = crate::core::armgba_colours_it(self.state.gb_colors());
     }
 
     pub fn palette_live(&self) -> bool {
@@ -8950,13 +8992,8 @@ impl App {
             return;
         }
         if let QuickRow::Palette | QuickRow::GbPalette = row {
-            let to = match right {
-                true => self.state.gb_colors().next(),
-                false => self.state.gb_colors().prev(),
-            };
-            self.state.set_gb_colors(to);
-            self.palette_pending = Some(to);
-            self.persist();
+            let on_armgba = row == QuickRow::Palette;
+            self.step_gb_colors(right, on_armgba);
             return;
         }
         if let QuickRow::GbaScale | QuickRow::GbScale | QuickRow::GbcScale = row {
@@ -9433,14 +9470,10 @@ impl App {
         }
         if let Action::PaletteNext | Action::PalettePrev = action {
             if self.palette_live && matches!(self.phase, Phase::Playing { .. }) {
-                let to = match action {
-                    Action::PalettePrev => self.state.gb_colors().prev(),
-                    _ => self.state.gb_colors().next(),
-                };
-                self.state.set_gb_colors(to);
-                self.palette_pending = Some(to);
-                self.persist();
-                self.hud.toast(Toast::Palette(to), self.now());
+                let to = self.step_gb_colors(action != Action::PalettePrev, true);
+                if !self.palette_waits(to) {
+                    self.hud.toast(Toast::Palette(to), self.now());
+                }
             }
             return true;
         }

@@ -155,6 +155,33 @@ impl GbColors {
         }
     }
 
+    /// slotPlus 3.3: the looks armGBA can give an original Game Boy game: Auto (coloured by
+    /// the Game Boy Color it runs on), then Grayscale, DMG Green, GB Pocket and GB Light (an
+    /// original Game Boy's or Pocket's screen), the first of `NAMES`.
+    pub const ARMGBA: usize = 5;
+
+    /// slotPlus 3.3: this choice as armGBA shows it: one of its five, or Auto for a Game Boy
+    /// Color or Super Game Boy palette it hasn't got.
+    pub fn on_armgba(self) -> GbColors {
+        match self.index() < Self::ARMGBA {
+            true => self,
+            false => GbColors::Auto,
+        }
+    }
+
+    /// slotPlus 3.3: the next or previous of armGBA's five, round and round.
+    pub fn step_on_armgba(self, right: bool) -> GbColors {
+        let at = self.on_armgba().index();
+        let to = match right {
+            true => (at + 1) % Self::ARMGBA,
+            false => (at + Self::ARMGBA - 1) % Self::ARMGBA,
+        };
+        match to {
+            0 => GbColors::Auto,
+            n => GbColors::Palette(GbPalette((n - 1) as u8)),
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             GbColors::Auto => "Auto",

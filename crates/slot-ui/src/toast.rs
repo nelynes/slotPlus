@@ -50,6 +50,9 @@ pub enum Toast {
     /// slotPlus: a wired controller plugged into the USB-C port, or pulled out.
     PadConnected,
     PadUnplugged,
+    /// slotPlus 3.3: on armGBA, a palette that changes its console (Auto's Game Boy Color, or
+    /// an original Game Boy's screen) shows once the game starts again.
+    PaletteNextStart,
     Palette(GbColors),
     Duplicate(QuickRow),
     /// A DS game's new layout, by its place in `DS_LAYOUTS`.
@@ -66,7 +69,7 @@ pub const DS_LAYOUTS: [&str; 5] = [
 ];
 
 impl Toast {
-    const FIXED: [Toast; 39] = [
+    const FIXED: [Toast; 40] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -106,6 +109,7 @@ impl Toast {
         Toast::NothingLastMonth,
         Toast::PadConnected,
         Toast::PadUnplugged,
+        Toast::PaletteNextStart,
     ];
 
     pub fn all() -> Vec<Toast> {
@@ -220,6 +224,7 @@ impl Toast {
             Toast::NothingLastMonth => "Nothing played last month",
             Toast::PadConnected => "Controller Connected",
             Toast::PadUnplugged => "Controller Unplugged",
+            Toast::PaletteNextStart => "Shows on the next start",
             Toast::Palette(p) => p.label(),
             Toast::Duplicate(_) => "",
             Toast::DsLayout(i) => DS_LAYOUTS[usize::from(i).min(DS_LAYOUTS.len() - 1)],

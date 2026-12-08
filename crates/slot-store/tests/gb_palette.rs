@@ -175,3 +175,23 @@ fn gambatte_palette_names() {
         );
     }
 }
+
+/// slotPlus 3.3: armGBA shows Auto and the four original screens, and steps round those five.
+#[test]
+fn armgba_steps_round_its_five_looks() {
+    let named = |n| GbColors::Palette(GbPalette::parse(n).unwrap());
+    let five = [
+        GbColors::Auto,
+        named("Grayscale"),
+        named("DMG Green"),
+        named("GB Pocket"),
+        named("GB Light"),
+    ];
+    for (i, colors) in five.iter().enumerate() {
+        assert_eq!(colors.on_armgba(), *colors);
+        assert_eq!(colors.step_on_armgba(true), five[(i + 1) % 5]);
+        assert_eq!(colors.step_on_armgba(false), five[(i + 4) % 5]);
+    }
+    assert_eq!(named("SGB 2-C").on_armgba(), GbColors::Auto);
+    assert_eq!(named("GBC Red ↑A").step_on_armgba(true), named("Grayscale"));
+}

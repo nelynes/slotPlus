@@ -217,13 +217,12 @@ pub fn palette_for(
     link: Option<u8>,
 ) -> Option<GbColors> {
     // Only a Game Boy game takes a palette: slotPlus's other systems aren't GBA either.
-    // slotPlus 3.3: armGBA has no palettes to pick; it plays a Game Boy game on a Game Boy
-    // Color, which colours it as that console does (`armgba_options`).
-    (link.is_none()
-        && core != Core::Armgba
-        && matches!(platform.hardware(), Platform::Gb | Platform::Gbc)
-        && dmg_only(rom))
-    .then_some(chosen)
+    // slotPlus 3.3: on armGBA, only Auto and the original screens (`GbColors::on_armgba`).
+    (link.is_none() && matches!(platform.hardware(), Platform::Gb | Platform::Gbc) && dmg_only(rom))
+        .then_some(match core {
+            Core::Armgba => chosen.on_armgba(),
+            _ => chosen,
+        })
 }
 
 pub fn dmg_only(rom: &Path) -> bool {
@@ -500,6 +499,9 @@ pub fn lynx_select_toggles(turn: &str) -> bool {
 }
 
 pub fn palette_options(which: Core, colors: GbColors) -> Vec<(&'static str, &'static str)> {
+    if which == Core::Armgba {
+        return armgba_palette(colors);
+    }
     match (which, colors) {
         (Core::Gambatte, GbColors::Palette(p)) => vec![
             ("gambatte_gb_colorization", "internal"),
@@ -508,6 +510,25 @@ pub fn palette_options(which: Core, colors: GbColors) -> Vec<(&'static str, &'st
         (Core::Gambatte, GbColors::Auto) => vec![("gambatte_gb_colorization", "GBC")],
         _ => vec![("mgba_gb_colors", colors.core_name())],
     }
+}
+
+/// slotPlus 3.3: an original Game Boy game on armGBA. Auto runs it on a Game Boy Color, which
+/// colours it; the others on an original Game Boy or Pocket, with that screen's shades. The
+/// screen changes at once; the console only when the game next starts (`armgba_colours_it`).
+fn armgba_palette(colors: GbColors) -> Vec<(&'static str, &'static str)> {
+    let (model, screen) = match colors.on_armgba().index() {
+        1 => ("Game Boy", "grayscale"),
+        2 => ("Game Boy", "measured"),
+        3 => ("Game Boy Pocket", "pocket measured"),
+        4 => ("Game Boy Pocket", "light"),
+        _ => return vec![("armgba_gb_model", "Game Boy Color")],
+    };
+    vec![("armgba_gb_model", model), ("armgba_gb_screen", screen)]
+}
+
+/// slotPlus 3.3: whether armGBA would run a Game Boy game on a Game Boy Color with these colours.
+pub fn armgba_colours_it(colors: GbColors) -> bool {
+    colors.on_armgba() == GbColors::Auto
 }
 
 fn init_options(core: Core) -> &'static [(&'static str, &'static str)] {
@@ -641,6 +662,12 @@ pub fn apply_core_options(
     }
     if which == Core::Armgba {
         armgba_options(core, bios);
+        // An original Game Boy game: Auto's Game Boy Color, or a Game Boy's screen.
+        if let Some(colors) = palette {
+            for (key, value) in armgba_palette(colors) {
+                core.set_option(key, value);
+            }
+        }
         if let Some((key, value)) = colour_option(which, platform, colour) {
             core.set_option(key, value);
         }

@@ -452,10 +452,10 @@ fn mgba_takes_every_sunlight_level_slot_can_send() {
     }
 }
 
-/// slotPlus 3.3: armGBA's Game Boy side has its own colour correction, and no palettes: a
-/// Game Boy game on it is coloured by the Game Boy Color it runs on.
+/// slotPlus 3.3: armGBA's Game Boy side has its own colour correction, and five looks for
+/// an original Game Boy game: Auto (a Game Boy Color colours it) and the original screens.
 #[test]
-fn armgba_on_a_game_boy_game_has_its_own_colour_option_and_no_palette() {
+fn armgba_on_a_game_boy_game_has_its_own_colour_option_and_five_looks() {
     use slot_store::{Core, GbColors, Platform};
     assert_eq!(
         slot::core::colour_option(Core::Armgba, Platform::Gb, true),
@@ -470,9 +470,19 @@ fn armgba_on_a_game_boy_game_has_its_own_colour_option_and_no_palette() {
     let mut header = vec![0u8; 0x150];
     header[0x143] = 0x00;
     std::fs::write(&rom, header).unwrap();
+    let pick = |colors| slot::core::palette_for(Core::Armgba, colors, Platform::Gb, &rom, None);
+    let grayscale = GbColors::Palette(slot_store::GbPalette::parse("Grayscale").unwrap());
+    let sgb = GbColors::Palette(slot_store::GbPalette::parse("SGB 1-A").unwrap());
+    assert_eq!(pick(GbColors::Auto), Some(GbColors::Auto));
+    assert_eq!(pick(grayscale), Some(grayscale));
+    assert_eq!(pick(sgb), Some(GbColors::Auto), "a palette armGBA hasn't got is Auto");
     assert_eq!(
-        slot::core::palette_for(Core::Armgba, GbColors::Auto, Platform::Gb, &rom, None),
-        None
+        slot::core::palette_options(Core::Armgba, GbColors::Auto),
+        [("armgba_gb_model", "Game Boy Color")]
+    );
+    assert_eq!(
+        slot::core::palette_options(Core::Armgba, grayscale),
+        [("armgba_gb_model", "Game Boy"), ("armgba_gb_screen", "grayscale")]
     );
     assert_eq!(
         slot::core::palette_for(Core::Gambatte, GbColors::Auto, Platform::Gb, &rom, None),
