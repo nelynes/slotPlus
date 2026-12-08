@@ -28,7 +28,8 @@ pub fn hand_off(root: &Path, to: HandOff) -> std::io::Error {
     };
     let (loader, slot) = how_started(&exe, std::env::args_os().next().map(Into::into));
     let what = match to {
-        HandOff::Splore => "splore",
+        HandOff::Splore { fill: false } => "splore",
+        HandOff::Splore { fill: true } => "splore-fill",
     };
     close_on_exec();
     eprintln!("slot: becoming {RUN} for {what}");

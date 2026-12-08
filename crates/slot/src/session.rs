@@ -948,7 +948,8 @@ impl Session {
             .is_some_and(slot_store::pico8::is_splore)
         {
             if self.app.splore_ready() {
-                self.app.begin_hand_off(crate::app::HandOff::Splore);
+                let fill = self.app.splore_fill();
+                self.app.begin_hand_off(crate::app::HandOff::Splore { fill });
             }
             return;
         }

@@ -4,7 +4,7 @@
 //! `pico8_64` and `pico8.dat` from its Raspberry Pi download in `Bios/`. Then the PICO-8 shelf
 //! gets one more cart, first on it: Splore, PICO-8's own browser of the carts on its BBS, run by
 //! PICO-8 itself. Every cart played there comes onto the shelf after (`keep_splore_carts`),
-//! from then on a cart like any other, played on fake-08 with its states and rewind.
+//! from then on a cart like any other, played on fake-08 with its states.
 
 use std::path::{Path, PathBuf};
 
@@ -17,6 +17,38 @@ pub const BINARY: &str = "pico8_64";
 pub const DATA: &str = "pico8.dat";
 /// What native PICO-8 keeps (config, log, cart data, Splore's downloads), shared with fake-08,
 /// whose cart data is here too: `Saves/PICO8`.
+/// How PICO-8 draws its screen when Splore starts: the largest whole multiple of its 128
+/// pixels (384, a border all round), or the full height of the panel (480, with soft edges
+/// where 128 doesn't go into it). Picked on the Splore cart's board, START on the shelf.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum SploreScreen {
+    Integer,
+    Fill,
+}
+
+impl SploreScreen {
+    /// In the order of the board's sockets, left to right.
+    pub const BOTH: [SploreScreen; 2] = [SploreScreen::Integer, SploreScreen::Fill];
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
+    pub fn text(self) -> &'static str {
+        match self {
+            SploreScreen::Integer => "Integer",
+            SploreScreen::Fill => "Fill",
+        }
+    }
+
+    pub fn of(fill: bool) -> Self {
+        match fill {
+            true => SploreScreen::Fill,
+            false => SploreScreen::Integer,
+        }
+    }
+}
+
 pub fn home(root: &Path) -> PathBuf {
     root.join("Saves").join(Platform::Pico8.dir_name())
 }

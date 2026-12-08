@@ -1,7 +1,7 @@
 #!/bin/sh
 # slotPlus 3.3: the player's own PICO-8, then slot again.
 #
-#   run.sh LOADER SLOT ROOT splore -- SLOT'S ARGUMENTS
+#   run.sh LOADER SLOT ROOT splore|splore-fill -- SLOT'S ARGUMENTS
 #
 # LOADER is the dynamic loader BaseOS starts slot through (`ld-linux-aarch64.so.1 SLOT ...`), or
 # empty when slot runs by itself; slot is started again, and asked to watch and fetch, the same
@@ -51,9 +51,16 @@ if [ ! -x "$bin" ]; then
 	cp "$bin" "$root/Bios/pico8.dat" "$tmp/" && chmod +x "$tmp/pico8_64" && bin=$tmp/pico8_64
 fi
 
+# The panel is 720x480. Integer: PICO-8's 128 pixels at 3x, 384 square in the middle. Fill
+# (picked on the Splore cart's board): the panel's full height, 480 square in the middle.
+screen="-pixel_perfect 1"
 case $what in
 splore)
 	set -- -splore "$@"
+	;;
+splore-fill)
+	set -- -splore "$@"
+	screen="-pixel_perfect 0 -draw_rect 120,0,480,480"
 	;;
 *)
 	echo "slot: pico8: nothing to run for '$what'" >&2
@@ -72,7 +79,7 @@ SDL_VIDEODRIVER=mali \
 SDL_AUDIODRIVER=alsa \
 SDL_GAMECONTROLLERCONFIG="19000000010000000100000000010000,ANBERNIC-keys,a:b0,b:b1,y:b2,x:b3,leftshoulder:b4,rightshoulder:b5,back:b6,start:b7,lefttrigger:b9,righttrigger:b10,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,platform:Linux," \
 	"$bin" -home "$home" -root_path "$home/carts" -desktop "$home/desktop" \
-	-joystick 0 -pixel_perfect 1 "$1" >>"$log" 2>&1 &
+	-joystick 0 $screen "$1" >>"$log" 2>&1 &
 pico8=$!
 run_slot --pico8-guard "$pico8" >>"$log" 2>&1 &
 guard=$!

@@ -8,6 +8,7 @@ use crate::shot_loader::{ShotLoader, Want};
 use slot_input::{InputSource, Millis};
 use slot_power::{Platform, Power};
 use slot_store::{format_stamp, BezelPick, Platform as Console};
+use slot_store::pico8::SploreScreen;
 use slot_ui::{
     badge_face, bare_board_face, bezel_face, cart_shadow, chip_face, chip_face_text,
     chip_shadow_face, core_button_legends, date_time_text, default_game_bezel_face, delete_legends,
@@ -1841,13 +1842,15 @@ impl UiFaces {
                 .iter()
                 .map(|r| quick_description_face(&[r.help_for(crate::edition::is_core())]))
                 .collect(),
-            // Looked up by each core's number: the GBA's three, and the rest as nothing.
+            // Looked up by each core's number: the GBA's three, and the rest as nothing; then
+            // (slotPlus 3.3) the Splore cart's Integer and Fill (`Seat::face`).
             sockets: slot_store::Core::BY_INDEX
                 .iter()
                 .map(|c| match c.runs(slot_store::Platform::Gba) {
                     true => socket_face(*c),
                     false => blank_face(),
                 })
+                .chain(SploreScreen::BOTH.map(|s| slot_ui::named_socket_face(s.text())))
                 .collect(),
             chips: slot_store::Core::BY_INDEX
                 .iter()
@@ -1855,6 +1858,7 @@ impl UiFaces {
                     true => chip_face(Some(*c)),
                     false => blank_face(),
                 })
+                .chain(SploreScreen::BOTH.map(|s| slot_ui::named_chip_face(s.text())))
                 .collect(),
             blank_chip: chip_face(None),
             gb_sockets: slot_store::Core::BY_INDEX

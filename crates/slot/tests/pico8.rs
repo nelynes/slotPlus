@@ -59,7 +59,7 @@ fn inserting_splore_hands_off_once_it_is_in_and_leaves_the_slot_empty() {
         );
         std::thread::sleep(Duration::from_millis(2));
     };
-    assert_eq!(handed, HandOff::Splore);
+    assert_eq!(handed, HandOff::Splore { fill: false });
     assert!(
         matches!(s.app().phase(), Phase::Shelf),
         "{:?}",
@@ -68,4 +68,39 @@ fn inserting_splore_hands_off_once_it_is_in_and_leaves_the_slot_empty() {
     // Saved as out of the slot, so slot comes back to the shelf rather than into Splore.
     let state = slot_store::read_slot_state(d.path());
     assert_eq!(state.cart, None);
+}
+
+/// START on Splore opens its board with Integer and Fill to pick between; the pick is kept
+/// and Splore is handed off with it.
+#[test]
+fn splore_board_picks_integer_or_fill() {
+    use slot_input::Action;
+    use slot_store::pico8::SploreScreen;
+    let d = card_with_pico8();
+    let mut s = Session::boot(d.path().to_path_buf());
+    for _ in 0..10 {
+        s.update(1.0 / 60.0);
+    }
+    let app = s.app_mut();
+    app.apply(Action::GbaDown(Btn::Start));
+    assert_eq!(app.splore_picker(), Some(SploreScreen::Integer));
+    assert_eq!(app.core_picker(), None, "Splore's board has no cores on it");
+    // No faces are made here, so the board opens once it has waited for them.
+    app.update(1.6);
+    app.update(0.5);
+    app.apply(Action::GbaDown(Btn::Right));
+    assert_eq!(app.splore_picker(), Some(SploreScreen::Fill));
+    app.update(0.25);
+    app.apply(Action::GbaDown(Btn::A));
+    app.update(0.4);
+    assert_eq!(app.splore_picker(), None, "A closes the board");
+    assert!(app.splore_fill());
+    assert!(slot_store::read_slot_state(d.path()).splore_fill);
+
+    app.apply(Action::GbaDown(Btn::Start));
+    assert_eq!(
+        app.splore_picker(),
+        Some(SploreScreen::Fill),
+        "the chip starts where it was left"
+    );
 }

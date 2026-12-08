@@ -578,6 +578,42 @@ pub const GB_SEATS: Seats = Seats {
     bitmap_w: GB_CART_W as f32,
 };
 
+/// slotPlus 3.3: the Splore cart's two sockets, Integer and Fill, side by side on the open
+/// PICO-8 board below its two chips and above the print at its foot. The board's own pixels
+/// are its units; the chip sits in the middle of its socket.
+const PICO8_SOCKET_U: [f32; 2] = [58.0, 142.0];
+const PICO8_SOCKET_V: f32 = 188.0;
+const PICO8_IN_SOCKET: (f32, f32) = (
+    (SOCKET_W - CHIP_W) as f32 / 2.0,
+    (SOCKET_H - CHIP_H) as f32 / 2.0,
+);
+
+pub const PICO8_SEATS: Seats = Seats {
+    tri: None,
+    socket_u: PICO8_SOCKET_U,
+    socket_v: PICO8_SOCKET_V,
+    chip_u: [
+        PICO8_SOCKET_U[0] + PICO8_IN_SOCKET.0,
+        PICO8_SOCKET_U[1] + PICO8_IN_SOCKET.0,
+    ],
+    chip_v: PICO8_SOCKET_V + PICO8_IN_SOCKET.1,
+    socket_size: (SOCKET_W as f32, SOCKET_H as f32),
+    chip_size: (CHIP_W as f32, CHIP_H as f32),
+    shadow_uv: (CHIP_W as f32 / 2.0, CHIP_H as f32 + 3.0),
+    units_w: bitmaps::PICO8_CART_W as f32,
+    units_h: bitmaps::PICO8_CART_H as f32,
+    bitmap_w: bitmaps::PICO8_CART_W as f32,
+};
+
+/// slotPlus 3.3: the sockets of an opened cart's board: the PICO-8 board's own, a Game
+/// Boy's along its foot, or the GBA's.
+pub fn seats_for(platform: slot_store::Platform, shell: Option<GbShell>) -> Seats {
+    match platform {
+        slot_store::Platform::Pico8 => PICO8_SEATS,
+        _ => seats(shell),
+    }
+}
+
 pub fn seats(shell: Option<GbShell>) -> Seats {
     match shell {
         None => GBA_SEATS,
@@ -956,6 +992,16 @@ pub fn chip_face(core: Option<Core>) -> CartFace {
 pub fn chip_face_text(name: &str) -> CartFace {
     let mut face = bitmap_face(bitmaps::chip(), CHIP_W, CHIP_H);
     if let Some(layout) = name_layout(name, (CHIP_W - 8) as f32) {
+        ink_band(&mut face, 4, 34, &layout, CHIP_INK, 1.0);
+    }
+    padded(&face, TURN_PAD)
+}
+
+/// slotPlus 3.3: a chip marked with a word instead of a core's name (Splore's Integer and
+/// Fill).
+pub fn named_chip_face(name: &str) -> CartFace {
+    let mut face = bitmap_face(bitmaps::chip(), CHIP_W, CHIP_H);
+    if let Some(layout) = word_layout(name, (CHIP_W - 8) as f32) {
         ink_band(&mut face, 4, 34, &layout, CHIP_INK, 1.0);
     }
     padded(&face, TURN_PAD)

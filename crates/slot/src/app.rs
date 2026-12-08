@@ -15,7 +15,7 @@ use slot_store::{
 };
 use slot_ui::{
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
-    grown, lid_at, lid_from_shaped, lift_of, repeat_gap, seats, shelf_cart_shaped, BezelArt,
+    grown, lid_at, lid_from_shaped, lift_of, repeat_gap, shelf_cart_shaped, BezelArt,
     ClockFaces, ClockPicker, ClockRow, ClockScreen, Draw, FfState, GbShell, Guide, Hud, HudKind,
     Icon, LinkBadge, Millis, Placed, Polaroids, PowerChoice, QuickMenu, QuickMenuFaces, QuickRow,
     QuickValue, Refusal, Seats, Shelf, ShotMode, ShotViewer, SlotChrome, TexId, Toast, CART_W, CHIP_H,
@@ -27,7 +27,7 @@ use crate::art::jobs::{no_art_jobs, ArtEvent, ArtJob, ArtJobs};
 use crate::art::make::Kind as ArtKind;
 use crate::audio::Sfx;
 use crate::ble::{Ble, BleWant, Heard};
-use crate::core_picker::{Chip, CorePicker, Outcome, Press};
+use crate::core_picker::{Chip, CorePicker, Outcome, Picker, Press, Seat};
 use crate::fetch_art::{
     stage_at, FetchArt, FetchTex, Landed as ArtLanded, Run as ArtRun, Scene as ArtScene, Stage,
 };
@@ -735,7 +735,8 @@ pub struct App {
     alert_face: Option<TexId>,
     shutdown_faces: Vec<(TexId, u32, u32)>,
     repair_faces: Vec<(TexId, u32, u32)>,
-    core_picker: Option<CorePicker>,
+    /// slotPlus 3.3: a core, or on the Splore cart how PICO-8 draws its screen.
+    core_picker: Option<Picker<Seat>>,
     hold_picker: Option<HoldPicker>,
     edit: Option<crate::editing::Edit>,
     picking_faces: Option<[[(TexId, u32); 8]; 2]>,
@@ -1165,8 +1166,9 @@ const SPLORE_WIFI_WAIT_MS: Millis = 10_000;
 /// slotPlus 3.3: a program slot steps aside for, saving first and starting again after.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HandOff {
-    /// The player's own PICO-8, in Splore.
-    Splore,
+    /// The player's own PICO-8, in Splore, its screen 3x (integer) or at the panel's full
+    /// height (`fill`).
+    Splore { fill: bool },
 }
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
@@ -7148,10 +7150,26 @@ impl App {
     }
 
     pub fn core_picker(&self) -> Option<Core> {
-        self.core_picker.map(|p| p.seat())
+        self.core_picker.and_then(|p| match p.seat() {
+            Seat::Core(core) => Some(core),
+            Seat::Splore(_) => None,
+        })
     }
 
-    pub fn core_picker_chip(&self) -> Option<Chip> {
+    /// slotPlus 3.3: where the chip sits on the Splore cart's board, while it is open.
+    pub fn splore_picker(&self) -> Option<slot_store::pico8::SploreScreen> {
+        self.core_picker.and_then(|p| match p.seat() {
+            Seat::Splore(screen) => Some(screen),
+            Seat::Core(_) => None,
+        })
+    }
+
+    /// slotPlus 3.3: how Splore draws PICO-8's screen.
+    pub fn splore_fill(&self) -> bool {
+        self.state.splore_fill
+    }
+
+    pub fn core_picker_chip(&self) -> Option<Chip<Seat>> {
         self.core_picker.map(|p| p.chip(self.now()))
     }
 
@@ -13088,7 +13106,7 @@ impl App {
         self.link_sprites.is_some()
     }
 
-    fn core_picker_shown(&self) -> Option<CorePicker> {
+    fn core_picker_shown(&self) -> Option<Picker<Seat>> {
         self.core_picker.filter(|p| !p.waiting())
     }
 
@@ -13264,13 +13282,15 @@ impl App {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_board_chip(
+    /// `face` gives a choice's place in `sockets` and `faces`.
+    fn draw_board_chip<T: Copy>(
         &self,
         board: Placed,
         seats: Seats,
-        cores: &[Core],
+        cores: &[T],
+        face: impl Fn(T) -> usize,
         sockets: &[TexId],
-        chip: Chip,
+        chip: Chip<T>,
         faces: &[TexId],
         blank: Option<TexId>,
         lift: f32,
@@ -13279,7 +13299,7 @@ impl App {
         let zoom = seats.zoom(board);
         let n = cores.len();
         for (place, core) in cores.iter().enumerate() {
-            let Some(tex) = sockets.get(core.index()).copied() else {
+            let Some(tex) = sockets.get(face(*core)).copied() else {
                 continue;
             };
             let (u, v) = seats.socket_uv(place, n);
@@ -13314,7 +13334,7 @@ impl App {
             }
         }
         let face = match chip.seated {
-            Some(core) => faces.get(core.index()).copied(),
+            Some(core) => faces.get(face(core)).copied(),
             None => blank,
         };
         if let Some(tex) = face {
@@ -13343,7 +13363,7 @@ impl App {
         slot_ui::cart_box(self.selected_cart().map_or(Platform::Gba, |c| c.platform))
     }
 
-    fn draw_core_picker(&self, picker: &CorePicker, out: &mut Vec<Draw>) {
+    fn draw_core_picker(&self, picker: &Picker<Seat>, out: &mut Vec<Draw>) {
         let now = self.now();
         let progress = picker.openness(now);
         let lift = lift_of(progress);
@@ -13388,10 +13408,13 @@ impl App {
                 ),
             };
             if !picker.alone() {
+                // slotPlus 3.3: the Splore cart's sockets sit on the PICO-8 board.
+                let platform = self.selected_cart().map_or(Platform::Gba, |c| c.platform);
                 self.draw_board_chip(
                     board,
-                    seats(shell),
+                    slot_ui::seats_for(platform, shell),
                     picker.cores(),
+                    Seat::face,
                     sockets,
                     picker.chip(now),
                     chips,
@@ -14184,6 +14207,21 @@ impl App {
             self.play_held = None;
             return;
         }
+        let now = self.now();
+        // slotPlus 3.3: the Splore cart's board has how PICO-8 draws its screen to pick.
+        if slot_store::pico8::is_splore(cart) {
+            use slot_store::pico8::SploreScreen;
+            let seat = Seat::Splore(SploreScreen::of(self.state.splore_fill));
+            let both = SploreScreen::BOTH.map(Seat::Splore);
+            let mut picker = Picker::open(&both, seat, now);
+            if self.core_faces_ready() {
+                picker.start(now);
+            }
+            self.core_picker = Some(picker);
+            self.shelf_mut().release_hold();
+            self.play_held = None;
+            return;
+        }
         // slotPlus: a system with one core has nothing to pick, though a WonderSwan cart
         // still opens to show its board.
         if Core::choices(cart.platform).len() < 2 && !slot_ui::shows_board_alone(cart.platform) {
@@ -14191,8 +14229,8 @@ impl App {
         }
         let seat =
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
-        let now = self.now();
-        let mut picker = CorePicker::open(&Core::board(cart.platform), seat, now);
+        let cores: Vec<Seat> = Core::board(cart.platform).into_iter().map(Seat::Core).collect();
+        let mut picker = Picker::open(&cores, Seat::Core(seat), now);
         if self.core_faces_ready() {
             picker.start(now);
         }
@@ -14254,7 +14292,7 @@ impl App {
         if matches!(action, Action::SelectTap | Action::GbaDown(Btn::Select)) {
             return self.print_set();
         }
-        let triangle = self.core_picker.as_ref().is_some_and(CorePicker::triangle);
+        let triangle = self.core_picker.as_ref().is_some_and(Picker::triangle);
         let press = match action {
             Action::GbaDown(Btn::Left) | Action::ShelfLeft => Press::Left,
             Action::GbaDown(Btn::Right) | Action::ShelfRight => Press::Right,
@@ -14276,8 +14314,13 @@ impl App {
             (false, press) => press,
         };
         let outcome = picker.press(press, now);
-        if let Outcome::Write(core) = outcome {
-            self.write_core(core);
+        match outcome {
+            Outcome::Write(Seat::Core(core)) => self.write_core(core),
+            Outcome::Write(Seat::Splore(screen)) => {
+                self.state.splore_fill = screen == slot_store::pico8::SploreScreen::Fill;
+                self.persist();
+            }
+            _ => {}
         }
     }
 
@@ -18258,6 +18301,7 @@ impl App {
                 board,
                 GBA_SEATS,
                 picker.cores(),
+                Core::index,
                 &self.update_sockets,
                 picker.chip(self.now()),
                 &self.update_chips,

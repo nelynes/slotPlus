@@ -1,3 +1,4 @@
+use slot_store::pico8::SploreScreen;
 use slot_store::Core;
 use slot_ui::{ease, Millis, Refusal, CHIP_TIP};
 
@@ -19,10 +20,10 @@ pub enum Press {
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub enum Outcome {
+pub enum Outcome<T = Core> {
     Nothing,
     Refused,
-    Write(Core),
+    Write(T),
 }
 
 /// Where the chip is: between the sockets at places `from` and `to` (the board's own
@@ -30,20 +31,20 @@ pub enum Outcome {
 /// place number, `from` plus the way to `to`: on a two-socket board, 0 in the first socket
 /// and 1 in the second.
 #[derive(Copy, Clone, PartialEq, Debug)]
-pub struct Chip {
+pub struct Chip<T = Core> {
     pub across: f32,
     pub from: usize,
     pub to: usize,
     pub along: f32,
     pub lift: f32,
     pub tip: f32,
-    pub seated: Option<Core>,
+    pub seated: Option<T>,
     pub shake: f32,
 }
 
 #[derive(Copy, Clone)]
-struct Hop {
-    from: Core,
+struct Hop<T> {
+    from: T,
     started: Millis,
 }
 
@@ -55,26 +56,48 @@ struct Close {
 
 /// The board's cores, in its order: two side by side, or (slotPlus 3.3, the GBA's three)
 /// a triangle: bottom left, top, bottom right.
+pub type CorePicker = Picker<Core>;
+
+/// slotPlus 3.3: what a chip on an opened cart's board stands for: the core a game plays on,
+/// or, on the Splore cart, how PICO-8 draws its screen.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum Seat {
+    Core(Core),
+    Splore(SploreScreen),
+}
+
+impl Seat {
+    /// Its socket's and chip's place in the faces: the cores' by their number, then Splore's.
+    pub fn face(self) -> usize {
+        match self {
+            Seat::Core(core) => core.index(),
+            Seat::Splore(screen) => Core::BY_INDEX.len() + screen.index(),
+        }
+    }
+}
+
+/// slotPlus 3.3: a chip hopped between the sockets of an opened cart's board. Its choices
+/// are cores (`CorePicker`) or, on the Splore cart, how PICO-8 fills the screen.
 #[derive(Copy, Clone)]
-pub struct CorePicker {
-    cores: [Core; 3],
+pub struct Picker<T: Copy + PartialEq> {
+    cores: [T; 3],
     count: usize,
-    seat: Core,
+    seat: T,
     /// slotPlus 3.3: the bottom socket the chip last left for the top one, where Down goes.
-    below: Option<Core>,
+    below: Option<T>,
     opened: Millis,
     started: Option<Millis>,
-    hop: Option<Hop>,
+    hop: Option<Hop<T>>,
     close: Option<Close>,
     refusal: Option<Refusal>,
 }
 
-impl CorePicker {
-    pub fn open(cores: &[Core], seat: Core, now: Millis) -> Self {
+impl<T: Copy + PartialEq> Picker<T> {
+    pub fn open(cores: &[T], seat: T, now: Millis) -> Self {
         let count = cores.len().clamp(1, 3);
         let mut held = [cores.first().copied().unwrap_or(seat); 3];
         held[..count].copy_from_slice(&cores[..count]);
-        CorePicker {
+        Picker {
             cores: held,
             count,
             seat,
@@ -99,12 +122,12 @@ impl CorePicker {
         now.saturating_sub(self.opened)
     }
 
-    pub fn seat(&self) -> Core {
+    pub fn seat(&self) -> T {
         self.seat
     }
 
     /// The board's cores, in its order.
-    pub fn cores(&self) -> &[Core] {
+    pub fn cores(&self) -> &[T] {
         &self.cores[..self.count]
     }
 
@@ -139,7 +162,7 @@ impl CorePicker {
     /// Where a press sends the chip from `from`, or `None` when there's no socket that way.
     /// Two sockets: Left the first, Right the second. Three, in a triangle: Left and Right
     /// along it, Up to the top, Down back to the bottom socket it came up from.
-    fn toward(&self, press: Press, from: Core) -> Option<Core> {
+    fn toward(&self, press: Press, from: T) -> Option<T> {
         let at = self.place(from);
         let last = self.count - 1;
         match (self.triangle(), press) {
@@ -154,7 +177,7 @@ impl CorePicker {
         }
     }
 
-    pub fn press(&mut self, press: Press, now: Millis) -> Outcome {
+    pub fn press(&mut self, press: Press, now: Millis) -> Outcome<T> {
         if self.close.is_some() {
             return Outcome::Nothing;
         }
@@ -199,7 +222,7 @@ impl CorePicker {
         Outcome::Nothing
     }
 
-    pub fn chip(&self, now: Millis) -> Chip {
+    pub fn chip(&self, now: Millis) -> Chip<T> {
         let shake = self.refusal.map_or(0.0, |r| r.offset(now));
         match (self.hop, self.hop_progress(now)) {
             (Some(hop), Some(q)) => {
@@ -234,7 +257,7 @@ impl CorePicker {
         }
     }
 
-    fn place(&self, core: Core) -> usize {
+    fn place(&self, core: T) -> usize {
         self.cores().iter().position(|c| *c == core).unwrap_or(0)
     }
 
