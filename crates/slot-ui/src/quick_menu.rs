@@ -74,6 +74,9 @@ pub enum QuickRow {
     PmShader,
     PmBezel,
     PmFullScreen,
+    /// slotPlus 3.3: PICO-8's page under Screen, its Shader alone.
+    ScreenPico8,
+    Pico8Shader,
     General,
     ShelfPrev,
     ShelfNext,
@@ -210,7 +213,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 184 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 186 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -276,6 +279,8 @@ impl QuickRow {
         QuickRow::PmShader,
         QuickRow::PmBezel,
         QuickRow::PmFullScreen,
+        QuickRow::ScreenPico8,
+        QuickRow::Pico8Shader,
         QuickRow::General,
         QuickRow::ShelfPrev,
         QuickRow::ShelfNext,
@@ -568,7 +573,7 @@ impl QuickRow {
         QuickRow::ScSunlightUp,
     ];
 
-    pub const SCREEN: [QuickRow; 11] = [
+    pub const SCREEN: [QuickRow; 12] = [
         QuickRow::ScreenGeneral,
         QuickRow::ScreenGba,
         QuickRow::ScreenGbc,
@@ -580,6 +585,7 @@ impl QuickRow {
         QuickRow::ScreenTg16,
         QuickRow::ScreenNds,
         QuickRow::ScreenPm,
+        QuickRow::ScreenPico8,
     ];
 
     pub const SCREEN_GENERAL: [QuickRow; 4] = [
@@ -608,6 +614,10 @@ impl QuickRow {
         QuickRow::PmBezel,
         QuickRow::PmFullScreen,
     ];
+
+    /// slotPlus 3.3: PICO-8 has no LCD to imitate and no bezel: only Shimmerless, for the
+    /// screen-high Fill.
+    pub const SCREEN_PICO8: [QuickRow; 1] = [QuickRow::Pico8Shader];
 
     pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
@@ -699,7 +709,8 @@ impl QuickRow {
             | QuickRow::ScreenNgp
             | QuickRow::ScreenTg16
             | QuickRow::ScreenNds
-            | QuickRow::ScreenPm => &QuickRow::SCREEN,
+            | QuickRow::ScreenPm
+            | QuickRow::ScreenPico8 => &QuickRow::SCREEN,
             QuickRow::Brightness
             | QuickRow::BlueLight
             | QuickRow::Saturation
@@ -715,6 +726,7 @@ impl QuickRow {
             QuickRow::Tg16Shader | QuickRow::Tg16Bezel => &QuickRow::SCREEN_TG16,
             QuickRow::NdsShader | QuickRow::NdsBezel => &QuickRow::SCREEN_NDS,
             QuickRow::PmShader | QuickRow::PmBezel | QuickRow::PmFullScreen => &QuickRow::SCREEN_PM,
+            QuickRow::Pico8Shader => &QuickRow::SCREEN_PICO8,
             QuickRow::GbaShader
             | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
@@ -840,6 +852,7 @@ impl QuickRow {
             QuickRow::Tg16Shader => Some(QuickRow::ScreenTg16),
             QuickRow::NdsShader => Some(QuickRow::ScreenNds),
             QuickRow::PmShader => Some(QuickRow::ScreenPm),
+            QuickRow::Pico8Shader => Some(QuickRow::ScreenPico8),
             QuickRow::FastForward => Some(QuickRow::Game),
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
@@ -917,6 +930,7 @@ impl QuickRow {
             QuickRow::ScreenTg16 => Some(QuickRow::SCREEN_TG16[0]),
             QuickRow::ScreenNds => Some(QuickRow::SCREEN_NDS[0]),
             QuickRow::ScreenPm => Some(QuickRow::SCREEN_PM[0]),
+            QuickRow::ScreenPico8 => Some(QuickRow::SCREEN_PICO8[0]),
             _ => None,
         }
     }
@@ -1140,6 +1154,8 @@ impl QuickRow {
             QuickRow::PmShader => "Shader",
             QuickRow::PmBezel => "Bezel",
             QuickRow::PmFullScreen => "Full Screen",
+            QuickRow::ScreenPico8 => "PICO-8",
+            QuickRow::Pico8Shader => "Shader",
             QuickRow::GbaOverlay
             | QuickRow::GbOverlay
             | QuickRow::GbcOverlay
@@ -1193,6 +1209,7 @@ impl QuickRow {
                 | QuickRow::ScreenTg16
                 | QuickRow::ScreenNds
                 | QuickRow::ScreenPm
+                | QuickRow::ScreenPico8
                 | QuickRow::ScreenGeneral
                 | QuickRow::Network
                 | QuickRow::Wifi
@@ -2693,7 +2710,7 @@ mod layout_tests {
     /// clock and battery and above a one-line help, on the RG SP's 640x480 and the TV's.
     #[test]
     fn every_page_keeps_its_rows_between_the_status_bar_and_the_help_line() {
-        let pages: [&[QuickRow]; 33] = [
+        let pages: [&[QuickRow]; 34] = [
             &QuickRow::MAIN,
             &QuickRow::ONLINE,
             &QuickRow::KID,
@@ -2719,6 +2736,7 @@ mod layout_tests {
             &QuickRow::SCREEN_TG16,
             &QuickRow::SCREEN_NDS,
             &QuickRow::SCREEN_PM,
+            &QuickRow::SCREEN_PICO8,
             &QuickRow::SCREEN_GBA,
             &QuickRow::SCREEN_GBC,
             &QuickRow::SCREEN_GB,

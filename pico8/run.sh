@@ -52,7 +52,10 @@ if [ ! -x "$bin" ]; then
 fi
 
 # The panel is 720x480. Integer: PICO-8's 128 pixels at 3x, 384 square in the middle. Fill
-# (picked on the Splore cart's board): the panel's full height, 480 square in the middle.
+# (picked on the Splore cart's board): the panel's full height, 480 square in the middle, at
+# 3.75x. There PICO-8 first draws its pixels a whole 4x (512, hard-edged), then smooths that
+# down to 480, so every pixel comes out the same size, with a soft edge only where it has to:
+# what slot's Shimmerless does for fake-08's carts.
 screen="-pixel_perfect 1"
 case $what in
 splore)
@@ -60,7 +63,7 @@ splore)
 	;;
 splore-fill)
 	set -- -splore "$@"
-	screen="-pixel_perfect 0 -draw_rect 120,0,480,480"
+	screen="-pixel_perfect 0 -preblit_scale 4 -draw_rect 120,0,480,480"
 	;;
 *)
 	echo "slot: pico8: nothing to run for '$what'" >&2

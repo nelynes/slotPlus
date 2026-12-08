@@ -536,6 +536,8 @@ pub struct SlotState {
     pub shader_tg16: Shader,
     pub shader_nds: Shader,
     pub shader_pm: Shader,
+    /// slotPlus 3.3: PICO-8's, Off or Shimmerless.
+    pub shader_pico8: Shader,
     /// A Pokémon mini game fills the screen (7.5x) instead of sitting at 6x.
     pub pm_full_screen: bool,
     pub resume_insert: bool,
@@ -725,6 +727,9 @@ impl Shader {
     pub const NDS: [Shader; 5] = Shader::GBA;
     /// The Pokémon mini's unlit screen picks from the Game Boy's list, Transparent among them.
     pub const PM: [Shader; 6] = Shader::GB;
+    /// slotPlus 3.3: PICO-8 had no LCD to imitate: Off, or Shimmerless to keep its pixels even
+    /// when the picture fills the screen's height (3.75x).
+    pub const PICO8: [Shader; 2] = [Shader::Off, Shader::Shimmerless];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -797,6 +802,7 @@ impl Default for SlotState {
             shader_tg16: Shader::Grid,
             shader_nds: Shader::Off,
             shader_pm: Shader::Grid,
+            shader_pico8: Shader::Shimmerless,
             pm_full_screen: false,
             resume_insert: true,
             resume_power_on: true,
@@ -960,6 +966,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("shader_tg16={}\n", s.shader_tg16.name()));
     text.push_str(&format!("shader_nds={}\n", s.shader_nds.name()));
     text.push_str(&format!("shader_pm={}\n", s.shader_pm.name()));
+    text.push_str(&format!("shader_pico8={}\n", s.shader_pico8.name()));
     text.push_str(&format!("pm_full_screen={}\n", u8::from(s.pm_full_screen)));
     text.push_str(&format!("saturation={}\n", s.saturation));
     text.push_str(&format!("contrast={}\n", s.contrast));
@@ -1098,6 +1105,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shader_tg16 = None;
     let mut shader_nds = None;
     let mut shader_pm = None;
+    let mut shader_pico8 = None;
     let mut pm_full_screen = None;
     let mut auto_load = None;
     let mut resume_insert = None;
@@ -1260,6 +1268,9 @@ fn parse(text: &str) -> Option<SlotState> {
             }
             "shader_nds" => shader_nds = Shader::parse(value).filter(|s| Shader::NDS.contains(s)),
             "shader_pm" => shader_pm = Shader::parse(value).filter(|s| Shader::PM.contains(s)),
+            "shader_pico8" => {
+                shader_pico8 = Shader::parse(value).filter(|s| Shader::PICO8.contains(s))
+            }
             "pm_full_screen" => pm_full_screen = flag(value),
             "shader_lynx" => {
                 shader_lynx = Shader::parse(value).filter(|s| Shader::LYNX.contains(s))
@@ -1319,6 +1330,7 @@ fn parse(text: &str) -> Option<SlotState> {
         shader_tg16: shader_tg16.unwrap_or(fallback.shader_tg16),
         shader_nds: shader_nds.unwrap_or(fallback.shader_nds),
         shader_pm: shader_pm.unwrap_or(fallback.shader_pm),
+        shader_pico8: shader_pico8.unwrap_or(fallback.shader_pico8),
         pm_full_screen: pm_full_screen.unwrap_or(fallback.pm_full_screen),
         resume_insert: resume_insert
             .or(auto_load.map(|(insert, _)| insert))

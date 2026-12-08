@@ -1173,7 +1173,7 @@ pub enum HandOff {
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
-const CORE_HIDDEN: [QuickRow; 63] = [
+const CORE_HIDDEN: [QuickRow; 65] = [
     // Look: only the one Shelf Life switch.
     // No RetroAchievements in Core, so nothing to stamp.
     QuickRow::Stamps,
@@ -1229,6 +1229,9 @@ const CORE_HIDDEN: [QuickRow; 63] = [
     QuickRow::GbcStretch,
     QuickRow::Stretch,
     QuickRow::PmFullScreen,
+    // slotPlus 3.3: PICO-8's Shader has no Retro look; Core keeps it Shimmerless.
+    QuickRow::ScreenPico8,
+    QuickRow::Pico8Shader,
     QuickRow::GbColourCorrection,
     // Controls: only the game's own buttons.
     QuickRow::ControlsShelf,
@@ -3107,22 +3110,25 @@ impl App {
         }
         // slotPlus: PokeDaisy draws its own canvas over the whole screen, so the picture's
         // settings have nothing to change there.
-        // slotPlus 3.3: PICO-8 has only O and X, and no screen settings of its own yet: no
-        // shader, overlay, bezel, palette, colour correction or blending. Its size is L1 and R1
-        // (actual, filled), so no Scale or Stretch either.
+        // slotPlus 3.3: PICO-8 has only O and X, and of the screen settings only a shader (Off
+        // or Shimmerless): no overlay, bezel, palette, colour correction or blending. Its size
+        // is L1 and R1 (actual, filled), so no Scale or Stretch either.
         if platform == Platform::Pico8 {
             hidden.extend([
                 QuickRow::GameL,
                 QuickRow::GameR,
                 QuickRow::Scale,
                 QuickRow::Stretch,
-                QuickRow::Shader,
                 QuickRow::Overlay,
                 QuickRow::Bezel,
                 QuickRow::Palette,
                 QuickRow::ColourCorrection,
                 QuickRow::Blending,
             ]);
+        }
+        // slotPlus Core keeps PICO-8 Shimmerless (`CORE_HIDDEN`): no Shader in game either.
+        if platform == Platform::Pico8 && crate::edition::is_core() {
+            hidden.push(QuickRow::Shader);
         }
         if platform.is_pokedaisy() {
             hidden.extend([
@@ -3269,6 +3275,7 @@ impl App {
             (QuickRow::Bezel, Platform::Tg16) => QuickRow::Tg16Bezel,
             (QuickRow::Bezel, Platform::Nds) => QuickRow::NdsBezel,
             (QuickRow::Shader, Platform::Pm) => QuickRow::PmShader,
+            (QuickRow::Shader, Platform::Pico8) => QuickRow::Pico8Shader,
             (QuickRow::Bezel, Platform::Pm) => QuickRow::PmBezel,
             (QuickRow::Stretch, Platform::Pm) => QuickRow::PmFullScreen,
             (QuickRow::Scale, Platform::Gba) => QuickRow::GbaScale,
@@ -3349,6 +3356,7 @@ impl App {
             QuickRow::Tg16Shader => Some(shader_value(self.state.shader_tg16)),
             QuickRow::NdsShader => Some(shader_value(self.state.shader_nds)),
             QuickRow::PmShader => Some(shader_value(self.state.shader_pm)),
+            QuickRow::Pico8Shader => Some(shader_value(self.state.shader_pico8)),
             QuickRow::PmFullScreen => Some(QuickValue::flag(self.state.pm_full_screen)),
             QuickRow::Rumble => Some(QuickValue::flag(self.state.rumble)),
             QuickRow::LeftStick => Some(QuickValue::flag(self.state.left_stick_dpad)),
@@ -3502,6 +3510,7 @@ impl App {
             | QuickRow::ScreenTg16
             | QuickRow::ScreenNds
             | QuickRow::ScreenPm
+            | QuickRow::ScreenPico8
             | QuickRow::Bezel
             | QuickRow::General
             | QuickRow::System
@@ -4506,6 +4515,7 @@ impl App {
             (QuickRow::ScreenNgp, Platform::Ngp),
             (QuickRow::ScreenTg16, Platform::Tg16),
             (QuickRow::ScreenNds, Platform::Nds),
+            (QuickRow::ScreenPico8, Platform::Pico8),
         ] {
             if !self.has_games_for(system) {
                 hidden.push(row);
@@ -4703,6 +4713,7 @@ impl App {
         (s.scale_gba, s.scale_gb, s.scale_gbc) = (Scale::Fit, Scale::Fit, Scale::Fit);
         (s.stretch_gb, s.stretch_gbc) = (Stretch::FullScreen, Stretch::FullScreen);
         s.pm_full_screen = true;
+        s.shader_pico8 = Shader::Shimmerless;
         s.colour_correction_gb = false;
         s.lid_off_min = Some(1);
         s.battery_display = BatteryDisplay::Icon;
@@ -6937,8 +6948,8 @@ impl App {
             // slotPlus: PokeDaisy's canvas is drawn at 1.5x to 3x, under its companion's text:
             // no shader.
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => Shader::Off,
-            // slotPlus 3.3: PICO-8's picture is drawn sharp; it has no LCD to look like.
-            Platform::Pico8 => Shader::Off,
+            // slotPlus 3.3: PICO-8 has no LCD to look like: Off or Shimmerless.
+            Platform::Pico8 => self.state.shader_pico8,
         }
     }
 
@@ -8717,6 +8728,7 @@ impl App {
             | QuickRow::ScreenNds
             | QuickRow::ScreenLynx
             | QuickRow::ScreenPm
+            | QuickRow::ScreenPico8
             | QuickRow::ScreenGb
             | QuickRow::Shortcuts
             | QuickRow::General
@@ -8762,6 +8774,7 @@ impl App {
             | QuickRow::Tg16Shader
             | QuickRow::NdsShader
             | QuickRow::PmShader
+            | QuickRow::Pico8Shader
             | QuickRow::GbPalette
             | QuickRow::Rumble
             | QuickRow::LeftStick
@@ -9153,6 +9166,7 @@ impl App {
                 }
                 s.shader_pm = to;
             }
+            QuickRow::Pico8Shader => s.shader_pico8 = s.shader_pico8.step(&Shader::PICO8, right),
             QuickRow::Rumble => s.rumble = !s.rumble,
             QuickRow::LeftStick => s.left_stick_dpad = !s.left_stick_dpad,
             QuickRow::ResumeInsert => {
@@ -9264,6 +9278,7 @@ impl App {
             | QuickRow::ScreenTg16
             | QuickRow::ScreenNds
             | QuickRow::ScreenPm
+            | QuickRow::ScreenPico8
             | QuickRow::GbaScale
             | QuickRow::GbScale
             | QuickRow::GbcScale
@@ -9378,7 +9393,8 @@ impl App {
             Platform::Tg16 => (&mut self.state.shader_tg16, &Shader::TG16[..]),
             Platform::Nds => (&mut self.state.shader_nds, &Shader::NDS[..]),
             Platform::Pm => (&mut self.state.shader_pm, &Shader::PM[..]),
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::Pico8 => return,
+            Platform::Pico8 => (&mut self.state.shader_pico8, &Shader::PICO8[..]),
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc => return,
         };
         *shader = shader.step(choices, right);
         let said = match *shader {

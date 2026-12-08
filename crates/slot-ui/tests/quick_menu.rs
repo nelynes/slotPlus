@@ -146,9 +146,11 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "NeoGeo Pocket",
             "TurboGrafx-16",
             "Nintendo DS",
-            "Pokémon mini"
+            "Pokémon mini",
+            "PICO-8"
         ]
     );
+    assert_eq!(QuickRow::SCREEN_PICO8.map(QuickRow::label), ["Shader"]);
     assert_eq!(
         QuickRow::SCREEN_WS.map(QuickRow::label),
         ["Shader", "Bezel"]
@@ -251,6 +253,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::ScreenTg16,
             QuickRow::ScreenNds,
             QuickRow::ScreenPm,
+            QuickRow::ScreenPico8,
             QuickRow::General,
             QuickRow::PlayControls,
             QuickRow::Shortcuts,

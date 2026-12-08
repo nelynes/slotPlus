@@ -79,6 +79,8 @@ impl QuickRow {
             QuickRow::ScreenTg16 => "How TurboGrafx-16 games look.",
             QuickRow::ScreenNds => "How Nintendo DS games look.",
             QuickRow::ScreenPm => "How Pokémon mini games look.",
+            QuickRow::ScreenPico8 => "How PICO-8 games look.",
+            QuickRow::Pico8Shader => "Shimmerless keeps pixels even when L1 fills the screen.",
             QuickRow::Shader
             | QuickRow::GbaShader
             | QuickRow::GbcShader
@@ -237,6 +239,7 @@ impl QuickRow {
             | QuickRow::Tg16Shader
             | QuickRow::NdsShader
             | QuickRow::PmShader
+            | QuickRow::Pico8Shader
             | QuickRow::Shader => "Clean for sharp pixels, Retro for the old screen's look.",
             QuickRow::CheckUpdates => "Looks for a newer slotPlus, or switches to Ultra.",
             row => row.help(),

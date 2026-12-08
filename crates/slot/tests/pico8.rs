@@ -104,3 +104,22 @@ fn splore_board_picks_integer_or_fill() {
         "the chip starts where it was left"
     );
 }
+
+/// PICO-8's shader is Off or Shimmerless, Shimmerless to start with; anything else on the card
+/// falls back to it.
+#[test]
+fn pico8_shader_is_off_or_shimmerless() {
+    use slot_store::{read_slot_state, write_slot_state, Shader, SlotState};
+    let d = card_with_pico8();
+    assert_eq!(SlotState::default().shader_pico8, Shader::Shimmerless);
+    let off = SlotState {
+        shader_pico8: Shader::Off,
+        ..SlotState::default()
+    };
+    write_slot_state(d.path(), &off).unwrap();
+    assert_eq!(read_slot_state(d.path()).shader_pico8, Shader::Off);
+    let file = d.path().join("Config/slot.state");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.replace("shader_pico8=off", "shader_pico8=lcd3x")).unwrap();
+    assert_eq!(read_slot_state(d.path()).shader_pico8, Shader::Shimmerless);
+}
