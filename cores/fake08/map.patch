@@ -1,0 +1,50 @@
+slotPlus's own fix (MIT, as the rest of fake-08), applied last.
+
+On PICO-8 a nil argument to map() keeps its default. fake-08 counted
+arguments instead, so map(nil, nil, nil, nil, nil, nil, layer) took the
+nils as a 0x0 map and drew nothing: Slimeclimb's level (its bricks) was
+missing, with only sprites and particles on screen.
+
+--- a/source/picoluaapi.cpp
++++ b/source/picoluaapi.cpp
+@@ -601,29 +601,31 @@
+ 	const int mapW = _ramForLuaApi->hwState.widthOfTheMap == 0 ? 256 : _ramForLuaApi->hwState.widthOfTheMap;
+ 	const int mapH = mapSize / mapW;
+ 
+-    int celx = 0, cely = 0, sx = 0, sy = 0, celw = mapW, celh = mapH, argc;
+-    argc = lua_gettop(L);
+-    if (argc > 0) {
++    // slotPlus: a nil argument keeps its default, as on PICO-8, so
++    // map(nil, nil, nil, nil, nil, nil, layer) draws the whole map in that
++    // layer (Slimeclimb); counting the nils drew a 0x0 map.
++    int celx = 0, cely = 0, sx = 0, sy = 0, celw = mapW, celh = mapH;
++    if (!lua_isnoneornil(L, 1)) {
+         celx = lua_tonumber(L,1);
+     }
+-    if (argc > 1) {
++    if (!lua_isnoneornil(L, 2)) {
+         cely = lua_tonumber(L,2);
+     }
+-    if (argc > 2) {
++    if (!lua_isnoneornil(L, 3)) {
+         sx = lua_tonumber(L,3);
+     }
+-    if (argc > 3) {
++    if (!lua_isnoneornil(L, 4)) {
+         sy = lua_tonumber(L,4);
+     }
+-    if (argc > 4) {
++    if (!lua_isnoneornil(L, 5)) {
+         celw = lua_tonumber(L,5);
+     }
+-    if (argc > 5) {
++    if (!lua_isnoneornil(L, 6)) {
+         celh = lua_tonumber(L,6);
+     }
+     int16_t layer = 0;
+ 
+-    if (argc > 6){
++    if (!lua_isnoneornil(L, 7)){
+         layer = lua_tonumber(L,7);
+     }
+ 
