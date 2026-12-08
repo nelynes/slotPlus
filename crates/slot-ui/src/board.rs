@@ -143,7 +143,13 @@ fn marking_sized(title: &[String], w: u32, h: u32) -> CartFace {
 
 pub fn board_face(cart: &Cart) -> CartFace {
     if let Some(shell) = gb_shell_of(cart) {
-        return gb_backing(bitmaps::gb_board_empty(), shell);
+        // slotPlus 3.3: a Game Boy or Game Boy Color cart's three cores; PokeDaisy's carts
+        // keep the board they had.
+        let board = match cart.platform {
+            slot_store::Platform::Gb | slot_store::Platform::Gbc => bitmaps::gb_board_three(),
+            _ => bitmaps::gb_board_empty(),
+        };
+        return gb_backing(board, shell);
     }
     if cart.platform == slot_store::Platform::Ws {
         let (w, h) = bitmaps::Mould::Ws.size();
@@ -528,7 +534,8 @@ pub fn lid_from_shaped(
 
 #[derive(Copy, Clone, PartialEq, Debug)]
 pub struct Seats {
-    /// slotPlus 3.3: where three sockets go, on a board that takes three.
+    /// slotPlus 3.3: where three sockets go, on a board that takes three: the GBA's triangle,
+    /// or the Game Boy's row along its foot.
     pub tri: Option<[(f32, f32); 3]>,
     pub socket_u: [f32; 2],
     pub socket_v: f32,
@@ -561,8 +568,16 @@ const GB_UNIT: f32 = BOARD_W as f32 / UNITS_W;
 const GB_FOOT_U: [f32; 2] = [70.0 / GB_UNIT, 189.0 / GB_UNIT];
 const GB_FOOT_V: f32 = 169.0 / GB_UNIT;
 
+/// slotPlus 3.3: the three chips of a Game Boy board, side by side along its foot
+/// (`gb_board_three.png`): mGBA, armGBA and Gambatte. 4 px in from each socket's corner.
+const GB_THREE_U: [f32; 3] = [46.0 / GB_UNIT, 127.0 / GB_UNIT, 208.0 / GB_UNIT];
+
 pub const GB_SEATS: Seats = Seats {
-    tri: None,
+    tri: Some([
+        (GB_THREE_U[0], GB_FOOT_V),
+        (GB_THREE_U[1], GB_FOOT_V),
+        (GB_THREE_U[2], GB_FOOT_V),
+    ]),
     socket_u: GB_FOOT_U,
     socket_v: GB_FOOT_V,
     chip_u: GB_FOOT_U,

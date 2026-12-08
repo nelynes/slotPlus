@@ -245,20 +245,20 @@ fn a_linked_game_never_takes_a_named_palette() {
     std::fs::write(&rom, bytes).unwrap();
     let p = slot_store::GbColors::Palette(slot_store::GbPalette::DEFAULT);
     let gb = slot_store::Platform::Gb;
-    assert_eq!(slot::core::palette_for(p, gb, &rom, None), Some(p));
+    assert_eq!(slot::core::palette_for(slot_store::Core::Mgba, p, gb, &rom, None), Some(p));
     for player in [0, 1] {
         assert_eq!(
-            slot::core::palette_for(p, gb, &rom, Some(player)),
+            slot::core::palette_for(slot_store::Core::Mgba, p, gb, &rom, Some(player)),
             None,
             "player {player}: a linked pair would run two models of one cart"
         );
     }
     assert_eq!(
-        slot::core::palette_for(slot_store::GbColors::Auto, gb, &rom, None),
+        slot::core::palette_for(slot_store::Core::Mgba, slot_store::GbColors::Auto, gb, &rom, None),
         Some(slot_store::GbColors::Auto)
     );
     assert_eq!(
-        slot::core::palette_for(p, slot_store::Platform::Gba, &rom, None),
+        slot::core::palette_for(slot_store::Core::Mgba, p, slot_store::Platform::Gba, &rom, None),
         None
     );
 }
@@ -272,7 +272,13 @@ fn a_colour_game_keeps_autodetect() {
     std::fs::write(&rom, bytes).unwrap();
     for platform in [slot_store::Platform::Gb, slot_store::Platform::Gbc] {
         assert_eq!(
-            slot::core::palette_for(slot_store::GbColors::Auto, platform, &rom, None),
+            slot::core::palette_for(
+                slot_store::Core::Mgba,
+                slot_store::GbColors::Auto,
+                platform,
+                &rom,
+                None
+            ),
             None,
             "{platform:?}"
         );
@@ -444,4 +450,32 @@ fn mgba_takes_every_sunlight_level_slot_can_send() {
             "mgba has no sunlight level {level} in {levels:?}"
         );
     }
+}
+
+/// slotPlus 3.3: armGBA's Game Boy side has its own colour correction, and no palettes: a
+/// Game Boy game on it is coloured by the Game Boy Color it runs on.
+#[test]
+fn armgba_on_a_game_boy_game_has_its_own_colour_option_and_no_palette() {
+    use slot_store::{Core, GbColors, Platform};
+    assert_eq!(
+        slot::core::colour_option(Core::Armgba, Platform::Gb, true),
+        Some(("armgba_gb_color_correction", "enabled"))
+    );
+    assert_eq!(
+        slot::core::colour_option(Core::Armgba, Platform::Gba, false),
+        Some(("armgba_color_correction", "disabled"))
+    );
+    let d = tempfile::tempdir().unwrap();
+    let rom = d.path().join("Tetris.gb");
+    let mut header = vec![0u8; 0x150];
+    header[0x143] = 0x00;
+    std::fs::write(&rom, header).unwrap();
+    assert_eq!(
+        slot::core::palette_for(Core::Armgba, GbColors::Auto, Platform::Gb, &rom, None),
+        None
+    );
+    assert_eq!(
+        slot::core::palette_for(Core::Gambatte, GbColors::Auto, Platform::Gb, &rom, None),
+        Some(GbColors::Auto)
+    );
 }

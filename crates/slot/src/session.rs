@@ -1025,7 +1025,7 @@ impl Session {
                     false => persist::read_resume(&root, platform, core, &stem),
                 };
                 launch("resume state read");
-                let palette = crate::core::palette_for(chosen, platform, &rom, player);
+                let palette = crate::core::palette_for(core, chosen, platform, &rom, player);
                 let mut opened = open_core(&root, core, platform, serial, colour, palette, player);
                 crate::core::apply_game_boy_player(&mut *opened.core, core, platform, &rom);
                 launch("core opened");

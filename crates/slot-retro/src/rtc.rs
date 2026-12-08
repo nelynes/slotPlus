@@ -1,10 +1,26 @@
 const MGBA: usize = 48;
 const GAMBATTE: usize = 8;
+/// slotPlus 3.3: armGBA's Game Boy clock (an MBC3's). It starts with gambatte-libretro's
+/// whole record (the Unix time the clock started from), and bytes 20 to 48 are where mGBA's
+/// record keeps its latched registers and the time they were saved; armGBA reads either
+/// when its own mark ("aGBm" at byte 8) isn't there, and writes both parts itself.
+const ARMGBA: usize = 80;
 
 const WRAP: u64 = 0x1FF * 86_400;
 
 pub fn convert(tail: &[u8], want: usize, now: u64) -> Option<Vec<u8>> {
     match (tail.len(), want) {
+        // Gambatte's start time as armGBA's first 8 bytes; the rest blank, so armGBA takes it
+        // as gambatte-libretro's.
+        (GAMBATTE, ARMGBA) => Some(padded(tail)),
+        // mGBA's record as it is: armGBA finds the latched registers and their time where
+        // mGBA keeps them.
+        (MGBA, ARMGBA) => Some(padded(tail)),
+        (ARMGBA, GAMBATTE) => Some(tail[..GAMBATTE].to_vec()),
+        (ARMGBA, MGBA) => Some(gambatte_to_mgba(
+            u64::from_le_bytes(tail[..GAMBATTE].try_into().ok()?),
+            now,
+        )),
         (MGBA, GAMBATTE) => Some(mgba_to_gambatte(tail).to_le_bytes().to_vec()),
         (GAMBATTE, MGBA) => Some(gambatte_to_mgba(
             u64::from_le_bytes(tail.try_into().ok()?),
@@ -12,6 +28,12 @@ pub fn convert(tail: &[u8], want: usize, now: u64) -> Option<Vec<u8>> {
         )),
         _ => None,
     }
+}
+
+fn padded(tail: &[u8]) -> Vec<u8> {
+    let mut out = tail.to_vec();
+    out.resize(ARMGBA, 0);
+    out
 }
 
 fn mgba_to_gambatte(tail: &[u8]) -> u64 {
@@ -111,6 +133,33 @@ mod tests {
         assert_eq!(registers(&back, 20), [45, 5, 3, 5, 0]);
         assert_eq!(registers(&back, 0), [45, 5, 3, 5, 0]);
         assert_eq!(unix(&back), now);
+    }
+
+    #[test]
+    fn armgba_takes_gambattes_and_mgbas_records_and_gives_them_back() {
+        let now = 1_800_000_000u64;
+        let base = (now - 90_061).to_le_bytes();
+        let ours = convert(&base, ARMGBA, now).expect("no conversion");
+        assert_eq!(ours.len(), ARMGBA);
+        assert_eq!(&ours[..GAMBATTE], &base);
+        assert!(
+            ours[GAMBATTE..].iter().all(|&b| b == 0),
+            "no armGBA mark, no mGBA part"
+        );
+        let mgba = mgba_tail([1; 5], [5, 4, 3, 2, 0], now - 100);
+        let ours = convert(&mgba, ARMGBA, now).expect("no conversion");
+        assert_eq!(
+            &ours[20..48],
+            &mgba[20..48],
+            "mGBA's part where armGBA reads it"
+        );
+        // armGBA's own record: Gambatte's start time first, which both others come from.
+        let mut armgba = vec![0u8; ARMGBA];
+        armgba[..GAMBATTE].copy_from_slice(&base);
+        armgba[8..12].copy_from_slice(b"aGBm");
+        assert_eq!(convert(&armgba, GAMBATTE, now), Some(base.to_vec()));
+        let back = convert(&armgba, MGBA, now).expect("no conversion");
+        assert_eq!(back, gambatte_to_mgba(u64::from_le_bytes(base), now));
     }
 
     #[test]

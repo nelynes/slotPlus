@@ -323,7 +323,10 @@ fn slotplus_systems_have_one_core_each() {
         Core::choices(Platform::Gba),
         vec![Core::Mgba, Core::Gpsp, Core::Armgba]
     );
-    assert_eq!(Core::choices(Platform::Gb), vec![Core::Mgba, Core::Gambatte]);
+    assert_eq!(
+        Core::choices(Platform::Gb),
+        vec![Core::Mgba, Core::Armgba, Core::Gambatte]
+    );
     assert_eq!(Core::choices(Platform::Ws), vec![Core::Cygne]);
     assert_eq!(Core::choices(Platform::Lynx), vec![Core::Lynx]);
     assert_eq!(Core::choices(Platform::Gg), vec![Core::Gearsystem]);

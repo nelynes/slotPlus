@@ -804,12 +804,17 @@ fn choosing_mgba_on_a_game_boy_cart_writes_it() {
     fake_picker_faces(&mut app);
     app.apply(Action::GbaDown(Btn::Start));
     let_it_hop(&mut app);
+    // slotPlus 3.3: three sockets in a row along the foot: mGBA, armGBA, Gambatte.
     app.apply(Action::GbaDown(Btn::Right));
     assert_eq!(
         app.core_picker(),
         Some(Core::Gambatte),
-        "right from Gambatte wrapped round"
+        "Gambatte is the last of the row; Right stays"
     );
+    app.apply(Action::GbaDown(Btn::Up));
+    assert_eq!(app.core_picker(), Some(Core::Gambatte), "a row has no top");
+    app.apply(Action::GbaDown(Btn::Left));
+    assert_eq!(app.core_picker(), Some(Core::Armgba));
     let_it_hop(&mut app);
     app.apply(Action::GbaDown(Btn::Left));
     assert_eq!(app.core_picker(), Some(Core::Mgba));
@@ -2929,5 +2934,21 @@ fn the_printer_takes_the_buttons_while_it_prints() {
         slot_store::core_for_platform(d.path(), "Emerald", Platform::Gba, Core::Mgba),
         Core::Mgba,
         "the presses went to the printer, not the chip"
+    );
+}
+
+/// slotPlus 3.3: armGBA is the Game Boy board's middle chip, and keeping it writes it.
+#[test]
+fn choosing_armgba_on_a_game_boy_cart_writes_it() {
+    let (d, mut app) = on_shelf_gb(&["Tetris", "Zzz"]);
+    fake_picker_faces(&mut app);
+    app.apply(Action::GbaDown(Btn::Start));
+    let_it_hop(&mut app);
+    app.apply(Action::GbaDown(Btn::Left));
+    assert_eq!(app.core_picker(), Some(Core::Armgba));
+    app.apply(Action::GbaDown(Btn::A));
+    assert_eq!(
+        slot_store::core_for_platform(d.path(), "Tetris", Platform::Gb, Core::Gambatte),
+        Core::Armgba
     );
 }

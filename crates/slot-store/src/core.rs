@@ -143,9 +143,12 @@ impl Core {
                 platform,
                 Platform::Gba | Platform::Gbav | Platform::Gb | Platform::Gbc
             ),
-            Core::Gpsp | Core::Armgba => {
-                platform.hardware() == Platform::Gba && !platform.is_pokedaisy()
-            }
+            Core::Gpsp => platform.hardware() == Platform::Gba && !platform.is_pokedaisy(),
+            // slotPlus 3.3: armGBA has a Game Boy core of its own (arqGB) beside its GBA one.
+            Core::Armgba => matches!(
+                platform,
+                Platform::Gba | Platform::Gbav | Platform::Gb | Platform::Gbc
+            ),
             Core::Gambatte => matches!(platform, Platform::Gb | Platform::Gbc),
             Core::Cygne => platform == Platform::Ws,
             Core::Lynx => platform == Platform::Lynx,
@@ -172,10 +175,12 @@ impl Core {
 
     /// slotPlus 3.3: the cores on a cart's board, in the board's order. A Game Boy
     /// Advance cart's has three, in a triangle: mGBA bottom left, armGBA at the top and
-    /// gpSP bottom right. Every other cart's is `pair`'s two.
+    /// gpSP bottom right; a Game Boy or Game Boy Color cart's three are mGBA, armGBA and
+    /// Gambatte. Every other cart's is `pair`'s two.
     pub fn board(platform: Platform) -> Vec<Core> {
         match platform {
             Platform::Gba | Platform::Gbav => vec![Core::Mgba, Core::Armgba, Core::Gpsp],
+            Platform::Gb | Platform::Gbc => vec![Core::Mgba, Core::Armgba, Core::Gambatte],
             other => Core::pair(other).to_vec(),
         }
     }
@@ -264,15 +269,24 @@ mod by_index_tests {
     }
 
     #[test]
-    fn a_gba_board_has_three_cores_in_a_triangle_and_a_game_boy_board_two() {
+    fn a_gba_board_and_a_game_boy_board_have_three_cores_each() {
         assert_eq!(
             Core::board(Platform::Gba),
             [Core::Mgba, Core::Armgba, Core::Gpsp]
         );
-        assert_eq!(Core::board(Platform::Gbc), [Core::Mgba, Core::Gambatte]);
+        assert_eq!(
+            Core::board(Platform::Gbc),
+            [Core::Mgba, Core::Armgba, Core::Gambatte]
+        );
+        assert_eq!(
+            Core::choices(Platform::Gb),
+            [Core::Mgba, Core::Armgba, Core::Gambatte]
+        );
         assert!(Core::Armgba.runs(Platform::Gba));
         assert!(!Core::Armgba.runs(Platform::PdGba));
-        assert!(!Core::Armgba.runs(Platform::Gb));
+        assert!(Core::Armgba.runs(Platform::Gb));
+        assert!(Core::Armgba.runs(Platform::Gbc));
+        assert!(!Core::Armgba.runs(Platform::PdGb));
         assert_eq!(Core::parse("armgba"), Some(Core::Armgba));
     }
 }

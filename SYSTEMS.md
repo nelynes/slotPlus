@@ -6,7 +6,7 @@ From 3.1, both editions, **slotPlus Core** and **slotPlus Ultra**, play every sy
 
 For the Game Boy systems, and everything else Slot does, see the [Slot user guide](https://slot-cfw.fyi). For playing on a TV over HDMI, see [Playing on a TV](README.md#playing-on-a-tv) in the README.
 
-- [Game Boy Advance: a third core, armGBA](#game-boy-advance-a-third-core-armgba)
+- [Game Boy Advance, Game Boy and Game Boy Color: a third core, armGBA](#game-boy-advance-game-boy-and-game-boy-color-a-third-core-armgba)
 - [Nintendo DS](#nintendo-ds)
 - [TurboGrafx-16 / TurboExpress](#turbografx-16--turboexpress)
 - [NeoGeo Pocket / NeoGeo Pocket Color](#neogeo-pocket--neogeo-pocket-color)
@@ -37,18 +37,20 @@ For the Game Boy systems, and everything else Slot does, see the [Slot user guid
 
 ---
 
-## Game Boy Advance: a third core, armGBA
+## Game Boy Advance, Game Boy and Game Boy Color: a third core, armGBA
 
 From 3.3, a Game Boy Advance cart's board holds three cores, in a triangle: mGBA at the bottom left, armGBA at the top and gpSP at the bottom right. START on a cart opens it to its board as before; Left and Right walk the chip along the triangle, Up takes it to armGBA at the top and Down back to the socket it came from, and A keeps it.
 
+A Game Boy or Game Boy Color cart's board holds three too, side by side along its foot: mGBA, armGBA and Gambatte. Left and Right move the chip one socket at a time, and A keeps it.
+
 | | |
 |---|---|
-| **Core** | [armGBA](https://github.com/MagnominusGit/armGBA) by MagnominusGit: a recompiler for the GBA's CPU with mGBA's picture, sound and save chips, made for small handhelds. About one and a half times as fast as mGBA on the RG SP's kind of CPU. |
-| **Saves** | The same `.sav` file as mGBA's and gpSP's, so a game moves between the three cores and keeps its progress. Save states are per core, as always. |
-| **BIOS** | With Nintendo's `gba_bios.bin` in `BIOS/`, games start through its intro, as on gpSP; without it, armGBA's own BIOS starts them straight in. |
-| **Screen** | Color Correction, Frame Blending and the shaders and bezels, as on the other GBA cores. The solar sensor (Boktai) follows the time of day. |
+| **Core** | [armGBA](https://github.com/MagnominusGit/armGBA) by MagnominusGit: a recompiler for the GBA's CPU with mGBA's picture, sound and save chips, made for small handhelds, and a Game Boy core of its own. About one and a half times as fast as mGBA on the RG SP's kind of CPU. |
+| **Saves** | The same `.sav` file as the other cores', so a game moves between them and keeps its progress. A Game Boy game's clock (Pokémon Gold, Silver and Crystal, for example) moves with it too. Save states are per core, as always. |
+| **BIOS** | With Nintendo's `gba_bios.bin` in `BIOS/`, games start through its intro, as on gpSP; without it, armGBA's own BIOS starts them straight in. Game Boy games start through Nintendo's boot ROM when `gb_bios.bin` or `gbc_bios.bin` is in `BIOS/`, and armGBA's own otherwise. |
+| **Screen** | Color Correction, Frame Blending and the shaders and bezels, as on the other cores. The solar sensor (Boktai) follows the time of day. Game Boy games play on a Game Boy Color, so an original Game Boy game is coloured as that console colours it; there is no Palette row on armGBA. |
 | **RetroAchievements** (Ultra) | As on mGBA: armGBA describes the game's memory the same way. |
-| **Link play** | Not on armGBA: link play over Wi-Fi uses gpSP, which the game asks for when you open Link. |
+| **Link play** | Not on armGBA yet: a Game Boy Advance game links on gpSP, and a Game Boy game on mGBA, which the game asks for when you open Link. |
 
 ---
 

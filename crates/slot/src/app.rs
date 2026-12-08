@@ -14247,6 +14247,10 @@ impl App {
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
         let cores: Vec<Seat> = Core::board(cart.platform).into_iter().map(Seat::Core).collect();
         let mut picker = Picker::open(&cores, Seat::Core(seat), now);
+        // slotPlus 3.3: a Game Boy board's three sockets are side by side along its foot.
+        if matches!(cart.platform, Platform::Gb | Platform::Gbc) {
+            picker = picker.in_a_row();
+        }
         if self.core_faces_ready() {
             picker.start(now);
         }
@@ -14357,7 +14361,10 @@ impl App {
             self.hud.toast(Toast::NoWifi, self.now());
             return;
         }
-        if self.core == Core::Gambatte {
+        // slotPlus 3.3: armGBA's Game Boy link isn't wired to slot's yet, so a Game Boy game
+        // links on mGBA, as from Gambatte.
+        let gb_armgba = self.core == Core::Armgba && self.platform.hardware() != Platform::Gba;
+        if self.core == Core::Gambatte || gb_armgba {
             self.hud.toast(Toast::NeedsMgba, self.now());
             return;
         }

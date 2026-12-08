@@ -127,6 +127,8 @@ const GB_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gb_interior.png")
 const GBC_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gbc_interior.png");
 const GB_BOARD_PNG: &[u8] = include_bytes!("../../../assets/gb_board.png");
 const GB_BOARD_EMPTY_PNG: &[u8] = include_bytes!("../../../assets/gb_board_empty.png");
+/// slotPlus 3.3: the empty board, three sockets along its foot (`assets/src/gb_board_three.py`).
+const GB_BOARD_THREE_PNG: &[u8] = include_bytes!("../../../assets/gb_board_three.png");
 const GB_CHIP_PNG: &[u8] = include_bytes!("../../../assets/gb_chip.png");
 const BOARD_PNG: &[u8] = include_bytes!("../../../assets/board.png");
 const UPDATE_CART_PNG: &[u8] = include_bytes!("../../../assets/update_cart.png");
@@ -426,6 +428,13 @@ pub fn gb_board() -> &'static [u8] {
 pub fn gb_board_empty() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
     load(GB_BOARD_EMPTY_PNG, GB_CART_W, GB_CART_H, &P)
+}
+
+/// slotPlus 3.3: a Game Boy or Game Boy Color cart's board, with a socket for each of its
+/// three cores (mGBA, armGBA, Gambatte).
+pub fn gb_board_three() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(GB_BOARD_THREE_PNG, GB_CART_W, GB_CART_H, &P)
 }
 
 pub fn gb_chip() -> &'static [u8] {

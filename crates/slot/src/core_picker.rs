@@ -82,6 +82,8 @@ impl Seat {
 pub struct Picker<T: Copy + PartialEq> {
     cores: [T; 3],
     count: usize,
+    /// slotPlus 3.3: three sockets side by side (a Game Boy board) rather than a triangle.
+    row: bool,
     seat: T,
     /// slotPlus 3.3: the bottom socket the chip last left for the top one, where Down goes.
     below: Option<T>,
@@ -100,6 +102,7 @@ impl<T: Copy + PartialEq> Picker<T> {
         Picker {
             cores: held,
             count,
+            row: false,
             seat,
             below: None,
             opened: now,
@@ -137,8 +140,16 @@ impl<T: Copy + PartialEq> Picker<T> {
     }
 
     /// slotPlus 3.3: three sockets, in a triangle.
+    /// The GBA's three, in a triangle: Up reaches the top one. A Game Boy board's three are
+    /// in a row (`in_a_row`), stepped through with Left and Right.
     pub fn triangle(&self) -> bool {
-        self.count == 3
+        self.count == 3 && !self.row
+    }
+
+    /// slotPlus 3.3: the board's three sockets are side by side.
+    pub fn in_a_row(mut self) -> Self {
+        self.row = true;
+        self
     }
 
     pub fn closing(&self) -> bool {
@@ -165,6 +176,13 @@ impl<T: Copy + PartialEq> Picker<T> {
     fn toward(&self, press: Press, from: T) -> Option<T> {
         let at = self.place(from);
         let last = self.count - 1;
+        if self.row {
+            return match press {
+                Press::Left => (at > 0).then(|| self.cores[at - 1]),
+                Press::Right => (at < last).then(|| self.cores[at + 1]),
+                _ => None,
+            };
+        }
         match (self.triangle(), press) {
             (false, Press::Left) => Some(self.cores[0]),
             (false, Press::Right) => Some(self.cores[last]),

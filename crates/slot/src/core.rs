@@ -210,14 +210,20 @@ fn apply_pokedaisy(core: &mut LibretroCore) {
 }
 
 pub fn palette_for(
+    core: Core,
     chosen: GbColors,
     platform: Platform,
     rom: &Path,
     link: Option<u8>,
 ) -> Option<GbColors> {
     // Only a Game Boy game takes a palette: slotPlus's other systems aren't GBA either.
-    (link.is_none() && matches!(platform.hardware(), Platform::Gb | Platform::Gbc) && dmg_only(rom))
-        .then_some(chosen)
+    // slotPlus 3.3: armGBA has no palettes to pick; it plays a Game Boy game on a Game Boy
+    // Color, which colours it as that console does (`armgba_options`).
+    (link.is_none()
+        && core != Core::Armgba
+        && matches!(platform.hardware(), Platform::Gb | Platform::Gbc)
+        && dmg_only(rom))
+    .then_some(chosen)
 }
 
 pub fn dmg_only(rom: &Path) -> bool {
@@ -273,8 +279,12 @@ pub fn colour_option(
             "gpsp_color_correction",
             if on { "enabled" } else { "disabled" },
         )),
+        // slotPlus 3.3: its Game Boy side has an option of its own.
         Core::Armgba => Some((
-            "armgba_color_correction",
+            match platform.hardware() {
+                Platform::Gb | Platform::Gbc => "armgba_gb_color_correction",
+                _ => "armgba_color_correction",
+            },
             if on { "enabled" } else { "disabled" },
         )),
         Core::Gambatte => Some((
@@ -514,8 +524,14 @@ fn init_options(core: Core) -> &'static [(&'static str, &'static str)] {
 /// card has one, as on gpSP, else straight into the game on armGBA's own BIOS. Its drawing
 /// stays on one thread with no HD backgrounds, which would change the picture's size mid-game,
 /// and slot does fast forward and turbo, so its L2/R2 aren't sent and its own skip stays off.
+///
+/// Game Boy games run on a Game Boy Color (an original Game Boy game is coloured by it, as
+/// slot's Auto palette does on the other cores), with Nintendo's boot ROM from `BIOS/`
+/// (`gb_bios.bin`, `gbc_bios.bin`) when it's there, else armGBA's own.
 fn armgba_options(core: &mut dyn RetroCore, bios: bool) {
-    let options: [(&str, &str); 7] = [
+    let options: [(&str, &str); 9] = [
+        ("armgba_gb_model", "Game Boy Color"),
+        ("armgba_gb_boot_rom", "enabled"),
         ("armgba_frame_skip", "auto"),
         ("armgba_fast_forward_skip", "disabled"),
         ("armgba_threaded_video", "disabled"),
