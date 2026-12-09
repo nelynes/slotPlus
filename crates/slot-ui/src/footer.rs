@@ -7,7 +7,7 @@ use crate::slot_chrome::MOUTH_H;
 use crate::CartFace;
 
 pub const FOOTER_Y: f32 = OUT_H as f32 - MOUTH_H + (MOUTH_H - HINT_H as f32) / 2.0;
-const FOOTER_MARGIN: f32 = 24.0;
+pub const FOOTER_MARGIN: f32 = 24.0;
 
 pub fn footer_y(canvas: Canvas) -> f32 {
     FOOTER_Y + canvas.h - OUT_H as f32

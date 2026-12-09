@@ -512,6 +512,26 @@ fn delete(root: &Path, index: &Index, cart: &Cart, req: &Request) -> Reply {
     ok()
 }
 
+/// slotPlus 3.3: a PICO-8 cart deleted from the shelf (X held): its file, its save states
+/// and the pictures Gamebit keeps of it, as Gamebit's own delete with everything ticked, but
+/// its saved data stays (PICO-8 keeps that by the cart's own name, and another copy may use
+/// it). Err if the cart's file couldn't be removed.
+pub fn delete_from_shelf(root: &Path, cart: &Cart) -> io::Result<()> {
+    let rom = at(
+        root,
+        &["Games", cart.platform.dir_name(), &file_name(&cart.rom)],
+    )
+    .map_err(|_| io::Error::other("not a game on the card"))?;
+    fs::remove_file(&rom)?;
+    forget_gift(root, cart.platform, &cart.stem, None);
+    for dir in state_dirs(root, cart) {
+        let _ = fs::remove_dir_all(dir);
+    }
+    refs::drop_all(root, cart.platform, &cart.stem, None);
+    super::carts::forget(root, cart.platform, &cart.stem);
+    Ok(())
+}
+
 fn forget_gift(root: &Path, platform: Platform, stem: &str, to: Option<&str>) {
     if !root.join(crate::romm::GIFTS).is_file() {
         return;

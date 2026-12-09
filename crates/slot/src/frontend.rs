@@ -817,6 +817,14 @@ impl Frontend {
                 .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
         });
         self.session.app_mut().set_picking_faces(picking);
+        // slotPlus 3.3: X Delete / X Deleting... beside the clock on the PICO-8 shelf.
+        let delete = [false, true].map(|light| {
+            ["Delete", "Deleting..."].map(|label| {
+                let f = slot_ui::hint_coloured("X", label, footer_ink(light));
+                (compositor.create_texture(f.w, f.h, &f.rgba), f.w)
+            })
+        });
+        self.session.app_mut().set_delete_hint_faces(delete);
         let heart = slot_ui::heart_face(slot_ui::HEART_SCALE, slot_ui::HEART_INK);
         let id = compositor.create_texture_nearest(heart.w, heart.h, &heart.rgba);
         self.session.app_mut().set_heart_face(id, heart.w, heart.h);

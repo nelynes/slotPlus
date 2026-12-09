@@ -120,7 +120,8 @@ pub use draw::{Canvas, Draw, TexId, OUT_H, OUT_W};
 pub use edit_text::{heading_text_face, stack_name_face};
 pub use footer::{
     draw_corners, draw_footer, draw_footer_sync, draw_kid_icon, draw_wifi_icon, footer_y,
-    sync_icon_face, trophy_spot, Printed, SyncIndicator, FOOTER_Y, KID_ICON_PX, SYNC_PX, TROPHY_PX,
+    sync_icon_face, trophy_spot, Printed, SyncIndicator, FOOTER_MARGIN, FOOTER_Y, KID_ICON_PX,
+    SYNC_PX, TROPHY_PX,
     kid_icon_by_clock,
 };
 pub use guide::{

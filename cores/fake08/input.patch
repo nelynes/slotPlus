@@ -1,0 +1,34 @@
+slotPlus's own fix (MIT, as the rest of fake-08), applied last.
+
+A cart that runs at 30fps (_update, not _update60) reads the buttons every
+other frame, but the libretro side works out which buttons were newly pressed
+every frame. A press first seen on the frame between was marked new there,
+was no longer new by the frame the cart read it, and btnp() never saw it:
+about half of all taps were lost. Mole Mole, all btnp(), felt laggy and deaf.
+A new press is now kept until the cart reads the buttons.
+
+--- a/platform/libretro/libretrohost.cpp
++++ b/platform/libretro/libretrohost.cpp
+@@ -27,7 +27,10 @@
+ std::string _currentCartDirectory;
+ 
+ void setInputState(uint8_t kDown, uint8_t kHeld, int16_t mouseX, int16_t mouseY, uint8_t mouseBtns) {
+-    stubCurrKDown = kDown;
++    // slotPlus: a press is kept until the cart reads the buttons. A 30fps cart
++    // reads them every other frame, so a press first seen on the frame between
++    // was lost and btnp() missed about half of all taps.
++    stubCurrKDown |= kDown;
+     stubCurrKHeld = kHeld;
+     stubMouseX = mouseX;
+     stubMouseY = mouseY;
+@@ -66,7 +69,9 @@
+ 
+ 
+ InputState_t Host::scanInput(){
+-    return InputState_t {stubCurrKDown, stubCurrKHeld, stubMouseX, stubMouseY, stubMouseBtns, stubCurrKBdown, stubCurrKBkey};
++    InputState_t state {stubCurrKDown, stubCurrKHeld, stubMouseX, stubMouseY, stubMouseBtns, stubCurrKBdown, stubCurrKBkey};
++    stubCurrKDown = 0;
++    return state;
+ }
+ 
+ bool Host::shouldQuit() {

@@ -72,7 +72,7 @@ build() {
         # (z8lua's global fallback only for a local _ENV), and picker (no state of fake-08's
         # own cart picker), peek (a count for peek2 and peek4) and map (nil arguments keep their
         # defaults).
-        for p in load states bound-lua stderr arm env picker peek map; do
+        for p in load states bound-lua stderr arm env picker peek map input; do
                 (cd "$src" && patch -p1 --quiet <"$here/$p.patch")
         done
 

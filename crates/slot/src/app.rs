@@ -131,6 +131,21 @@ const CLEAN_ALL_TAP_MS: Millis = 400;
 const CLEAN_ALL_BAR_W: f32 = 260.0;
 const WIPE_SHINE_MS: Millis = 450;
 
+/// slotPlus 3.3: how long X is held on a PICO-8 cart to delete it, and how long it takes to
+/// fall apart into pixels after.
+pub const DELETE_HOLD_MS: Millis = 3000;
+pub const CRUMBLE_MS: Millis = 650;
+/// The squares a deleted cart breaks into, in screen pixels.
+const CRUMBLE_CELL: f32 = 6.0;
+
+/// slotPlus 3.3: a PICO-8 cart being deleted from its shelf: X held on it (it shakes harder
+/// as the hold goes on), then falling apart into pixels, then gone from the card.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Deleting {
+    Holding { since: Millis, stem: String },
+    Crumbling { since: Millis, stem: String },
+}
+
 /// slotPlus Shelf Life: a cart being wiped clean.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Wipe {
@@ -722,6 +737,10 @@ pub struct App {
     play_log: slot_store::PlayLog,
     play_held: Option<Millis>,
     wipe: Option<Wipe>,
+    /// slotPlus 3.3: a PICO-8 cart being deleted (X held), and the X Delete / Deleting...
+    /// hints for the footer, dark and light ink.
+    deleting: Option<Deleting>,
+    delete_hint_faces: Option<[[(TexId, u32); 2]; 2]>,
     tear: Option<Tear>,
     /// Whether anything is drawing cart faces, so a tear can be shown at all.
     shows_tears: bool,
@@ -1491,6 +1510,8 @@ impl App {
             play_log: slot_store::PlayLog::default(),
             play_held: None,
             wipe: None,
+            deleting: None,
+            delete_hint_faces: None,
             tear: None,
             shows_tears: false,
             kid_frac: 0.0,
@@ -8350,6 +8371,8 @@ impl App {
             }
         }
         match self.phase {
+            // slotPlus 3.3: a cart falling apart takes nothing until it's gone.
+            Phase::Shelf if matches!(self.deleting, Some(Deleting::Crumbling { .. })) => {}
             Phase::Shelf => match action {
                 Action::SelectHold if !self.picker_open() && self.studio.is_none() => {
                     if self.edit.is_none() {
@@ -8406,6 +8429,16 @@ impl App {
                     self.shelf_mut().hold_right(now)
                 }
                 Action::QuickMenu => self.open_quick_menu(),
+                // slotPlus 3.3: X held three seconds deletes a PICO-8 cart.
+                Action::GbaDown(Btn::X) if self.can_delete_selected() => {
+                    let stem = self.selected_stem().unwrap_or_default().to_string();
+                    self.deleting = Some(Deleting::Holding { since: now, stem });
+                }
+                Action::GbaUp(Btn::X)
+                    if matches!(self.deleting, Some(Deleting::Holding { .. })) =>
+                {
+                    self.deleting = None
+                }
                 Action::GbaDown(Btn::A) => self.play_held = Some(now),
                 Action::GbaDown(Btn::B) if self.can_wipe() => {
                     self.wipe = Some(Wipe::Holding(now))
@@ -10135,6 +10168,7 @@ impl App {
         self.take_update_events();
         self.play_hold();
         self.wipe_hold();
+        self.delete_hold();
         self.clean_all_tick();
         self.tear_step();
         self.repeat_held_dir();
@@ -11031,7 +11065,10 @@ impl App {
                     _ => {
                         if self.edit.is_some() {
                             self.draw_picking(out);
-                        } else if self.draw_leaving(out) || self.draw_pressing(out) {
+                        } else if self.draw_leaving(out)
+                            || self.draw_pressing(out)
+                            || self.draw_deleting(out)
+                        {
                         } else if let Some(part) = self.ds_parted() {
                             self.shelf().draw_row_parted(self.canvas(), None, part, out);
                             draw_empty_slot(self.canvas(), self.slot_faces, out);
@@ -11078,6 +11115,7 @@ impl App {
                         slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
                     }
                     self.draw_kid_icon(out);
+                    self.draw_delete_hint(out);
                 }
                 if let Some(icon) = self.achievement_sync {
                     slot_ui::draw_footer_sync(self.canvas(), self.shelf_clock, icon, out);
@@ -11826,6 +11864,71 @@ impl App {
         );
         draw_empty_slot(canvas, self.slot_faces, out);
         true
+    }
+
+    /// slotPlus 3.3: the PICO-8 cart X is held on, shaking harder as the hold goes on, then
+    /// falling apart into pixels, the rest of the shelf as it was.
+    fn draw_deleting(&self, out: &mut Vec<Draw>) -> bool {
+        let (Some(t), Some(deleting)) = (self.deleting_progress(), &self.deleting) else {
+            return false;
+        };
+        let stem = match deleting {
+            Deleting::Holding { stem, .. } | Deleting::Crumbling { stem, .. } => stem,
+        };
+        let shelf = self.shelf();
+        let Some(i) = shelf.carts.iter().position(|c| &c.stem == stem) else {
+            return false;
+        };
+        if i != shelf.index {
+            return false;
+        }
+        let cart = &shelf.carts[i];
+        let canvas = self.canvas();
+        shelf.draw_row(canvas, Some(stem), self.shelf_shake(), 0.0, 1.0, out);
+        let (x, scale) = shelf.selected_at(canvas);
+        let (cw, ch) = slot_ui::cart_box(cart.platform);
+        let (w, h) = (cw as f32 * scale, ch as f32 * scale);
+        let rect = [x, slot_ui::foot_y(canvas, ch as f32) - h, w, h];
+        let mut layers = Vec::new();
+        if t < 1.0 {
+            let (dx, dy, turn) = delete_shake(t, self.now());
+            shelf.draw_cart_at(i, [rect[0] + dx, rect[1] + dy, w, h], &mut layers);
+            slot_ui::turn_about(&mut layers, [x + dx + w / 2.0, rect[1] + dy + h / 2.0], turn);
+            out.extend(layers);
+        } else {
+            shelf.draw_cart_at(i, rect, &mut layers);
+            out.extend(crumble(&layers, rect, t - 1.0));
+        }
+        draw_empty_slot(canvas, self.slot_now(), out);
+        true
+    }
+
+    /// slotPlus 3.3: X Delete in the footer's right end beside the clock while a PICO-8
+    /// cart is in front, X Deleting... while it's held, kept clear of the slot's mouth.
+    fn draw_delete_hint(&self, out: &mut Vec<Draw>) {
+        let holding = matches!(self.deleting, Some(Deleting::Holding { .. }));
+        if !holding && (self.deleting.is_some() || !self.can_delete_selected()) {
+            return;
+        }
+        let Some(faces) = self.delete_hint_faces else {
+            return;
+        };
+        let (tex, w) = faces[usize::from(self.band_light())][usize::from(holding)];
+        let canvas = self.canvas();
+        let right = canvas.w - slot_ui::FOOTER_MARGIN - self.shelf_clock.w as f32 - DELETE_GAP;
+        let left = canvas.w / 2.0 + slot_ui::MOUTH_W / 2.0 + DELETE_GAP;
+        let room = (right - left).max(0.0);
+        let s = (room / w as f32).min(1.0);
+        let (dw, dh) = (w as f32 * s, slot_ui::HINT_H as f32 * s);
+        let y = slot_ui::footer_y(canvas) + (slot_ui::HINT_H as f32 - dh) / 2.0;
+        out.push(Draw::Tex {
+            x: (right - dw).round(),
+            y: y.round(),
+            w: dw,
+            h: dh,
+            tex,
+            alpha: 1.0,
+        });
     }
 
     fn draw_dim_at(&self, amount: f32, out: &mut Vec<Draw>) {
@@ -12772,6 +12875,88 @@ impl App {
 
     pub fn set_picking_faces(&mut self, faces: [[(TexId, u32); 8]; 2]) {
         self.picking_faces = Some(faces);
+    }
+
+    /// slotPlus 3.3: X Delete and X Deleting..., in dark and in light ink.
+    pub fn set_delete_hint_faces(&mut self, faces: [[(TexId, u32); 2]; 2]) {
+        self.delete_hint_faces = Some(faces);
+    }
+
+    /// slotPlus 3.3: whether X held now would delete the cart in front: a PICO-8 cart (not
+    /// Splore) on the PICO-8 shelf itself, with nothing else open, and not in Kid Mode.
+    pub fn can_delete_selected(&self) -> bool {
+        matches!(self.phase, Phase::Shelf)
+            && self.shelves[self.shelf_at].0 == Rack::Of(Platform::Pico8)
+            && self.edit.is_none()
+            && !self.picker_open()
+            && self.studio.is_none()
+            && self.keyboard.is_none()
+            && !self.kid_locked()
+            && self.root.is_some()
+            && self
+                .selected_cart()
+                .is_some_and(|c| c.platform == Platform::Pico8 && !slot_store::pico8::is_splore(c))
+    }
+
+    /// slotPlus 3.3: how far along deleting the cart in front is: the hold (0 to 1), or
+    /// falling apart (1 to 2).
+    pub fn deleting_progress(&self) -> Option<f32> {
+        let now = self.now();
+        match self.deleting.as_ref()? {
+            Deleting::Holding { since, .. } => {
+                Some((now.saturating_sub(*since) as f32 / DELETE_HOLD_MS as f32).min(1.0))
+            }
+            Deleting::Crumbling { since, .. } => {
+                Some(1.0 + (now.saturating_sub(*since) as f32 / CRUMBLE_MS as f32).min(1.0))
+            }
+        }
+    }
+
+    fn delete_hold(&mut self) {
+        let now = self.now();
+        match self.deleting.clone() {
+            Some(Deleting::Holding { since, stem }) => {
+                if !self.can_delete_selected() || self.selected_stem() != Some(stem.as_str()) {
+                    self.deleting = None;
+                } else if now.saturating_sub(since) >= DELETE_HOLD_MS {
+                    self.deleting = Some(Deleting::Crumbling { since: now, stem });
+                }
+            }
+            Some(Deleting::Crumbling { since, stem })
+                if now.saturating_sub(since) >= CRUMBLE_MS =>
+            {
+                self.deleting = None;
+                self.delete_pico8_cart(&stem);
+            }
+            _ => {}
+        }
+    }
+
+    /// The PICO-8 cart off the card and off the shelf, the shelf's other carts kept as they
+    /// are, the one beside it in front.
+    fn delete_pico8_cart(&mut self, stem: &str) {
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        let is_it = |c: &Cart| c.platform == Platform::Pico8 && c.stem == stem;
+        let Some(cart) = self.shelf().carts.iter().find(|c| is_it(c)).cloned() else {
+            return;
+        };
+        if let Err(e) = crate::server::delete_from_shelf(&root, &cart) {
+            eprintln!("slot: delete {}: {e}", cart.rom.display());
+            self.refuse();
+            return;
+        }
+        eprintln!("slot: deleted {}", cart.rom.display());
+        let carts: Vec<Cart> = self
+            .shelves
+            .iter()
+            .filter(|(rack, _)| matches!(rack, Rack::Of(_)))
+            .flat_map(|(_, shelf)| shelf.carts.iter())
+            .filter(|c| !is_it(c))
+            .cloned()
+            .collect();
+        self.adopt_rescan(carts);
     }
 
     pub fn set_add_faces(&mut self, faces: [(TexId, u32); 2], n: usize) {
@@ -19888,4 +20073,102 @@ fn bios_of(bios: &[(Core, u32)], core: Core) -> u32 {
     bios.iter()
         .find(|(c, _)| *c == core)
         .map_or(0, |(_, crc)| *crc)
+}
+
+/// slotPlus 3.3: the gap between the Delete hint and the clock, or the slot's mouth.
+const DELETE_GAP: f32 = 12.0;
+
+/// slotPlus 3.3: a cart X is held on to delete shakes, a little at first and harder and
+/// faster as the three seconds run out: its sideways and up-down shift in pixels, and its
+/// turn in degrees, `t` from 0 to 1 through the hold.
+fn delete_shake(t: f32, now: Millis) -> (f32, f32, f32) {
+    let t = t.clamp(0.0, 1.0);
+    let s = now as f32 / 1000.0;
+    let amp = 0.6 + 4.4 * t * t;
+    let rate = 18.0 + 30.0 * t;
+    let dx = amp * (s * rate).sin();
+    let dy = 0.4 * amp * (s * rate * 1.37 + 1.1).sin();
+    let turn = 1.6 * t * t * (s * rate * 0.83 + 0.4).sin();
+    (dx, dy, turn)
+}
+
+/// slotPlus 3.3: a cart falling apart into pixels, `t` from 0 to 1: its picture cut into
+/// small squares that come loose from the top down, each drifting off sideways, falling,
+/// shrinking and fading.
+fn crumble(layers: &[Draw], rect: [f32; 4], t: f32) -> Vec<Draw> {
+    let [rx, ry, rw, rh] = rect;
+    let cols = (rw / CRUMBLE_CELL).ceil().max(1.0) as usize;
+    let rows = (rh / CRUMBLE_CELL).ceil().max(1.0) as usize;
+    let mut out = Vec::new();
+    for row in 0..rows {
+        for col in 0..cols {
+            let h = |k: u32| {
+                let n = (col as u32).wrapping_mul(73_856_093)
+                    ^ (row as u32).wrapping_mul(19_349_663)
+                    ^ k.wrapping_mul(83_492_791);
+                (n.wrapping_mul(2_654_435_761) >> 8) as f32 / (1u32 << 24) as f32
+            };
+            let delay = 0.45 * row as f32 / rows as f32 + 0.2 * h(1);
+            let go = ((t - delay) / 0.35).clamp(0.0, 1.0);
+            if go >= 1.0 {
+                continue;
+            }
+            let cell = [
+                rx + col as f32 * CRUMBLE_CELL,
+                ry + row as f32 * CRUMBLE_CELL,
+                CRUMBLE_CELL.min(rx + rw - (rx + col as f32 * CRUMBLE_CELL)),
+                CRUMBLE_CELL.min(ry + rh - (ry + row as f32 * CRUMBLE_CELL)),
+            ];
+            let dx = (h(2) - 0.5) * 70.0 * go;
+            let dy = (-12.0 * h(3) + 90.0 * go) * go;
+            let shrink = 1.0 - 0.6 * go;
+            let fade = 1.0 - go;
+            for layer in layers {
+                let (lx, ly, lw, lh, tex, alpha, uv) = match *layer {
+                    Draw::Tex {
+                        x,
+                        y,
+                        w,
+                        h,
+                        tex,
+                        alpha,
+                    } => (x, y, w, h, tex, alpha, [0.0, 0.0, 1.0, 1.0]),
+                    Draw::Part {
+                        x,
+                        y,
+                        w,
+                        h,
+                        tex,
+                        alpha,
+                        uv,
+                    } => (x, y, w, h, tex, alpha, uv),
+                    _ => continue,
+                };
+                let x0 = cell[0].max(lx);
+                let y0 = cell[1].max(ly);
+                let x1 = (cell[0] + cell[2]).min(lx + lw);
+                let y1 = (cell[1] + cell[3]).min(ly + lh);
+                if x1 <= x0 || y1 <= y0 || lw <= 0.0 || lh <= 0.0 {
+                    continue;
+                }
+                let (w, h) = (x1 - x0, y1 - y0);
+                let sub = [
+                    uv[0] + uv[2] * (x0 - lx) / lw,
+                    uv[1] + uv[3] * (y0 - ly) / lh,
+                    uv[2] * w / lw,
+                    uv[3] * h / lh,
+                ];
+                out.push(Draw::Part {
+                    x: x0 + dx + w * (1.0 - shrink) / 2.0,
+                    y: y0 + dy + h * (1.0 - shrink) / 2.0,
+                    w: w * shrink,
+                    h: h * shrink,
+                    tex,
+                    alpha: alpha * fade,
+                    uv: sub,
+                });
+            }
+        }
+    }
+    out
 }

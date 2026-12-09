@@ -204,3 +204,58 @@ fn without_the_players_pico8_a_carts_board_is_fake08s_alone() {
     app.update(0.25);
     assert_eq!(app.core_picker(), Some(Core::Fake08));
 }
+
+/// X held three seconds on a PICO-8 cart deletes it: it shakes, falls apart, and is gone
+/// from the card and the shelf. Let go sooner and nothing happens; Splore can't be deleted.
+#[test]
+fn holding_x_on_a_pico8_cart_deletes_it() {
+    use slot_input::Action;
+    let d = card_with_pico8();
+    std::fs::create_dir_all(d.path().join("Games/PICO8")).unwrap();
+    let doomed = d.path().join("Games/PICO8/Aardvark.p8");
+    std::fs::write(&doomed, b"__lua__\n").unwrap();
+    std::fs::write(d.path().join("Games/PICO8/Bandicoot.p8"), b"__lua__\n").unwrap();
+    let states = d.path().join("States/PICO8/fake08/Aardvark");
+    std::fs::create_dir_all(&states).unwrap();
+    std::fs::write(states.join("resume.state"), b"x").unwrap();
+    let mut s = Session::boot(d.path().to_path_buf());
+    for _ in 0..10 {
+        s.update(1.0 / 60.0);
+    }
+    let app = s.app_mut();
+    // Splore leads the shelf, and isn't for deleting.
+    assert!(!app.can_delete_selected());
+    app.apply(Action::GbaDown(Btn::Right));
+    app.apply(Action::GbaUp(Btn::Right));
+    app.update(0.5);
+    assert_eq!(app.selected_stem(), Some("Aardvark"));
+    assert!(app.can_delete_selected());
+
+    // Let go after two seconds: nothing.
+    app.apply(Action::GbaDown(Btn::X));
+    app.update(1.0);
+    app.update(1.0);
+    assert!(app.deleting_progress().is_some_and(|t| t > 0.5 && t < 1.0));
+    app.apply(Action::GbaUp(Btn::X));
+    app.update(2.0);
+    assert_eq!(app.deleting_progress(), None);
+    assert!(doomed.exists());
+
+    // Hold it through.
+    app.apply(Action::GbaDown(Btn::X));
+    for _ in 0..4 {
+        app.update(0.8);
+    }
+    assert!(app.deleting_progress().is_some_and(|t| t >= 1.0), "falling apart");
+    // Letting go now doesn't save it.
+    app.apply(Action::GbaUp(Btn::X));
+    app.update(0.4);
+    app.update(0.4);
+    assert_eq!(app.deleting_progress(), None);
+    assert!(!doomed.exists());
+    assert!(!states.exists());
+    let stems = app.shelf_stems();
+    assert!(!stems.contains(&"Aardvark"), "{stems:?}");
+    assert!(stems.contains(&"Bandicoot"), "{stems:?}");
+    assert!(d.path().join("Games/PICO8/Bandicoot.p8").exists());
+}
