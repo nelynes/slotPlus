@@ -252,6 +252,29 @@ mod tests {
         assert_eq!(cart.platform, Platform::Pico8);
     }
 
+    #[test]
+    fn splore_keeps_the_shell_picked_for_it_in_cart_studio() {
+        let d = card();
+        std::fs::write(d.path().join("Bios/pico8_64"), b"").unwrap();
+        std::fs::write(d.path().join("Bios/pico8.dat"), b"").unwrap();
+        let splore = |d: &Path| {
+            crate::scan(d)
+                .unwrap()
+                .into_iter()
+                .find(is_splore)
+                .expect("Splore on the shelf")
+        };
+        assert_eq!(splore(d.path()).shell, None, "its own blue, drawn by slot-ui");
+        std::fs::create_dir_all(d.path().join("Labels")).unwrap();
+        std::fs::write(
+            d.path().join(crate::LABELS_SHELL_FILE),
+            "Splore = auto ff0000 solid\n",
+        )
+        .unwrap();
+        let shell = splore(d.path()).shell.expect("the picked shell");
+        assert_eq!(shell.colour, [0xff, 0, 0]);
+    }
+
     fn played(d: &Path, key: &str, lid: &str, title: &str) {
         let carts = home(d).join("bbs/carts");
         std::fs::create_dir_all(&carts).unwrap();

@@ -136,8 +136,14 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
         carts.push(crate::music::music_cart(root));
     }
     // slotPlus 3.3: Splore, with the player's own PICO-8 on the card.
+    // Its own blue shell, unless the player picked another in Cart Studio.
     if platforms.contains(&Platform::Pico8) {
-        carts.extend(crate::pico8::splore_cart(root));
+        carts.extend(crate::pico8::splore_cart(root).map(|mut cart| {
+            if let Some(shell) = shells.get(&crate::cart_shell::key(&cart.stem)) {
+                cart.shell = Some(*shell);
+            }
+            cart
+        }));
     }
     // By shelf, then by name: the PokeDaisy shelf's three systems' carts sort together. Splore
     // leads its shelf.

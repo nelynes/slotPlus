@@ -111,3 +111,22 @@ fn the_play_sticker_stays_clear_of_the_pico8_sockets() {
     }
     assert!(x + STICKER_W <= back.w && y + STICKER_H <= back.h);
 }
+
+/// The Splore cart stands out from the light grey PICO-8 carts in clear blue, unless the
+/// player picks another shell for it.
+#[test]
+fn splore_is_blue_unless_picked_otherwise() {
+    use slot_ui::{shell_for, Finish};
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("Bios")).unwrap();
+    std::fs::write(d.path().join("Bios/pico8_64"), b"").unwrap();
+    std::fs::write(d.path().join("Bios/pico8.dat"), b"").unwrap();
+    let mut splore = slot_store::pico8::splore_cart(d.path()).unwrap();
+    let blue = shell_for(&splore);
+    assert_eq!(blue.colour, [0x2f, 0x5c, 0xc0]);
+    assert_eq!(blue.finish, Finish::Translucent);
+    let other = shell_for(&cart_at(d.path().join("star.p8")));
+    assert_ne!(other.colour, blue.colour);
+    splore.shell = slot_store::ShellChoice::parse("auto ff0000 solid");
+    assert_eq!(shell_for(&splore).colour, [0xff, 0, 0]);
+}

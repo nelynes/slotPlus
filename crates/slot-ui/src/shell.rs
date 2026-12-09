@@ -96,6 +96,8 @@ pub const NDS_SHELL: Shell = shell([0x3a, 0x3b, 0x3f], Finish::Solid);
 pub const PM_SHELL: Shell = shell([0xdc, 0xdf, 0xe2], Finish::Translucent);
 /// slotPlus 3.3: a PICO-8 cart's fantasy plastic, a warm light grey.
 pub const PICO8_SHELL: Shell = shell([0xd8, 0xd2, 0xc6], Finish::Solid);
+/// slotPlus 3.3: the Splore cart stands out from them in clear blue (the user's pick).
+pub const SPLORE_SHELL: Shell = shell([0x2f, 0x5c, 0xc0], Finish::Translucent);
 
 pub const DUAL_MODE_SHELL: Shell = shell([0x33, 0x30, 0x31], Finish::Solid);
 
@@ -138,6 +140,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Tg16 => TG16_SHELL,
         Platform::Nds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
+        Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,
         Platform::Pico8 => PICO8_SHELL,
         Platform::Gb | Platform::Gbc | Platform::PdGb | Platform::PdGbc => gb_shell_for(&cart.rom),
     }
