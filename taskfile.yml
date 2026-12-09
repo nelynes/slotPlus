@@ -833,8 +833,8 @@ tasks:
         cd "$work/build"
         "$work/gcc-{{.GCC13_COMMIT}}/configure" --prefix=/opt/gcc-13.3 \
           --build=aarch64-linux-gnu --host=aarch64-linux-gnu --target=aarch64-linux-gnu \
-          --enable-languages=c,c++ --disable-multilib --disable-bootstrap \
-          --disable-libsanitizer --disable-nls > "$work/configure.log"
+          --enable-languages=c,c++ --disable-multilib --enable-multiarch --disable-bootstrap \
+          --disable-libsanitizer --disable-libgomp --disable-nls > "$work/configure.log"
         make -j"$(nproc)" > "$work/make.log" 2>&1 || { tail -n 60 "$work/make.log"; exit 1; }
         make install-strip > /dev/null
         rm -rf "$work"
