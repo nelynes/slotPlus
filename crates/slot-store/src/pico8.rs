@@ -81,24 +81,36 @@ pub fn is_splore(cart: &Cart) -> bool {
         && cart.rom.file_name().is_some_and(|n| n == BINARY)
 }
 
-/// When slot stepped aside for Splore (unix seconds), so the time spent there counts as
-/// Splore's play time once slot is back.
+/// When slot stepped aside for the player's own PICO-8 (unix seconds), and for which cart
+/// (Splore, or one from the shelf), so the time spent there counts as that cart's play time
+/// once slot is back.
 const SINCE: &str = "splore-since.txt";
 
-/// Note that Splore starts now.
-pub fn mark_started(root: &Path, now: u64) {
+/// Note that the player's PICO-8 starts now, for the cart with this stem.
+pub fn mark_started(root: &Path, now: u64, stem: &str) {
     let home = home(root);
     let _ = std::fs::create_dir_all(&home);
-    let _ = std::fs::write(home.join(SINCE), format!("{now}\n"));
+    let _ = std::fs::write(home.join(SINCE), format!("{now}\n{stem}\n"));
 }
 
-/// Back from Splore: the seconds spent there, if slot stepped aside for it (at most a day, in
-/// case the clock jumped), and the note is gone.
-pub fn take_played(root: &Path, now: u64) -> Option<u64> {
+/// Back from the player's PICO-8: the seconds spent there, if slot stepped aside for it (at
+/// most a day, in case the clock jumped), and the stem of the cart they count for (Splore's
+/// when the note doesn't say). The note is gone after.
+pub fn take_played(root: &Path, now: u64) -> Option<(u64, String)> {
     let path = home(root).join(SINCE);
-    let since: u64 = std::fs::read_to_string(&path).ok()?.trim().parse().ok()?;
+    let text = std::fs::read_to_string(&path).ok()?;
     let _ = std::fs::remove_file(&path);
-    Some(now.saturating_sub(since).min(24 * 60 * 60))
+    let mut lines = text.lines();
+    let since: u64 = lines.next()?.trim().parse().ok()?;
+    let stem = lines
+        .next()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(SPLORE_STEM);
+    Some((
+        now.saturating_sub(since).min(24 * 60 * 60),
+        stem.to_string(),
+    ))
 }
 
 /// Where the carts already brought onto the shelf are noted, one per line: the cart's id, and
@@ -211,15 +223,21 @@ mod tests {
     fn the_time_in_splore_is_read_back_once() {
         let d = card();
         assert_eq!(take_played(d.path(), 100), None);
-        mark_started(d.path(), 1_000);
-        assert_eq!(take_played(d.path(), 1_600), Some(600));
+        mark_started(d.path(), 1_000, SPLORE_STEM);
+        assert_eq!(
+            take_played(d.path(), 1_600),
+            Some((600, SPLORE_STEM.into()))
+        );
         assert_eq!(take_played(d.path(), 1_700), None, "only once");
-        mark_started(d.path(), 1_000);
+        mark_started(d.path(), 1_000, "celeste");
         assert_eq!(
             take_played(d.path(), 999_999),
-            Some(24 * 60 * 60),
+            Some((24 * 60 * 60, "celeste".into())),
             "a jumped clock"
         );
+        // A note from before carts other than Splore were played there.
+        std::fs::write(home(d.path()).join(SINCE), "1000\n").unwrap();
+        assert_eq!(take_played(d.path(), 1_060), Some((60, SPLORE_STEM.into())));
     }
 
     #[test]

@@ -165,6 +165,9 @@ const SLOT_PM_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_pm_plugg
 const SLOT_PD_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_pd_back.png");
 const SLOT_PD_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_pd_front.png");
 const SLOT_PD_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_pd_plugged.png");
+const SLOT_P8_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_p8_back.png");
+const SLOT_P8_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_p8_front.png");
+const SLOT_P8_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_p8_plugged.png");
 const PORT_DARK_PNG: &[u8] = include_bytes!("../../../assets/link_port_dark.png");
 const PORT_LIGHT_PNG: &[u8] = include_bytes!("../../../assets/link_port_light.png");
 const PLUG_HOST_PNG: &[u8] = include_bytes!("../../../assets/link_plug_host.png");
@@ -564,6 +567,18 @@ pub fn bespoke_slot(platform: slot_store::Platform) -> Option<[&'static [u8]; 3]
                 load(SLOT_PD_BACK_PNG, SLOT_W, SLOT_H, &B),
                 load(SLOT_PD_FRONT_PNG, SLOT_W, SLOT_H, &F),
                 load(SLOT_PD_PLUGGED_PNG, SLOT_W, SLOT_H, &P),
+            ])
+        }
+        // slotPlus 3.3: slotPlus's own for the PICO-8 shelf, the back of a made-up console
+        // for its fantasy carts: dark, a ribbed grip like the carts', a row of pixels.
+        Platform::Pico8 => {
+            static B: OnceLock<Vec<u8>> = OnceLock::new();
+            static F: OnceLock<Vec<u8>> = OnceLock::new();
+            static P: OnceLock<Vec<u8>> = OnceLock::new();
+            Some([
+                load(SLOT_P8_BACK_PNG, SLOT_W, SLOT_H, &B),
+                load(SLOT_P8_FRONT_PNG, SLOT_W, SLOT_H, &F),
+                load(SLOT_P8_PLUGGED_PNG, SLOT_W, SLOT_H, &P),
             ])
         }
         _ => None,

@@ -98,7 +98,7 @@ pub fn run() {
         }
     }
     // slotPlus 3.3: back from the player's own PICO-8, with Splore's carts to bring in.
-    slot::pico8_native::came_back(&root);
+    let then_off = slot::pico8_native::came_back(&root);
     let platform = DevicePlatform::new(root.clone());
     eprintln!("slot: {}", platform.report());
     platform.trace_boot();
@@ -110,6 +110,10 @@ pub fn run() {
     slot::boot_time::mark("audio");
     let mut frontend = Frontend::boot_with(Box::new(platform), sink);
     frontend.set_external_display(on_tv);
+    // slotPlus 3.3: Power was held while PICO-8 ran, or it slept too long.
+    if then_off {
+        frontend.app_mut().power_off_now();
+    }
     slot::boot_time::mark("frontend");
     let target = slot::baseos::var("BASEOS_TARGET").unwrap_or_default();
     let keymap = slot::input::evdev::Keymap::of_system();
@@ -190,7 +194,7 @@ pub fn run() {
         // slotPlus 3.3: Splore: save as for a relaunch, then become PICO-8's run script.
         if let Some(to) = frontend.take_hand_off() {
             frontend.relaunch();
-            let e = slot::pico8_native::hand_off(&root, to);
+            let e = slot::pico8_native::hand_off(&root, to.clone());
             eprintln!("slot: could not hand off to {to:?}: {e}");
             return;
         }

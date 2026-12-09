@@ -664,10 +664,10 @@ fn resume_names(platform: Platform, tag: &str, file: &str) -> serde_json::Value 
 }
 
 #[test]
-fn a_gb_game_lists_mgba_and_gambatte_only() {
+fn a_gb_game_lists_its_three_cores() {
     assert_eq!(
         resume_names(Platform::Gb, "GB", "Alpha.gb"),
-        serde_json::json!(["mGBA", "Gambatte"])
+        serde_json::json!(["mGBA", "armGBA", "Gambatte"])
     );
 }
 

@@ -303,18 +303,46 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 }
 
 #[test]
-fn the_core_list_has_fourteen_entries() {
+fn the_core_list_has_fifteen_entries() {
     // slotPlus: Slot's three and armGBA (3.3), then slotPlus's six, then the experiment, then
-    // PokeDaisy's two, then fake-08 (3.3).
-    assert_eq!(Core::ALL.len(), 14);
+    // PokeDaisy's two, then fake-08 and the player's own PICO-8 (3.3).
+    assert_eq!(Core::ALL.len(), 15);
 }
 
 #[test]
-fn pico8_plays_on_fake08() {
-    assert_eq!(Core::choices(Platform::Pico8), vec![Core::Fake08]);
+fn pico8_plays_on_fake08_or_the_players_own() {
+    assert_eq!(
+        Core::choices(Platform::Pico8),
+        vec![Core::Fake08, Core::Pico8]
+    );
+    assert_eq!(
+        Core::board(Platform::Pico8),
+        vec![Core::Fake08, Core::Pico8]
+    );
     assert_eq!(Core::default_for(Platform::Pico8), Core::Fake08);
     assert_eq!(Core::parse("fake08"), Some(Core::Fake08));
+    assert_eq!(Core::parse("pico8"), Some(Core::Pico8));
     assert_eq!(Core::BY_INDEX[Core::Fake08.index()], Core::Fake08);
+    assert_eq!(Core::BY_INDEX[Core::Pico8.index()], Core::Pico8);
+    assert!(!Core::Pico8.keeps_states());
+}
+
+#[test]
+fn a_cart_left_on_the_players_pico8_plays_on_fake08_once_that_is_gone() {
+    let d = tempdir().unwrap();
+    write_selected_core(d.path(), Platform::Pico8, "celeste", Core::Pico8).unwrap();
+    let gb = Core::Mgba;
+    assert_eq!(
+        core_for_platform(d.path(), "celeste", Platform::Pico8, gb),
+        Core::Fake08
+    );
+    std::fs::create_dir_all(d.path().join("Bios")).unwrap();
+    std::fs::write(d.path().join("Bios/pico8_64"), b"").unwrap();
+    std::fs::write(d.path().join("Bios/pico8.dat"), b"").unwrap();
+    assert_eq!(
+        core_for_platform(d.path(), "celeste", Platform::Pico8, gb),
+        Core::Pico8
+    );
 }
 
 #[test]

@@ -30,10 +30,13 @@ pub enum Core {
     Armgba,
     /// slotPlus 3.3: fake-08, the open PICO-8 player, for the PICO-8 shelf.
     Fake08,
+    /// slotPlus 3.3: the player's own PICO-8 (`Bios/pico8_64`), which slot steps aside for,
+    /// the PICO-8 board's second choice. Only when it's on the card (`core_for_platform`).
+    Pico8,
 }
 
 impl Core {
-    pub const ALL: [Core; 14] = [
+    pub const ALL: [Core; 15] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Armgba,
@@ -48,12 +51,13 @@ impl Core {
         Core::PokedaisyGba,
         Core::PokedaisyGbc,
         Core::Fake08,
+        Core::Pico8,
     ];
 
     /// slotPlus 3.3: every core in the order of its number (`index`), for lists looked up
     /// by it. `ALL` is in the picker's order, which no longer matches since armGBA came in
     /// last with a number of its own and sits beside gpSP.
-    pub const BY_INDEX: [Core; 15] = [
+    pub const BY_INDEX: [Core; 16] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
@@ -69,6 +73,7 @@ impl Core {
         Core::Music,
         Core::Armgba,
         Core::Fake08,
+        Core::Pico8,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -88,6 +93,7 @@ impl Core {
             Core::Music => "music",
             Core::Armgba => "armgba",
             Core::Fake08 => "fake08",
+            Core::Pico8 => "pico8",
         }
     }
 
@@ -111,6 +117,7 @@ impl Core {
             Core::Music => "slotPlus Music",
             Core::Armgba => "armGBA",
             Core::Fake08 => "fake-08",
+            Core::Pico8 => "PICO-8",
         }
     }
 
@@ -131,6 +138,7 @@ impl Core {
             "music" => Some(Core::Music),
             "armgba" => Some(Core::Armgba),
             "fake08" => Some(Core::Fake08),
+            "pico8" => Some(Core::Pico8),
             _ => None,
         }
     }
@@ -159,15 +167,23 @@ impl Core {
             Core::Pokemini => platform == Platform::Pm,
             Core::PokedaisyGba => platform == Platform::PdGba,
             Core::PokedaisyGbc => matches!(platform, Platform::PdGb | Platform::PdGbc),
-            Core::Fake08 => platform == Platform::Pico8,
+            Core::Fake08 | Core::Pico8 => platform == Platform::Pico8,
             Core::Music => false,
         }
+    }
+
+    /// slotPlus 3.3: whether games played on it have save states: not on the player's own
+    /// PICO-8, which slot steps aside for.
+    pub fn keeps_states(self) -> bool {
+        self != Core::Pico8
     }
 
     pub fn pair(platform: Platform) -> [Core; 2] {
         match platform {
             Platform::Gba | Platform::Gbav => [Core::Mgba, Core::Gpsp],
             Platform::Gb | Platform::Gbc => [Core::Mgba, Core::Gambatte],
+            // slotPlus 3.3: fake-08, or the player's own PICO-8 when it's on the card.
+            Platform::Pico8 => [Core::Fake08, Core::Pico8],
             // slotPlus: one core, so both sockets hold it.
             other => [Core::default_for(other); 2],
         }
@@ -224,6 +240,8 @@ pub fn core_for_platform(root: &Path, stem: &str, platform: Platform, gb_core: C
         .as_deref()
         .and_then(Core::parse)
         .filter(|core| core.runs(platform))
+        // slotPlus 3.3: a cart left on the player's own PICO-8 plays on fake-08 once that's gone.
+        .filter(|core| *core != Core::Pico8 || crate::pico8::native(root).is_some())
         .unwrap_or_else(|| match platform {
             Platform::Gb | Platform::Gbc if gb_core.runs(platform) => gb_core,
             other => Core::default_for(other),

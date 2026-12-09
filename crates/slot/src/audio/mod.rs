@@ -11,7 +11,7 @@ mod stub;
 mod usb;
 pub mod volume;
 
-pub use alsa::AlsaSink;
+pub use alsa::{AlsaSink, HDMI_ENV};
 #[cfg(feature = "host")]
 pub use host::HostAudio;
 pub use jack::{follows_jack, Jack, RouteWatch};

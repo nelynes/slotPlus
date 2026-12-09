@@ -273,6 +273,7 @@ pub fn colour_option(
         | Core::PokedaisyGba
         | Core::PokedaisyGbc
         | Core::Fake08
+        | Core::Pico8
         | Core::Music => None,
         Core::Gpsp => Some((
             "gpsp_color_correction",
@@ -411,8 +412,9 @@ fn has_frameskip(which: Core) -> bool {
             | Core::Music
             // slotPlus 3.3: armGBA's is `armgba_frame_skip`, set with its other options.
             | Core::Armgba
-            // slotPlus 3.3: fake-08 has none.
+            // slotPlus 3.3: fake-08 has none, and the player's own PICO-8 isn't a core.
             | Core::Fake08
+            | Core::Pico8
     )
 }
 

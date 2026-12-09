@@ -123,3 +123,84 @@ fn pico8_shader_is_off_or_shimmerless() {
     std::fs::write(&file, text.replace("shader_pico8=off", "shader_pico8=lcd3x")).unwrap();
     assert_eq!(read_slot_state(d.path()).shader_pico8, Shader::Shimmerless);
 }
+
+/// A PICO-8 cart's board has fake-08 and, with the player's own PICO-8 on the card, PICO-8
+/// itself to pick; a cart put on PICO-8 is handed off to it once it's in, its play time noted
+/// for it.
+#[test]
+fn a_cart_picked_onto_the_players_pico8_is_handed_off_to_it() {
+    use slot_input::Action;
+    use slot_store::{Core, Platform};
+    let d = card_with_pico8();
+    std::fs::create_dir_all(d.path().join("Games/PICO8")).unwrap();
+    let rom = d.path().join("Games/PICO8/Aardvark.p8");
+    std::fs::write(&rom, b"__lua__\n").unwrap();
+    let mut s = Session::boot(d.path().to_path_buf());
+    for _ in 0..10 {
+        s.update(1.0 / 60.0);
+    }
+    let app = s.app_mut();
+    app.apply(Action::GbaDown(Btn::Right));
+    app.apply(Action::GbaUp(Btn::Right));
+    app.update(0.5);
+    let stem = app.selected_cart().map(|c| c.stem.clone());
+    assert_eq!(stem.as_deref(), Some("Aardvark"));
+    app.apply(Action::GbaDown(Btn::Start));
+    assert_eq!(app.core_picker(), Some(Core::Fake08));
+    app.update(1.6);
+    app.update(0.5);
+    app.apply(Action::GbaDown(Btn::Right));
+    assert_eq!(app.core_picker(), Some(Core::Pico8));
+    app.update(0.25);
+    app.apply(Action::GbaDown(Btn::A));
+    app.update(0.4);
+    assert_eq!(app.core_picker(), None);
+    assert_eq!(
+        slot_store::core_for_platform(d.path(), "Aardvark", Platform::Pico8, Core::Mgba),
+        Core::Pico8
+    );
+
+    s.feed([RawEvent::Down(Btn::A)], 16);
+    s.feed([RawEvent::Up(Btn::A)], 32);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let handed = loop {
+        assert!(Instant::now() < deadline, "never handed off");
+        s.update(1.0 / 60.0);
+        if let Some(to) = s.app_mut().take_hand_off() {
+            break to;
+        }
+        assert!(!matches!(s.app().phase(), Phase::Playing { .. }));
+        std::thread::sleep(Duration::from_millis(2));
+    };
+    assert_eq!(handed, HandOff::Cart { rom, fill: false });
+    assert_eq!(slot_store::read_slot_state(d.path()).cart, None);
+    let (_, stem) = slot_store::pico8::take_played(d.path(), u64::MAX / 2).unwrap();
+    assert_eq!(stem, "Aardvark");
+}
+
+/// Without the player's PICO-8 a PICO-8 cart's board is fake-08's alone.
+#[test]
+fn without_the_players_pico8_a_carts_board_is_fake08s_alone() {
+    use slot_input::Action;
+    use slot_store::Core;
+    let d = common::tmp_root_with_carts(&[]);
+    common::clocked(d.path());
+    std::fs::create_dir_all(d.path().join("Games/PICO8")).unwrap();
+    std::fs::write(d.path().join("Games/PICO8/Aardvark.p8"), b"__lua__\n").unwrap();
+    // A shelf with one cart puts it straight in.
+    std::fs::write(d.path().join("Games/PICO8/Bandicoot.p8"), b"__lua__\n").unwrap();
+    let mut s = Session::boot(d.path().to_path_buf());
+    for _ in 0..10 {
+        s.update(1.0 / 60.0);
+    }
+    let app = s.app_mut();
+    let stem = app.selected_cart().map(|c| c.stem.clone());
+    assert_eq!(stem.as_deref(), Some("Aardvark"));
+    app.apply(Action::GbaDown(Btn::Start));
+    assert_eq!(app.core_picker(), Some(Core::Fake08));
+    app.update(1.6);
+    app.update(0.5);
+    app.apply(Action::GbaDown(Btn::Right));
+    app.update(0.25);
+    assert_eq!(app.core_picker(), Some(Core::Fake08));
+}

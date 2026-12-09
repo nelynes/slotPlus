@@ -350,17 +350,17 @@ In Gamebit, the PokeDaisy folder is one system with all three systems' games in 
 
 ## PICO-8
 
-[PICO-8](https://www.lexaloffle.com/pico-8.php) is Lexaloffle's fantasy console: tiny games on a 128x128 screen in 16 colours. Its games are played on [fake-08](https://github.com/jtothebell/fake-08), an open PICO-8 player, so the shelf needs nothing else. If you own PICO-8, you can add Splore, its own browser of the games people share on its forum (see below).
+[PICO-8](https://www.lexaloffle.com/pico-8.php) is Lexaloffle's fantasy console: tiny games on a 128x128 screen in 16 colours. Its games are played on [fake-08](https://github.com/jtothebell/fake-08), an open PICO-8 player, so the shelf needs nothing else. If you own PICO-8, you can add Splore, its own browser of the games people share on its forum, and play any cart on PICO-8 itself (see below).
 
 | | |
 |---|---|
 | **Games** | `.p8` and `.p8.png` carts in `Games/PICO8/`. |
-| **BIOS** | Not needed. For Splore, `pico8_64` and `pico8.dat` from PICO-8's Raspberry Pi download, in `Bios/`. |
-| **Core** | fake-08. |
+| **BIOS** | Not needed. For Splore and for playing carts on PICO-8 itself, `pico8_64` and `pico8.dat` from PICO-8's Raspberry Pi download, in `Bios/`. |
+| **Core** | fake-08, or PICO-8 itself, picked per game on the cart's board when it's in `Bios/`. |
 | **Label art** | None needed: each cart carries its own label picture, and its code names the game and its author. Both are read from the cart. |
 | **Picture** | Sharp and square: at 3x, or filling the screen's height (L1 and R1, below), kept per game. No overlay or bezel. |
 | **Shaders** | Off or Shimmerless (Settings → Screen → PICO-8, or Shader in game), Shimmerless to start with. At 3x the two look the same; filling the screen's height (3.75x), Shimmerless keeps every pixel the same size so the picture doesn't shimmer as it scrolls. Core keeps it on Shimmerless. |
-| **Cart** | A fantasy cartridge (PICO-8 has no real one): light grey, a ribbed grip along the top, the cart's own label picture in a dark window, and its name and author on a paper strip below. START opens it to a board with the game's name on the big chip and the play-time sticker. |
+| **Cart** | A fantasy cartridge (PICO-8 has no real one): light grey, a ribbed grip along the top, the cart's own label picture in a dark window, and its name and author on a paper strip below. START opens it to a board with the game's name on the big chip and the play-time sticker; with PICO-8 in `Bios/`, the board has two sockets, fake-08 and PICO-8, to move its chip between. With Cart Slot set to Bespoke, the slot is slotPlus's own, as PICO-8 has no handheld: the back of a made-up dark console, with a ribbed grip like the carts' along the top and a row of coloured pixels either side. |
 | **Saves** | A game's own saved data (PICO-8's cart data) is kept in `Saves/PICO8/cdata/`, plus save states and the resume state. There is no rewind for PICO-8 games: fake-08 saves a game's whole program state, and taking one as often as rewind does slowed bigger games down. |
 
 ### Controls
@@ -379,11 +379,19 @@ PICO-8 has no L or R, so L1 and R1 size the picture, as on the Game Boy.
 
 ### Splore
 
-With `pico8_64` and `pico8.dat` from your copy of PICO-8 (its Raspberry Pi download) in `Bios/`, a Splore cart leads the PICO-8 shelf. Put it in and slot saves everything and steps aside for PICO-8 itself, in Splore: browse, favourite and play the games on PICO-8's forum. Press Menu or the power button to leave PICO-8, and slot starts again on the shelf, where every game you played in Splore is now a cart of its own, played on fake-08 with resume and states like any other. A cart you delete from the shelf stays deleted unless you play it in Splore again later.
+With `pico8_64` and `pico8.dat` from your copy of PICO-8 (its Raspberry Pi download) in `Bios/`, a Splore cart leads the PICO-8 shelf. Put it in and slot saves everything and steps aside for PICO-8 itself, in Splore: browse, favourite and play the games on PICO-8's forum. Press Menu to leave PICO-8, and slot starts again on the shelf, where every game you played in Splore is now a cart of its own, played on fake-08 with resume and states like any other. A cart you delete from the shelf stays deleted unless you play it in Splore again later.
 
 Press START on the Splore cart to open it and pick how PICO-8 fills the screen: move the chip to **Integer** (3x, 384 pixels square, sharp, with a border all round) or **Fill** (the screen's full height, 480 pixels square, slightly soft), then press A to keep it. Splore starts that way from then on. Fill has PICO-8 draw its pixels at 4x and smooth that down to the screen's height, which keeps them even in the same way as Shimmerless.
 
-Splore needs Wi-Fi: with a network saved and Wi-Fi on, slot connects as Splore goes in, waiting up to 10 seconds. While PICO-8 runs, slot isn't running: the volume keys, the in-game menu and the lid's settings are PICO-8's and the handheld's own until you're back. PICO-8 keeps its settings, its favourites and what it downloads in `Saves/PICO8/`, with fake-08's cart data, so a game keeps its saved data whichever one plays it. Its log is `Logs/pico8.log`.
+Splore needs Wi-Fi: with a network saved and Wi-Fi on, slot connects as Splore goes in, waiting up to 10 seconds. PICO-8 keeps its settings, its favourites and what it downloads in `Saves/PICO8/`, with fake-08's cart data, so a game keeps its saved data whichever one plays it. Its log is `Logs/pico8.log`.
+
+### Playing a cart on PICO-8 itself
+
+With PICO-8 in `Bios/`, any cart on the shelf can play on PICO-8 itself rather than fake-08: press START on it, move the chip to **PICO-8** and press A. From then on, putting that cart in steps aside for PICO-8, as Splore does, and plays it there, with the screen as picked on the Splore cart (Integer or Fill). It's for the newest games fake-08 can't run yet. PICO-8 itself has no save states, resume or rewind, but a game's own saved data is shared with fake-08, and the time played counts on the cart's sticker. Take PICO-8 out of `Bios/` and the cart goes back to fake-08.
+
+### While PICO-8 runs
+
+Slot isn't running while PICO-8 does, but it keeps watch over the buttons PICO-8 leaves alone. Menu takes you back to the shelf. The volume keys turn PICO-8's sound up and down, in the same steps as slot (both together mutes), and the level is kept as slot's own. Tap the power button or shut the lid and PICO-8 pauses and the handheld sleeps, as it does in a game; tap it again or open the lid to carry on. Hold the power button to turn the handheld off, which it also does after sleeping as long as Lid Off allows. The in-game menu and slot's own shortcuts aren't there until you're back.
 
 ## Play-On, the music cart
 

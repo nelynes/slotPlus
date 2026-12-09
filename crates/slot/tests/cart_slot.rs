@@ -191,6 +191,19 @@ fn the_pokedaisy_shelf_has_a_dark_slot_of_its_own_for_all_three_systems() {
 }
 
 #[test]
+fn the_pico8_shelf_has_a_dark_slot_of_its_own() {
+    use slot_ui::{bespoke_slot, bespoke_slot_light, SLOT_H, SLOT_W};
+    let strips = bespoke_slot(Platform::Pico8).expect("its own");
+    for s in strips {
+        assert_eq!(s.len(), (SLOT_W * SLOT_H * 4) as usize);
+    }
+    assert!(
+        !bespoke_slot_light(Platform::Pico8),
+        "charcoal keeps light ink"
+    );
+}
+
+#[test]
 fn the_pokedaisy_shelf_shows_its_slot_whichever_system_is_in_front() {
     let d = common::tmp_root_with_carts(&["Emerald"]);
     let pd = d.path().join("Games/PokeDaisy");

@@ -1167,11 +1167,13 @@ const CORE_FF_SPEED: u8 = 16;
 const SPLORE_WIFI_WAIT_MS: Millis = 10_000;
 
 /// slotPlus 3.3: a program slot steps aside for, saving first and starting again after.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HandOff {
     /// The player's own PICO-8, in Splore, its screen 3x (integer) or at the panel's full
     /// height (`fill`).
     Splore { fill: bool },
+    /// The player's own PICO-8 playing one cart from the shelf, its screen as for Splore.
+    Cart { rom: PathBuf, fill: bool },
 }
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
@@ -7153,6 +7155,19 @@ impl App {
         self.relaunching
     }
 
+    /// slotPlus 3.3: the PICO-8 cart all the way into the slot when it plays on the player's
+    /// own PICO-8, which slot then steps aside for: its file.
+    pub fn native_pico8_seated(&self) -> Option<PathBuf> {
+        let cart = self.seated_cart()?;
+        let root = self.root.as_deref()?;
+        let seated = matches!(self.phase, Phase::Inserting { t, .. } if t >= INSERT_S);
+        let native = cart.platform == Platform::Pico8
+            && !slot_store::pico8::is_splore(cart)
+            && slot_store::core_for_platform(root, &cart.stem, cart.platform, self.state.gb_core)
+                == Core::Pico8;
+        (seated && native).then(|| cart.rom.clone())
+    }
+
     /// slotPlus 3.3: whether Splore is all the way into the slot, so slot can step aside for
     /// the player's own PICO-8.
     pub fn splore_seated(&self) -> bool {
@@ -7179,8 +7194,9 @@ impl App {
     pub fn begin_hand_off(&mut self, to: HandOff) {
         eprintln!("slot: handing off to {to:?} (wifi up: {})", self.wifi_up());
         self.splore_since = None;
-        if let Some(root) = &self.root {
-            slot_store::pico8::mark_started(root, self.unix_now());
+        let stem = self.seated_cart().map(|c| c.stem.clone());
+        if let (Some(root), Some(stem)) = (&self.root, stem) {
+            slot_store::pico8::mark_started(root, self.unix_now(), &stem);
         }
         self.state.cart = None;
         self.state.cart_platform = None;
@@ -14206,6 +14222,12 @@ impl App {
         }
     }
 
+    /// slotPlus 3.3: back from the player's own PICO-8 with Power held there, or asleep too
+    /// long: power off as if here.
+    pub fn power_off_now(&mut self) {
+        self.begin_power_off();
+    }
+
     fn hold_power(&mut self) {
         self.flush_resume();
         self.begin_power_off();
@@ -14278,7 +14300,13 @@ impl App {
         }
         let seat =
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
-        let cores: Vec<Seat> = Core::board(cart.platform).into_iter().map(Seat::Core).collect();
+        let mut board = Core::board(cart.platform);
+        // slotPlus 3.3: a PICO-8 cart's second socket is for the player's own PICO-8, only when
+        // it's on the card; without it the board is fake-08's alone.
+        if cart.platform == Platform::Pico8 && slot_store::pico8::native(&root).is_none() {
+            board = vec![Core::Fake08; 2];
+        }
+        let cores: Vec<Seat> = board.into_iter().map(Seat::Core).collect();
         let mut picker = Picker::open(&cores, Seat::Core(seat), now);
         // slotPlus 3.3: a Game Boy board's three sockets are side by side along its foot.
         if matches!(cart.platform, Platform::Gb | Platform::Gbc) {

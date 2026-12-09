@@ -125,7 +125,7 @@ impl Index {
             .collect();
         let states = Core::ALL
             .iter()
-            .filter(|c| c.runs(platform))
+            .filter(|c| c.runs(platform) && c.keeps_states())
             .map(|c| {
                 let dirs = at(root, &["States", tag, c.as_str()])
                     .ok()

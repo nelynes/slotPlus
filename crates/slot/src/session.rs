@@ -953,6 +953,20 @@ impl Session {
             }
             return;
         }
+        // slotPlus 3.3: a PICO-8 cart picked to play on the player's own PICO-8: the same,
+        // without waiting for Wi-Fi.
+        let gb = self.app.gb_core();
+        if self.app.seated_cart().is_some_and(|c| {
+            c.platform == slot_store::Platform::Pico8
+                && slot_store::core_for_platform(&self.root, &c.stem, c.platform, gb)
+                    == slot_store::Core::Pico8
+        }) {
+            if let Some(rom) = self.app.native_pico8_seated() {
+                let fill = self.app.splore_fill();
+                self.app.begin_hand_off(crate::app::HandOff::Cart { rom, fill });
+            }
+            return;
+        }
         if self.emu.is_none() && self.opening.is_none() {
             let (_, serial) = self.app.link_mode(&stem);
             self.spawn_core(&stem, serial);
