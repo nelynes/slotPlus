@@ -837,6 +837,7 @@ tasks:
           --disable-libsanitizer --disable-libgomp --disable-nls > "$work/configure.log"
         make -j"$(nproc)" > "$work/make.log" 2>&1 || { tail -n 60 "$work/make.log"; exit 1; }
         make install-strip > /dev/null
+        cd /
         rm -rf "$work"
         /opt/gcc-13.3/bin/g++ --version | head -1
 
