@@ -7219,9 +7219,9 @@ impl App {
         self.wifi_up() || !self.wifi_wanted() || now.saturating_sub(since) >= SPLORE_WIFI_WAIT_MS
     }
 
-    /// slotPlus 3.3: step aside for another program. The cart comes out of the slot first, and
-    /// is saved as out, so slot comes back to the shelf afterwards rather than starting the
-    /// program again.
+    /// slotPlus 3.3: step aside for another program. The cart stays in the slot on screen, all
+    /// the way in, under the box saying what loads, but is saved as out, so slot comes back to
+    /// the shelf afterwards rather than starting the program again.
     pub fn begin_hand_off(&mut self, to: HandOff) {
         eprintln!("slot: handing off to {to:?} (wifi up: {})", self.wifi_up());
         self.splore_since = None;
@@ -7231,7 +7231,6 @@ impl App {
         }
         self.state.cart = None;
         self.state.cart_platform = None;
-        self.phase = Phase::Shelf;
         self.persist();
         self.hand_off = Some(to);
     }
@@ -7246,7 +7245,8 @@ impl App {
     }
 
     /// slotPlus 3.3: PICO-8 takes a few seconds to start and the screen keeps slot's last
-    /// picture meanwhile, so that picture is the shelf, dimmed, under a box saying what loads.
+    /// picture meanwhile, so that picture is the cart all the way in, dimmed, under a box saying
+    /// what loads.
     fn draw_hand_off(&self, out: &mut Vec<Draw>) {
         let text = match &self.hand_off {
             Some(HandOff::Splore { .. }) => "Loading Splore...",
