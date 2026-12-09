@@ -934,7 +934,9 @@ impl RetroCore for LibretroCore {
     fn load(&mut self, rom: &Path) -> Result<(), CoreError> {
         self.unload();
         self.state_size = None;
+        let began = std::time::Instant::now();
         self.rom = std::fs::read(rom)?;
+        let read = began.elapsed();
         self.rom_path = Some(
             CString::new(rom.as_os_str().as_encoded_bytes())
                 .map_err(|_| CoreError::Load("rom path contains a nul".into()))?,
@@ -949,6 +951,13 @@ impl RetroCore for LibretroCore {
             let _a = Active::bind(&mut self.host);
             unsafe { (self.api.load_game)(&info) }
         };
+        // slotPlus 3.3: where a slow start goes (Pokémon Black 2 takes ~20 s on DSperate).
+        eprintln!(
+            "slot-retro: load: read {:.1} MB in {:.0} ms, the core's load_game {:.0} ms",
+            self.rom.len() as f64 / (1 << 20) as f64,
+            read.as_secs_f64() * 1e3,
+            (began.elapsed() - read).as_secs_f64() * 1e3
+        );
         if !ok {
             self.rom = Vec::new();
             self.rom_path = None;

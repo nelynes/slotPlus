@@ -1,0 +1,55 @@
+slotPlus: how long each step of loading a game takes, in slot's log (a diagnostic
+for Pokémon Black 2's ~20 s start).
+
+--- a/src/libretro.cpp
++++ b/src/libretro.cpp
+@@ -7,6 +7,7 @@
+ // pacing, presenting, audio output, thread placement - is the libretro
+ // frontend's here, so DSperate's thread layout stays off and its threads run
+ // at normal priority.
++#include <chrono>
+ #include "libretro.h"
+ 
+ #include "core/nds.h"
+@@ -587,6 +588,9 @@
+   retro_pixel_format fmt = RETRO_PIXEL_FORMAT_XRGB8888;   // DSperate's 0xAARRGGBB, alpha ignored
+   if (!env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt)) return false;
+   rom_path = game->path;
++  // slotPlus: where a slow start goes (Pokémon Black 2 takes ~20 s), in slot's log.
++  const auto load_t0 = std::chrono::steady_clock::now();
++  auto load_ms = [&] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - load_t0).count(); };
+   // slotPlus: the 2D and 3D workers this NDS starts take the scheduling policy
+   // the frontend gave the thread loading the game (SCHED_RR on slotPlus while
+   // a DS game plays), whichever thread starts them later.
+@@ -597,6 +601,7 @@
+   rumble_if = {};
+   have_rumble = env_cb(RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE, &rumble_if) && rumble_if.set_rumble_state;
+   if (!boot()) { nds.reset(); return false; }
++  std::fprintf(stderr, "dsperate: load: booted at %.0f ms\n", load_ms());
+   // slotPlus: DS_GPU3D=1 draws the 3D layer on the GPU (OpenGL ES 3.1 here)
+   // as DSperate's own frontend does with video.gpu3d; off, or refused, the
+   // CPU draws it as before.
+@@ -608,6 +613,7 @@
+       log(RETRO_LOG_WARN, "dsperate: 3D on the GPU unavailable (%s), drawing on the CPU\n", why.c_str());
+   }
+   scan_gba();
++  std::fprintf(stderr, "dsperate: load: GBA games looked at by %.0f ms\n", load_ms());
+   scan_analog();
+   declare_options();
+   read_options();
+@@ -620,6 +626,7 @@
+   rumble_off_in = 0;
+   gba_writes_seen = 0;
+   load_unlisted_save();
++  std::fprintf(stderr, "dsperate: load: save looked for by %.0f ms\n", load_ms());
+   register_memory_map();
+ #if DSPERATE_JIT
+   if (jit_on && !ds::jit::attach(*nds, true, true)) {
+@@ -627,6 +634,7 @@
+     jit_on = false;
+   }
+ #endif
++  std::fprintf(stderr, "dsperate: load: recompiler attached by %.0f ms\n", load_ms());
+   state_size = 0;
+   fs_behind = fs_in_skip = false;
+   fs_left = fs_blocks = 0;
