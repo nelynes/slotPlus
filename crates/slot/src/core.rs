@@ -619,6 +619,9 @@ pub fn apply_core_options(
         if let Some(timing) = crate::ds_tune::timing() {
             core.set_option("dsperate_timing", &timing);
         }
+        if let Some(skip) = crate::ds_tune::frameskip() {
+            core.set_option("dsperate_frameskip", &skip);
+        }
     }
     if which == Core::Cygne {
         // Slot does all the button mapping, so the core must always read the

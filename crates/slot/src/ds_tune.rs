@@ -20,6 +20,8 @@
 //!   (`System/dsperate_next_libretro.so`), for trying it against the other
 //! - `timing = classic`: the newest DSperate's CPU timing model (`classic`,
 //!   its default, keeps 3.x's costs; `fast`, `exact`, `turbo`)
+//! - `frameskip = disabled`: DSperate draws every frame, even when slot is behind (`auto`, the
+//!   default, leaves out the 3D of frames slot flags as late; `slotplus` skips whole periods)
 //! - `pin = off`: no layout, every thread free to move (as before 3.3)
 //! - `ahead = off`: each frame run within the step timeout after the present asks for it,
 //!   as other systems' are, rather than a frame ahead with the whole present to run in
@@ -58,6 +60,8 @@ pub struct Tune {
     pub next: bool,
     /// The newest DSperate's `dsperate_timing`.
     pub timing: Option<String>,
+    /// `dsperate_frameskip`.
+    pub frameskip: Option<String>,
     pub pin: bool,
     /// A frame ahead of the screen (`Session::step_emulator`).
     pub ahead: bool,
@@ -72,6 +76,7 @@ impl Default for Tune {
         Tune {
             next: false,
             timing: None,
+            frameskip: None,
             pin: true,
             ahead: true,
             realtime: true,
@@ -104,6 +109,17 @@ impl Tune {
                     let t = value.to_ascii_lowercase();
                     if ["classic", "fast", "exact", "turbo"].contains(&t.as_str()) {
                         tune.timing = Some(t);
+                    }
+                }
+                "frameskip" => {
+                    let f = value.to_ascii_lowercase();
+                    let f = if f == "off" {
+                        "disabled".to_string()
+                    } else {
+                        f
+                    };
+                    if ["auto", "slotplus", "disabled"].contains(&f.as_str()) {
+                        tune.frameskip = Some(f);
                     }
                 }
                 "pin" => tune.pin = on(value).unwrap_or(tune.pin),
@@ -215,7 +231,7 @@ pub fn prepare(root: &Path, ds: bool) {
     }
     let env: Vec<String> = tune.env.iter().map(|(k, v)| format!("{k}={v}")).collect();
     eprintln!(
-        "slot: ds tune: {}{}, pin {}, ahead {}, realtime {}, env [{}]",
+        "slot: ds tune: {}{}, frameskip {}, pin {}, ahead {}, realtime {}, env [{}]",
         if tune.next {
             "next DSperate"
         } else {
@@ -224,6 +240,7 @@ pub fn prepare(root: &Path, ds: bool) {
         tune.timing
             .as_deref()
             .map_or(String::new(), |t| format!(" (timing {t})")),
+        tune.frameskip.as_deref().unwrap_or("auto"),
         if tune.pin { "on" } else { "off" },
         if tune.ahead { "on" } else { "off" },
         if tune.realtime {
@@ -256,6 +273,15 @@ pub fn ahead() -> bool {
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
         .is_none_or(|t| t.ahead)
+}
+
+/// The frame skip the DS game being opened asked for.
+pub fn frameskip() -> Option<String> {
+    CURRENT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|t| t.frameskip.clone())
 }
 
 /// The newest DSperate's timing model the DS game being opened asked for.
@@ -504,6 +530,20 @@ mod tests {
         let tune = Tune::parse("version = 3.4.1\ntiming = warp\n");
         assert!(!tune.next);
         assert_eq!(tune.timing, None, "not one of DSperate's models");
+    }
+
+    #[test]
+    fn frameskip_takes_dsperates_three_choices_and_off() {
+        assert_eq!(Tune::parse("").frameskip, None);
+        assert_eq!(
+            Tune::parse("frameskip = off").frameskip.as_deref(),
+            Some("disabled")
+        );
+        assert_eq!(
+            Tune::parse("frameskip = slotplus").frameskip.as_deref(),
+            Some("slotplus")
+        );
+        assert_eq!(Tune::parse("frameskip = sometimes").frameskip, None);
     }
 
     #[test]
