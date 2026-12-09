@@ -9,7 +9,8 @@ pub use slot_store::SUNLIGHT_MAX;
 
 const CORE_ENV: &str = "SLOT_CORE";
 
-/// slotPlus 3.3: the newest DSperate, built beside the pinned one.
+/// slotPlus 3.3: DSperate 4.4.2, which plays DS games unless Config/ds_tune.txt asks for 3.4.1
+/// (`dsperate_libretro.so`, kept beside it, and the one used if this file is missing).
 const NEXT_DSPERATE: &str = "dsperate_next_libretro.so";
 
 pub const SUNLIGHT_OPTION: &str = "mgba_solar_sensor_level";
@@ -41,7 +42,7 @@ fn candidates(root: &Path, core: Core) -> Vec<PathBuf> {
     }
     let name = dylib_name(core);
     let mut paths = vec![root.join("System").join(&name)];
-    // slotPlus 3.3: the newest DSperate, when Config/ds_tune.txt asks for it.
+    // slotPlus 3.3: DSperate 4.4.2 first, unless Config/ds_tune.txt asks for 3.4.1.
     if core == Core::Dsperate && crate::ds_tune::wants_next() {
         paths.insert(0, root.join("System").join(NEXT_DSPERATE));
     }

@@ -16,10 +16,12 @@
 //! `Config/ds_tune.txt`, read each time a DS game starts, changes that. One
 //! `key = value` a line, `#` starts a comment:
 //!
-//! - `version = next`: the newest DSperate, built beside the usual one
-//!   (`System/dsperate_next_libretro.so`), for trying it against the other
-//! - `timing = classic`: the newest DSperate's CPU timing model (`classic`,
-//!   its default, keeps 3.x's costs; `fast`, `exact`, `turbo`)
+//! - `version = 3.4.1`: DSperate 3.4.1 (`System/dsperate_libretro.so`), kept beside 4.4.2
+//!   (`System/dsperate_next_libretro.so`), which plays DS games from slotPlus 3.3 on (the user,
+//!   2026-12-09: as fast as 3.4.1 in Mario Kart DS and Pokémon Black 2, faster in Golden Sun:
+//!   Dark Dawn's cutscenes, with fewer sound hiccups); `version = next` is 4.4.2 too
+//! - `timing = classic`: 4.4.2's CPU timing model (`classic`, its default, keeps 3.x's costs;
+//!   `fast`, `exact`, `turbo`)
 //! - `frameskip = disabled`: DSperate draws every frame, even when slot is behind (`auto`, the
 //!   default, leaves out the 3D of frames slot flags as late; `slotplus` skips whole periods)
 //! - `pin = off`: no layout, every thread free to move (as before 3.3)
@@ -74,7 +76,7 @@ pub struct Tune {
 impl Default for Tune {
     fn default() -> Tune {
         Tune {
-            next: false,
+            next: true,
             timing: None,
             frameskip: None,
             pin: true,
@@ -104,7 +106,7 @@ impl Tune {
             };
             let (key, value) = (key.trim(), value.trim());
             match key {
-                "version" => tune.next = value.eq_ignore_ascii_case("next"),
+                "version" => tune.next = !matches!(value, "3.4.1" | "3.4" | "3"),
                 "timing" => {
                     let t = value.to_ascii_lowercase();
                     if ["classic", "fast", "exact", "turbo"].contains(&t.as_str()) {
@@ -233,9 +235,9 @@ pub fn prepare(root: &Path, ds: bool) {
     eprintln!(
         "slot: ds tune: {}{}, frameskip {}, pin {}, ahead {}, realtime {}, env [{}]",
         if tune.next {
-            "next DSperate"
+            "DSperate 4.4.2"
         } else {
-            "DSperate"
+            "DSperate 3.4.1"
         },
         tune.timing
             .as_deref()
@@ -523,7 +525,8 @@ mod tests {
     }
 
     #[test]
-    fn the_newest_dsperate_and_its_timing_are_asked_for_by_name() {
+    fn dsperate_442_plays_unless_341_is_asked_for_by_name() {
+        assert!(Tune::parse("").next);
         let tune = Tune::parse("version = next\ntiming = Turbo\n");
         assert!(tune.next);
         assert_eq!(tune.timing.as_deref(), Some("turbo"));
