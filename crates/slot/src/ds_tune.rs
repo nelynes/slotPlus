@@ -10,7 +10,8 @@
 //! - CPU3: emulation (`slot-emu`: both CPUs, the recompiler, the scheduler)
 //! - CPU1: 2D engine A and 3D band 0
 //! - CPU2: 2D engine B and 3D band 1
-//! - CPU0: everything else in slot (drawing, audio, the server...) and 3D band 2
+//! - CPU0: everything else in slot (drawing, audio, the server...), and 3D band 2 in the time
+//!   slot leaves (an ordinary task at low priority, not round-robin)
 //!
 //! `Config/ds_tune.txt`, read each time a DS game starts, changes that. One
 //! `key = value` a line, `#` starts a comment:
@@ -334,6 +335,12 @@ fn sweep(aux: Option<u64>) -> usize {
         };
         let comm = std::fs::read_to_string(task.path().join("comm")).unwrap_or_default();
         if placed(comm.trim()) {
+            // A DSperate worker the layout puts on slot's own cores (3D band 2, by default)
+            // takes their spare time only: at round-robin it would shut out slot's drawing and
+            // sound there, and the game waits on those (Mario Kart DS's races fell to ~45 fps).
+            if let Some(aux) = aux.filter(|_| comm.trim() != "slot-emu") {
+                lower_onto_aux(tid, aux);
+            }
             continue;
         }
         if set_affinity(tid, mask) {
@@ -348,6 +355,45 @@ fn sweep(aux: Option<u64>) -> usize {
         }
     }
     moved
+}
+
+/// Nice level of a DSperate worker sharing slot's own cores.
+const AUX_NICE: i32 = 10;
+
+/// A worker pinned within `aux` that still runs round-robin goes to an ordinary, low-priority
+/// policy. Whether it was moved.
+fn lower_onto_aux(tid: i32, aux: u64) -> bool {
+    let on = affinity(tid);
+    if on == 0 || on & !aux != 0 {
+        return false;
+    }
+    // SAFETY: plain syscalls on a thread id of this process.
+    unsafe {
+        if libc::sched_getscheduler(tid) != libc::SCHED_RR {
+            return false;
+        }
+        let param = libc::sched_param { sched_priority: 0 };
+        libc::sched_setscheduler(tid, libc::SCHED_OTHER, &param);
+        libc::setpriority(libc::PRIO_PROCESS, tid as libc::id_t, AUX_NICE);
+    }
+    eprintln!(
+        "slot: ds tune: worker {tid} on cpus {} below slot",
+        cpu_list(on)
+    );
+    true
+}
+
+fn affinity(tid: i32) -> u64 {
+    // SAFETY: cpu_set_t is plain data, filled by the kernel.
+    unsafe {
+        let mut set: libc::cpu_set_t = std::mem::zeroed();
+        if libc::sched_getaffinity(tid, std::mem::size_of::<libc::cpu_set_t>(), &mut set) != 0 {
+            return 0;
+        }
+        (0..64)
+            .filter(|&c| libc::CPU_ISSET(c, &set))
+            .fold(0, |m, c| m | 1 << c)
+    }
 }
 
 fn all_cpus() -> u64 {
