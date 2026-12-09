@@ -31,7 +31,7 @@ fn splore_leads_the_pico8_shelf() {
 }
 
 #[test]
-fn inserting_splore_hands_off_once_it_is_in_and_leaves_the_slot_empty() {
+fn inserting_splore_hands_off_once_it_is_in_and_saves_the_slot_empty() {
     let d = card_with_pico8();
     let mut s = Session::boot(d.path().to_path_buf());
     let (power, _backlight) = common::panel(d.path(), Duration::from_secs(300));
@@ -69,11 +69,9 @@ fn inserting_splore_hands_off_once_it_is_in_and_leaves_the_slot_empty() {
         std::thread::sleep(Duration::from_millis(2));
     };
     assert_eq!(handed, HandOff::Splore { fill: false });
-    assert!(
-        matches!(s.app().phase(), Phase::Shelf),
-        "{:?}",
-        s.app().phase()
-    );
+    // On screen the cart stays all the way in, under the loading box, until slot steps aside.
+    assert!(s.app().splore_seated(), "{:?}", s.app().phase());
+    assert_eq!(s.app().seat(), 1.0);
     // Saved as out of the slot, so slot comes back to the shelf rather than into Splore.
     let state = slot_store::read_slot_state(d.path());
     assert_eq!(state.cart, None);

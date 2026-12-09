@@ -941,6 +941,10 @@ impl Session {
             Phase::Inserting { cart, .. } => cart.clone(),
             _ => return,
         };
+        // slotPlus 3.3: handing off already; the cart stays in until slot steps aside.
+        if self.app.hand_off_pending() {
+            return;
+        }
         // slotPlus 3.3: Splore is the player's own PICO-8, not a core: slot steps aside for it
         // once the cart is in.
         if self
