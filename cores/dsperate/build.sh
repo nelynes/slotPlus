@@ -25,6 +25,23 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 device_tune="-mcpu=cortex-a53"
 
+# Our patches onto DSperate itself: these beside the script for the pinned
+# DSperate, next/ for the newer one built beside it (DSPERATE_PATCHES=next).
+# The wrapper-* patches go onto either wrapper.
+ds_patches="$here${DSPERATE_PATCHES:+/$DSPERATE_PATCHES}"
+
+# Every patch of ours this build applies: DSperate's, then the wrapper's.
+our_patches() {
+	for p in "$ds_patches"/*.patch; do
+		[ -e "$p" ] || continue
+		case "$(basename "$p")" in wrapper-*) continue ;; esac
+		echo "$p"
+	done
+	for p in "$here"/wrapper-*.patch; do
+		[ -e "$p" ] && echo "$p"
+	done
+}
+
 usage() {
 	echo "usage: $0 stamp LR_COMMIT DS_COMMIT | build LR_COMMIT DS_COMMIT LR_TARBALL DS_TARBALL WORKDIR OUT" >&2
 	exit 2
@@ -59,8 +76,7 @@ stamp() {
 	echo "dsperate_source=https://github.com/beebono/DSperate/archive/$2.tar.gz"
 	echo "recipe=cmake DSperate (dsperate_core, its PGO profile when the GCC matches, Vulkan off) then the wrapper"
 	echo "device_tune=$device_tune"
-	for p in "$here"/*.patch; do
-		[ -e "$p" ] || continue
+	for p in $(our_patches); do
 		echo "patch=$(basename "$p") sha256:$(sha256 "$p")"
 	done
 }
@@ -103,11 +119,11 @@ build() {
 	# The wrapper's own fixes onto DSperate, then any of ours.
 	# The wrapper's own patches go onto DSperate, and so do ours, bar the
 	# ones named wrapper-*, which go onto the wrapper itself.
-	for p in "$lr"/patches/*.patch "$here"/*.patch; do
+	for p in "$lr"/patches/*.patch $(our_patches); do
 		[ -e "$p" ] || continue
 		case "$(basename "$p")" in
-		# The wrapper's patch to DSperate's PGO fingerprint was made for v3.3.0, and v3.4
-		# rewrote those lines. This build has PGO off, so the fingerprint is never read.
+		# The wrapper's patch to DSperate's PGO fingerprint (made for v3.3.0, which v3.4
+		# rewrote) is not needed: the build writes its own fingerprint into the profile.
 		*pgo-fingerprint*) continue ;;
 		esac
 		case "$(basename "$p")" in

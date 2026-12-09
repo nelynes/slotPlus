@@ -1,0 +1,58 @@
+slotPlus: DSperate 4.x seeds its clock from the frontend's UTC offset (dsperate_utc_offset),
+as 0001-rtc-utc-offset.patch does for 3.4.1.
+
+diff --git a/src/core/io/io.cpp b/src/core/io/io.cpp
+index 20ef396..b4312e9 100644
+--- a/src/core/io/io.cpp
++++ b/src/core/io/io.cpp
+@@ -706,13 +706,23 @@ void Io::rtc_seed() {
+ 
+ // The date and time alone, from the host's local time plus the offset the console's own clock settings left.
+ void Io::rtc_seed_time() {
+-  const std::time_t t = std::time(nullptr) + static_cast<std::time_t>(rtc_offset_s_);
++  std::time_t t = std::time(nullptr) + static_cast<std::time_t>(rtc_offset_s_);
+   std::tm lt{};
++  if (rtc_utc_set_) {
++    // slotPlus: the frontend's local time, from UTC and its own offset.
++    t += static_cast<std::time_t>(rtc_utc_min_) * 60;
+ #if defined(_WIN32)
+-  localtime_s(&lt, &t);
++    gmtime_s(&lt, &t);
+ #else
+-  localtime_r(&t, &lt);
++    gmtime_r(&t, &lt);
+ #endif
++  } else {
++#if defined(_WIN32)
++    localtime_s(&lt, &t);
++#else
++    localtime_r(&t, &lt);
++#endif
++  }
+   Rtc& r = rtc;
+   r.datetime[0] = to_bcd(lt.tm_year % 100);     // two digits; 2000-2099
+   r.datetime[1] = to_bcd(lt.tm_mon + 1);
+diff --git a/src/core/io/io.h b/src/core/io/io.h
+index f2752ae..aa02ac7 100644
+--- a/src/core/io/io.h
++++ b/src/core/io/io.h
+@@ -399,6 +399,10 @@ private:
+   bool rtc_host_clock_ = false; // survives reset()
+   u32  rtc_sets_ = 0;           // whole date-and-time or time writes, for the frontend to keep
+   s64  rtc_offset_s_ = 0;       // seconds added to the host's time when seeding; survives reset()
++  // slotPlus: the frontend's own UTC offset, for a handheld whose system clock
++  // is UTC with no time zone. Unset, the host's local time is used.
++  bool rtc_utc_set_ = false;
++  int  rtc_utc_min_ = 0;
+   // status1 bit 7 (power lost) clears on guest read and stays clear across
+   // reset(); otherwise every reboot re-enters the setup wizard.
+   bool rtc_power_lost_seen_ = false;
+@@ -415,6 +419,8 @@ public:
+   u32  rtc_sets() const { return rtc_sets_; }
+   s64  rtc_offset_now() const;  // the chip's date and time less the host's local time, in seconds
+   void set_rtc_offset(s64 seconds) { rtc_offset_s_ = seconds; }
++  // slotPlus: seed from UTC plus this many minutes instead of host local time.
++  void set_rtc_utc_offset(int minutes) { rtc_utc_set_ = true; rtc_utc_min_ = minutes; }
+   void rtc_event();
+   static void grid_rtc_event(NDS& nds, u32);   // DSi interleave grid
+ private:

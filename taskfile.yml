@@ -55,6 +55,11 @@ vars:
   # constants), so stay on v3.4.1 until a newer one is measured on the handheld.
   DSPERATE_LR_COMMIT: 27b9d76fb4c900d29f9629806f316527b5da90c2
   DSPERATE_COMMIT: ecb27c96a80dd2c4bf31a0316f9eef9354d73e04
+  # The newest DSperate, built beside the pinned one as dsperate_next_libretro.so for trying on the
+  # handheld (Config/ds_tune.txt: version = next): v4.4.2, and the wrapper's v4.2 branch, which adds
+  # dsperate_timing (classic keeps 3.x's CPU costs). Its own DSperate patches are cores/dsperate/next.
+  DSPERATE_NEXT_LR_COMMIT: 741e2fc0229f56b33d40c9bea6cbf69bc853f7e8
+  DSPERATE_NEXT_COMMIT: 61539c5d92c60f3eafb30bf36d1a8e9927fddba4
   # GCC 13.3.0 (releases/gcc-13.3.0), the GCC DSperate's default PGO profile is made with:
   # built into /opt/gcc-13.3 by toolchain:gcc13 for the DSperate core alone.
   GCC13_COMMIT: b71f1de6e9cf7181a288c0f39f9b1ef6580cf5c8
@@ -771,6 +776,45 @@ tasks:
       - cp vendor/dsperate_libretro.so.meta vendor/dsperatecore-src.meta
       - 'echo "built vendor/dsperate_libretro.so from dsperate-lr @ {{.DSPERATE_LR_COMMIT}} and DSperate @ {{.DSPERATE_COMMIT}}"'
 
+  core:dsperate:next:
+    desc: >-
+        Build the newest DSperate's aarch64 linux libretro core, beside the pinned one, from its two
+        pinned source archives (DSPERATE_NEXT_*), which ship beside it as its GPL-3.0 corresponding
+        source
+    status:
+      - test -f vendor/dsperate_next_libretro.so
+      - test -f vendor/dsperatenext-src.tar.gz
+      - test -f vendor/dsperatenextcore-src.tar.gz
+      - test "$(cat vendor/dsperatenext-src.sha 2>/dev/null)" = "{{.DSPERATE_NEXT_LR_COMMIT}}"
+      - test "$(cat vendor/dsperatenextcore-src.sha 2>/dev/null)" = "{{.DSPERATE_NEXT_COMMIT}}"
+      - test "$(cat vendor/dsperate_next_libretro.so.meta 2>/dev/null)" = "$(DSPERATE_PATCHES=next sh cores/dsperate/build.sh stamp {{.DSPERATE_NEXT_LR_COMMIT}} {{.DSPERATE_NEXT_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        rm -f vendor/dsperate_next_libretro.so vendor/dsperate_next_libretro.so.meta \
+              vendor/dsperatenext-src.tar.gz vendor/dsperatenext-src.sha vendor/dsperatenext-src.meta \
+              vendor/dsperatenextcore-src.tar.gz vendor/dsperatenextcore-src.sha vendor/dsperatenextcore-src.meta
+        curl -fsSL -o vendor/dsperatenext-src.tar.gz \
+          "https://github.com/thwonp/dsperate-lr/archive/{{.DSPERATE_NEXT_LR_COMMIT}}.tar.gz"
+        curl -fsSL -o vendor/dsperatenextcore-src.tar.gz \
+          "https://github.com/beebono/DSperate/archive/{{.DSPERATE_NEXT_COMMIT}}.tar.gz"
+        tar -tzf vendor/dsperatenext-src.tar.gz | grep "^dsperate-lr-{{.DSPERATE_NEXT_LR_COMMIT}}/CMakeLists.txt$" > /dev/null
+        tar -tzf vendor/dsperatenextcore-src.tar.gz | grep "^DSperate-{{.DSPERATE_NEXT_COMMIT}}/CMakeLists.txt$" > /dev/null
+      - task: device:sh
+        vars:
+          CMD: >-
+            if [ -x /opt/gcc-13.3/bin/g++ ]; then export DSPERATE_GCC=/opt/gcc-13.3; fi;
+            DSPERATE_PATCHES=next sh cores/dsperate/build.sh build {{.DSPERATE_NEXT_LR_COMMIT}} {{.DSPERATE_NEXT_COMMIT}}
+            vendor/dsperatenext-src.tar.gz vendor/dsperatenextcore-src.tar.gz
+            target-device/dsperate-next vendor/dsperate_next_libretro.so
+      - file vendor/dsperate_next_libretro.so | grep -q aarch64
+      - echo "{{.DSPERATE_NEXT_LR_COMMIT}}" > vendor/dsperatenext-src.sha
+      - echo "{{.DSPERATE_NEXT_COMMIT}}" > vendor/dsperatenextcore-src.sha
+      - cp vendor/dsperate_next_libretro.so.meta vendor/dsperatenext-src.meta
+      - cp vendor/dsperate_next_libretro.so.meta vendor/dsperatenextcore-src.meta
+      - 'echo "built vendor/dsperate_next_libretro.so from dsperate-lr @ {{.DSPERATE_NEXT_LR_COMMIT}} and DSperate @ {{.DSPERATE_NEXT_COMMIT}}"'
+
   toolchain:gcc13:
     desc: >-
       Build GCC 13.3.0 into /opt/gcc-13.3 on the device's build box (bullseye, aarch64), so the
@@ -933,6 +977,7 @@ tasks:
       - core:fake08
       - core:sdl2
       - core:dsperate
+      - core:dsperate:next
       - fsck:exfat
       - task: build:device
         vars:
@@ -963,6 +1008,7 @@ tasks:
       - file vendor/ngp_libretro.so | grep -q aarch64
       - file vendor/pce_libretro.so | grep -q aarch64
       - file vendor/dsperate_libretro.so | grep -q aarch64
+      - file vendor/dsperate_next_libretro.so | grep -q aarch64
       - file vendor/pokemini_libretro.so | grep -q aarch64
       - file vendor/fake08_libretro.so | grep -q aarch64
       - file vendor/pokedaisy_gba_libretro.so | grep -q aarch64
@@ -977,6 +1023,7 @@ tasks:
       - cp vendor/ngp_libretro.so {{.OUT}}/System/
       - cp vendor/pce_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_libretro.so {{.OUT}}/System/
+      - cp vendor/dsperate_next_libretro.so {{.OUT}}/System/
       - cp vendor/pokemini_libretro.so {{.OUT}}/System/
       - cp vendor/fake08_libretro.so {{.OUT}}/System/
       # slotPlus 3.3: what the player's own PICO-8 runs with (see System/pico8/run.sh).
@@ -1045,7 +1092,7 @@ tasks:
         cp vendor/pce-src.meta "{{.OUT}}/System/licenses/pce-${sha}.meta"
       - |
         set -euo pipefail
-        for name in dsperate dsperatecore; do
+        for name in dsperate dsperatecore dsperatenext dsperatenextcore; do
           sha="$(cat vendor/${name}-src.sha)"
           cp vendor/${name}-src.tar.gz "{{.OUT}}/System/licenses/${name}-${sha}.tar.gz"
           cp vendor/${name}-src.meta "{{.OUT}}/System/licenses/${name}-${sha}.meta"
@@ -1053,6 +1100,9 @@ tasks:
         for p in cores/dsperate/*.patch; do
           [ -e "$p" ] || continue
           cp "$p" "{{.OUT}}/System/licenses/dsperate-$(basename "$p")"
+        done
+        for p in cores/dsperate/next/*.patch; do
+          cp "$p" "{{.OUT}}/System/licenses/dsperatenext-$(basename "$p")"
         done
         sha="$(cat vendor/pokemini-src.sha)"
         cp vendor/pokemini-src.tar.gz "{{.OUT}}/System/licenses/pokemini-${sha}.tar.gz"

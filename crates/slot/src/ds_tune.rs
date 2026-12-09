@@ -15,6 +15,10 @@
 //! `Config/ds_tune.txt`, read each time a DS game starts, changes that. One
 //! `key = value` a line, `#` starts a comment:
 //!
+//! - `version = next`: the newest DSperate, built beside the usual one
+//!   (`System/dsperate_next_libretro.so`), for trying it against the other
+//! - `timing = classic`: the newest DSperate's CPU timing model (`classic`,
+//!   its default, keeps 3.x's costs; `fast`, `exact`, `turbo`)
 //! - `pin = off`: no layout, every thread free to move (as before 3.3)
 //! - `realtime = off`: the emulation threads as ordinary tasks
 //! - `rt_priority = 5`: their round-robin priority, 1 to 99
@@ -47,6 +51,10 @@ const PLACED: [&str; 4] = ["slot-emu", "r3d-band", "2d-engine", "line-worker"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tune {
+    /// The newest DSperate in place of the pinned one.
+    pub next: bool,
+    /// The newest DSperate's `dsperate_timing`.
+    pub timing: Option<String>,
     pub pin: bool,
     pub realtime: bool,
     pub rt_priority: i32,
@@ -57,6 +65,8 @@ pub struct Tune {
 impl Default for Tune {
     fn default() -> Tune {
         Tune {
+            next: false,
+            timing: None,
             pin: true,
             realtime: true,
             rt_priority: RT_PRIORITY,
@@ -83,6 +93,13 @@ impl Tune {
             };
             let (key, value) = (key.trim(), value.trim());
             match key {
+                "version" => tune.next = value.eq_ignore_ascii_case("next"),
+                "timing" => {
+                    let t = value.to_ascii_lowercase();
+                    if ["classic", "fast", "exact", "turbo"].contains(&t.as_str()) {
+                        tune.timing = Some(t);
+                    }
+                }
                 "pin" => tune.pin = on(value).unwrap_or(tune.pin),
                 "realtime" => tune.realtime = on(value).unwrap_or(tune.realtime),
                 "rt_priority" => {
@@ -155,6 +172,8 @@ pub fn placed(comm: &str) -> bool {
 
 /// The tune for the next emulation thread, taken by it as it starts.
 static PENDING: Mutex<Option<Tune>> = Mutex::new(None);
+/// The tune of the DS game being opened, for the core's file and options.
+static CURRENT: Mutex<Option<Tune>> = Mutex::new(None);
 /// CPUs slot's own threads move to while a DS game plays; 0: no layout.
 static AUX: AtomicU64 = AtomicU64::new(0);
 /// The environment variables the last tune set, cleared before the next.
@@ -175,7 +194,9 @@ pub fn prepare(root: &Path, ds: bool) {
         std::env::remove_var(key);
     }
     let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut current = CURRENT.lock().unwrap_or_else(|e| e.into_inner());
     *pending = None;
+    *current = None;
     AUX.store(0, Ordering::Relaxed);
     if !ds {
         return;
@@ -187,7 +208,15 @@ pub fn prepare(root: &Path, ds: bool) {
     }
     let env: Vec<String> = tune.env.iter().map(|(k, v)| format!("{k}={v}")).collect();
     eprintln!(
-        "slot: ds tune: pin {}, realtime {}, env [{}]",
+        "slot: ds tune: {}{}, pin {}, realtime {}, env [{}]",
+        if tune.next {
+            "next DSperate"
+        } else {
+            "DSperate"
+        },
+        tune.timing
+            .as_deref()
+            .map_or(String::new(), |t| format!(" (timing {t})")),
         if tune.pin { "on" } else { "off" },
         if tune.realtime {
             format!("rr {}", tune.rt_priority)
@@ -199,7 +228,26 @@ pub fn prepare(root: &Path, ds: bool) {
     if tune.pin {
         AUX.store(tune.cpus("aux"), Ordering::Relaxed);
     }
+    *current = Some(tune.clone());
     *pending = Some(tune);
+}
+
+/// Whether the DS game being opened asked for the newest DSperate.
+pub fn wants_next() -> bool {
+    CURRENT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|t| t.next)
+}
+
+/// The newest DSperate's timing model the DS game being opened asked for.
+pub fn timing() -> Option<String> {
+    CURRENT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|t| t.timing.clone())
 }
 
 /// At the start of the emulation thread, before the game loads: the thread
@@ -383,6 +431,16 @@ mod tests {
         assert!(!off.pin);
         assert!(off.env.is_empty());
         assert_eq!(off.cpus("emu"), 0);
+    }
+
+    #[test]
+    fn the_newest_dsperate_and_its_timing_are_asked_for_by_name() {
+        let tune = Tune::parse("version = next\ntiming = Turbo\n");
+        assert!(tune.next);
+        assert_eq!(tune.timing.as_deref(), Some("turbo"));
+        let tune = Tune::parse("version = 3.4.1\ntiming = warp\n");
+        assert!(!tune.next);
+        assert_eq!(tune.timing, None, "not one of DSperate's models");
     }
 
     #[test]

@@ -9,6 +9,9 @@ pub use slot_store::SUNLIGHT_MAX;
 
 const CORE_ENV: &str = "SLOT_CORE";
 
+/// slotPlus 3.3: the newest DSperate, built beside the pinned one.
+const NEXT_DSPERATE: &str = "dsperate_next_libretro.so";
+
 pub const SUNLIGHT_OPTION: &str = "mgba_solar_sensor_level";
 
 /// slotPlus 3.3: the option a core takes the sunlight on, 0 to 10 for both.
@@ -38,6 +41,10 @@ fn candidates(root: &Path, core: Core) -> Vec<PathBuf> {
     }
     let name = dylib_name(core);
     let mut paths = vec![root.join("System").join(&name)];
+    // slotPlus 3.3: the newest DSperate, when Config/ds_tune.txt asks for it.
+    if core == Core::Dsperate && crate::ds_tune::wants_next() {
+        paths.insert(0, root.join("System").join(NEXT_DSPERATE));
+    }
     if let Some(dir) = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
@@ -71,13 +78,13 @@ pub fn open_core(
             named: true,
         };
     }
-    let paths = candidates(root, core);
     #[cfg(feature = "nds")]
     if core == Core::Dsperate {
-        return open_ds(root, &paths);
+        return open_ds(root, &candidates(root, core));
     }
     // slotPlus 3.3: DSperate's thread layout and knobs, set before it loads.
     crate::ds_tune::prepare(root, core == Core::Dsperate);
+    let paths = candidates(root, core);
     match open_named(root, core, platform, serial, colour, palette, link, &paths) {
         Some(core) => Opened { core, named: true },
         None => {
@@ -603,6 +610,9 @@ pub fn apply_core_options(
     if which == Core::Dsperate {
         // The recompiler is what makes the DS fast enough on the H700.
         core.set_option("dsperate_jit", "enabled");
+        if let Some(timing) = crate::ds_tune::timing() {
+            core.set_option("dsperate_timing", &timing);
+        }
     }
     if which == Core::Cygne {
         // Slot does all the button mapping, so the core must always read the
