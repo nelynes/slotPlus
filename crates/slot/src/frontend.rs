@@ -1842,12 +1842,17 @@ impl UiFaces {
                 .iter()
                 .map(|r| quick_description_face(&[r.help_for(crate::edition::is_core())]))
                 .collect(),
-            // Looked up by each core's number: the GBA's three, and the rest as nothing; then
+            // Looked up by each core's number: the GBA's three, PICO-8's two, and the rest as
+            // nothing; then
             // (slotPlus 3.3) the Splore cart's Integer and Fill (`Seat::face`).
             sockets: slot_store::Core::BY_INDEX
                 .iter()
                 .map(|c| match c.runs(slot_store::Platform::Gba) {
                     true => socket_face(*c),
+                    // slotPlus 3.3: a PICO-8 cart's fake-08 and PICO-8, named as Splore's are.
+                    false if c.runs(slot_store::Platform::Pico8) => {
+                        slot_ui::named_socket_face(c.text())
+                    }
                     false => blank_face(),
                 })
                 .chain(SploreScreen::BOTH.map(|s| slot_ui::named_socket_face(s.text())))
@@ -1856,6 +1861,10 @@ impl UiFaces {
                 .iter()
                 .map(|c| match c.runs(slot_store::Platform::Gba) {
                     true => chip_face(Some(*c)),
+                    // slotPlus 3.3: a PICO-8 cart's fake-08 and PICO-8, named as Splore's are.
+                    false if c.runs(slot_store::Platform::Pico8) => {
+                        slot_ui::named_chip_face(c.text())
+                    }
                     false => blank_face(),
                 })
                 .chain(SploreScreen::BOTH.map(|s| slot_ui::named_chip_face(s.text())))

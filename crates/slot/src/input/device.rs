@@ -263,6 +263,16 @@ impl InputSource for DeviceInput {
     }
 }
 
+/// slotPlus 3.3: the lid's hall sensor, for `slot --pico8-guard` too: true when shut.
+pub fn read_hall() -> Option<bool> {
+    let raw = std::fs::read_to_string(find_hall(Path::new(PSY))?).ok()?;
+    match raw.trim() {
+        "0" => Some(true),
+        "1" => Some(false),
+        _ => None,
+    }
+}
+
 fn find_hall(psy: &Path) -> Option<PathBuf> {
     let mut supplies: Vec<PathBuf> = std::fs::read_dir(psy)
         .ok()?

@@ -90,3 +90,24 @@ fn only_p8_and_p8_png_files_are_pico8_carts() {
         assert!(!p.accepts(std::path::Path::new(no)), "{no}");
     }
 }
+
+/// The play-time sticker on an opened PICO-8 cart sits clear of the board's two sockets, and
+/// on the board.
+#[test]
+fn the_play_sticker_stays_clear_of_the_pico8_sockets() {
+    use slot_ui::shelf_life::{self, STICKER_H, STICKER_W};
+    use slot_ui::{board_face, PICO8_SEATS};
+    let d = tempfile::tempdir().unwrap();
+    let cart = cart_at(d.path().join("star.p8"));
+    let back = board_face(&cart);
+    let (x, y) = shelf_life::sticker_at(&cart, &back).expect("a spot on the board");
+    let (sx0, sy0) = (x as f32, y as f32);
+    let (sx1, sy1) = (sx0 + STICKER_W as f32, sy0 + STICKER_H as f32);
+    let (w, h) = PICO8_SEATS.socket_size;
+    for u in PICO8_SEATS.socket_u {
+        let v = PICO8_SEATS.socket_v;
+        let apart = sx1 <= u || sx0 >= u + w || sy1 <= v || sy0 >= v + h;
+        assert!(apart, "the sticker at {x},{y} covers the socket at {u},{v}");
+    }
+    assert!(x + STICKER_W <= back.w && y + STICKER_H <= back.h);
+}

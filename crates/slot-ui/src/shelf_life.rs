@@ -1483,8 +1483,9 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Gb | Platform::Gbc if gb_shell_of(cart).is_some() => (28, 14),
         // To the right of the Notes on a HuCard's back, clear of the NAME line.
         Platform::Tg16 => (124, 141),
-        // slotPlus 3.3: in the clear patch under a PICO-8 board's big chip.
-        Platform::Pico8 => (56, 196),
+        // slotPlus 3.3: low on the left of a PICO-8 board, under its two sockets and clear
+        // of the print and the contacts.
+        Platform::Pico8 => (20, 242),
         _ => return None,
     };
     (spot.0 + sw <= back.w && spot.1 + sh <= back.h).then_some(spot)

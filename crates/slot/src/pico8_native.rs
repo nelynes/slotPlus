@@ -276,6 +276,7 @@ pub fn guard(pid: i32, root: &Path) {
     let alive = || Path::new(&format!("/proc/{pid}")).exists();
     let mut buf = [0u8; 24 * 32];
     let mut then_off = false;
+    let mut lid_shut: Option<bool> = None;
     'watch: while alive() {
         let mut polls: Vec<libc::pollfd> = files
             .iter()
@@ -307,6 +308,24 @@ pub fn guard(pid: i32, root: &Path) {
                     if !matches!(btn, Btn::Power | Btn::Lid | Btn::VolUp | Btn::VolDown) {
                         continue;
                     }
+                    for action in gestures.feed(raw, now()) {
+                        todo.extend(watch.on(action, now()));
+                    }
+                }
+            }
+        }
+        // The RG SP's lid isn't an input event but a hall sensor read from the battery's
+        // driver, as slot reads it.
+        if let Some(shut) = crate::input::device::read_hall() {
+            if lid_shut != Some(shut) {
+                let first = lid_shut.is_none();
+                lid_shut = Some(shut);
+                // Started with the lid open, as it must be to play; nothing to answer yet.
+                if !first {
+                    let raw = match shut {
+                        true => RawEvent::Down(Btn::Lid),
+                        false => RawEvent::Up(Btn::Lid),
+                    };
                     for action in gestures.feed(raw, now()) {
                         todo.extend(watch.on(action, now()));
                     }
