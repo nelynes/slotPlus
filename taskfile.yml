@@ -55,6 +55,9 @@ vars:
   # constants), so stay on v3.4.1 until a newer one is measured on the handheld.
   DSPERATE_LR_COMMIT: 27b9d76fb4c900d29f9629806f316527b5da90c2
   DSPERATE_COMMIT: ecb27c96a80dd2c4bf31a0316f9eef9354d73e04
+  # GCC 13.3.0 (releases/gcc-13.3.0), the GCC DSperate's default PGO profile is made with:
+  # built into /opt/gcc-13.3 by toolchain:gcc13 for the DSperate core alone.
+  GCC13_COMMIT: b71f1de6e9cf7181a288c0f39f9b1ef6580cf5c8
 
 tasks:
   default:
@@ -757,6 +760,7 @@ tasks:
       - task: device:sh
         vars:
           CMD: >-
+            if [ -x /opt/gcc-13.3/bin/g++ ]; then export DSPERATE_GCC=/opt/gcc-13.3; fi;
             sh cores/dsperate/build.sh build {{.DSPERATE_LR_COMMIT}} {{.DSPERATE_COMMIT}}
             vendor/dsperate-src.tar.gz vendor/dsperatecore-src.tar.gz
             target-device/dsperate vendor/dsperate_libretro.so
@@ -766,6 +770,31 @@ tasks:
       - cp vendor/dsperate_libretro.so.meta vendor/dsperate-src.meta
       - cp vendor/dsperate_libretro.so.meta vendor/dsperatecore-src.meta
       - 'echo "built vendor/dsperate_libretro.so from dsperate-lr @ {{.DSPERATE_LR_COMMIT}} and DSperate @ {{.DSPERATE_COMMIT}}"'
+
+  toolchain:gcc13:
+    desc: >-
+      Build GCC 13.3.0 into /opt/gcc-13.3 on the device's build box (bullseye, aarch64), so the
+      DSperate core can take its PGO profile (cores/dsperate/build.sh) and still load on the
+      device's glibc. Needs libgmp-dev, libmpfr-dev, libmpc-dev and flex; CI keeps the result
+    status:
+      - test "$(/opt/gcc-13.3/bin/g++ -dumpfullversion 2>/dev/null)" = "13.3.0"
+    cmds:
+      - |
+        set -euo pipefail
+        test "$(uname -s)-$(uname -m)" = "Linux-aarch64"
+        work="$(mktemp -d)"
+        curl -fsSL -o "$work/gcc.tar.gz" "https://github.com/gcc-mirror/gcc/archive/{{.GCC13_COMMIT}}.tar.gz"
+        tar -xzf "$work/gcc.tar.gz" -C "$work"
+        mkdir "$work/build"
+        cd "$work/build"
+        "$work/gcc-{{.GCC13_COMMIT}}/configure" --prefix=/opt/gcc-13.3 \
+          --build=aarch64-linux-gnu --host=aarch64-linux-gnu --target=aarch64-linux-gnu \
+          --enable-languages=c,c++ --disable-multilib --disable-bootstrap \
+          --disable-libsanitizer --disable-nls > "$work/configure.log"
+        make -j"$(nproc)" > "$work/make.log" 2>&1 || { tail -n 60 "$work/make.log"; exit 1; }
+        make install-strip > /dev/null
+        rm -rf "$work"
+        /opt/gcc-13.3/bin/g++ --version | head -1
 
   core:gambatte:
     desc: >-

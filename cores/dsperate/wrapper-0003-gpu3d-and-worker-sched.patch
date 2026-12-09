@@ -1,0 +1,35 @@
+slotPlus: DS_GPU3D=1 draws DSperate's 3D layer on the GPU, as its own
+frontend's video.gpu3d does; the workers take the policy of the thread that
+loads the game (latch_worker_sched), as in DSperate's own frontend.
+
+diff --git a/src/libretro.cpp b/src/libretro.cpp
+index 2eba76c..245afe9 100644
+--- a/src/libretro.cpp
++++ b/src/libretro.cpp
+@@ -570,12 +570,26 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
+   retro_pixel_format fmt = RETRO_PIXEL_FORMAT_XRGB8888;   // DSperate's 0xAARRGGBB, alpha ignored
+   if (!env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt)) return false;
+   rom_path = game->path;
++  // slotPlus: the 2D and 3D workers this NDS starts take the scheduling policy
++  // the frontend gave the thread loading the game (SCHED_RR on slotPlus while
++  // a DS game plays), whichever thread starts them later.
++  ds::latch_worker_sched();
+   nds = std::make_unique<ds::NDS>();
+   // The options are read after the GBA games this DS game reads are known and
+   // listed (a stored choice is only accepted if it is offered).
+   rumble_if = {};
+   have_rumble = env_cb(RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE, &rumble_if) && rumble_if.set_rumble_state;
+   if (!boot()) { nds.reset(); return false; }
++  // slotPlus: DS_GPU3D=1 draws the 3D layer on the GPU (OpenGL ES 3.1 here)
++  // as DSperate's own frontend does with video.gpu3d; off, or refused, the
++  // CPU draws it as before.
++  if (const char* g = std::getenv("DS_GPU3D"); g && std::atoi(g) != 0) {
++    std::string why;
++    if (nds->gpu3d.renderer().set_gpu(true, &why))
++      log(RETRO_LOG_INFO, "dsperate: 3D on the GPU\n");
++    else
++      log(RETRO_LOG_WARN, "dsperate: 3D on the GPU unavailable (%s), drawing on the CPU\n", why.c_str());
++  }
+   scan_gba();
+   scan_analog();
+   declare_options();

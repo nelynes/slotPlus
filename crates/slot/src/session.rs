@@ -921,6 +921,7 @@ impl Session {
             ds_running = self.app.core() == Core::Dsperate && speed != Speed::Paused;
         }
         crate::cpu_governor::hold_full(ds_running);
+        crate::ds_tune::hold(ds_running);
     }
 
     fn no_core() -> bool {

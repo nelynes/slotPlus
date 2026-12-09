@@ -767,6 +767,8 @@ impl Worker {
         resume: Option<Vec<u8>>,
         link: Link,
     ) {
+        // slotPlus 3.3: a DS game's emulation thread takes its core first.
+        crate::ds_tune::enter_emu_thread();
         eprintln!(
             "slot: emu: loading {} at {:.1} ms",
             rom.display(),

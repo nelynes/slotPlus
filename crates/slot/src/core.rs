@@ -76,6 +76,8 @@ pub fn open_core(
     if core == Core::Dsperate {
         return open_ds(root, &paths);
     }
+    // slotPlus 3.3: DSperate's thread layout and knobs, set before it loads.
+    crate::ds_tune::prepare(root, core == Core::Dsperate);
     match open_named(root, core, platform, serial, colour, palette, link, &paths) {
         Some(core) => Opened { core, named: true },
         None => {

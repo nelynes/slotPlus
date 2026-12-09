@@ -18,8 +18,43 @@ permissions:
   contents: read
 
 jobs:
+  # DSperate's PGO profile is read only by the GCC that made it (13.3), which is
+  # built once against bullseye's glibc and kept (cores/dsperate/build.sh).
+  toolchain:
+    name: GCC 13.3
+    runs-on: ubuntu-24.04-arm
+    container: rust:1-bullseye
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore GCC 13.3
+        id: gcc13
+        uses: actions/cache/restore@v6
+        with:
+          path: /opt/gcc-13.3
+          key: gcc-13.3.0-bullseye-arm64-1
+          lookup-only: true
+
+      - name: Build GCC 13.3
+        if: steps.gcc13.outputs.cache-hit != 'true'
+        run: |
+          set -eu
+          sed -i '/bullseye-security/d' /etc/apt/sources.list
+          apt-get -o Acquire::Check-Valid-Until=false update
+          apt-get install -y --no-install-recommends libgmp-dev libmpfr-dev libmpc-dev flex
+          curl -fsSL https://taskfile.dev/install.sh | sh -s -- -b /usr/local/bin
+          task toolchain:gcc13
+
+      - name: Keep GCC 13.3
+        if: steps.gcc13.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: /opt/gcc-13.3
+          key: gcc-13.3.0-bullseye-arm64-1
+
   build:
     name: card tree (${{ matrix.edition }})
+    needs: toolchain
     runs-on: ubuntu-24.04-arm
     container: rust:1-bullseye
     strategy:
@@ -43,6 +78,14 @@ jobs:
           apt-get install -y --no-install-recommends zip unzip cmake
           curl -fsSL https://taskfile.dev/install.sh | sh -s -- -b /usr/local/bin
           curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s "bun-v1.2.6"
+
+      # GCC 13.3 for the DSperate core's PGO profile (the toolchain job).
+      - name: Restore GCC 13.3
+        uses: actions/cache/restore@v6
+        with:
+          path: /opt/gcc-13.3
+          key: gcc-13.3.0-bullseye-arm64-1
+          fail-on-cache-miss: true
 
       - name: Build the tree
         # The version slot reports, and compares with versions.json to offer an update.

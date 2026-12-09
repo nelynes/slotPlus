@@ -50,6 +50,7 @@ pub mod crash {
     pub fn install() {}
 }
 pub mod drc;
+pub mod ds_tune;
 pub mod ds_view;
 pub mod editing;
 pub mod emu;

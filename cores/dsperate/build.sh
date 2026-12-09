@@ -8,10 +8,17 @@
 # DSperate are applied first.
 #
 # Built natively in the bullseye box the other cores use, so it runs on the
-# device's libraries. DSperate's committed PGO profiles match only the exact
-# GCC they were made with (10.5, 12.4, 13.3), not bullseye's 10.2, so this
-# build goes without one. The Vulkan presenter, SDL and headless frontends,
-# tests, RetroAchievements and Wi-Fi are left out: the core needs none of them.
+# device's libraries. The Vulkan presenter, SDL and headless frontends, tests,
+# RetroAchievements and Wi-Fi are left out: the core needs none of them.
+#
+# PGO: DSperate commits a profile for each GCC it is tuned with (pgo/aarch64*,
+# 10.5, 12.4 and 13.3). GCC reads a profile made by the same major.minor only,
+# and bullseye's own is 10.2, so DSPERATE_GCC can name another GCC's prefix
+# (task toolchain:gcc13 builds 13.3 into /opt/gcc-13.3, against bullseye's
+# glibc, so the core still loads on the device); its C++ runtime is linked in.
+# A profile whose GCC matches is used with our flags (-mcpu=cortex-a53, which
+# DSperate's fingerprint counts but which changes no function's control flow:
+# all of them keep their profile); otherwise the build goes without.
 set -eu
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -50,11 +57,25 @@ stamp() {
 	echo "source=https://github.com/thwonp/dsperate-lr/archive/$1.tar.gz"
 	echo "dsperate_commit=$2"
 	echo "dsperate_source=https://github.com/beebono/DSperate/archive/$2.tar.gz"
-	echo "recipe=cmake DSperate (dsperate_core, PGO off, Vulkan off) then the wrapper"
+	echo "recipe=cmake DSperate (dsperate_core, its PGO profile when the GCC matches, Vulkan off) then the wrapper"
 	echo "device_tune=$device_tune"
 	for p in "$here"/*.patch; do
 		[ -e "$p" ] || continue
 		echo "patch=$(basename "$p") sha256:$(sha256 "$p")"
+	done
+}
+
+# The profile directory under PGO (DSperate's pgo/) made by the same GCC
+# major.minor as VERSION, the default profile first; nothing if none was.
+pgo_profile() {
+	want="$(echo "$2" | cut -d. -f1-2)"
+	for dir in "$1/aarch64" "$1"/aarch64-gcc*; do
+		[ -f "$dir/MANIFEST" ] || continue
+		made="$(grep '^compiler ' "$dir/MANIFEST" | cut -d' ' -f2 | cut -d. -f1-2)"
+		if [ "$made" = "$want" ]; then
+			echo "$dir"
+			return
+		fi
 	done
 }
 
@@ -96,19 +117,46 @@ build() {
 		step "patch-$(basename "$p" .patch)" patch -d "$into" -p1 --forward -i "$p"
 	done
 
-	echo "dsperate: $(c++ --version | head -1), $(cmake --version | head -1)"
-	step configure-dsperate cmake -S "$lr/DSperate" -B "$work/ds-build" \
-		-DCMAKE_BUILD_TYPE=Release \
-		-DCMAKE_PROJECT_INCLUDE="$lr/cmake/dsperate-pic.cmake" \
-		-DDSPERATE_PGO=OFF -DDSPERATE_TUNE="$device_tune" \
-		-DDSPERATE_TESTS=OFF -DDSPERATE_HEADLESS=OFF -DDSPERATE_SDL=OFF \
-		-DDSPERATE_WAYLAND=OFF -DDSPERATE_VULKAN=OFF \
-		-DDSPERATE_CHEEVOS=OFF -DDSPERATE_NET=OFF
+	cc=cc cxx=c++ runtime=""
+	if [ -n "${DSPERATE_GCC:-}" ]; then
+		cc="$DSPERATE_GCC/bin/gcc" cxx="$DSPERATE_GCC/bin/g++"
+		# Its libstdc++ is newer than the device's: linked in, and kept to
+		# the core (the only exports are retro_*).
+		runtime="-static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL"
+	fi
+	export CC="$cc" CXX="$cxx"
+	echo "dsperate: $("$cxx" --version | head -1), $(cmake --version | head -1)"
+
+	configure() {
+		step "configure-dsperate$1" cmake -S "$lr/DSperate" -B "$work/ds-build" \
+			-DCMAKE_BUILD_TYPE=Release \
+			-DCMAKE_PROJECT_INCLUDE="$lr/cmake/dsperate-pic.cmake" \
+			-DDSPERATE_PGO="$2" -DDSPERATE_PGO_DIR="$work/pgo" \
+			-DDSPERATE_TUNE="$device_tune" \
+			-DDSPERATE_TESTS=OFF -DDSPERATE_HEADLESS=OFF -DDSPERATE_SDL=OFF \
+			-DDSPERATE_WAYLAND=OFF -DDSPERATE_VULKAN=OFF \
+			-DDSPERATE_CHEEVOS=OFF -DDSPERATE_NET=OFF
+	}
+	configure "" OFF
+	profile="$(pgo_profile "$lr/DSperate/pgo" "$("$cxx" -dumpfullversion)")"
+	if [ -n "$profile" ]; then
+		cp -R "$profile" "$work/pgo"
+		fingerprint="$(cat "$work/ds-build/pgo-fingerprint")"
+		sed -i "s/^fingerprint .*/fingerprint $fingerprint/" "$work/pgo/MANIFEST"
+		configure -pgo use
+		echo "dsperate: PGO profile pgo/$(basename "$profile") ($(grep '^compiler ' "$profile/MANIFEST" | cut -d' ' -f2-))"
+	else
+		echo "dsperate: no PGO profile for GCC $("$cxx" -dumpfullversion), built without"
+	fi
 	step build-dsperate cmake --build "$work/ds-build" --target dsperate_core \
 		-j"$(getconf _NPROCESSORS_ONLN)"
+	if [ -n "$profile" ]; then
+		echo "dsperate: $(grep -c 'control flow of function' "$work/build-dsperate.log" || true) functions lost their profile"
+	fi
 
 	step configure-wrapper cmake -S "$lr" -B "$work/lr-build" \
-		-DCMAKE_BUILD_TYPE=Release -DDSPERATE_BUILD="$work/ds-build"
+		-DCMAKE_BUILD_TYPE=Release -DDSPERATE_BUILD="$work/ds-build" \
+		-DCMAKE_SHARED_LINKER_FLAGS="$runtime"
 	step build-wrapper cmake --build "$work/lr-build" -j"$(getconf _NPROCESSORS_ONLN)"
 
 	mkdir -p "$(dirname "$out")"
