@@ -2952,3 +2952,51 @@ fn choosing_armgba_on_a_game_boy_cart_writes_it() {
         Core::Armgba
     );
 }
+
+/// slotPlus 3.3: a PokeDaisy GBA game takes the GBA's shader and colour correction. The shader
+/// lies over PokeDaisy's gameplay canvas (the game's own 240x160) and never over its
+/// companion's or quick menu's; its Game Boy games still have neither.
+#[test]
+fn a_pokedaisy_gba_game_takes_the_gbas_shader_over_gameplay_alone() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Emerald.gba");
+    let mut s = session_playing(d.path());
+    assert_eq!(s.app().playing_platform(), Platform::PdGba);
+    let hidden = s.app().in_game_hidden();
+    assert!(!hidden.contains(&slot_ui::QuickRow::Shader));
+    assert!(!hidden.contains(&slot_ui::QuickRow::ColourCorrection));
+    for (frame, shader) in [
+        ((240, 160), Shader::Grid),
+        ((360, 240), Shader::Off),
+        ((480, 320), Shader::Off),
+        ((240, 160), Shader::Grid),
+    ] {
+        s.app_mut().set_frame_shape(frame);
+        assert_eq!(s.app().screen_shader(), shader, "{frame:?}");
+    }
+    s.app_mut().apply(Action::ShaderNext);
+    let after = slot_store::read_slot_state(d.path());
+    assert_ne!(after.shader_gba, Shader::Grid, "the GBA's own shader moved");
+    assert_eq!(s.app().screen_shader(), after.shader_gba);
+
+    let was = s.app().colour_correction();
+    s.app_mut().apply(Action::ColourCorrectionToggle);
+    assert_eq!(s.app().colour_correction(), !was);
+    assert_eq!(
+        slot_store::read_slot_state(d.path()).colour_correction_gba,
+        !was,
+        "the GBA's own colour correction"
+    );
+}
+
+#[test]
+fn a_pokedaisy_game_boy_game_has_no_shader_or_colour_correction_yet() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Crystal.gbc");
+    let mut s = session_playing(d.path());
+    assert_eq!(s.app().playing_platform(), Platform::PdGbc);
+    let hidden = s.app().in_game_hidden();
+    assert!(hidden.contains(&slot_ui::QuickRow::Shader));
+    assert!(hidden.contains(&slot_ui::QuickRow::ColourCorrection));
+    s.app_mut().set_frame_shape((360, 240));
+    assert_eq!(s.app().screen_shader(), Shader::Off);
+    assert!(!s.app().colour_correction());
+}
