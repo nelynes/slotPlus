@@ -7240,6 +7240,23 @@ impl App {
         self.hand_off.take()
     }
 
+    /// slotPlus 3.3: whether slot is about to step aside (the box saying so is on screen).
+    pub fn hand_off_pending(&self) -> bool {
+        self.hand_off.is_some()
+    }
+
+    /// slotPlus 3.3: PICO-8 takes a few seconds to start and the screen keeps slot's last
+    /// picture meanwhile, so that picture is the shelf, dimmed, under a box saying what loads.
+    fn draw_hand_off(&self, out: &mut Vec<Draw>) {
+        let text = match &self.hand_off {
+            Some(HandOff::Splore { .. }) => "Loading Splore...",
+            Some(HandOff::Cart { .. }) => "Loading PICO-8...",
+            None => return,
+        };
+        self.draw_dim_at(1.0, out);
+        slot_ui::loading_box::draw(self.canvas(), text, out);
+    }
+
     pub fn restart(&mut self) {
         self.settle_saves();
         self.drop_ble();
@@ -10563,9 +10580,12 @@ impl App {
     pub fn draw_screen(&self, screen: crate::screen::Screen, out: &mut Vec<Draw>) {
         use crate::screen::Screen;
         let below = self.menu_on_bottom();
-        let single = |out: &mut Vec<Draw>| match self.server_frame() {
-            Some((frame, tex)) => self.draw_server(&frame, &tex, out),
-            None => self.draw_app(below, out),
+        let single = |out: &mut Vec<Draw>| {
+            match self.server_frame() {
+                Some((frame, tex)) => self.draw_server(&frame, &tex, out),
+                None => self.draw_app(below, out),
+            }
+            self.draw_hand_off(out);
         };
         if !self.two_panels {
             if screen == Screen::Top {

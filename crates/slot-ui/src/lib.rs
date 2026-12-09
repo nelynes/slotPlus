@@ -26,6 +26,7 @@ mod icon;
 mod keyboard;
 pub mod liner;
 mod link_art;
+pub mod loading_box;
 mod network_menu;
 pub mod palette;
 pub mod pico8;
