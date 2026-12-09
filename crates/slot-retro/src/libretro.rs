@@ -794,6 +794,22 @@ impl LibretroCore {
         })
     }
 
+    /// Whether the core is DSperate, asking for the game's path alone (need_fullpath). Other
+    /// cores asking for it (gpSP, fake-08, the Beetle cores) still get the file read too, as
+    /// they always have: some take the bytes when they're there.
+    fn maps_the_file(&self) -> bool {
+        let Some(get) = self.api.get_system_info else {
+            return false;
+        };
+        let mut info = SystemInfo::default();
+        unsafe { get(&mut info) };
+        let name = match info.library_name.is_null() {
+            true => return false,
+            false => unsafe { std::ffi::CStr::from_ptr(info.library_name) },
+        };
+        info.need_fullpath && name.to_bytes() == b"DSperate"
+    }
+
     fn unload(&mut self) {
         if !self.loaded {
             return;
@@ -935,7 +951,13 @@ impl RetroCore for LibretroCore {
         self.unload();
         self.state_size = None;
         let began = std::time::Instant::now();
-        self.rom = std::fs::read(rom)?;
+        // slotPlus 3.3: DSperate needs only the path (it maps the file itself), so it isn't
+        // handed the file read into memory: Pokémon Black 2's 512 MB took 22 s to read, and
+        // half the handheld's memory to hold.
+        self.rom = match self.maps_the_file() {
+            true => Vec::new(),
+            false => std::fs::read(rom)?,
+        };
         let read = began.elapsed();
         self.rom_path = Some(
             CString::new(rom.as_os_str().as_encoded_bytes())
@@ -943,7 +965,10 @@ impl RetroCore for LibretroCore {
         );
         let info = GameInfo {
             path: self.rom_path.as_ref().map_or(ptr::null(), |p| p.as_ptr()),
-            data: self.rom.as_ptr() as *const c_void,
+            data: match self.rom.is_empty() {
+                true => ptr::null(),
+                false => self.rom.as_ptr() as *const c_void,
+            },
             size: self.rom.len(),
             meta: ptr::null(),
         };

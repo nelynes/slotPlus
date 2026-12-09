@@ -78,6 +78,28 @@ pub const NETPACKET_UNSEQUENCED: i32 = 1 << 1;
 pub const NETPACKET_FLUSH_HINT: i32 = 1 << 2;
 pub const NETPACKET_BROADCAST: u16 = 0xFFFF;
 
+/// retro_system_info.
+#[repr(C)]
+pub struct SystemInfo {
+    pub library_name: *const c_char,
+    pub library_version: *const c_char,
+    pub valid_extensions: *const c_char,
+    pub need_fullpath: bool,
+    pub block_extract: bool,
+}
+
+impl Default for SystemInfo {
+    fn default() -> SystemInfo {
+        SystemInfo {
+            library_name: std::ptr::null(),
+            library_version: std::ptr::null(),
+            valid_extensions: std::ptr::null(),
+            need_fullpath: false,
+            block_extract: false,
+        }
+    }
+}
+
 #[repr(C)]
 pub struct GameInfo {
     pub path: *const c_char,
@@ -174,6 +196,8 @@ pub struct Api {
     pub deinit: unsafe extern "C" fn(),
     pub api_version: unsafe extern "C" fn() -> c_uint,
     pub get_system_av_info: unsafe extern "C" fn(*mut SystemAvInfo),
+    /// slotPlus 3.3: for need_fullpath. Every core has it; Option for test libraries.
+    pub get_system_info: Option<unsafe extern "C" fn(*mut SystemInfo)>,
     pub set_environment: unsafe extern "C" fn(EnvironmentFn),
     pub set_video_refresh: unsafe extern "C" fn(VideoRefreshFn),
     pub set_audio_sample: unsafe extern "C" fn(AudioSampleFn),
@@ -208,6 +232,10 @@ impl Api {
             deinit: get!("retro_deinit"),
             api_version: get!("retro_api_version"),
             get_system_av_info: get!("retro_get_system_av_info"),
+            get_system_info: lib
+                .get::<unsafe extern "C" fn(*mut SystemInfo)>(b"retro_get_system_info\0")
+                .ok()
+                .map(|f| *f),
             set_environment: get!("retro_set_environment"),
             set_video_refresh: get!("retro_set_video_refresh"),
             set_audio_sample: get!("retro_set_audio_sample"),
