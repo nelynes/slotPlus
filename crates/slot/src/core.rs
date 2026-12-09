@@ -270,13 +270,19 @@ pub fn colour_option(
         | Core::Pce
         | Core::Dsperate
         | Core::Pokemini
-        | Core::PokedaisyGba
         | Core::PokedaisyGbc
         | Core::Fake08
         | Core::Pico8
         | Core::Music => None,
         Core::Gpsp => Some((
             "gpsp_color_correction",
+            if on { "enabled" } else { "disabled" },
+        )),
+        // slotPlus 3.3: PokeDaisy's GBA core is armGBA underneath, and passes its colour
+        // correction through: armGBA corrects the game's frame before PokeDaisy draws its
+        // canvas, so the HUD and companion keep their own colours.
+        Core::PokedaisyGba => Some((
+            "armgba_color_correction",
             if on { "enabled" } else { "disabled" },
         )),
         // slotPlus 3.3: its Game Boy side has an option of its own.
@@ -674,6 +680,11 @@ pub fn apply_core_options(
             core.set_option(key, value);
         }
     }
+    if which == Core::PokedaisyGba {
+        if let Some((key, value)) = colour_option(which, platform, colour) {
+            core.set_option(key, value);
+        }
+    }
     if which == Core::Gpsp {
         core.set_option("gpsp_serial", serial);
         core.set_option("gpsp_rtc_time_source", "system");
@@ -894,6 +905,19 @@ mod tests {
             colour_option(Core::Gpsp, Platform::Gba, false),
             Some(("gpsp_color_correction", "disabled"))
         );
+    }
+
+    #[test]
+    fn pokedaisys_gba_core_takes_armgbas_colour_correction() {
+        assert_eq!(
+            colour_option(Core::PokedaisyGba, Platform::PdGba, true),
+            Some(("armgba_color_correction", "enabled"))
+        );
+        assert_eq!(
+            colour_option(Core::PokedaisyGba, Platform::PdGba, false),
+            Some(("armgba_color_correction", "disabled"))
+        );
+        assert_eq!(colour_option(Core::PokedaisyGbc, Platform::PdGbc, true), None);
     }
 
     #[test]

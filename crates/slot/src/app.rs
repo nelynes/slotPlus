@@ -3157,15 +3157,18 @@ impl App {
         if platform == Platform::Pico8 && crate::edition::is_core() {
             hidden.push(QuickRow::Shader);
         }
+        // slotPlus 3.3: a PokeDaisy GBA game keeps the GBA's Shader and Colour Correction (the
+        // shader only over gameplay, see `screen_shader`); its Game Boy games neither yet.
+        if matches!(platform, Platform::PdGb | Platform::PdGbc) {
+            hidden.extend([QuickRow::Shader, QuickRow::ColourCorrection]);
+        }
         if platform.is_pokedaisy() {
             hidden.extend([
-                QuickRow::Shader,
                 QuickRow::Overlay,
                 QuickRow::Bezel,
                 QuickRow::Scale,
                 QuickRow::Stretch,
                 QuickRow::Palette,
-                QuickRow::ColourCorrection,
                 QuickRow::Blending,
             ]);
         }
@@ -7009,8 +7012,14 @@ impl App {
             Platform::Tg16 => self.state.shader_tg16,
             Platform::Nds => self.state.shader_nds,
             Platform::Pm => self.state.shader_pm,
-            // slotPlus: PokeDaisy's canvas is drawn at 1.5x to 3x, under its companion's text:
-            // no shader.
+            // slotPlus 3.3: a PokeDaisy GBA game takes the GBA's shader while its frame is the
+            // game's own 240x160 (PokeDaisy's gameplay canvas), never over its companion's
+            // 360x240 or its quick menu's 480x320.
+            Platform::PdGba if self.pokedaisy_frame(Platform::PdGba) == (240, 160) => {
+                self.gba_shader()
+            }
+            // slotPlus: otherwise PokeDaisy's canvas holds its companion's text, and its Game
+            // Boy games sit inside a bigger canvas: no shader.
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => Shader::Off,
             // slotPlus 3.3: PICO-8 has no LCD to look like: Off or Shimmerless.
             Platform::Pico8 => self.state.shader_pico8,
@@ -7059,7 +7068,8 @@ impl App {
 
     pub fn colour_correction_for(&self, platform: Platform) -> bool {
         match platform {
-            Platform::Gba | Platform::Gbav => self.state.colour_correction_gba,
+            // slotPlus 3.3: PokeDaisy's GBA games follow the GBA's.
+            Platform::Gba | Platform::Gbav | Platform::PdGba => self.state.colour_correction_gba,
             #[cfg(feature = "nds")]
             Platform::Nds => false,
             Platform::Gb => self.state.colour_correction_gb,
@@ -7073,7 +7083,7 @@ impl App {
             | Platform::Nds
             | Platform::Pm
             | Platform::Pico8 => false,
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => false,
+            Platform::PdGb | Platform::PdGbc => false,
         }
     }
 
@@ -9467,7 +9477,10 @@ impl App {
         }
         let gba_shaders = self.gba_shaders();
         let (shader, choices) = match self.playing_platform() {
-            Platform::Gba | Platform::Gbav => (&mut self.state.shader_gba, gba_shaders),
+            // slotPlus 3.3: PokeDaisy's GBA games share the GBA's shader.
+            Platform::Gba | Platform::Gbav | Platform::PdGba => {
+                (&mut self.state.shader_gba, gba_shaders)
+            }
             #[cfg(feature = "nds")]
             Platform::Nds => (&mut self.state.shader_gba, gba_shaders),
             Platform::Gb => (&mut self.state.shader_gb, &Shader::GB[..]),
@@ -9480,7 +9493,7 @@ impl App {
             Platform::Nds => (&mut self.state.shader_nds, &Shader::NDS[..]),
             Platform::Pm => (&mut self.state.shader_pm, &Shader::PM[..]),
             Platform::Pico8 => (&mut self.state.shader_pico8, &Shader::PICO8[..]),
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => return,
+            Platform::PdGb | Platform::PdGbc => return,
         };
         *shader = shader.step(choices, right);
         let said = match *shader {
@@ -9528,7 +9541,7 @@ impl App {
         }
         if action == Action::ColourCorrectionToggle {
             let row = match self.playing_platform() {
-                Platform::Gba | Platform::Gbav => QuickRow::GbaColourCorrection,
+                Platform::Gba | Platform::Gbav | Platform::PdGba => QuickRow::GbaColourCorrection,
                 #[cfg(feature = "nds")]
                 Platform::Nds => QuickRow::GbaColourCorrection,
                 Platform::Gb => QuickRow::GbColourCorrection,
@@ -9541,7 +9554,7 @@ impl App {
                 | Platform::Nds
                 | Platform::Pm
                 | Platform::Pico8 => return true,
-                Platform::PdGba | Platform::PdGb | Platform::PdGbc => return true,
+                Platform::PdGb | Platform::PdGbc => return true,
             };
             self.change_setting(row, true);
             let said = match self.colour_correction() {
