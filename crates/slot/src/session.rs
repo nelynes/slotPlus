@@ -252,7 +252,13 @@ impl Session {
     }
 
     pub fn step_emulator(&self, present: Duration, timeout: Duration) -> bool {
-        let ahead = crate::ds_view::playing(self);
+        // slotPlus 3.3: a DS game on the RG SP runs a frame ahead too, as on the RG DS: its frame
+        // is started as the last one goes on screen, so it has the whole of a present to run
+        // in, not what's left of the step timeout (Mario Kart DS's races take 11-13 ms a frame).
+        let ahead = crate::ds_view::playing(self)
+            || (self.app.core() == Core::Dsperate
+                && matches!(self.app.phase(), Phase::Playing { .. })
+                && crate::ds_tune::ahead());
         self.emu.as_ref().is_some_and(|emu| match ahead {
             true => emu.step_ahead(present, timeout),
             false => {

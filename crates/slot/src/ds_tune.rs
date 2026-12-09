@@ -21,6 +21,8 @@
 //! - `timing = classic`: the newest DSperate's CPU timing model (`classic`,
 //!   its default, keeps 3.x's costs; `fast`, `exact`, `turbo`)
 //! - `pin = off`: no layout, every thread free to move (as before 3.3)
+//! - `ahead = off`: each frame run within the step timeout after the present asks for it,
+//!   as other systems' are, rather than a frame ahead with the whole present to run in
 //! - `realtime = off`: the emulation threads as ordinary tasks
 //! - `rt_priority = 5`: their round-robin priority, 1 to 99
 //! - `DS_...=value`: handed to DSperate as an environment variable, e.g.
@@ -57,6 +59,8 @@ pub struct Tune {
     /// The newest DSperate's `dsperate_timing`.
     pub timing: Option<String>,
     pub pin: bool,
+    /// A frame ahead of the screen (`Session::step_emulator`).
+    pub ahead: bool,
     pub realtime: bool,
     pub rt_priority: i32,
     /// DSperate's environment, `DS_PIN` included when `pin` is on.
@@ -69,6 +73,7 @@ impl Default for Tune {
             next: false,
             timing: None,
             pin: true,
+            ahead: true,
             realtime: true,
             rt_priority: RT_PRIORITY,
             env: Vec::new(),
@@ -102,6 +107,7 @@ impl Tune {
                     }
                 }
                 "pin" => tune.pin = on(value).unwrap_or(tune.pin),
+                "ahead" => tune.ahead = on(value).unwrap_or(tune.ahead),
                 "realtime" => tune.realtime = on(value).unwrap_or(tune.realtime),
                 "rt_priority" => {
                     if let Ok(p) = value.parse::<i32>() {
@@ -209,7 +215,7 @@ pub fn prepare(root: &Path, ds: bool) {
     }
     let env: Vec<String> = tune.env.iter().map(|(k, v)| format!("{k}={v}")).collect();
     eprintln!(
-        "slot: ds tune: {}{}, pin {}, realtime {}, env [{}]",
+        "slot: ds tune: {}{}, pin {}, ahead {}, realtime {}, env [{}]",
         if tune.next {
             "next DSperate"
         } else {
@@ -219,6 +225,7 @@ pub fn prepare(root: &Path, ds: bool) {
             .as_deref()
             .map_or(String::new(), |t| format!(" (timing {t})")),
         if tune.pin { "on" } else { "off" },
+        if tune.ahead { "on" } else { "off" },
         if tune.realtime {
             format!("rr {}", tune.rt_priority)
         } else {
@@ -240,6 +247,15 @@ pub fn wants_next() -> bool {
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
         .is_some_and(|t| t.next)
+}
+
+/// Whether the DS game playing runs a frame ahead of the screen (on unless the tune says off).
+pub fn ahead() -> bool {
+    CURRENT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_none_or(|t| t.ahead)
 }
 
 /// The newest DSperate's timing model the DS game being opened asked for.
@@ -435,7 +451,8 @@ mod tests {
     #[test]
     fn with_no_file_the_layout_is_dsperates_own_at_rr_5() {
         let tune = Tune::parse("");
-        assert!(tune.pin && tune.realtime);
+        assert!(tune.pin && tune.realtime && tune.ahead);
+        assert!(!Tune::parse("ahead = off").ahead);
         assert_eq!(tune.rt_priority, 5);
         assert_eq!(tune.env, vec![("DS_PIN".to_string(), LAYOUT.to_string())]);
         assert_eq!(tune.cpus("emu"), 1 << 3);
