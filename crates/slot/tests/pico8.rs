@@ -50,7 +50,16 @@ fn inserting_splore_hands_off_once_it_is_in_and_leaves_the_slot_empty() {
     let handed = loop {
         assert!(Instant::now() < deadline, "never handed off");
         s.update(1.0 / 60.0);
+        if s.app().hand_off_pending() {
+            // The picture PICO-8 starts over: the box saying Splore is loading, on top.
+            let mut drawn = Vec::new();
+            s.app().draw(&mut drawn);
+            let mut boxed = Vec::new();
+            slot_ui::loading_box::draw(s.app().canvas(), "Loading Splore...", &mut boxed);
+            assert!(drawn.ends_with(&boxed), "no loading box over the shelf");
+        }
         if let Some(to) = s.app_mut().take_hand_off() {
+            assert!(!s.app().hand_off_pending());
             break to;
         }
         assert!(

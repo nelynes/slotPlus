@@ -18,6 +18,9 @@ const MIN_FRAME: Duration = Duration::from_millis(12);
 const STEP_TIMEOUT: Duration = Duration::from_millis(12);
 
 const LOG_SYNC: Duration = Duration::from_secs(1);
+/// slotPlus 3.3: frames presented with the loading box before slot steps aside for PICO-8, so
+/// it is the picture left on screen whichever buffer the panel shows.
+const LOADING_FRAMES: u8 = 2;
 
 pub fn run() {
     slot::boot_time::mark("start");
@@ -165,6 +168,7 @@ pub fn run() {
     let (mut repeats, mut shown_at) = (0u32, None::<Instant>);
     let mut stages = Stages::default();
     let mut bottom_blank = false;
+    let mut loading_shown = 0;
     loop {
         pacer.wait();
         let began = Instant::now();
@@ -191,8 +195,13 @@ pub fn run() {
             frontend.relaunch();
             return;
         }
-        // slotPlus 3.3: Splore: save as for a relaunch, then become PICO-8's run script.
-        if let Some(to) = frontend.take_hand_off() {
+        // slotPlus 3.3: Splore: save as for a relaunch, then become PICO-8's run script. First
+        // the box saying it's loading goes on screen: it stays there while PICO-8 starts.
+        if !frontend.app().hand_off_pending() {
+            loading_shown = 0;
+        } else if loading_shown < LOADING_FRAMES {
+            loading_shown += 1;
+        } else if let Some(to) = frontend.take_hand_off() {
             frontend.relaunch();
             let e = slot::pico8_native::hand_off(&root, to.clone());
             eprintln!("slot: could not hand off to {to:?}: {e}");
