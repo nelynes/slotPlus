@@ -264,7 +264,11 @@ mod tests {
                 .find(is_splore)
                 .expect("Splore on the shelf")
         };
-        assert_eq!(splore(d.path()).shell, None, "its own blue, drawn by slot-ui");
+        assert_eq!(
+            splore(d.path()).shell,
+            None,
+            "its own blue, drawn by slot-ui"
+        );
         std::fs::create_dir_all(d.path().join("Labels")).unwrap();
         std::fs::write(
             d.path().join(crate::LABELS_SHELL_FILE),
