@@ -11,7 +11,7 @@ mod power;
 mod sim;
 
 pub use device::{
-    card_kernel_lines, card_mount_in, has_bit, motor_change, read_only, read_only_in,
+    card_kernel_lines, card_mount_in, has_bit, motor_change, mounted_path, read_only, read_only_in,
     record_first_frame, rumble_node, stage_repair, take_repair_result, trace_first_frame,
     uptime_seconds, usb_card, CardMount, DevicePlatform, SOUND_CARDS,
 };

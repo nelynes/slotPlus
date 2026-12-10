@@ -218,6 +218,22 @@ sleep 0.2
 grep -q -- "--install-bootlogo" "$TMP/slot.log" 2>/dev/null && fail "the GKD wrote a boot logo"
 grep -q "exec $TMP/card/System/slot" "$TMP/card/Logs/slot-session.log" || fail "the GKD did not start slot"
 
+# The GKD's panel turns the other way to the one BasedOS's 270 suggests; a SLOT_ROTATE the player
+# set still wins.
+printf '#!/bin/sh\necho "rotate=$SLOT_ROTATE sleep=$DSOS_SLEEP" >> "%s"\n' "$TMP/env.log" > "$TMP/loader"
+rm -f "$TMP/env.log"
+gkd_launch
+grep -q "rotate=ccw sleep=$TMP/card/System/gkd_sleep.sh" "$TMP/env.log" \
+	|| fail "the GKD was not started turned the other way with its sleep: $(cat "$TMP/env.log" 2>/dev/null)"
+rm -f "$TMP/env.log"
+SLOT_ROTATE=cw gkd_launch
+grep -q "rotate=cw " "$TMP/env.log" || fail "a SLOT_ROTATE the player set was overridden"
+rm -f "$TMP/env.log"
+SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" AGS_HOLD=0 AGS_LOADER="$TMP/loader" \
+	AGS_SYNC="$TMP/sync" sh "$SCRIPT" 2>/dev/null || true
+grep -q "rotate= sleep=$" "$TMP/env.log" || fail "the H700 was given the GKD's turn or sleep: $(cat "$TMP/env.log")"
+printf '#!/bin/sh\necho "$*" >> "%s"\n' "$TMP/slot.log" > "$TMP/loader"
+
 stage
 manifest
 gkd_launch

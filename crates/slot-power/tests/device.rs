@@ -665,3 +665,36 @@ fn one_screen_has_no_bottom_backlight_to_switch() {
         .join("class/backlight/backlight-lcd0/bl_power")
         .exists());
 }
+
+/// BasedOS on the GKD 350H Ultra: the card is mounted at /mnt/SDCARD, /mnt/sdcard links to it,
+/// and the root filesystem is read-only.
+const BASEDOS_MOUNTS: &str = "/dev/root / ext4 ro,noatime 0 0\n\
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0\n\
+/dev/mmcblk1p1 /mnt/SDCARD vfat rw,noatime,fmask=0022,dmask=0022,codepage=437,iocharset=utf8,shortname=mixed,errors=continue 0 0\n";
+
+#[test]
+fn a_card_reached_through_a_link_is_matched_where_it_is_mounted() {
+    let d = tempfile::tempdir().unwrap();
+    let real = d.path().join("SDCARD");
+    fs::create_dir(&real).unwrap();
+    let link = d.path().join("sdcard");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+
+    assert_eq!(slot_power::mounted_path(&link), fs::canonicalize(&real).unwrap());
+    // A path that isn't there is left as it is.
+    let gone = d.path().join("nowhere");
+    assert_eq!(slot_power::mounted_path(&gone), gone);
+}
+
+#[test]
+fn on_basedos_the_card_is_writable_and_repairable_once_its_link_is_resolved() {
+    let card = Path::new("/mnt/SDCARD");
+    assert!(!slot_power::read_only_in(BASEDOS_MOUNTS, card));
+    let m = slot_power::card_mount_in(BASEDOS_MOUNTS, card).unwrap();
+    assert_eq!(m.device, "/dev/mmcblk1p1");
+    assert_eq!(m.point, PathBuf::from("/mnt/SDCARD"));
+    assert_eq!(m.fs, "vfat");
+
+    // The unresolved link falls through to the read-only root: the GKD's first boot.
+    assert!(slot_power::read_only_in(BASEDOS_MOUNTS, Path::new("/mnt/sdcard")));
+}

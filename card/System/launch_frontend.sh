@@ -15,6 +15,10 @@ if [ -n "$GKD" ]; then
 	# also puts the DAC's volume back on waking.
 	# gkd_sleep.sh asks again if the kernel refuses for a moment.
 	export DSOS_SLEEP="${DSOS_SLEEP:-$SYS/gkd_sleep.sh}"
+	# BasedOS reports BASEOS_PANEL_ROTATION_CCW=270, which slot reads as a clockwise turn (as on
+	# the RG28XX), but the GKD's picture came out upside down (first boot, 2026-12-10): its panel
+	# wants the other quarter turn.
+	export SLOT_ROTATE="${SLOT_ROTATE:-ccw}"
 else
 	SPLASH="${AGS_SPLASH:-/usr/bin/baseos-splash}"
 fi

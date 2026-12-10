@@ -651,7 +651,7 @@ impl Platform for DevicePlatform {
     fn repair_card(&mut self) -> ! {
         let mount = fs::read_to_string("/proc/mounts")
             .ok()
-            .and_then(|m| card_mount_in(&m, &self.root));
+            .and_then(|m| card_mount_in(&m, &mounted_path(&self.root)));
         match (mount, stage_repair(&self.root, Path::new(REPAIR_STAGE))) {
             (Some(m), Ok(script)) => {
                 close_on_exec();
@@ -744,7 +744,15 @@ impl Platform for DevicePlatform {
 }
 
 pub fn read_only(path: &Path) -> bool {
-    fs::read_to_string("/proc/mounts").is_ok_and(|m| read_only_in(&m, path))
+    let path = mounted_path(path);
+    fs::read_to_string("/proc/mounts").is_ok_and(|m| read_only_in(&m, &path))
+}
+
+/// The path as /proc/mounts names it. BasedOS (the GKD 350H Ultra) mounts the card at
+/// /mnt/SDCARD and links /mnt/sdcard to it; matched unresolved, /mnt/sdcard falls through to the
+/// read-only root filesystem, so the card looked unwritable and had no device to repair.
+pub fn mounted_path(path: &Path) -> PathBuf {
+    fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 pub fn card_kernel_lines(dmesg: &str) -> Vec<String> {
