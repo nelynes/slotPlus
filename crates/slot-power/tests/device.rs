@@ -680,7 +680,10 @@ fn a_card_reached_through_a_link_is_matched_where_it_is_mounted() {
     let link = d.path().join("sdcard");
     std::os::unix::fs::symlink(&real, &link).unwrap();
 
-    assert_eq!(slot_power::mounted_path(&link), fs::canonicalize(&real).unwrap());
+    assert_eq!(
+        slot_power::mounted_path(&link),
+        fs::canonicalize(&real).unwrap()
+    );
     // A path that isn't there is left as it is.
     let gone = d.path().join("nowhere");
     assert_eq!(slot_power::mounted_path(&gone), gone);
@@ -696,5 +699,8 @@ fn on_basedos_the_card_is_writable_and_repairable_once_its_link_is_resolved() {
     assert_eq!(m.fs, "vfat");
 
     // The unresolved link falls through to the read-only root: the GKD's first boot.
-    assert!(slot_power::read_only_in(BASEDOS_MOUNTS, Path::new("/mnt/sdcard")));
+    assert!(slot_power::read_only_in(
+        BASEDOS_MOUNTS,
+        Path::new("/mnt/sdcard")
+    ));
 }
