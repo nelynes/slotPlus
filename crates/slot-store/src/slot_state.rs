@@ -705,6 +705,14 @@ impl Shader {
         Shader::Shimmerless,
         Shader::Transparent,
     ];
+    /// slotPlus 3.3: a PokeDaisy Game Boy game's: the Game Boy's LCD ones, as #43 asked
+    /// (colour correction and the LCD grid on the PokeDaisy shelf, not its screen textures).
+    pub const POKEDAISY_GB: [Shader; 4] = [
+        Shader::Off,
+        Shader::Lcd3x,
+        Shader::Grid,
+        Shader::Shimmerless,
+    ];
     /// The WonderSwan picks from the Game Boy's filters bar Transparent, which
     /// is made for the Game Boy's unlit screen, and the Lynx from the GBA's.
     pub const WS: [Shader; 5] = [

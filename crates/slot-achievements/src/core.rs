@@ -168,6 +168,9 @@ impl RetroCore for Tracked {
     fn frame_size(&self) -> (u32, u32) {
         self.core.frame_size()
     }
+    fn game_rect(&self) -> Option<[u32; 4]> {
+        self.core.game_rect()
+    }
     fn take_audio(&mut self) -> Vec<i16> {
         self.core.take_audio()
     }

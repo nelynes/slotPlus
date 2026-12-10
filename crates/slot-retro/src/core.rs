@@ -277,6 +277,12 @@ pub trait RetroCore: Send {
     fn frame_size(&self) -> (u32, u32) {
         self.video_size()
     }
+    /// slotPlus 3.3: where the game's own picture is in that picture (x, y, w, h), for a core
+    /// that draws more than the game around it and says so (PokeDaisy); None while it shows no
+    /// game, or for a core that never says.
+    fn game_rect(&self) -> Option<[u32; 4]> {
+        None
+    }
     fn take_audio(&mut self) -> Vec<i16>;
     fn serialize(&mut self) -> Result<Vec<u8>, CoreError>;
     fn unserialize(&mut self, data: &[u8]) -> Result<(), CoreError>;

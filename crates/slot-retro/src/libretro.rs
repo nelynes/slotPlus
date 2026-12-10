@@ -85,6 +85,30 @@ struct Host {
     /// slotPlus: how the core is being run, for a core that asks.
     throttle: crate::core::Throttle,
     fps: f32,
+    /// slotPlus 3.3: where a PokeDaisy core says the game's own picture is in its canvas
+    /// (`PD_ENV_SET_GAME_RECT`), None while it draws no game (its companion, its quick menu)
+    /// or for a core that never says.
+    game_rect: Option<[u32; 4]>,
+}
+
+/// slotPlus 3.3: PokeDaisy's private call (its `linux/pd_env.h`, added by slotPlus's
+/// `cores/pokedaisy` patch): where the game is in the core's canvas, with every frame it draws.
+const PD_ENV_SET_GAME_RECT: c_uint = 0x20004;
+
+#[repr(C)]
+struct PdGameRect {
+    x: c_int,
+    y: c_int,
+    w: c_int,
+    h: c_int,
+    scale: c_int,
+    active: c_int,
+}
+
+/// The game's place in a PokeDaisy canvas, from its call: None when it says no game is shown.
+fn pd_game_rect(r: &PdGameRect) -> Option<[u32; 4]> {
+    let fits = r.active != 0 && r.x >= 0 && r.y >= 0 && r.w > 0 && r.h > 0;
+    fits.then(|| [r.x as u32, r.y as u32, r.w as u32, r.h as u32])
 }
 
 thread_local! {
@@ -303,6 +327,13 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
             }
             let cb = std::ptr::read(data as *const AudioBufferStatusCallback);
             with_host(|h| h.audio_status = cb.callback).is_some()
+        }
+        PD_ENV_SET_GAME_RECT => {
+            if data.is_null() {
+                return false;
+            }
+            let rect = pd_game_rect(&*(data as *const PdGameRect));
+            with_host(|h| h.game_rect = rect).is_some()
         }
         SET_NETPACKET_INTERFACE => {
             if data.is_null() {
@@ -760,6 +791,7 @@ impl LibretroCore {
             audio_status: None,
             throttle: crate::core::Throttle::Normal,
             fps: 60.0,
+            game_rect: None,
             options: preset
                 .iter()
                 .filter_map(|(k, v)| Some((k.to_string(), CString::new(*v).ok()?)))
@@ -1053,6 +1085,10 @@ impl RetroCore for LibretroCore {
         (self.host.shown_w, self.host.shown_h)
     }
 
+    fn game_rect(&self) -> Option<[u32; 4]> {
+        self.host.game_rect
+    }
+
     fn lcd_icons(&self) -> u8 {
         match (self.loaded, self.api.lcd_icons) {
             (true, Some(icons)) => unsafe { icons() },
@@ -1199,6 +1235,17 @@ fn plain_layout(
 
 #[cfg(test)]
 mod tests {
+
+    /// slotPlus 3.3: PokeDaisy's game rectangle: the game's place while it's shown, nothing
+    /// while its companion or quick menu is, or for a rectangle that makes no sense.
+    #[test]
+    fn a_pokedaisy_game_rect_reads_as_the_games_place_or_none() {
+        let rect = |x, y, w, h, active| super::PdGameRect { x, y, w, h, scale: 1, active };
+        assert_eq!(super::pd_game_rect(&rect(100, 48, 160, 144, 1)), Some([100, 48, 160, 144]));
+        assert_eq!(super::pd_game_rect(&rect(100, 48, 160, 144, 0)), None);
+        assert_eq!(super::pd_game_rect(&rect(0, 0, 0, 0, 1)), None);
+        assert_eq!(super::pd_game_rect(&rect(-1, 0, 160, 144, 1)), None);
+    }
     #[test]
     fn a_core_without_a_memory_map_lays_out_system_then_save_ram() {
         let mut ram = vec![0u8; crate::ACHIEVEMENT_RAM_SIZE];
@@ -1265,6 +1312,7 @@ mod tests {
             audio_status: None,
             throttle: crate::core::Throttle::Normal,
             fps: 60.0,
+            game_rect: None,
             options,
             options_dirty,
             declared: HashMap::new(),

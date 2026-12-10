@@ -1,0 +1,210 @@
+diff --git a/libretro/pd_libretro.c b/libretro/pd_libretro.c
+index 05d9a9a..cdf0944 100644
+--- a/libretro/pd_libretro.c
++++ b/libretro/pd_libretro.c
+@@ -37,6 +37,7 @@
+ #include "pd_settings.h"
+ #include "pd_ui.h"
+ #include "pd_ui_internal.h"
++#include <math.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -54,7 +55,7 @@ static const unsigned retroId[NKEYS] = {
+     RETRO_DEVICE_ID_JOYPAD_L2,    RETRO_DEVICE_ID_JOYPAD_R2,   RETRO_DEVICE_ID_JOYPAD_SELECT, RETRO_DEVICE_ID_JOYPAD_L3};
+ 
+ /* ---- the options this layer adds to mGBA's ---- */
+-#define PD_OPTION_COUNT 3
++#define PD_OPTION_COUNT 4
+ static const struct retro_core_option_v2_definition pdOptions[PD_OPTION_COUNT] = {
+     {"pokedaisy_canvas", "Companion canvas", NULL, "The frame size the core reports: the game sits in it at a whole scale, the companion fills it. auto = 320x240.", NULL, NULL,
+      {{"auto", NULL}, {"320x240", NULL}, {"341x256", NULL}, {"400x300", NULL}, {"427x240", NULL}, {NULL, NULL}}, "auto"},
+@@ -62,6 +63,8 @@ static const struct retro_core_option_v2_definition pdOptions[PD_OPTION_COUNT] =
+      {{"auto", NULL}, {"480x320", NULL}, {"480x800", NULL}, {"640x480", NULL}, {"720x480", NULL}, {"720x540", NULL}, {"720x720", NULL}, {"752x560", NULL}, {"960x544", NULL}, {"960x720", NULL}, {"1024x768", NULL}, {"1280x720", NULL}, {"1600x1440", NULL}, {"1920x1080", NULL}, {NULL, NULL}}, "auto"},
+     {"pokedaisy_aspect", "Aspect", NULL, "How the game fills the screen where the host can draw past the game's edges: expand (the app's EXPAND, the map rebuilt out to the edges at the game's own scale), zoom (one scale less, more of the map), original (the game's own frame), auto (the core's own ASPECT setting).", NULL, NULL,
+      {{"auto", NULL}, {"expand", NULL}, {"zoom", NULL}, {"original", NULL}, {NULL, NULL}}, "auto"},
++    {"pokedaisy_gb_color_correction", "Color correction (Game Boy)", NULL, "The Game Boy Color's screen colours, as libretro's mGBA (its GBC table): the game's picture only, never the HUD or the companion. Game Boy and Game Boy Color games.", NULL, NULL,
++     {{"disabled", NULL}, {"enabled", NULL}, {NULL, NULL}}, "disabled"},
+ };
+ 
+ static retro_environment_t realEnv;
+@@ -377,6 +380,7 @@ static inline uint32_t to_xbgr(uint16_t p) {
+ }
+ static inline uint32_t xbgr_to_rgb(uint32_t p) { return (p & 255) << 16 | (p >> 8 & 255) << 8 | (p >> 16 & 255); }
+ 
++static inline uint32_t cc_xbgr_to_rgb(uint32_t p);
+ /* The Quick Menu uses a larger logical canvas on the Brick. Preserve the frozen expanded view at panel scale. */
+ static void draw_wide_quick_background(void) {
+   const int w = CW * (int)wideH <= CH * (int)wideW ? CW : CH * (int)wideW / (int)wideH;
+@@ -387,10 +391,58 @@ static void draw_wide_quick_background(void) {
+     const uint32_t *src = wideFrame + (unsigned)y * wideH / (unsigned)h * wideW;
+     uint32_t *dst = cvs + (size_t)(y0 + y) * CW + x0;
+     for (int x = 0; x < w; x++)
+-      dst[x] = xbgr_to_rgb(src[(unsigned)x * wideW / (unsigned)w]);
++      dst[x] = cc_xbgr_to_rgb(src[(unsigned)x * wideW / (unsigned)w]);
+   }
+ }
+ 
++static inline uint16_t xbgr_to565(uint32_t p) { return (uint16_t)(((p & 0xF8) << 8) | ((p >> 5) & 0x07E0) | ((p >> 19) & 0x1F)); }
++static const char *pd_option(const char *key);
++
++/* Game Boy colour correction (pokedaisy_gb_color_correction): libretro's mGBA's GBC table (libretro/mgba,
++ * src/platform/libretro/libretro.c, _initColorCorrection, MPL-2.0), 565 in, 565 out. Applied as the game's pixels go
++ * into the canvas, so the HUD, the quick menu and the companion keep their own colours, and EXPAND's rebuilt map is
++ * corrected with the game it surrounds. */
++static uint16_t *ccLut;
++static bool ccOn;
++static void cc_build(void) {
++  if (ccLut)
++    return;
++  ccLut = malloc(65536 * sizeof *ccLut);
++  if (!ccLut)
++    return;
++  const float lum = 0.94f, rr = 0.82f, gg = 0.665f, bb = 0.73f, rg = 0.125f, rb = 0.195f, gr = 0.24f, gb = 0.075f,
++              br = -0.06f, bg = 0.21f;
++  const float gamma = 2.2f - 0.5f, displayInv = 1.0f / 2.2f;
++  for (unsigned c = 0; c < 65536; c++) {
++    const float r = powf((float)(c >> 11 & 31) / 31.0f, gamma);
++    const float g = powf((float)(c >> 6 & 31) / 31.0f, gamma);
++    const float b = powf((float)(c & 31) / 31.0f, gamma);
++    float rc = lum * (rr * r + gr * g + br * b), gc = lum * (rg * r + gg * g + bg * b), bc = lum * (rb * r + gb * g + bb * b);
++    rc = powf(rc > 0 ? rc : 0, displayInv);
++    gc = powf(gc > 0 ? gc : 0, displayInv);
++    bc = powf(bc > 0 ? bc : 0, displayInv);
++    rc = rc > 1 ? 1 : rc;
++    gc = gc > 1 ? 1 : gc;
++    bc = bc > 1 ? 1 : bc;
++    ccLut[c] = (uint16_t)(((unsigned)(rc * 31 + 0.5f) & 31) << 11 | ((unsigned)(gc * 31 + 0.5f) & 31) << 6 |
++                          ((unsigned)(bc * 31 + 0.5f) & 31));
++  }
++}
++static void cc_read_option(void) {
++  const char *v = pd_option("pokedaisy_gb_color_correction");
++  ccOn = core && PD_BE_IS_GB() && v && !strcmp(v, "enabled");
++  if (ccOn)
++    cc_build();
++  ccOn = ccOn && ccLut;
++}
++static inline uint16_t cc565(uint16_t p) { return ccOn ? ccLut[p] : p; }
++static inline uint32_t cc_xbgr_to_rgb(uint32_t p) { return ccOn ? from565(ccLut[xbgr_to565(p)]) : xbgr_to_rgb(p); }
++static void cc_row(uint16_t *row, unsigned n) {
++  if (ccOn)
++    for (unsigned x = 0; x < n; x++)
++      row[x] = ccLut[row[x]];
++}
++
+ enum { CANVAS_EXPAND, CANVAS_ZOOM, CANVAS_MENU };
+ static int game_scale(unsigned w, unsigned h) {
+   int sx = CW / canvasScale / (int)w, sy = CH / canvasScale / (int)h;
+@@ -413,7 +465,7 @@ static void draw_game(void) {
+         if (cy < 0 || cy >= CH)
+           continue;
+         for (unsigned x = 0; x < wideW; x++) {
+-          uint32_t p = xbgr_to_rgb(wideFrame[y * wideW + x]);
++          uint32_t p = cc_xbgr_to_rgb(wideFrame[y * wideW + x]);
+           for (int j = 0; j < ws; j++) {
+             int cx = wx + (int)x * ws + j;
+             if (cx >= 0 && cx < CW)
+@@ -430,7 +482,7 @@ static void draw_game(void) {
+     if (oy + (int)y * s < 0 || oy + ((int)y + 1) * s > CH)
+       continue;
+     for (unsigned x = 0; x < gameW; x++) {
+-      uint32_t p = from565(base_pixels()[y * 256 + x]);
++      uint32_t p = from565(cc565(base_pixels()[y * 256 + x]));
+       for (int k = 0; k < s; k++)
+         row[x * s + k] = p;
+     }
+@@ -445,7 +497,6 @@ static void draw_game(void) {
+ static bool direct565;
+ static const uint16_t *base_pixels(void) { return flightFrame ? flightPixels : outputBuffer; }
+ 
+-static inline uint16_t xbgr_to565(uint32_t p) { return (uint16_t)(((p & 0xF8) << 8) | ((p >> 5) & 0x07E0) | ((p >> 19) & 0x1F)); }
+ /* n pixels of XBGR into 565, 16 at a time on NEON (R,G,B are bytes 0,1,2 of each pixel). */
+ static void row_to565(uint16_t *dst, const uint32_t *src, unsigned n) {
+   unsigned x = 0;
+@@ -476,6 +527,7 @@ static void draw_game_fast(void) {
+       const uint32_t *src = wideFrame + (size_t)y * wideW;
+       if (ws == 1) {
+         row_to565(row, src, wideW);
++        cc_row(row, wideW);
+       } else {
+         for (unsigned x = 0; x < wideW; x++)
+           for (int j = 0; j < ws; j++)
+@@ -495,10 +547,11 @@ static void draw_game_fast(void) {
+     uint16_t *row = out565 + (size_t)cy * CW + ox;
+     if (s == 1) {
+       memcpy(row, base_pixels() + (size_t)y * 256, (size_t)gameW * sizeof *row);
++      cc_row(row, gameW);
+     } else {
+       for (unsigned x = 0; x < gameW; x++)
+         for (int j = 0; j < s; j++)
+-          row[x * s + j] = base_pixels()[y * 256 + x];
++          row[x * s + j] = cc565(base_pixels()[y * 256 + x]);
+       for (int k = 1; k < s; k++)
+         memcpy(row + (size_t)k * CW, row, (size_t)gameW * s * sizeof *row);
+     }
+@@ -647,7 +700,11 @@ static int key_of(int btn) {
+ }
+ static void apply_aspect_option(void);
+ /* Asked again whenever the frontend says an option changed, and once after the settings file is read. */
+-static void read_options(void) { apply_aspect_option(); }
++static void cc_read_option(void);
++static void read_options(void) {
++  apply_aspect_option();
++  cc_read_option();
++}
+ 
+ static void poll_keys(void) {
+   held = 0;
+@@ -2525,6 +2582,7 @@ RETRO_API void retro_run(void) {
+   }
+   PF_T(td0);
+   hudNativeOn = false; // the companion or the quick menu has the picture, not the HUD
++  struct pd_game_rect gameRect = {0, 0, 0, 0, 1, 0}; // where the game is in this frame (PD_ENV_SET_GAME_RECT)
+   if (companion) {
+     pd_ui_update(&ui, &snap);
+     ui.focusId = focusId;
+@@ -2579,6 +2637,13 @@ RETRO_API void retro_run(void) {
+       draw_game_fast();
+     else
+       draw_game();
++    if (wideReady) {
++      gameRect = (struct pd_game_rect){(CW - (int)wideW) / 2, (CH - (int)wideH) / 2, (int)wideW, (int)wideH, 1, 1};
++    } else if (outputBuffer && gameW && gameH) {
++      const int gs = game_scale(gameW, gameH);
++      gameRect = (struct pd_game_rect){(CW - (int)gameW * gs) / 2, (CH - (int)gameH * gs) / 2, (int)gameW * gs,
++                                       (int)gameH * gs, gs, 1};
++    }
+     const bool gb = PD_BE_IS_GB();
+     hud_field_tick();
+     if (settings.hud && game.cfg && host.hasHud && hudFieldFrames >= 20) {
+@@ -2617,6 +2682,8 @@ RETRO_API void retro_run(void) {
+     }
+     realEnv(PD_ENV_SET_HUD, &hud);
+   }
++  if (realEnv)
++    realEnv(PD_ENV_SET_GAME_RECT, &gameRect);
+   present();
+   haveGameFrame = !companion && !quickOpen && !hudFocus;
+   PF_T(td2);
+diff --git a/linux/pd_env.h b/linux/pd_env.h
+index d6e698d..417f549 100644
+--- a/linux/pd_env.h
++++ b/linux/pd_env.h
+@@ -32,4 +32,16 @@ struct pd_hud {
+   int active;
+ };
+ 
++/* Where the game's own picture is in the core's canvas, so a host can draw an LCD effect (a pixel grid, a screen
++ * shader) over the game and not over the companion's or the quick menu's text. Sent with every frame the core draws.
++ * [data] is a pd_game_rect, read during the call. x, y, w, h: the game's pixels in canvas pixels (the whole canvas when
++ * EXPAND's rebuilt map fills it); scale: canvas pixels per game pixel; active = 0: no game picture in this frame (the
++ * companion, the quick menu). A frame the core repeats keeps the last one. */
++#define PD_ENV_SET_GAME_RECT 0x20004
++struct pd_game_rect {
++  int x, y, w, h;
++  int scale;
++  int active;
++};
++
+ #endif

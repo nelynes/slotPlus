@@ -1124,6 +1124,9 @@ tasks:
         sha="$(cat vendor/pokedaisy-src.sha)"
         cp vendor/pokedaisy-src.tar.gz "{{.OUT}}/System/licenses/pokedaisy-${sha}.tar.gz"
         cp vendor/pokedaisy-src.meta "{{.OUT}}/System/licenses/pokedaisy-${sha}.meta"
+        for p in cores/pokedaisy/*.patch; do
+          cp "$p" "{{.OUT}}/System/licenses/pokedaisy-$(basename "$p")"
+        done
       - 'echo "device tree ready at {{.OUT}}, copy its contents to SD2"'
 
   dist:device:ds:

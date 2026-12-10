@@ -2955,7 +2955,7 @@ fn choosing_armgba_on_a_game_boy_cart_writes_it() {
 
 /// slotPlus 3.3: a PokeDaisy GBA game takes the GBA's shader and colour correction. The shader
 /// lies over PokeDaisy's gameplay canvas (the game's own 240x160) and never over its
-/// companion's or quick menu's; its Game Boy games still have neither.
+/// companion's or quick menu's.
 #[test]
 fn a_pokedaisy_gba_game_takes_the_gbas_shader_over_gameplay_alone() {
     let d = root_with_one_cart("PokeDaisy", "Pokemon Emerald.gba");
@@ -2988,15 +2988,55 @@ fn a_pokedaisy_gba_game_takes_the_gbas_shader_over_gameplay_alone() {
     );
 }
 
+/// slotPlus 3.3: a PokeDaisy Game Boy game takes the Game Boy's (or Color's) shader while
+/// PokeDaisy says its game is on screen, never over its companion or quick menu, and only the
+/// LCD ones: a screen texture shows as Off there. Its colour correction is the system's own.
 #[test]
-fn a_pokedaisy_game_boy_game_has_no_shader_or_colour_correction_yet() {
-    let d = root_with_one_cart("PokeDaisy", "Pokemon Crystal.gbc");
-    let mut s = session_playing(d.path());
-    assert_eq!(s.app().playing_platform(), Platform::PdGbc);
-    let hidden = s.app().in_game_hidden();
-    assert!(hidden.contains(&slot_ui::QuickRow::Shader));
-    assert!(hidden.contains(&slot_ui::QuickRow::ColourCorrection));
-    s.app_mut().set_frame_shape((360, 240));
-    assert_eq!(s.app().screen_shader(), Shader::Off);
-    assert!(!s.app().colour_correction());
+fn a_pokedaisy_game_boy_game_takes_the_lcd_shaders_while_its_game_shows() {
+    for (file, platform) in [
+        ("Pokemon Crystal.gbc", Platform::PdGbc),
+        ("Pokemon Red.gb", Platform::PdGb),
+    ] {
+        let d = root_with_one_cart("PokeDaisy", file);
+        let mut s = session_playing(d.path());
+        assert_eq!(s.app().playing_platform(), platform);
+        let hidden = s.app().in_game_hidden();
+        assert!(!hidden.contains(&slot_ui::QuickRow::Shader), "{file}");
+        assert!(!hidden.contains(&slot_ui::QuickRow::ColourCorrection), "{file}");
+        let shader = |d: &Path| match platform {
+            Platform::PdGbc => slot_store::read_slot_state(d).shader_gbc,
+            _ => slot_store::read_slot_state(d).shader_gb,
+        };
+
+        // The Game Boy's own default, Simpletex, is a screen texture: Off here, and shown so.
+        let game = Some([100, 48, 160, 144]);
+        s.app_mut().set_game_rect(game);
+        assert_eq!(s.app().screen_shader(), Shader::Off, "{file}");
+        assert_eq!(
+            s.app().quick_value(slot_ui::QuickRow::Shader),
+            Some(slot_ui::QuickValue::Off),
+            "{file}"
+        );
+
+        // Stepping goes through PokeDaisy's own list, and moves the system's own setting.
+        s.app_mut().apply(Action::ShaderNext);
+        assert_eq!(shader(d.path()), Shader::Lcd3x, "{file}");
+        assert_eq!(s.app().screen_shader(), Shader::Lcd3x, "{file}");
+        s.app_mut().apply(Action::ShaderNext);
+        assert_eq!(shader(d.path()), Shader::Grid, "{file}");
+        for (rect, want) in [(None, Shader::Off), (game, Shader::Grid), (None, Shader::Off)] {
+            s.app_mut().set_game_rect(rect);
+            assert_eq!(s.app().screen_shader(), want, "{file} {rect:?}");
+        }
+
+        let was = s.app().colour_correction();
+        s.app_mut().apply(Action::ColourCorrectionToggle);
+        assert_eq!(s.app().colour_correction(), !was, "{file}");
+        let state = slot_store::read_slot_state(d.path());
+        let own = match platform {
+            Platform::PdGbc => state.colour_correction_gbc,
+            _ => state.colour_correction_gb,
+        };
+        assert_eq!(own, !was, "{file}: the system's own colour correction");
+    }
 }

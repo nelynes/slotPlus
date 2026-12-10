@@ -878,6 +878,9 @@ pub struct App {
     portrait: bool,
     /// The size of the frame the core last drew.
     shown: (u32, u32),
+    /// slotPlus 3.3: where PokeDaisy said its game is in that frame; None while it shows its
+    /// companion or quick menu (and from a core that never says).
+    pd_game_rect: Option<[u32; 4]>,
     link: Option<LinkSession>,
     sfx: Option<Sfx>,
     polaroids: Option<Polaroids>,
@@ -1633,6 +1636,7 @@ impl App {
             stylus_at: (crate::stylus::SCREEN_W / 2.0, crate::stylus::SCREEN_H / 2.0),
             portrait: false,
             shown: (0, 0),
+            pd_game_rect: None,
             link: None,
             sfx: None,
             polaroids: None,
@@ -3157,11 +3161,8 @@ impl App {
         if platform == Platform::Pico8 && crate::edition::is_core() {
             hidden.push(QuickRow::Shader);
         }
-        // slotPlus 3.3: a PokeDaisy GBA game keeps the GBA's Shader and Colour Correction (the
-        // shader only over gameplay, see `screen_shader`); its Game Boy games neither yet.
-        if matches!(platform, Platform::PdGb | Platform::PdGbc) {
-            hidden.extend([QuickRow::Shader, QuickRow::ColourCorrection]);
-        }
+        // slotPlus 3.3: a PokeDaisy game keeps its system's Shader and Colour Correction (the
+        // shader only over gameplay, see `screen_shader`).
         if platform.is_pokedaisy() {
             hidden.extend([
                 QuickRow::Overlay,
@@ -3414,8 +3415,8 @@ impl App {
                 Some(QuickValue::flag(self.state.colour_correction_gbc))
             }
             QuickRow::GbaShader => Some(shader_value(self.gba_shader())),
-            QuickRow::GbShader => Some(shader_value(self.state.shader_gb)),
-            QuickRow::GbcShader => Some(shader_value(self.state.shader_gbc)),
+            QuickRow::GbShader => Some(shader_value(self.gb_shader_shown(self.state.shader_gb))),
+            QuickRow::GbcShader => Some(shader_value(self.gb_shader_shown(self.state.shader_gbc))),
             QuickRow::WsShader => Some(shader_value(self.state.shader_ws)),
             QuickRow::LynxShader => Some(shader_value(self.state.shader_lynx)),
             QuickRow::GgShader => Some(shader_value(self.state.shader_gg)),
@@ -6109,6 +6110,44 @@ impl App {
         self.shown = shown;
     }
 
+    /// slotPlus 3.3: where PokeDaisy's core says its game is in the frame (`set_frame_shape`'s).
+    pub fn set_game_rect(&mut self, rect: Option<[u32; 4]>) {
+        self.pd_game_rect = rect;
+    }
+
+    /// slotPlus 3.3: a PokeDaisy Game Boy game's shader: the Game Boy's (or Game Boy Color's),
+    /// while PokeDaisy says its frame shows the game and not its companion or quick menu, and
+    /// only the LCD ones (`Shader::POKEDAISY_GB`). The whole canvas is shaded: the black around
+    /// the game stays black under each of them.
+    fn pokedaisy_gb_shader(&self, platform: Platform) -> Shader {
+        let chosen = match platform {
+            Platform::PdGbc => self.state.shader_gbc,
+            _ => self.state.shader_gb,
+        };
+        match self.pd_game_rect.is_some() && Shader::POKEDAISY_GB.contains(&chosen) {
+            true => chosen,
+            false => Shader::Off,
+        }
+    }
+
+    /// The Game Boy's Shader choices: PokeDaisy's own short list while one of its Game Boy
+    /// games is playing, which the row steps through and shows.
+    fn gb_shader_choices(&self) -> &'static [Shader] {
+        match self.playing_platform() {
+            Platform::PdGb | Platform::PdGbc => &Shader::POKEDAISY_GB,
+            _ => &Shader::GB,
+        }
+    }
+
+    /// A Game Boy Shader row's setting as the playing game takes it: one PokeDaisy has no use
+    /// for (a screen texture) shows as Off there.
+    fn gb_shader_shown(&self, chosen: Shader) -> Shader {
+        match self.gb_shader_choices().contains(&chosen) {
+            true => chosen,
+            false => Shader::Off,
+        }
+    }
+
     /// slotPlus: PokeDaisy's frame, centred in its buffer: 240x160 in play, 360x240 for its
     /// companion and 480x320 for its quick menu, all 3:2, each filling the screen.
     fn pokedaisy_frame(&self, platform: Platform) -> (u32, u32) {
@@ -7018,9 +7057,11 @@ impl App {
             Platform::PdGba if self.pokedaisy_frame(Platform::PdGba) == (240, 160) => {
                 self.gba_shader()
             }
-            // slotPlus: otherwise PokeDaisy's canvas holds its companion's text, and its Game
-            // Boy games sit inside a bigger canvas: no shader.
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => Shader::Off,
+            // slotPlus 3.3: a PokeDaisy Game Boy game takes the Game Boy's LCD shaders while
+            // PokeDaisy says the game is on screen.
+            platform @ (Platform::PdGb | Platform::PdGbc) => self.pokedaisy_gb_shader(platform),
+            // slotPlus: otherwise PokeDaisy's canvas holds its companion's text: no shader.
+            Platform::PdGba => Shader::Off,
             // slotPlus 3.3: PICO-8 has no LCD to look like: Off or Shimmerless.
             Platform::Pico8 => self.state.shader_pico8,
         }
@@ -7083,7 +7124,9 @@ impl App {
             | Platform::Nds
             | Platform::Pm
             | Platform::Pico8 => false,
-            Platform::PdGb | Platform::PdGbc => false,
+            // slotPlus 3.3: PokeDaisy's Game Boy games follow the Game Boy's and the Color's.
+            Platform::PdGb => self.state.colour_correction_gb,
+            Platform::PdGbc => self.state.colour_correction_gbc,
         }
     }
 
@@ -9187,6 +9230,11 @@ impl App {
             return;
         }
         let gba_shaders = self.gba_shaders();
+        let gb_choices = self.gb_shader_choices();
+        let gb_shown = |chosen: Shader| match gb_choices.contains(&chosen) {
+            true => chosen,
+            false => Shader::Off,
+        };
         let s = &mut self.state;
         match row {
             QuickRow::FastForward => {
@@ -9217,14 +9265,14 @@ impl App {
                 s.shader_gba = to;
             }
             QuickRow::GbShader => {
-                let to = s.shader_gb.step(&Shader::GB, right);
+                let to = gb_shown(s.shader_gb).step(gb_choices, right);
                 if to == s.shader_gb {
                     return;
                 }
                 s.shader_gb = to;
             }
             QuickRow::GbcShader => {
-                let to = s.shader_gbc.step(&Shader::GB, right);
+                let to = gb_shown(s.shader_gbc).step(gb_choices, right);
                 if to == s.shader_gbc {
                     return;
                 }
@@ -9502,6 +9550,9 @@ impl App {
             Platform::Nds => (&mut self.state.shader_gba, gba_shaders),
             Platform::Gb => (&mut self.state.shader_gb, &Shader::GB[..]),
             Platform::Gbc => (&mut self.state.shader_gbc, &Shader::GB[..]),
+            // slotPlus 3.3: PokeDaisy's Game Boy games share the Game Boy's, from a shorter list.
+            Platform::PdGb => (&mut self.state.shader_gb, &Shader::POKEDAISY_GB[..]),
+            Platform::PdGbc => (&mut self.state.shader_gbc, &Shader::POKEDAISY_GB[..]),
             Platform::Ws => (&mut self.state.shader_ws, &Shader::WS[..]),
             Platform::Lynx => (&mut self.state.shader_lynx, &Shader::LYNX[..]),
             Platform::Gg => (&mut self.state.shader_gg, &Shader::GG[..]),
@@ -9510,7 +9561,6 @@ impl App {
             Platform::Nds => (&mut self.state.shader_nds, &Shader::NDS[..]),
             Platform::Pm => (&mut self.state.shader_pm, &Shader::PM[..]),
             Platform::Pico8 => (&mut self.state.shader_pico8, &Shader::PICO8[..]),
-            Platform::PdGb | Platform::PdGbc => return,
         };
         *shader = shader.step(choices, right);
         let said = match *shader {
@@ -9561,8 +9611,8 @@ impl App {
                 Platform::Gba | Platform::Gbav | Platform::PdGba => QuickRow::GbaColourCorrection,
                 #[cfg(feature = "nds")]
                 Platform::Nds => QuickRow::GbaColourCorrection,
-                Platform::Gb => QuickRow::GbColourCorrection,
-                Platform::Gbc => QuickRow::GbcColourCorrection,
+                Platform::Gb | Platform::PdGb => QuickRow::GbColourCorrection,
+                Platform::Gbc | Platform::PdGbc => QuickRow::GbcColourCorrection,
                 Platform::Ws
                 | Platform::Lynx
                 | Platform::Gg
@@ -9571,7 +9621,6 @@ impl App {
                 | Platform::Nds
                 | Platform::Pm
                 | Platform::Pico8 => return true,
-                Platform::PdGb | Platform::PdGbc => return true,
             };
             self.change_setting(row, true);
             let said = match self.colour_correction() {

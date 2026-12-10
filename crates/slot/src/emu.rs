@@ -960,7 +960,7 @@ impl Worker {
                     }
                     core.set_frame_skip(false);
                     core.run_frame(ButtonMask(0));
-                    self.publish(core.video_xrgb8888(), core.frame_size());
+                    self.publish(core.video_xrgb8888(), core.frame_size(), core.game_rect());
                     self.shared
                         .lcd_icons
                         .store(core.lcd_icons(), Ordering::Relaxed);
@@ -1107,7 +1107,7 @@ impl Worker {
                     }
                 }
                 flush_outbound(&mut transport, &link);
-                self.publish(core.video_xrgb8888(), core.frame_size());
+                self.publish(core.video_xrgb8888(), core.frame_size(), core.game_rect());
                 self.shared
                     .lcd_icons
                     .store(core.lcd_icons(), Ordering::Relaxed);
@@ -1257,7 +1257,7 @@ impl Worker {
                     core.run_frame(ButtonMask(0));
                     core.set_frame_skip(false);
                     core.run_frame(ButtonMask(0));
-                    self.publish(core.video_xrgb8888(), core.frame_size());
+                    self.publish(core.video_xrgb8888(), core.frame_size(), core.game_rect());
                     self.shared
                         .lcd_icons
                         .store(core.lcd_icons(), Ordering::Relaxed);
@@ -1347,8 +1347,9 @@ impl Worker {
     }
 
 
-    fn publish(&self, video: &[u8], shown: (u32, u32)) {
+    fn publish(&self, video: &[u8], shown: (u32, u32), game_rect: Option<[u32; 4]>) {
         self.frames.set_shown(shown);
+        self.frames.set_game_rect(game_rect);
         let mut buf = self.frames.take_write();
         buf.clear();
         buf.extend_from_slice(video);

@@ -280,7 +280,6 @@ pub fn colour_option(
         | Core::Pce
         | Core::Dsperate
         | Core::Pokemini
-        | Core::PokedaisyGbc
         | Core::Fake08
         | Core::Pico8
         | Core::Music => None,
@@ -293,6 +292,12 @@ pub fn colour_option(
         // canvas, so the HUD and companion keep their own colours.
         Core::PokedaisyGba => Some((
             "armgba_color_correction",
+            if on { "enabled" } else { "disabled" },
+        )),
+        // slotPlus 3.3: PokeDaisy's Game Boy core has one from slotPlus's patch
+        // (`cores/pokedaisy`): libretro mGBA's GBC table over the game's picture only.
+        Core::PokedaisyGbc => Some((
+            "pokedaisy_gb_color_correction",
             if on { "enabled" } else { "disabled" },
         )),
         // slotPlus 3.3: its Game Boy side has an option of its own.
@@ -696,7 +701,7 @@ pub fn apply_core_options(
             core.set_option(key, value);
         }
     }
-    if which == Core::PokedaisyGba {
+    if matches!(which, Core::PokedaisyGba | Core::PokedaisyGbc) {
         if let Some((key, value)) = colour_option(which, platform, colour) {
             core.set_option(key, value);
         }
@@ -933,7 +938,22 @@ mod tests {
             colour_option(Core::PokedaisyGba, Platform::PdGba, false),
             Some(("armgba_color_correction", "disabled"))
         );
-        assert_eq!(colour_option(Core::PokedaisyGbc, Platform::PdGbc, true), None);
+    }
+
+    /// slotPlus 3.3: PokeDaisy's Game Boy core takes the option slotPlus's patch gives it, for
+    /// Game Boy and Game Boy Color games alike.
+    #[test]
+    fn pokedaisys_game_boy_core_takes_its_patchs_colour_correction() {
+        for platform in [Platform::PdGb, Platform::PdGbc] {
+            assert_eq!(
+                colour_option(Core::PokedaisyGbc, platform, true),
+                Some(("pokedaisy_gb_color_correction", "enabled"))
+            );
+            assert_eq!(
+                colour_option(Core::PokedaisyGbc, platform, false),
+                Some(("pokedaisy_gb_color_correction", "disabled"))
+            );
+        }
     }
 
     #[test]

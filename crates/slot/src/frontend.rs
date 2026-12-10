@@ -1376,6 +1376,7 @@ impl Frontend {
             let shown = frame.shown();
             note_frame_shape(w, h, shown);
             self.session.app_mut().set_frame_shape(shown);
+            self.session.app_mut().set_game_rect(frame.game_rect());
             crate::latency::taken();
         }
         self.cart_faces.sync(self.session.app_mut(), compositor);
