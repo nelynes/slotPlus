@@ -10,7 +10,9 @@
 //! took about twice as long a frame as on the RG SP (mGBA 8.5 ms, worst 28.6)
 //! and a third of the frames missed the panel. There every game is held at
 //! full speed while it runs, as plorpOS does there by default, and the shelf
-//! keeps BasedOS's governor.
+//! keeps BasedOS's governor. "While it runs" includes its in-game menus (let
+//! go there, the menu took 33-97 ms a frame); the governor is given back on
+//! the shelf and while the handheld sleeps.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,7 +26,8 @@ static HELD: AtomicBool = AtomicBool::new(false);
 static BEFORE: Mutex<Vec<(std::path::PathBuf, String)>> = Mutex::new(Vec::new());
 
 /// Whether a running game needs the CPU held at full speed: a DS game always,
-/// any game that isn't paused on a handheld whose governor clocks down (the GKD).
+/// any loaded game (menus included, not asleep) on a handheld whose governor
+/// clocks down (the GKD).
 pub fn wants_full(ds_running: bool, game_running: bool, every_game: bool) -> bool {
     ds_running || (every_game && game_running)
 }
@@ -105,7 +108,7 @@ mod tests {
         );
         assert!(
             !wants_full(false, false, true),
-            "a paused game or the shelf is let go"
+            "the shelf, or asleep, is let go"
         );
     }
 

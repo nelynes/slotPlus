@@ -940,7 +940,10 @@ impl Session {
             emu.set_pointer(self.app.pointer());
             emu.set_rewind_recording(self.app.records_rewind());
             ds_running = self.app.core() == Core::Dsperate && speed != Speed::Paused;
-            game_running = speed != Speed::Paused;
+            // On the GKD a loaded game holds full speed through its menus too: let go,
+            // the in-game menu took 33-97 ms a frame under schedutil (2026-12-10). Only
+            // sleep lets go there.
+            game_running = !self.dozing();
         }
         crate::cpu_governor::hold_full(crate::cpu_governor::wants_full(
             ds_running,
