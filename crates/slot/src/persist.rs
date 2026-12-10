@@ -37,7 +37,35 @@ pub fn flush(
     if let Some(sav) = sav {
         write_sav(root, platform, stem, sav)?;
     }
+    if state.is_some() || sav.is_some() {
+        retire_other_resumes(root, platform, core, stem);
+    }
     Ok(())
+}
+
+/// slotPlus 3.3: a game's save is shared by the cores that run it, but each keeps its own resume
+/// state. Once a session on one core has written its own, another core's is from before it:
+/// resuming that would take the game, and its clock, back to then. So it is moved aside, as a
+/// refused one is, and that core starts from the save instead.
+fn retire_other_resumes(root: &Path, platform: Platform, core: Core, stem: &str) {
+    let others = Core::ALL
+        .into_iter()
+        .filter(|c| *c != core && c.runs(platform));
+    for other in others {
+        let ring = StateRing::new(root, platform, other, stem);
+        match ring.retire_resume(&slot_store::stamp_now()) {
+            Ok(Some(to)) => eprintln!(
+                "slot: resume: {stem}'s {} state is older than this session, moved to {}",
+                other.as_str(),
+                to.display()
+            ),
+            Ok(None) => {}
+            Err(e) => eprintln!(
+                "slot: resume: could not move {stem}'s {} state aside: {e}",
+                other.as_str()
+            ),
+        }
+    }
 }
 
 pub fn eject(

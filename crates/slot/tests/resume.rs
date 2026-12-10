@@ -102,6 +102,74 @@ fn flush_routes_by_the_core_it_is_given() {
 }
 
 #[test]
+fn a_session_on_one_core_retires_another_cores_older_resume() {
+    let d = common::tmp_root_with_carts(&["Emerald"]);
+    // Played on mGBA, then on gpSP: mGBA's resume is from before gpSP's session.
+    persist::flush(
+        d.path(),
+        Platform::Gba,
+        slot_store::Core::Mgba,
+        "Emerald",
+        Some(&[1u8; 64]),
+        Some(&[1u8; 16]),
+    )
+    .unwrap();
+    persist::flush(
+        d.path(),
+        Platform::Gba,
+        slot_store::Core::Gpsp,
+        "Emerald",
+        Some(&[2u8; 64]),
+        Some(&[2u8; 16]),
+    )
+    .unwrap();
+    assert_eq!(
+        persist::read_resume(d.path(), Platform::Gba, slot_store::Core::Mgba, "Emerald").unwrap(),
+        None,
+        "mGBA would resume from before gpSP's session"
+    );
+    assert_eq!(
+        persist::read_resume(d.path(), Platform::Gba, slot_store::Core::Gpsp, "Emerald").unwrap(),
+        Some(vec![2u8; 64])
+    );
+    let kept: Vec<_> = std::fs::read_dir(d.path().join("States/GBA/mgba/Emerald"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert!(
+        kept.iter().any(|n| n.starts_with("resume-refused-")),
+        "mGBA's state was deleted, not moved aside: {kept:?}"
+    );
+}
+
+#[test]
+fn a_flush_with_nothing_to_write_leaves_other_cores_alone() {
+    let d = common::tmp_root_with_carts(&["Emerald"]);
+    persist::flush(
+        d.path(),
+        Platform::Gba,
+        slot_store::Core::Mgba,
+        "Emerald",
+        Some(&[1u8; 64]),
+        None,
+    )
+    .unwrap();
+    persist::flush(
+        d.path(),
+        Platform::Gba,
+        slot_store::Core::Gpsp,
+        "Emerald",
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        persist::read_resume(d.path(), Platform::Gba, slot_store::Core::Mgba, "Emerald").unwrap(),
+        Some(vec![1u8; 64])
+    );
+}
+
+#[test]
 fn a_retroarch_srm_is_read_when_there_is_no_sav() {
     let d = common::tmp_root_with_carts(&["Emerald"]);
     std::fs::create_dir_all(d.path().join("Saves/GBA")).unwrap();
