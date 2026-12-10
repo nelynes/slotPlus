@@ -49,3 +49,31 @@ fn integer_plus_has_a_cyan_plus() {
         .collect();
     assert_eq!(cyan(&left), 0, "cyan inside the word");
 }
+
+#[test]
+fn the_gkd_game_boy_opens_full_size_with_no_sp_screen() {
+    use slot::video_mode::{gb_scale, picture_for, VideoMode};
+    use slot_store::{Platform, Stretch};
+    assert_eq!(gb_scale(Scale::SpFrame, true), Scale::Integer);
+    assert_eq!(gb_scale(Scale::Fit, true), Scale::Fit);
+    assert_eq!(
+        gb_scale(Scale::SpFrame, false),
+        Scale::SpFrame,
+        "the H700 keeps SP Screen"
+    );
+    for platform in [Platform::Gb, Platform::Gbc] {
+        let (sizing, _) = picture_for(
+            platform,
+            VideoMode::Actual,
+            gb_scale(Scale::default(), true),
+            Stretch::Classic,
+        );
+        assert_eq!(sizing, Sizing::Integer, "{platform:?}");
+        let full = slot_gfx::game_layout((1600, 1440), platform.picture(), sizing);
+        assert_eq!(
+            full.rect,
+            [0.0, 0.0, 720.0, 480.0],
+            "{platform:?} fills the screen"
+        );
+    }
+}

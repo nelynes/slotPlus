@@ -129,7 +129,16 @@ pub fn gba_sizing(scale: Scale, square: bool) -> Sizing {
     }
 }
 
-/// Whether the GBA gets the GKD's Scale choices.
+/// A Game Boy family scale on the GKD (`square`): no SP Screen, so it (the default) opens
+/// at Integer, the whole screen.
+pub fn gb_scale(scale: Scale, square: bool) -> Scale {
+    match scale {
+        Scale::SpFrame if square => Scale::Integer,
+        _ => scale,
+    }
+}
+
+/// Whether the GBA, Game Boy and Game Boy Color get the GKD's Scale choices.
 pub fn gba_scales_square() -> bool {
     static SQUARE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *SQUARE.get_or_init(crate::baseos::is_gkd)

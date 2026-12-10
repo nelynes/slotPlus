@@ -71,6 +71,15 @@ const RA_SCAN_RESUME_MS: Millis = 10_000;
 /// The GKD's GBA Scale choices (the user, 2026-12-10): the largest whole size, one past it, and
 /// filling the width with the picture's shape kept.
 const GKD_GBA_SCALES: &[Scale] = &[Scale::Integer, Scale::IntegerPlus, Scale::FullScreen];
+/// The GKD's Game Boy and Game Boy Color have no SP Screen (the user, 2026-12-10): their
+/// picture opens full size, 10x, which is the whole screen.
+const GKD_GB_SCALES: &[Scale] = &[Scale::Integer, Scale::Fit];
+
+/// A Game Boy or Game Boy Color scale as the GKD draws it: SP Screen, the default, becomes
+/// Integer. Elsewhere unchanged.
+fn gkd_gb_scale(scale: Scale) -> Scale {
+    video_mode::gb_scale(scale, video_mode::gba_scales_square())
+}
 const INSERT_HOLD_S: f32 = 0.28;
 
 pub const SEATED_AT: f32 = INSERT_S - INSERT_HOLD_S;
@@ -6363,8 +6372,8 @@ impl App {
             Platform::Gba | Platform::Gbav => self.state.scale_gba,
             #[cfg(feature = "nds")]
             Platform::Nds => self.state.scale_gba,
-            Platform::Gb => self.state.scale_gb,
-            Platform::Gbc => self.state.scale_gbc,
+            Platform::Gb => gkd_gb_scale(self.state.scale_gb),
+            Platform::Gbc => gkd_gb_scale(self.state.scale_gbc),
             _ => Scale::default(),
         }
     }
@@ -6435,6 +6444,7 @@ impl App {
     fn scale_candidates(platform: Platform) -> &'static [Scale] {
         match platform.hardware() {
             Platform::Gba if video_mode::gba_scales_square() => GKD_GBA_SCALES,
+            Platform::Gb | Platform::Gbc if video_mode::gba_scales_square() => GKD_GB_SCALES,
             Platform::Gba => &[Scale::Fit, Scale::Integer, Scale::FullScreen],
             _ => &[Scale::SpFrame, Scale::Integer, Scale::Fit],
         }
