@@ -328,7 +328,17 @@ const F_GETFD: c_int = 1;
 const F_SETFD: c_int = 2;
 const FD_CLOEXEC: c_int = 1;
 
+/// Whether `/proc/modules` lists `name`: the H700's Wi-Fi driver is never loaded on the GKD.
+pub fn module_listed(modules: &str, name: &str) -> bool {
+    modules
+        .lines()
+        .any(|l| l.split_whitespace().next() == Some(name))
+}
+
 fn unload_wifi() {
+    if !fs::read_to_string("/proc/modules").is_ok_and(|m| module_listed(&m, WIFI_MODULE)) {
+        return;
+    }
     let Ok(mut rmmod) = Command::new("rmmod").arg(WIFI_MODULE).spawn() else {
         return;
     };
@@ -501,9 +511,13 @@ pub fn usb_card(cards: &str) -> Option<u32> {
     })
 }
 
-fn headphones_in(gpio: &str) -> bool {
+/// The jack's line in `/sys/kernel/debug/gpio`: the H700's, then the GKD's (its es9018k2m
+/// driver's `avrman-hp-det` on gpio-134, high with headphones in).
+const JACK_LINES: [&str; 2] = ["|Headphone detection", "|avrman-hp-det"];
+
+pub fn headphones_in(gpio: &str) -> bool {
     gpio.lines()
-        .find(|l| l.contains("|Headphone detection"))
+        .find(|l| JACK_LINES.iter().any(|name| l.contains(name)))
         .and_then(|l| l.rsplit_once(')'))
         .is_some_and(|(_, state)| state.split_whitespace().nth(1) == Some("hi"))
 }
@@ -846,7 +860,21 @@ pub fn take_repair_result(file: &Path) -> Option<RepairResult> {
     })
 }
 
+/// Bumped by every change of the setting, so an older BusyBox loop stops asking.
+static NTP_TURN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+const NTP_SERVER: &str = "pool.ntp.org";
+const NTP_TRIES: u32 = 20;
+const NTP_GAP: Duration = Duration::from_secs(30);
+const NTP_WAIT: Duration = Duration::from_secs(20);
+
 fn set_ntp(on: bool) {
+    let turn = NTP_TURN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    if !Path::new(TIMEDATECTL).exists() {
+        if on {
+            busybox_ntp(turn);
+        }
+        return;
+    }
     let want = if on { "yes" } else { "no" };
     let now = Command::new(TIMEDATECTL)
         .args(["show", "-p", "NTP", "--value"])
@@ -860,6 +888,52 @@ fn set_ntp(on: bool) {
         "timedatectl set-ntp",
         Command::new(TIMEDATECTL).args(["set-ntp", want]).status(),
     );
+}
+
+/// BasedOS (the GKD) has no systemd: ask BusyBox's ntpd once the network answers, then keep
+/// the time in the RTC. Tries every 30 s for 10 min, as the setting is applied at start,
+/// before Wi-Fi has joined.
+fn busybox_ntp(turn: u32) {
+    let current = || NTP_TURN.load(std::sync::atomic::Ordering::Relaxed) == turn;
+    for _ in 0..NTP_TRIES {
+        if !current() {
+            return;
+        }
+        if ntpd_once() {
+            if current() {
+                ran(
+                    "hwclock",
+                    Command::new("hwclock").args(["-w", "-u"]).status(),
+                );
+                eprintln!("slot: clock: set from {NTP_SERVER}");
+            }
+            return;
+        }
+        std::thread::sleep(NTP_GAP);
+    }
+    eprintln!("slot: clock: {NTP_SERVER} did not answer, network time left for next start");
+}
+
+fn ntpd_once() -> bool {
+    let Ok(mut ntpd) = Command::new("ntpd")
+        .args(["-n", "-q", "-p", NTP_SERVER])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let until = Instant::now() + NTP_WAIT;
+    while Instant::now() < until {
+        match ntpd.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) => std::thread::sleep(Duration::from_millis(200)),
+            Err(_) => break,
+        }
+    }
+    let _ = ntpd.kill();
+    let _ = ntpd.wait();
+    false
 }
 
 fn write_clock(secs: i64) {

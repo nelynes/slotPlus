@@ -70,21 +70,32 @@ pub fn table_placement(
         .map(|(_, _, row)| row[column])
 }
 
-fn own_canvas(canvas: crate::layout::Canvas, picture: (u32, u32), sizing: Sizing) -> GameLayout {
+/// `step` is the panel's pixels per canvas pixel: whole scales are counted in panel pixels,
+/// so the GKD's 2x canvas still gives a Mega Drive picture 5x and a DS pair 3x, not 4x and 2x.
+fn own_canvas(
+    canvas: crate::layout::Canvas,
+    step: u32,
+    picture: (u32, u32),
+    sizing: Sizing,
+) -> GameLayout {
     let (cw, ch) = (canvas.w, canvas.h);
+    let step = step.max(1) as f32;
     let (pw, ph) = (picture.0.max(1) as f32, picture.1.max(1) as f32);
     let (w, h) = match sizing {
         Sizing::Panel => (cw, ch),
         Sizing::Band | Sizing::Integer => {
-            let k = (cw / pw).min(ch / ph).floor().max(1.0);
+            let k = (cw * step / pw).min(ch * step / ph).floor().max(1.0) / step;
             (pw * k, ph * k)
         }
         Sizing::Fit => {
-            let s = (cw / pw).min(ch / ph);
-            ((pw * s).round(), (ph * s).round())
+            let s = (cw * step / pw).min(ch * step / ph);
+            ((pw * s).round() / step, (ph * s).round() / step)
         }
     };
-    let (x, y) = (((cw - w) / 2.0).floor(), ((ch - h) / 2.0).floor());
+    let (x, y) = (
+        ((cw - w) / 2.0 * step).floor() / step,
+        ((ch - h) / 2.0 * step).floor() / step,
+    );
     let (sx, sy) = (OUT_W as f32 / cw, OUT_H as f32 / ch);
     GameLayout {
         panel: false,
@@ -110,7 +121,7 @@ pub fn game_layout(window: (u32, u32), picture: (u32, u32), sizing: Sizing) -> G
     }
     let framed = framed(window);
     if !framed && size != (OUT_W, OUT_H) {
-        return own_canvas(canvas, picture, sizing);
+        return own_canvas(canvas, crate::layout::canvas_scale(window), picture, sizing);
     }
     let panel = match framed {
         true => size,

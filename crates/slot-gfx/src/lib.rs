@@ -55,7 +55,7 @@ pub use kms::{
 };
 #[cfg(unix)]
 pub use kms_atomic::{atomic_plan, primary_plane_for, AtomicIds, PlaneInfo, PLANE_TYPE_PRIMARY};
-pub use layout::{canvas_scale, fills, panel_pixels, Canvas};
+pub use layout::{canvas_scale, fills, low_band, panel_pixels, set_low_band, Canvas};
 pub use lcd3x::{lcd3x_factors, lcd3x_mask, ScreenEffect};
 pub use overlay::{Overlay, OverlayPass};
 pub use pipeline::{SCALE, SRC_H, SRC_W, WHOLE_TEXTURE};

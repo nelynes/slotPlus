@@ -19,6 +19,9 @@ if [ -n "$GKD" ]; then
 	# the RG28XX), but the GKD's picture came out upside down (first boot, 2026-12-10): its panel
 	# wants the other quarter turn.
 	export SLOT_ROTATE="${SLOT_ROTATE:-ccw}"
+	# BasedOS leaves debugfs unmounted; slot reads the headphone jack's pin from it.
+	DEBUGFS="${AGS_DEBUGFS:-/sys/kernel/debug}"
+	[ -e "$DEBUGFS/gpio" ] || ${AGS_MOUNT:-mount} -t debugfs debugfs "$DEBUGFS" 2>/dev/null
 else
 	SPLASH="${AGS_SPLASH:-/usr/bin/baseos-splash}"
 fi

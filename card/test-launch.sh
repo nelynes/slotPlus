@@ -202,7 +202,7 @@ grep -qx "wifi stop" "$TMP/link.log" 2>/dev/null || fail "WiFi left up by a cras
 # boot logo written to the H700's partition.
 gkd_launch() {
 	BASEOS_TARGET=gkd350hultra SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" \
-		AGS_HOLD=0 AGS_LOADER="$TMP/loader" AGS_MV="${MV_FAKE:-mv}" AGS_SYNC="$TMP/sync" \
+		AGS_DEBUGFS="$TMP/debug" AGS_MOUNT="$TMP/mount" AGS_HOLD=0 AGS_LOADER="$TMP/loader" AGS_MV="${MV_FAKE:-mv}" AGS_SYNC="$TMP/sync" \
 		sh "$SCRIPT" 2>/dev/null || true
 }
 
@@ -217,6 +217,19 @@ sleep 0.2
 [ ! -e "$TMP/started.log" ] || fail "the GKD started the H700's LED or lid loop: $(cat "$TMP/started.log")"
 grep -q -- "--install-bootlogo" "$TMP/slot.log" 2>/dev/null && fail "the GKD wrote a boot logo"
 grep -q "exec $TMP/card/System/slot" "$TMP/card/Logs/slot-session.log" || fail "the GKD did not start slot"
+
+# BasedOS leaves debugfs unmounted, and the GKD's jack is read from it; mounted once only.
+printf '#!/bin/sh\necho "mount $*" >> "%s"\n' "$TMP/mount.log" > "$TMP/mount"
+chmod +x "$TMP/mount"
+rm -f "$TMP/mount.log"
+mkdir -p "$TMP/debug"
+gkd_launch
+grep -q "mount -t debugfs debugfs $TMP/debug" "$TMP/mount.log" 2>/dev/null \
+	|| fail "the GKD did not mount debugfs for the jack: $(cat "$TMP/mount.log" 2>/dev/null)"
+rm -f "$TMP/mount.log"
+: > "$TMP/debug/gpio"
+gkd_launch
+[ ! -e "$TMP/mount.log" ] || fail "debugfs was mounted again over itself"
 
 # The GKD's panel turns the other way to the one BasedOS's 270 suggests; a SLOT_ROTATE the player
 # set still wins.

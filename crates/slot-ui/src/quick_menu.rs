@@ -2704,7 +2704,7 @@ fn overflows(page: &[QuickRow], count: usize, fits: usize) -> bool {
 }
 
 pub fn visible_rows(canvas: Canvas) -> usize {
-    QUICK_VISIBLE + (canvas.inset_y() * 2.0 / QUICK_PITCH).max(0.0) as usize
+    QUICK_VISIBLE + (canvas.spare_y() / QUICK_PITCH).max(0.0) as usize
 }
 
 pub fn legend_y(canvas: Canvas) -> f32 {
@@ -2832,7 +2832,12 @@ mod layout_tests {
             &QuickRow::PLAY_SCREEN,
             &QuickRow::CONTROL_PAGES,
         ];
-        for canvas in [slot_gfx::Canvas::FRAMED, slot_gfx::Canvas::of((1280, 720))] {
+        // The RG SP, a TV, and the GKD 350H Ultra (its 1600x1440 panel is an 800x720 canvas).
+        for canvas in [
+            slot_gfx::Canvas::FRAMED,
+            slot_gfx::Canvas::of((1280, 720)),
+            slot_gfx::Canvas::of((1600, 1440)),
+        ] {
             let help = canvas.h - MOUTH_H - HELP_H;
             // The clock and the battery, centred in the plate along the top.
             let status = (crate::hud::PLATE_H + crate::plate::HINT_H as f32) / 2.0;

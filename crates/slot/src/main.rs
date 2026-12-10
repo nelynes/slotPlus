@@ -53,6 +53,8 @@ fn main() {
         slot::root::ensure(std::path::Path::new(&dir));
         return;
     }
+    // GKD: the shelf and pages rest on the footer, the spare rows above them are wallpaper.
+    slot_gfx::set_low_band(slot::baseos::is_gkd());
     #[cfg(all(feature = "device", not(feature = "nds")))]
     if let Some(mode) = std::env::var_os("SLOT_BLE_PROBE") {
         slot::ble::probe(&mode.to_string_lossy());

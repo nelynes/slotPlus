@@ -160,3 +160,51 @@ fn an_unlisted_canvas_keeps_the_picture_shape_at_a_whole_scale() {
     let [_, _, w, h] = at(Sizing::Fit);
     assert!((w / h - 1.5).abs() < 0.01, "fit changed the shape: {w}x{h}");
 }
+
+const GKD: (u32, u32) = (1600, 1440);
+
+fn gkd_panel_px(picture: (u32, u32), sizing: Sizing) -> [f32; 4] {
+    canvas_px(GKD, game_layout(GKD, picture, sizing)).map(|v| v * 2.0)
+}
+
+#[test]
+fn the_gkd_counts_whole_scales_in_panel_pixels() {
+    let whole = |picture| gkd_panel_px(picture, Sizing::Integer);
+    assert_eq!(whole(GBA), [80.0, 240.0, 1440.0, 960.0], "GBA 6x");
+    assert_eq!(
+        whole((160, 144)),
+        [0.0, 0.0, 1600.0, 1440.0],
+        "Game Boy 10x"
+    );
+    assert_eq!(whole((256, 240)), [32.0, 0.0, 1536.0, 1440.0], "NES 6x");
+    assert_eq!(whole((256, 224)), [32.0, 48.0, 1536.0, 1344.0], "SNES 6x");
+    assert_eq!(
+        whole((320, 224)),
+        [0.0, 160.0, 1600.0, 1120.0],
+        "Mega Drive 5x"
+    );
+    assert_eq!(
+        whole((160, 152)),
+        [80.0, 36.0, 1440.0, 1368.0],
+        "Neo Geo Pocket 9x"
+    );
+    assert_eq!(
+        whole((224, 144)),
+        [16.0, 216.0, 1568.0, 1008.0],
+        "WonderSwan 7x"
+    );
+    assert_eq!(
+        whole((256, 384)),
+        [416.0, 144.0, 768.0, 1152.0],
+        "DS pair 3x"
+    );
+}
+
+#[test]
+fn the_gkd_fits_to_whole_panel_pixels() {
+    let [x, y, w, h] = gkd_panel_px((320, 224), Sizing::Fit);
+    for v in [x, y, w, h] {
+        assert_eq!(v, v.round(), "{v} is not on a panel pixel");
+    }
+    assert_eq!(w, 1600.0);
+}

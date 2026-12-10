@@ -704,3 +704,29 @@ fn on_basedos_the_card_is_writable_and_repairable_once_its_link_is_resolved() {
         Path::new("/mnt/sdcard")
     ));
 }
+
+const GKD_GPIO: &str = "gpiochip4: GPIOs 128-159, parent: platform/2ae40000.gpio, gpio4:
+ gpio-130 (                    |avrman-hp-con       ) out lo
+ gpio-132 (                    |avrman-spk-con      ) out hi
+ gpio-134 (                    |avrman-hp-det       ) in  LEVEL IRQ
+";
+
+#[test]
+fn the_gkd_jack_is_its_es9018_drivers_detection_pin() {
+    assert!(slot_power::headphones_in(&GKD_GPIO.replace("LEVEL", "hi")));
+    assert!(!slot_power::headphones_in(&GKD_GPIO.replace("LEVEL", "lo")));
+}
+
+#[test]
+fn the_wifi_driver_is_unloaded_only_when_listed() {
+    let h700 = "8821cs 2863104 0 - Live 0x0\nmali_kbase 1 0 - Live 0x0\n";
+    assert!(slot_power::module_listed(h700, "8821cs"));
+    assert!(!slot_power::module_listed(
+        "bcmdhd 1 0 - Live 0x0\n",
+        "8821cs"
+    ));
+    assert!(!slot_power::module_listed(
+        "8821cs_extra 1 0 - Live 0x0\n",
+        "8821cs"
+    ));
+}

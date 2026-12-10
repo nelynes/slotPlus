@@ -1,4 +1,19 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use crate::surface::{OUT_H, OUT_W};
+
+/// Where the 480-high band of shelf, board and pages sits on a canvas taller than 480:
+/// centred (every H700 canvas) or resting on the footer (the GKD 350H Ultra, whose
+/// 800x720 canvas leaves 240 spare rows; set once at start-up).
+static LOW_BAND: AtomicBool = AtomicBool::new(false);
+
+pub fn set_low_band(low: bool) {
+    LOW_BAND.store(low, Ordering::Relaxed);
+}
+
+pub fn low_band() -> bool {
+    LOW_BAND.load(Ordering::Relaxed)
+}
 
 const MIN_W: u32 = 640;
 const MIN_H: u32 = 480;
@@ -49,8 +64,22 @@ impl Canvas {
         }
     }
 
+    /// Rows the canvas has beyond the 480 band.
+    pub fn spare_y(self) -> f32 {
+        self.h - OUT_H as f32
+    }
+
+    /// Top of the 480 band: centred, or at the foot of the canvas where `low_band` is set.
     pub fn inset_y(self) -> f32 {
-        (self.h - OUT_H as f32) / 2.0
+        Self::inset_for(self.spare_y(), low_band())
+    }
+
+    pub fn inset_for(spare: f32, low: bool) -> f32 {
+        if low {
+            spare
+        } else {
+            spare / 2.0
+        }
     }
 
     pub fn centred(self, w: f32) -> f32 {

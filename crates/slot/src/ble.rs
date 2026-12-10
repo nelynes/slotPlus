@@ -681,6 +681,12 @@ mod device {
     }
 
     pub fn ble() -> Box<dyn Ble> {
+        // The GKD's AP6611S needs BasedOS's own bring-up, not slotlink.sh's rtk_hciattach,
+        // which only failed and retried there. Invites stay off on it until that is written.
+        if crate::baseos::is_gkd() {
+            eprintln!("slot: ble: off on the GKD, its radio is not brought up yet");
+            return Box::new(super::NoBle);
+        }
         let (tx, rx) = channel();
         let heard: Queue = Arc::new(Mutex::new(VecDeque::new()));
         let theirs = heard.clone();
