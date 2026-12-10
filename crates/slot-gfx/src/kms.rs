@@ -320,7 +320,8 @@ pub struct KmsSurface {
     display: Ptr,
     context: Ptr,
     device: Ptr,
-    outputs: [Output; 2],
+    /// The panels drawn on: the RG DS+'s top and bottom, or a one-panel handheld's only one.
+    outputs: Vec<Output>,
     current: usize,
     card: File,
     master: bool,
@@ -357,6 +358,25 @@ pub fn free_crtc(current: u32, possible: u32, crtcs: &[u32], taken: &[u32]) -> O
         .map(|(_, c)| *c)
 }
 
+/// A connector as the one-panel search sees it: its kind (`CONNECTOR_DSI` and so on), whether
+/// something is plugged in, and whether it offers any mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ConnectorSeen {
+    pub kind: u32,
+    pub connected: bool,
+    pub has_modes: bool,
+}
+
+/// The connector a handheld with one panel draws on: the first connected DSI panel, or failing
+/// that the first connected connector of any kind. The GKD 350H Ultra has one DSI panel (DSI-1)
+/// and an unused DP connector.
+pub fn single_connector(seen: &[ConnectorSeen]) -> Option<usize> {
+    let usable = |c: &&ConnectorSeen| c.connected && c.has_modes;
+    seen.iter()
+        .position(|c| usable(&c) && c.kind == CONNECTOR_DSI)
+        .or_else(|| seen.iter().position(|c| usable(&c)))
+}
+
 unsafe extern "C" fn flipped_one(_fd: i32, _seq: u32, _sec: u32, _usec: u32, data: *mut c_void) {
     let left = &*(data as *const AtomicU32);
     let _ = left.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1));
@@ -364,19 +384,19 @@ unsafe extern "C" fn flipped_one(_fd: i32, _seq: u32, _sec: u32, _usec: u32, dat
 
 struct Atomic {
     api: crate::kms_atomic::AtomicApi,
-    ids: [crate::kms_atomic::AtomicIds; 2],
-    blobs: [u32; 2],
-    pending: [Option<(Ptr, u32)>; 2],
+    ids: Vec<crate::kms_atomic::AtomicIds>,
+    blobs: Vec<u32>,
+    pending: Vec<Option<(Ptr, u32)>>,
     left: Box<AtomicU32>,
 }
 
-unsafe fn atomic_for(fd: i32, found: &[Found; 2]) -> Result<Atomic, GfxError> {
+unsafe fn atomic_for(fd: i32, found: &[Found]) -> Result<Atomic, GfxError> {
     let api = crate::kms_atomic::AtomicApi::load()?;
     api.enable(fd)?;
     let planes = api.planes(fd);
     let mut taken = Vec::new();
-    let mut ids = [crate::kms_atomic::AtomicIds::default(); 2];
-    let mut blobs = [0u32; 2];
+    let mut ids = vec![crate::kms_atomic::AtomicIds::default(); found.len()];
+    let mut blobs = vec![0u32; found.len()];
     for (i, f) in found.iter().enumerate() {
         let plane = crate::kms_atomic::primary_plane_for(&planes, f.crtc_index, &taken)
             .ok_or_else(|| GfxError::Context(format!("no primary plane for crtc {}", f.crtc)))?;
@@ -388,7 +408,7 @@ unsafe fn atomic_for(fd: i32, found: &[Found; 2]) -> Result<Atomic, GfxError> {
         api,
         ids,
         blobs,
-        pending: [None, None],
+        pending: vec![None; found.len()],
         left: Box::new(AtomicU32::new(0)),
     })
 }
@@ -413,6 +433,74 @@ struct Found {
     crtc: u32,
     crtc_index: usize,
     mode: ModeInfo,
+}
+
+/// The one panel of a one-panel handheld (the GKD 350H Ultra): the connector `single_connector`
+/// picks, its preferred mode and a crtc that can drive it.
+unsafe fn find_single(drm: &Drm, fd: i32) -> Result<Vec<Found>, GfxError> {
+    let res = (drm.get_resources)(fd);
+    if res.is_null() {
+        return Err(GfxError::Context(format!("{CARD}: no drm resources")));
+    }
+    let r = &*res;
+    let ids = std::slice::from_raw_parts(r.connectors, r.count_connectors.max(0) as usize);
+    let crtcs = std::slice::from_raw_parts(r.crtcs, r.count_crtcs.max(0) as usize);
+    let conns: Vec<*mut DrmConnector> = ids.iter().map(|&id| (drm.get_connector)(fd, id)).collect();
+    let seen: Vec<ConnectorSeen> = conns
+        .iter()
+        .map(|&c| match c.is_null() {
+            true => ConnectorSeen {
+                kind: 0,
+                connected: false,
+                has_modes: false,
+            },
+            false => ConnectorSeen {
+                kind: (*c).connector_type,
+                connected: (*c).connection == CONNECTED,
+                has_modes: (*c).count_modes > 0,
+            },
+        })
+        .collect();
+    let mut found = None;
+    if let Some(i) = single_connector(&seen) {
+        let conn = &*conns[i];
+        let modes = std::slice::from_raw_parts(conn.modes, conn.count_modes as usize);
+        let kinds: Vec<u32> = modes.iter().map(|m| m.kind).collect();
+        let mode = modes[preferred_mode(&kinds).unwrap_or(0)];
+        let encoders =
+            std::slice::from_raw_parts(conn.encoders, conn.count_encoders.max(0) as usize);
+        for &eid in encoders {
+            let e = (drm.get_encoder)(fd, eid);
+            if e.is_null() {
+                continue;
+            }
+            let current = if eid == conn.encoder_id {
+                (*e).crtc_id
+            } else {
+                0
+            };
+            let crtc = free_crtc(current, (*e).possible_crtcs, crtcs, &[]);
+            (drm.free_encoder)(e);
+            if let Some(crtc) = crtc {
+                found = Some(Found {
+                    connector: conn.connector_id,
+                    crtc,
+                    crtc_index: crtcs.iter().position(|&c| c == crtc).unwrap_or(0),
+                    mode,
+                });
+                break;
+            }
+        }
+    }
+    for c in conns {
+        if !c.is_null() {
+            (drm.free_connector)(c);
+        }
+    }
+    (drm.free_resources)(res);
+    found
+        .map(|f| vec![f])
+        .ok_or_else(|| GfxError::Context(format!("{CARD}: no connected panel with a free crtc")))
 }
 
 unsafe fn find(drm: &Drm, fd: i32) -> Result<[Found; 2], GfxError> {
@@ -523,7 +611,17 @@ unsafe fn choose_config(egl: &Egl, display: Ptr) -> Result<Ptr, GfxError> {
 }
 
 impl KmsSurface {
+    /// The RG DS+: its top and bottom panels, both required.
     pub fn new() -> Result<Self, GfxError> {
+        Self::open(2)
+    }
+
+    /// A handheld with one panel, such as the GKD 350H Ultra.
+    pub fn one_panel() -> Result<Self, GfxError> {
+        Self::open(1)
+    }
+
+    fn open(panels: usize) -> Result<Self, GfxError> {
         let card = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -535,14 +633,17 @@ impl KmsSurface {
         let egl = Egl::load()?;
         let gles = open("libGLESv2.so.2").or_else(|_| open("libGLESv2.so"))?;
         unsafe {
-            let found = find(&drm, fd)?;
+            let found: Vec<Found> = match panels {
+                1 => find_single(&drm, fd)?,
+                _ => find(&drm, fd)?.into(),
+            };
             let atomic = match std::path::Path::new(ATOMIC_FLAG).is_file() {
                 true => atomic_for(fd, &found),
                 false => Err(GfxError::Context(format!("{ATOMIC_FLAG} is not set"))),
             };
             let atomic = match atomic {
                 Ok(a) => {
-                    eprintln!("slot: kms: both panels flip in one atomic commit");
+                    eprintln!("slot: kms: every panel flips in one atomic commit");
                     Some(a)
                 }
                 Err(e) => {
@@ -581,7 +682,7 @@ impl KmsSurface {
             if context.is_null() {
                 return Err(egl.fail("eglCreateContext"));
             }
-            let mut outputs = Vec::with_capacity(2);
+            let mut outputs = Vec::with_capacity(found.len());
             for f in found {
                 let size = (f.mode.hdisplay as u32, f.mode.vdisplay as u32);
                 let gbm_surface = (gbm.surface_create)(
@@ -618,8 +719,6 @@ impl KmsSurface {
                     fbs: Vec::new(),
                 });
             }
-            let bottom = outputs.pop().expect("two outputs");
-            let top = outputs.pop().expect("two outputs");
             let mut surface = KmsSurface {
                 egl,
                 gles,
@@ -628,7 +727,7 @@ impl KmsSurface {
                 display,
                 context,
                 device,
-                outputs: [top, bottom],
+                outputs,
                 current: 0,
                 card,
                 master: false,
@@ -640,12 +739,20 @@ impl KmsSurface {
     }
 
     pub fn select(&mut self, panel: Panel) -> Result<(), GfxError> {
+        if panel.index() >= self.outputs.len() {
+            return Err(GfxError::Context(format!(
+                "no {panel:?} panel on this handheld"
+            )));
+        }
         self.current = panel.index();
         self.make_current()
     }
 
     pub fn panel_size(&self, panel: Panel) -> (u32, u32) {
-        self.outputs[panel.index()].size
+        self.outputs
+            .get(panel.index())
+            .unwrap_or(&self.outputs[0])
+            .size
     }
 
     fn take_master(&mut self) {

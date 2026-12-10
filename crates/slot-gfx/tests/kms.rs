@@ -201,3 +201,48 @@ fn a_failed_flip_hands_its_frame_back() {
     assert_eq!(q.flip_failed(), Some(1));
     assert_eq!(q.submit(2).flip, Some(2));
 }
+
+mod one_panel {
+    use slot_gfx::{single_connector, ConnectorSeen, CONNECTOR_DSI};
+
+    const DISPLAY_PORT: u32 = 10;
+
+    fn seen(kind: u32, connected: bool) -> ConnectorSeen {
+        ConnectorSeen {
+            kind,
+            connected,
+            has_modes: connected,
+        }
+    }
+
+    #[test]
+    fn the_gkd_draws_on_its_dsi_panel_not_the_unused_display_port() {
+        let gkd = [seen(DISPLAY_PORT, false), seen(CONNECTOR_DSI, true)];
+        assert_eq!(single_connector(&gkd), Some(1));
+    }
+
+    #[test]
+    fn a_connected_dsi_panel_wins_over_another_connected_output() {
+        let both = [seen(DISPLAY_PORT, true), seen(CONNECTOR_DSI, true)];
+        assert_eq!(single_connector(&both), Some(1));
+    }
+
+    #[test]
+    fn with_no_dsi_panel_the_first_connected_output_is_used() {
+        let tv = [seen(CONNECTOR_DSI, false), seen(DISPLAY_PORT, true)];
+        assert_eq!(single_connector(&tv), Some(1));
+    }
+
+    #[test]
+    fn a_connector_with_no_modes_or_nothing_connected_is_never_picked() {
+        let bare = [
+            ConnectorSeen {
+                kind: CONNECTOR_DSI,
+                connected: true,
+                has_modes: false,
+            },
+            seen(DISPLAY_PORT, false),
+        ];
+        assert_eq!(single_connector(&bare), None);
+    }
+}

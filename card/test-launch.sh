@@ -198,4 +198,30 @@ launch
 launch
 grep -qx "wifi stop" "$TMP/link.log" 2>/dev/null || fail "WiFi left up by a crashed run was not torn down"
 
+# The GKD 350H Ultra on BasedOS: no LED or lid loops, BasedOS's splash called its own way, and no
+# boot logo written to the H700's partition.
+gkd_launch() {
+	BASEOS_TARGET=gkd350hultra SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" \
+		AGS_HOLD=0 AGS_LOADER="$TMP/loader" AGS_MV="${MV_FAKE:-mv}" AGS_SYNC="$TMP/sync" \
+		sh "$SCRIPT" 2>/dev/null || true
+}
+
+setup
+rm -f "$TMP/started.log" "$TMP/slot.log"
+printf 'echo led >> "%s"\n' "$TMP/started.log" > "$TMP/card/System/led.sh"
+printf 'echo lid >> "%s"\n' "$TMP/started.log" > "$TMP/card/System/lid.sh"
+mkdir -p "$TMP/card/Config" "$TMP/card/Cache"
+echo mine > "$TMP/card/Config/bootlogo.bmp"
+gkd_launch
+sleep 0.2
+[ ! -e "$TMP/started.log" ] || fail "the GKD started the H700's LED or lid loop: $(cat "$TMP/started.log")"
+grep -q -- "--install-bootlogo" "$TMP/slot.log" 2>/dev/null && fail "the GKD wrote a boot logo"
+grep -q "exec $TMP/card/System/slot" "$TMP/card/Logs/slot-session.log" || fail "the GKD did not start slot"
+
+stage
+manifest
+gkd_launch
+grep -qx "UPDATING SLOT" "$TMP/splash.log" 2>/dev/null \
+	|| fail "the GKD's splash was not given the message alone: $(cat "$TMP/splash.log" 2>/dev/null)"
+
 echo "launch: all passed"

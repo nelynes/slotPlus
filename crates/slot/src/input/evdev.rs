@@ -19,12 +19,16 @@ pub const ABS_Y: u16 = 0x01;
 
 pub const STICK_DEADZONE: i32 = 2048;
 pub const DSOS_STICK_DEADZONE: i32 = 900;
+/// The GKD's stick reports about -900..900 (measured travel -836..733), so a third of the throw.
+pub const GKD_STICK_DEADZONE: i32 = 300;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
 pub enum Keymap {
     #[default]
     BaseOs,
     DsOs,
+    /// The GKD 350H Ultra on BasedOS: the gamepad codes, Menu on BTN_MODE, one stick.
+    Gkd,
 }
 
 impl Keymap {
@@ -35,18 +39,38 @@ impl Keymap {
         }
     }
 
+    /// The map for this system: the RG DS+'s when IS_DSOS says so, the GKD's when BasedOS
+    /// names it, BaseOS's otherwise.
+    pub fn from_system(is_dsos: Option<&str>, target: Option<&str>) -> Keymap {
+        match (Keymap::from_is_dsos(is_dsos), target) {
+            (Keymap::DsOs, _) => Keymap::DsOs,
+            (_, Some(crate::baseos::GKD_TARGET)) => Keymap::Gkd,
+            _ => Keymap::BaseOs,
+        }
+    }
+
     pub fn of_system() -> Keymap {
-        Keymap::from_is_dsos(crate::baseos::var(IS_DSOS).as_deref())
+        Keymap::from_system(
+            crate::baseos::var(IS_DSOS).as_deref(),
+            crate::baseos::var("BASEOS_TARGET").as_deref(),
+        )
     }
 
     pub fn of_release(env: Option<String>, release: &Path) -> Keymap {
-        Keymap::from_is_dsos(crate::baseos::var_in(IS_DSOS, env, release).as_deref())
+        let target = std::fs::read_to_string(release)
+            .ok()
+            .and_then(|r| crate::baseos::lookup(&r, "BASEOS_TARGET"));
+        Keymap::from_system(
+            crate::baseos::var_in(IS_DSOS, env, release).as_deref(),
+            target.as_deref(),
+        )
     }
 
     pub fn btn(self, code: u16) -> Option<Btn> {
         match self {
             Keymap::BaseOs => code_to_btn(code),
             Keymap::DsOs => dsos_code_to_btn(code),
+            Keymap::Gkd => gkd_code_to_btn(code),
         }
     }
 
@@ -121,18 +145,19 @@ impl Keymap {
         let wanted: &[u16] = match self {
             Keymap::BaseOs => &WANTED,
             Keymap::DsOs => &DSOS_WANTED,
+            Keymap::Gkd => &GKD_WANTED,
         };
         lid || wanted.iter().any(|bit| has_bit(&keys, *bit))
     }
 
     pub fn has_stick(self, target: &str) -> bool {
-        self == Keymap::DsOs || has_left_stick(target)
+        matches!(self, Keymap::DsOs | Keymap::Gkd) || has_left_stick(target)
     }
 
     pub fn stick_axes(self) -> [u16; 2] {
         match self {
             Keymap::BaseOs => [ABS_LSX, ABS_LSY],
-            Keymap::DsOs => [ABS_X, ABS_Y],
+            Keymap::DsOs | Keymap::Gkd => [ABS_X, ABS_Y],
         }
     }
 
@@ -140,6 +165,7 @@ impl Keymap {
         match self {
             Keymap::BaseOs => STICK_DEADZONE,
             Keymap::DsOs => DSOS_STICK_DEADZONE,
+            Keymap::Gkd => GKD_STICK_DEADZONE,
         }
     }
 }
@@ -300,6 +326,22 @@ pub fn dsos_code_to_btn(code: u16) -> Option<Btn> {
 
 const DSOS_WANTED: [u16; 18] = [
     0x130, 0x131, 0x133, 0x134, 0x135, 0x136, 0x137, 0x138, 0x139, 0x13a, 0x13b, 0x220, 0x221,
+    0x222, 0x223, 115, 114, 116,
+];
+
+/// The GKD 350H Ultra's joypad (`gkd_atom_joypad`), read with evtest by BasedOS's author: the
+/// RG DS+'s codes but for Menu, which is BTN_MODE. Home (0x2c0) and the stick click (0x13d) are
+/// left unmapped for now. Volume is on gpio-keys and Power on the rk805, as everywhere.
+pub fn gkd_code_to_btn(code: u16) -> Option<Btn> {
+    match code {
+        0x13c => Some(Btn::Menu),
+        0x135 => None,
+        _ => dsos_code_to_btn(code),
+    }
+}
+
+const GKD_WANTED: [u16; 18] = [
+    0x130, 0x131, 0x133, 0x134, 0x13c, 0x136, 0x137, 0x138, 0x139, 0x13a, 0x13b, 0x220, 0x221,
     0x222, 0x223, 115, 114, 116,
 ];
 

@@ -49,6 +49,8 @@ pub fn run() {
     let opened: Result<Box<dyn Surface>, _> = match slot::baseos::var("BASEOS_PLATFORM").as_deref()
     {
         Some("rk3568") => KmsSurface::new().map(|s| Box::new(s) as Box<dyn Surface>),
+        // The GKD 350H Ultra on BasedOS: one DSI panel, drawn through KMS (no fbdev Mali there).
+        Some("rk3576") => KmsSurface::one_panel().map(|s| Box::new(s) as Box<dyn Surface>),
         _ => match synced.fb {
             Some(size) => FbdevSurface::sized(size),
             None => FbdevSurface::new(),

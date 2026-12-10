@@ -5,7 +5,18 @@ RUN="${AGS_RUN:-/run}"
 LOGS="$SD/Logs"
 SESSION_MAX=65536
 NEW="$SD/System.new"
-SPLASH="${AGS_SPLASH:-/usr/bin/baseos-splash}"
+# The GKD 350H Ultra on BasedOS (BasedOS exports every /etc/baseos-release key): no LED, no lid,
+# no boot-resource partition, and its own splash and sleep programs.
+GKD=
+[ "${BASEOS_TARGET:-}" = gkd350hultra ] && GKD=1
+if [ -n "$GKD" ]; then
+	SPLASH="${AGS_SPLASH:-/usr/bin/basedos-splash}"
+	# slot's sleep hook (named for the RG DS+, which used it first): BasedOS's deep sleep, which
+	# also puts the DAC's volume back on waking.
+	export DSOS_SLEEP="${DSOS_SLEEP:-/usr/sbin/basedos-suspend}"
+else
+	SPLASH="${AGS_SPLASH:-/usr/bin/baseos-splash}"
+fi
 MV="${AGS_MV:-mv}"
 HOLD="${AGS_HOLD:-2}"
 SYNC="${AGS_SYNC:-sync}"
@@ -37,7 +48,11 @@ say() {
 			'BEGIN { l = h - (b - a); if (l > 0) printf "%.2f", l; else print 0 }')"
 		[ "$left" = 0 ] || sleep "$left"
 	fi
-	"$SPLASH" --important -1 "$1" 2>/dev/null
+	if [ -n "$GKD" ]; then
+		"$SPLASH" "$1" 2>/dev/null
+	else
+		"$SPLASH" --important -1 "$1" 2>/dev/null
+	fi
 	shown="$(now)"
 }
 
@@ -79,14 +94,14 @@ apply_update() {
 apply_update
 
 pid="$(cat "$RUN/slot-led.pid" 2>/dev/null)"
-if [ -z "$pid" ] || [ ! -d "/proc/$pid" ]; then
+if [ -z "$GKD" ] && { [ -z "$pid" ] || [ ! -d "/proc/$pid" ]; }; then
 	sh "$SYS/led.sh" once
 	sh "$SYS/led.sh" loop > /dev/null 2>&1 &
 	echo $! > "$RUN/slot-led.pid"
 fi
 
 pid="$(cat "$RUN/slot-lid.pid" 2>/dev/null)"
-if [ -z "$pid" ] || [ ! -d "/proc/$pid" ]; then
+if [ -z "$GKD" ] && { [ -z "$pid" ] || [ ! -d "/proc/$pid" ]; }; then
 	sh "$SYS/lid.sh" loop > /dev/null 2>&1 &
 	echo $! > "$RUN/slot-lid.pid"
 fi
@@ -98,7 +113,8 @@ echo "|/bin/sh $SYS/coresave.sh %p %s %e %t" > /proc/sys/kernel/core_pattern 2>/
 
 logo="$SD/Config/bootlogo.bmp"
 [ -f "$logo" ] || logo="$SYS/bootlogo.bmp"
-if [ -f "$logo" ] && ! cmp -s "$logo" "$SD/Cache/bootlogo.installed"; then
+# The H700's boot-resource partition; the GKD's logo lives elsewhere (not done yet).
+if [ -z "$GKD" ] && [ -f "$logo" ] && ! cmp -s "$logo" "$SD/Cache/bootlogo.installed"; then
 	log "installing boot logo"
 	say "INSTALLING BOOT LOGO"
 	"$LOADER" "$SYS/slot" --install-bootlogo >> "$LOGS/slot-session.log" 2>&1
@@ -110,6 +126,9 @@ fi
 # seconds of play, the core's frame rate and frame times, and the sound
 # buffer's level, into Logs/slot.log.
 [ -f "$SD/Config/trace" ] && export SLOT_TRACE=1 && log "trace on"
+# On the GKD, Config/trace also records every input device slot opens and every button and stick
+# event, into Logs/input-trace.log, while the port is new.
+[ -n "$GKD" ] && [ -f "$SD/Config/trace" ] && export SLOT_TRACE_INPUT=1
 log "exec $SYS/slot"
 
 exec "$LOADER" "$SYS/slot" > "$LOGS/slot.log" 2>&1
