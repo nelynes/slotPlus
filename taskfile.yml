@@ -191,6 +191,7 @@ tasks:
       - sh card/test-lid.sh
       - sh card/test-coresave.sh
       - sh card/test-launch.sh
+      - sh card/test-gkd-sleep.sh
       - sh card/test-repair.sh
 
   core:

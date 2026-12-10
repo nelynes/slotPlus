@@ -13,7 +13,8 @@ if [ -n "$GKD" ]; then
 	SPLASH="${AGS_SPLASH:-/usr/bin/basedos-splash}"
 	# slot's sleep hook (named for the RG DS+, which used it first): BasedOS's deep sleep, which
 	# also puts the DAC's volume back on waking.
-	export DSOS_SLEEP="${DSOS_SLEEP:-/usr/sbin/basedos-suspend}"
+	# gkd_sleep.sh asks again if the kernel refuses for a moment.
+	export DSOS_SLEEP="${DSOS_SLEEP:-$SYS/gkd_sleep.sh}"
 else
 	SPLASH="${AGS_SPLASH:-/usr/bin/baseos-splash}"
 fi
