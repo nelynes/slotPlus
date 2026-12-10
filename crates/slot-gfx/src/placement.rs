@@ -7,6 +7,9 @@ pub enum Sizing {
     Integer,
     Fit,
     Panel,
+    /// One whole size larger than Integer, centred and cropped by the screen's edges. Only
+    /// a canvas of its own (the GKD) offers it; elsewhere it draws as Integer.
+    IntegerPlus,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -60,7 +63,7 @@ pub fn table_placement(
 ) -> Option<[f32; 4]> {
     let column = match sizing {
         Sizing::Band => 0,
-        Sizing::Integer => 1,
+        Sizing::Integer | Sizing::IntegerPlus => 1,
         Sizing::Fit => 2,
         Sizing::Panel => 3,
     };
@@ -85,6 +88,10 @@ fn own_canvas(
         Sizing::Panel => (cw, ch),
         Sizing::Band | Sizing::Integer => {
             let k = (cw * step / pw).min(ch * step / ph).floor().max(1.0) / step;
+            (pw * k, ph * k)
+        }
+        Sizing::IntegerPlus => {
+            let k = ((cw * step / pw).min(ch * step / ph).floor().max(1.0) + 1.0) / step;
             (pw * k, ph * k)
         }
         Sizing::Fit => {
@@ -140,7 +147,7 @@ pub fn game_layout(window: (u32, u32), picture: (u32, u32), sizing: Sizing) -> G
                 ..GameLayout::BAND
             }
         }
-        Sizing::Integer => {
+        Sizing::Integer | Sizing::IntegerPlus => {
             let k = (panel.0 / pw).min(panel.1 / ph).max(1);
             (pw * k, ph * k)
         }

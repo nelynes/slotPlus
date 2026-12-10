@@ -208,3 +208,28 @@ fn the_gkd_fits_to_whole_panel_pixels() {
     }
     assert_eq!(w, 1600.0);
 }
+
+#[test]
+fn integer_plus_on_the_gkd_is_one_whole_size_past_integer_and_cropped_evenly() {
+    assert_eq!(
+        gkd_panel_px(GBA, Sizing::IntegerPlus),
+        [-40.0, 160.0, 1680.0, 1120.0],
+        "GBA 7x, 40 px off each side"
+    );
+    assert_eq!(
+        gkd_panel_px(GBA, Sizing::Fit),
+        [0.0, 186.0, 1600.0, 1067.0],
+        "full screen fills the width and keeps the shape"
+    );
+}
+
+#[test]
+fn integer_plus_draws_as_integer_where_the_panel_frames_the_picture() {
+    for window in [(640, 480), (720, 480), (1440, 960)] {
+        assert_eq!(
+            game_layout(window, GBA, Sizing::IntegerPlus),
+            game_layout(window, GBA, Sizing::Integer),
+            "{window:?}"
+        );
+    }
+}

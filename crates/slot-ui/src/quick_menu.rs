@@ -1401,6 +1401,8 @@ pub enum QuickValue {
     Level15,
     SpFrame,
     Integer,
+    /// The GKD's GBA: Integer one whole size larger. Its "+" is drawn cyan.
+    IntegerPlus,
     Fit,
     Classic,
     FullScreen,
@@ -1445,7 +1447,7 @@ pub enum QuickValue {
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 82] = [
+    pub const ALL: [QuickValue; 83] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1492,6 +1494,7 @@ impl QuickValue {
         QuickValue::Level15,
         QuickValue::SpFrame,
         QuickValue::Integer,
+        QuickValue::IntegerPlus,
         QuickValue::Fit,
         QuickValue::Classic,
         QuickValue::FullScreen,
@@ -1664,6 +1667,7 @@ impl QuickValue {
             QuickValue::Level15 => "15",
             QuickValue::SpFrame => "SP Screen",
             QuickValue::Integer => "Integer",
+            QuickValue::IntegerPlus => "Integer+",
             QuickValue::Fit => "Fit",
             QuickValue::Classic => "Classic",
             QuickValue::FullScreen => "Full Screen",
@@ -1866,6 +1870,47 @@ pub fn quick_value_face(text: &str, lit: bool) -> UndoFace {
 }
 
 const FAINT_INK: [u8; 3] = [0x6c, 0x6c, 0x76];
+/// slotPlus's "+", as on the wordmark, and dimmed as DIM_INK dims the rest of an unlit value.
+pub const PLUS_INK: [u8; 3] = [0x00, 0xff, 0xff];
+const DIM_PLUS_INK: [u8; 3] = [0x00, 0x9e, 0xa4];
+
+/// A menu value's picture: its words, with a trailing "+" in slotPlus's cyan where the value
+/// is one of slotPlus's own (Integer+).
+pub fn quick_value_face_of(value: QuickValue, lit: bool) -> UndoFace {
+    match value {
+        QuickValue::IntegerPlus => quick_plus_value_face(value.text(), lit),
+        _ => quick_value_face(value.text(), lit),
+    }
+}
+
+/// `text`, drawn as a value, with its last character (a "+") recoloured cyan.
+pub fn quick_plus_value_face(text: &str, lit: bool) -> UndoFace {
+    let mut face = quick_value_face(text, lit);
+    let Some(font) = text::label_font() else {
+        return face;
+    };
+    let layout = text::fit(font, text, OUT_W as f32, 1, MENU_PX, MENU_PX);
+    let Some(line) = layout.lines.first() else {
+        return face;
+    };
+    let Some((cut, _)) = line.char_indices().last() else {
+        return face;
+    };
+    let whole = text::line_width(font, line, layout.px, layout.tracking);
+    let before = text::line_width(font, &line[..cut], layout.px, layout.tracking);
+    let start = (face.w as f32 - whole) / 2.0;
+    let split = (start + before + layout.tracking / 2.0).round().max(0.0) as u32;
+    let ink = if lit { PLUS_INK } else { DIM_PLUS_INK };
+    for y in 0..face.h {
+        for x in split..face.w {
+            let at = ((y * face.w + x) * 4) as usize;
+            if face.rgba[at + 3] > 0 {
+                face.rgba[at..at + 3].copy_from_slice(&ink);
+            }
+        }
+    }
+    face
+}
 
 pub fn quick_placeholder_face(text: &str, lit: bool) -> UndoFace {
     quick_text_face(text, if lit { DIM_INK } else { FAINT_INK })

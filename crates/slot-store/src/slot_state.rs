@@ -388,6 +388,8 @@ pub enum Scale {
     Integer,
     Fit,
     FullScreen,
+    /// The GKD's GBA: one whole size past Integer, its edges off the screen.
+    IntegerPlus,
 }
 
 pub fn bezel_scale(name: &str) -> Option<Scale> {
@@ -412,6 +414,7 @@ impl Scale {
             Scale::Integer => "_integer",
             Scale::Fit => "_fit",
             Scale::FullScreen => "_fullscreen",
+            Scale::IntegerPlus => "_integerplus",
         }
     }
 
@@ -421,6 +424,7 @@ impl Scale {
             Scale::Integer => "integer",
             Scale::Fit => "fit",
             Scale::FullScreen => "full-screen",
+            Scale::IntegerPlus => "integer-plus",
         }
     }
 
@@ -430,6 +434,7 @@ impl Scale {
             "integer" => Some(Scale::Integer),
             "fit" => Some(Scale::Fit),
             "full-screen" => Some(Scale::FullScreen),
+            "integer-plus" => Some(Scale::IntegerPlus),
             _ => None,
         }
     }

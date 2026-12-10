@@ -1845,7 +1845,7 @@ impl UiFaces {
             quick_new_dot: quick_new_dot_face(),
             quick_values: QuickValue::ALL
                 .iter()
-                .map(|v| [false, true].map(|lit| quick_value_face(v.text(), lit)))
+                .map(|v| [false, true].map(|lit| slot_ui::quick_value_face_of(*v, lit)))
                 .collect(),
             quick_legend: quick_legend_faces(footer_ink(false)),
             quick_legend_light: quick_legend_faces(footer_ink(true)),
@@ -1855,7 +1855,11 @@ impl UiFaces {
             ],
             help: QuickRow::ALL
                 .iter()
-                .map(|r| quick_description_face(&[r.help_for(crate::edition::is_core())]))
+                .map(|r| {
+                    quick_description_face(&[
+                        scale_help(*r).unwrap_or(r.help_for(crate::edition::is_core()))
+                    ])
+                })
                 .collect(),
             // Looked up by each core's number: the GBA's three, PICO-8's two, and the rest as
             // nothing; then
@@ -3304,3 +3308,11 @@ fn blank_face() -> CartFace {
         h: 1,
     }
 }
+
+/// The GKD's GBA Scale has no Fit: Integer, Integer+ and Full Screen (kept in shape).
+fn scale_help(row: QuickRow) -> Option<&'static str> {
+    let gba = matches!(row, QuickRow::Scale | QuickRow::GbaScale);
+    (crate::video_mode::gba_scales_square() && gba).then_some(GKD_SCALE_HELP)
+}
+
+pub const GKD_SCALE_HELP: &str = "Integer keeps pixels sharp; Integer+ crops the edges.";

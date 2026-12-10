@@ -68,6 +68,9 @@ pub const INSERT_S: f32 = 0.73;
 /// slotPlus: how long Wi-Fi has to be back before Download Achievement Sets picks up again
 /// after losing the connection.
 const RA_SCAN_RESUME_MS: Millis = 10_000;
+/// The GKD's GBA Scale choices (the user, 2026-12-10): the largest whole size, one past it, and
+/// filling the width with the picture's shape kept.
+const GKD_GBA_SCALES: &[Scale] = &[Scale::Integer, Scale::IntegerPlus, Scale::FullScreen];
 const INSERT_HOLD_S: f32 = 0.28;
 
 pub const SEATED_AT: f32 = INSERT_S - INSERT_HOLD_S;
@@ -4388,7 +4391,7 @@ impl App {
             (Sizing::Integer, true) => Some(BezelArt::Integer4x3),
             (Sizing::Fit, false) => Some(BezelArt::Fit3x2),
             (Sizing::Fit, true) => Some(BezelArt::Fit4x3),
-            (Sizing::Panel, _) => None,
+            (Sizing::Panel | Sizing::IntegerPlus, _) => None,
         }
     }
 
@@ -6431,6 +6434,7 @@ impl App {
 
     fn scale_candidates(platform: Platform) -> &'static [Scale] {
         match platform.hardware() {
+            Platform::Gba if video_mode::gba_scales_square() => GKD_GBA_SCALES,
             Platform::Gba => &[Scale::Fit, Scale::Integer, Scale::FullScreen],
             _ => &[Scale::SpFrame, Scale::Integer, Scale::Fit],
         }
@@ -20210,6 +20214,7 @@ fn scale_value(scale: Scale) -> QuickValue {
         Scale::Integer => QuickValue::Integer,
         Scale::Fit => QuickValue::Fit,
         Scale::FullScreen => QuickValue::FullScreen,
+        Scale::IntegerPlus => QuickValue::IntegerPlus,
     }
 }
 

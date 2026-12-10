@@ -115,6 +115,26 @@ pub fn source_rect_shown(
     ]
 }
 
+/// The GBA's Scale as a sizing. On the GKD's near-square screen (`square`), Full Screen
+/// fills the width and keeps the picture's shape, and Integer+ is one whole size past
+/// Integer; on the H700, Full Screen fills the panel (exactly the GBA's shape on the RG SP).
+pub fn gba_sizing(scale: Scale, square: bool) -> Sizing {
+    match scale {
+        Scale::Integer => Sizing::Integer,
+        Scale::IntegerPlus if square => Sizing::IntegerPlus,
+        Scale::IntegerPlus => Sizing::Integer,
+        Scale::FullScreen if square => Sizing::Fit,
+        Scale::FullScreen => Sizing::Panel,
+        Scale::SpFrame | Scale::Fit => Sizing::Band,
+    }
+}
+
+/// Whether the GBA gets the GKD's Scale choices.
+pub fn gba_scales_square() -> bool {
+    static SQUARE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *SQUARE.get_or_init(crate::baseos::is_gkd)
+}
+
 /// How the game picture is sized on the panel, and which part of the buffer
 /// it comes from. The Game Boy family follows Scale and Stretch (Slot's).
 /// slotPlus's systems keep their own buffers and their own stretch, from
@@ -150,12 +170,7 @@ pub fn picture_for(
     }
     let window = [x, 0.0, fw, 1.0];
     if platform.hardware() == Platform::Gba {
-        let sizing = match scale {
-            Scale::Integer => Sizing::Integer,
-            Scale::FullScreen => Sizing::Panel,
-            Scale::SpFrame | Scale::Fit => Sizing::Band,
-        };
-        return (sizing, WHOLE_TEXTURE);
+        return (gba_sizing(scale, gba_scales_square()), WHOLE_TEXTURE);
     }
     match (mode, scale, stretch) {
         (VideoMode::Actual, Scale::Integer, _) => (Sizing::Integer, crop),
