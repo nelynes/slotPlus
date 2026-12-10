@@ -4,9 +4,31 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 
 use slot_store::Platform;
 
+use crate::link_family::Family;
+use crate::link_kind::LinkKind;
+
 struct Ask {
     platform: Platform,
     crc: u32,
+    kind: LinkKind,
+}
+
+/// slotPlus 3.3: a game on the card of an armGBA invite's link family (`link_family`) that can
+/// take its kind of link, the first by name.
+fn search_family(root: &Path, family: Family, kind: LinkKind) -> Option<String> {
+    let mut found: Vec<String> = family
+        .platforms()
+        .iter()
+        .filter_map(|p| slot_store::scan_platform(root, *p).ok())
+        .flatten()
+        .filter_map(|mut cart| {
+            cart.read_header();
+            let of = Family::of(cart.platform, &cart.code, &cart.title);
+            (of == Some(family) && family.takes(&cart.code, kind)).then_some(cart.stem)
+        })
+        .collect();
+    found.sort();
+    found.into_iter().next()
 }
 
 fn carts_for(root: &Path, platform: Platform) -> Vec<(String, PathBuf)> {
@@ -65,7 +87,11 @@ impl GameFinder {
                 let mut misses: HashMap<u32, u64> = HashMap::new();
                 while let Ok(ask) = ask_rx.recv() {
                     let from = crate::boot_time::ms();
-                    let (found, how) = if let Some(stem) = hits.get(&ask.crc) {
+                    let family = Family::from_tag(ask.crc);
+                    let (found, how) = if let Some(family) = family {
+                        let found = search_family(&root, family, ask.kind);
+                        (found, format!("for its {family:?} link family"))
+                    } else if let Some(stem) = hits.get(&ask.crc) {
                         (Some(stem.clone()), "from memory".to_string())
                     } else {
                         let carts = carts_for(&root, ask.platform);
@@ -106,7 +132,16 @@ impl GameFinder {
     }
 
     pub fn ask(&mut self, platform: Platform, crc: u32) {
-        let _ = self.asks.send(Ask { platform, crc });
+        self.ask_for(platform, crc, LinkKind::Cable);
+    }
+
+    /// slotPlus 3.3: with the invite's kind of link, which a link family's game must take.
+    pub fn ask_for(&mut self, platform: Platform, crc: u32, kind: LinkKind) {
+        let _ = self.asks.send(Ask {
+            platform,
+            crc,
+            kind,
+        });
     }
 
     pub fn answer(&mut self) -> Option<(u32, Option<String>)> {
@@ -208,5 +243,44 @@ mod tests {
         put(dir.path(), Platform::Gba.dir_name(), "b", b"second rom");
         finder.ask(Platform::Gba, crc);
         assert_eq!(wait(&mut finder), (crc, Some("b".to_string())));
+    }
+
+    /// slotPlus 3.3: an armGBA invite for a Pokémon generation finds any game of it, one with
+    /// a Wireless Adapter for a wireless invite.
+    #[test]
+    fn a_family_invite_finds_any_game_of_its_generation() {
+        let dir = tempfile::tempdir().unwrap();
+        let gba = |code: &[u8; 4]| {
+            let mut rom = vec![0u8; 0x200];
+            rom[0xa0..0xa7].copy_from_slice(b"POKEMON");
+            rom[0xac..0xb0].copy_from_slice(code);
+            rom
+        };
+        put(
+            dir.path(),
+            Platform::Gba.dir_name(),
+            "Kart",
+            b"not a pokemon game",
+        );
+        put(dir.path(), Platform::Gba.dir_name(), "Ruby", &gba(b"AXVE"));
+        put(
+            dir.path(),
+            Platform::Gba.dir_name(),
+            "Emerald",
+            &gba(b"BPEE"),
+        );
+        let mut finder = GameFinder::spawn(dir.path().to_path_buf());
+        let tag = Family::PokemonGba.tag();
+        finder.ask_for(Platform::Gba, tag, LinkKind::Cable);
+        assert_eq!(wait(&mut finder), (tag, Some("Emerald".to_string())));
+        std::fs::remove_file(dir.path().join("Games/GBA/Emerald.gba")).unwrap();
+        finder.ask_for(Platform::Gba, tag, LinkKind::Cable);
+        assert_eq!(wait(&mut finder), (tag, Some("Ruby".to_string())));
+        finder.ask_for(Platform::Gba, tag, LinkKind::Wireless);
+        assert_eq!(
+            wait(&mut finder),
+            (tag, None),
+            "Ruby has no Wireless Adapter"
+        );
     }
 }

@@ -33,6 +33,7 @@ use crate::fetch_art::{
 };
 use crate::hold_picker::{self, Hold, HoldPicker};
 use crate::invite::{best_host, worth_a_look, Advert, Spot};
+use crate::link_family::Family;
 use crate::invite_card::{InviteCard, InviteFaces};
 use crate::link_kind::{link_carried, link_dual, link_kind, serial_option, LinkKind};
 use crate::link_radio::{radio_jobs, HostAp, LinkRole, RadioJob, RadioJobs, RadioRole};
@@ -6927,7 +6928,10 @@ impl App {
     }
 
     fn retire_switched_resume(&mut self) {
-        if self.link_core != Some(Core::Gpsp) || self.core != Core::Gpsp {
+        // slotPlus 3.3: armGBA's link too: the session plays on, and saves to, the core it
+        // switched to.
+        let switched = matches!(self.link_core, Some(Core::Gpsp | Core::Armgba));
+        if !switched || self.link_core != Some(self.core) {
             return;
         }
         let (Some(root), Some(cart)) = (self.root.clone(), self.seated_cart()) else {
@@ -6935,7 +6939,7 @@ impl App {
         };
         let (stem, platform) = (cart.stem.clone(), cart.platform);
         let own = slot_store::core_for_platform(&root, &stem, platform, self.gb_core());
-        if own == Core::Gpsp {
+        if own == self.core {
             return;
         }
         if let Some(h) = self.pending_save.take() {
@@ -6944,7 +6948,8 @@ impl App {
         let ring = StateRing::new(&root, platform, own, &stem);
         match ring.retire_resume(&format_stamp(self.wall_secs())) {
             Ok(Some(to)) => eprintln!(
-                "slot: link: gpSP keeps its own save, moved the {} resume to {}",
+                "slot: link: {} keeps its own save, moved the {} resume to {}",
+                self.core.as_str(),
                 own.as_str(),
                 to.display()
             ),
@@ -7770,6 +7775,7 @@ impl App {
         let (_, serial) = self.link_mode(&stem);
         let moved = own != self.core
             || (own == Core::Gpsp && self.link_loaded.is_some_and(|loaded| loaded != serial))
+            || (own == Core::Armgba && self.link_loaded.is_some_and(|l| l.starts_with("armgba_")))
             || (joined && self.core == Core::Mgba);
         if moved {
             self.link_player = None;
@@ -7879,11 +7885,18 @@ impl App {
     fn local_advert(&self, ap: HostAp) -> Option<Advert> {
         let cart = self.seated_cart()?;
         let (crc, bios) = self.game_known()?;
+        // slotPlus 3.3: on armGBA a Pokémon game invites its whole generation, and no BIOS
+        // needs to match.
+        let family = Family::of(cart.platform, &cart.code, &cart.title)
+            .filter(|_| self.core == Core::Armgba);
         Some(Advert {
             session: self.session?,
-            game_crc: *crc,
+            game_crc: family.map_or(*crc, Family::tag),
             core: self.core,
-            bios_crc: bios_of(bios, self.core),
+            bios_crc: match self.core {
+                Core::Armgba => 0,
+                core => bios_of(bios, core),
+            },
             kind: self.link_mode(&cart.stem).0,
             freq_mhz: ap.freq_mhz,
             bssid: ap.bssid,
@@ -7915,9 +7928,12 @@ impl App {
     fn matching_host(&self, now: Millis) -> Option<Heard> {
         let cart = self.seated_cart()?;
         let (crc, bios) = self.game_known()?;
+        let (family, wireless) = self.seated_link_family();
         let spot = Spot::Playing {
             platform: cart.platform.hardware(),
             crc: *crc,
+            family,
+            wireless,
         };
         let ignored = std::collections::HashSet::new();
         best_host(
@@ -8196,9 +8212,12 @@ impl App {
         let Some((crc, bios)) = self.game_known() else {
             return;
         };
+        let (family, wireless) = self.seated_link_family();
         let spot = Spot::Playing {
             platform,
             crc: *crc,
+            family,
+            wireless,
         };
         let found = best_host(
             &self.heard,
@@ -8220,8 +8239,11 @@ impl App {
             .values()
             .filter(|h| clock.saturating_sub(h.at) <= crate::invite::FRESH_MS)
             .filter(|h| {
-                self.kid_bios_of(h.advert.platform, h.advert.core)
-                    .is_some_and(|bios| worth_a_look(&h.advert, &Spot::Shelf, &self.ignored, bios))
+                let bios = match h.advert.core {
+                    Core::Armgba => Some(0),
+                    core => self.kid_bios_of(h.advert.platform, core),
+                };
+                bios.is_some_and(|bios| worth_a_look(&h.advert, &Spot::Shelf, &self.ignored, bios))
             })
             .collect();
         fresh.sort_by_key(|h| std::cmp::Reverse(h.rssi));
@@ -8255,7 +8277,7 @@ impl App {
         let finder = self
             .finder
             .get_or_insert_with(|| crate::invite_find::GameFinder::spawn(root));
-        finder.ask(advert.platform, advert.game_crc);
+        finder.ask_for(advert.platform, advert.game_crc, advert.kind);
         eprintln!(
             "slot: invite: finder asked for {:08x} at {:.0} ms",
             advert.game_crc,
@@ -14898,6 +14920,20 @@ impl App {
         }
     }
 
+    /// slotPlus 3.3: the seated game's link family (`link_family`), with its game code.
+    fn seated_family(&self) -> Option<(Family, String)> {
+        let cart = self.seated_cart()?;
+        Family::of(cart.platform, &cart.code, &cart.title).map(|f| (f, cart.code.clone()))
+    }
+
+    /// slotPlus 3.3: the seated game's link family, and whether it has a Wireless Adapter.
+    fn seated_link_family(&self) -> (Option<Family>, bool) {
+        match self.seated_family() {
+            Some((family, code)) => (Some(family), family.takes(&code, LinkKind::Wireless)),
+            None => (None, false),
+        }
+    }
+
     fn open_game_menu(&mut self) {
         if self.game_menu.is_some() {
             return;
@@ -14915,10 +14951,22 @@ impl App {
             self.hud.toast(Toast::NoWifi, self.now());
             return;
         }
-        // slotPlus 3.3: armGBA's Game Boy link isn't wired to slot's yet, so a Game Boy game
-        // links on mGBA, as from Gambatte.
-        let gb_armgba = self.core == Core::Armgba && self.platform.hardware() != Platform::Gba;
-        if self.core == Core::Gambatte || gb_armgba {
+        // slotPlus 3.3: a game on armGBA, or a Pokémon game on any core, links on armGBA's
+        // Separate link: each handheld runs its own game, so different carts of a generation
+        // trade (`link_family`).
+        let runs = self.core.runs(self.platform);
+        if runs && (self.core == Core::Armgba || self.seated_family().is_some()) {
+            let kind = self
+                .seated()
+                .map_or(LinkKind::Cable, |stem| self.link_mode(stem).0);
+            self.link_hardware = kind;
+            self.radio_down();
+            self.radio.ask(RadioJob::Warm);
+            self.learn_game();
+            self.game_menu = Some(GameMenu::Pick(self.last_role));
+            return;
+        }
+        if self.core == Core::Gambatte {
             self.hud.toast(Toast::NeedsMgba, self.now());
             return;
         }
@@ -19087,7 +19135,7 @@ impl App {
     }
 
     fn link_switchable(&self, stem: &str) -> bool {
-        self.core == Core::Gpsp
+        (self.core == Core::Gpsp || self.seated_family().is_some())
             && self
                 .auto_link(stem)
                 .is_some_and(|(cart, _)| link_dual(&cart.code, &cart.title))
@@ -19108,6 +19156,11 @@ impl App {
             );
         }
         let since = self.working_role(role.client_id()).1;
+        // slotPlus 3.3: a Pokémon game links on armGBA, whatever core it plays on.
+        if self.seated_family().is_some() && self.link_core.is_none() && self.core != Core::Armgba
+        {
+            self.link_core = Some(Core::Armgba);
+        }
         let loaded = self.link_loaded.unwrap_or("auto");
         let switching = self.link_core.is_some_and(|c| c != self.core);
         if self.link_core.unwrap_or(self.core) == Core::Mgba {
@@ -19136,7 +19189,12 @@ impl App {
             });
             return;
         }
-        let (_, serial) = self.link_mode(&stem);
+        let (kind, serial) = self.link_mode(&stem);
+        // slotPlus 3.3: armGBA loads with its Separate link on, on the cable or the air.
+        let serial = match self.link_core.unwrap_or(self.core) {
+            Core::Armgba => armgba_link_serial(kind),
+            _ => serial,
+        };
         if serial == loaded && !switching {
             return self.begin_role(role, join, since);
         }
@@ -20447,6 +20505,15 @@ fn ds_eject_bottom(u: f32) -> Option<[f32; 3]> {
             ],
         )
     })
+}
+
+/// slotPlus 3.3: what armGBA loads with for a link: its Separate link, on the cable or the
+/// Wireless Adapter (`core::apply_core_options`).
+fn armgba_link_serial(kind: LinkKind) -> &'static str {
+    match kind {
+        LinkKind::Cable => "armgba_cable",
+        LinkKind::Wireless => "armgba_wireless",
+    }
 }
 
 fn bios_of(bios: &[(Core, u32)], core: Core) -> u32 {

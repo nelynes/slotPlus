@@ -484,7 +484,8 @@ fn a_cart_nothing_can_link_reads_no_link_support_on_the_glass() {
 
 #[test]
 fn a_cart_gpsp_can_link_reads_please_switch_to_gpsp() {
-    let px = banner_pixels(Core::Mgba, "POKEMON EMER", "BPEE", "banner-emerald-mgba");
+    // slotPlus 3.3: not a Pokémon game, whose link moves to armGBA instead.
+    let px = banner_pixels(Core::Mgba, "MARIO GOLF", "BMGE", "banner-golf-mgba");
     assert!(
         ink(&px) > 0,
         "the refusal put no banner on the frame at all"

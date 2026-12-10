@@ -589,6 +589,24 @@ fn armgba_options(core: &mut dyn RetroCore, bios: bool) {
     }
 }
 
+/// slotPlus 3.3 (#44): armGBA's link. Off, unless the game loads for a link (`serial` is
+/// `armgba_cable` or `armgba_wireless`): then its Separate link, where each handheld runs only
+/// its own game and save, on the cable or the Wireless Adapter. A Game Boy's cable is exact:
+/// each transfer goes at once rather than at the other's next look, which on slot's own Wi-Fi
+/// moves bytes many times faster.
+pub fn armgba_link_options(serial: &str) -> [(&'static str, &'static str); 3] {
+    let (mode, port) = match serial {
+        "armgba_cable" => ("separate", "cable"),
+        "armgba_wireless" => ("separate", "wireless"),
+        _ => ("off", "cable"),
+    };
+    [
+        ("armgba_link_mode", mode),
+        ("armgba_link_port", port),
+        ("armgba_gb_link_timing", "exact"),
+    ]
+}
+
 pub fn apply_core_options(
     core: &mut LibretroCore,
     which: Core,
@@ -698,6 +716,9 @@ pub fn apply_core_options(
             }
         }
         if let Some((key, value)) = colour_option(which, platform, colour) {
+            core.set_option(key, value);
+        }
+        for (key, value) in armgba_link_options(serial) {
             core.set_option(key, value);
         }
     }

@@ -5,6 +5,7 @@ use slot_input::Millis;
 use slot_store::{Core, Platform};
 
 use crate::ble::Heard;
+use crate::link_family::Family;
 use crate::link_kind::LinkKind;
 
 const COMPANY: [u8; 2] = [0xFF, 0xFF];
@@ -32,7 +33,14 @@ pub struct Advert {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
     Shelf,
-    Playing { platform: Platform, crc: u32 },
+    /// slotPlus 3.3: with the game's link family and whether it has a Wireless Adapter, for an
+    /// armGBA invite from a different cart of the family (`link_family`).
+    Playing {
+        platform: Platform,
+        crc: u32,
+        family: Option<Family>,
+        wireless: bool,
+    },
     Elsewhere,
 }
 
@@ -41,6 +49,8 @@ fn core_byte(core: Core) -> u8 {
         Core::Mgba => 1,
         Core::Gpsp => 2,
         Core::Gambatte => 3,
+        // slotPlus 3.3: armGBA's Separate link.
+        Core::Armgba => 4,
         #[cfg(feature = "nds")]
         Core::Dsperate => 0,
         // slotPlus's other systems never link.
@@ -53,6 +63,7 @@ fn core_from(byte: u8) -> Option<Core> {
         1 => Some(Core::Mgba),
         2 => Some(Core::Gpsp),
         3 => Some(Core::Gambatte),
+        4 => Some(Core::Armgba),
         _ => None,
     }
 }
@@ -157,14 +168,30 @@ pub fn nickname_of(data: &[u8]) -> Option<String> {
     Some(String::from_utf8_lossy(name).into_owned())
 }
 
+/// The family an armGBA invite is for, when it's for different carts of one.
+pub fn family_of(a: &Advert) -> Option<Family> {
+    (a.core == Core::Armgba)
+        .then(|| Family::from_tag(a.game_crc))
+        .flatten()
+}
+
 pub fn worth_a_look(a: &Advert, spot: &Spot, ignored: &HashSet<u16>, local_bios: u32) -> bool {
-    if ignored.contains(&a.session) || a.bios_crc != local_bios {
+    // slotPlus 3.3: armGBA's Separate link runs each handheld's own BIOS, so it needs no match.
+    if ignored.contains(&a.session) || (a.core != Core::Armgba && a.bios_crc != local_bios) {
         return false;
     }
-    match spot {
-        Spot::Shelf => true,
-        Spot::Playing { platform, crc } => *crc == a.game_crc && *platform == a.platform,
-        Spot::Elsewhere => false,
+    match (spot, family_of(a)) {
+        (Spot::Shelf, _) => true,
+        (
+            Spot::Playing {
+                family, wireless, ..
+            },
+            Some(wanted),
+        ) => *family == Some(wanted) && (a.kind == LinkKind::Cable || *wireless),
+        (Spot::Playing { platform, crc, .. }, None) => {
+            *crc == a.game_crc && *platform == a.platform
+        }
+        (Spot::Elsewhere, _) => false,
     }
 }
 
@@ -290,7 +317,9 @@ mod tests {
             &a,
             &Spot::Playing {
                 platform: a.platform,
-                crc: a.game_crc
+                crc: a.game_crc,
+                family: None,
+                wireless: false,
             },
             &none,
             a.bios_crc
@@ -299,7 +328,9 @@ mod tests {
             &a,
             &Spot::Playing {
                 platform: a.platform,
-                crc: 7
+                crc: 7,
+                family: None,
+                wireless: false,
             },
             &none,
             a.bios_crc
@@ -312,5 +343,45 @@ mod tests {
             &HashSet::from([a.session]),
             a.bios_crc
         ));
+    }
+
+    /// slotPlus 3.3: an armGBA invite for a Pokémon generation takes any game of it, whatever
+    /// its CRC or BIOS, and Ruby or Sapphire only when the host's link is the cable.
+    #[test]
+    fn an_armgba_family_invite_takes_any_game_of_its_generation() {
+        let a = Advert {
+            core: Core::Armgba,
+            game_crc: Family::PokemonGba.tag(),
+            bios_crc: 0,
+            kind: LinkKind::Cable,
+            ..sample()
+        };
+        assert_eq!(decode(&encode(&a)), Some(a));
+        let none = HashSet::new();
+        let playing = |family, wireless| Spot::Playing {
+            platform: Platform::Gba,
+            crc: 0xABCD,
+            family,
+            wireless,
+        };
+        let gen3 = Some(Family::PokemonGba);
+        assert!(worth_a_look(&a, &playing(gen3, false), &none, 0x1234));
+        assert!(!worth_a_look(&a, &playing(None, false), &none, 0));
+        assert!(!worth_a_look(
+            &a,
+            &playing(Some(Family::PokemonGb), true),
+            &none,
+            0
+        ));
+        let air = Advert {
+            kind: LinkKind::Wireless,
+            ..a
+        };
+        assert!(worth_a_look(&air, &playing(gen3, true), &none, 0));
+        assert!(
+            !worth_a_look(&air, &playing(gen3, false), &none, 0),
+            "Ruby took the air"
+        );
+        assert!(worth_a_look(&a, &Spot::Shelf, &none, 0x1234));
     }
 }
