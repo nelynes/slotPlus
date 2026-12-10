@@ -13742,18 +13742,33 @@ impl App {
             if !picker.alone() {
                 // slotPlus 3.3: the Splore cart's sockets sit on the PICO-8 board.
                 let platform = self.selected_cart().map_or(Platform::Gba, |c| c.platform);
+                let seats = slot_ui::seats_for(platform, shell);
+                let chip = picker.chip(now);
                 self.draw_board_chip(
                     board,
-                    slot_ui::seats_for(platform, shell),
+                    seats,
                     picker.cores(),
                     Seat::face,
                     sockets,
-                    picker.chip(now),
+                    chip,
                     chips,
                     blank,
                     lift,
                     out,
                 );
+                // slotPlus 3.3: A's sparks round the chip in the socket it was soldered into.
+                if let Some(q) = picker.solder(now) {
+                    let zoom = seats.zoom(board);
+                    let (u, v) = seats.chip_uv(chip.to, picker.cores().len());
+                    let (x, y) = seats.at(board, u, v);
+                    let body = Placed {
+                        x,
+                        y,
+                        w: seats.chip_size.0 * zoom,
+                        h: seats.chip_size.1 * zoom,
+                    };
+                    out.extend(slot_ui::solder_sparks(body, zoom, q));
+                }
             }
         }
 
@@ -14662,6 +14677,10 @@ impl App {
             (false, press) => press,
         };
         let outcome = picker.press(press, now);
+        // slotPlus 3.3: A solders the chip in, with a sizzle under the sparks.
+        if matches!(outcome, Outcome::Write(_)) {
+            self.sfx = Some(Sfx::Solder);
+        }
         match outcome {
             Outcome::Write(Seat::Core(core)) => self.write_core(core),
             Outcome::Write(Seat::Splore(screen)) => {

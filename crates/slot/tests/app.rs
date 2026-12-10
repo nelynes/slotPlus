@@ -791,7 +791,8 @@ fn booted_on_shelf(d: tempfile::TempDir) -> (tempfile::TempDir, App) {
 }
 
 fn let_it_close(app: &mut App) {
-    app.update(0.4);
+    // slotPlus 3.3: A's sparks, then the lid.
+    app.update(0.7);
 }
 
 fn let_it_hop(app: &mut App) {
@@ -880,6 +881,29 @@ fn choosing_a_core_writes_it_and_closes() {
         None,
         "the picker stayed open after a choice"
     );
+}
+
+/// slotPlus 3.3: A solders the chip in with a sizzle, and the lid waits for the sparks; B
+/// goes back quietly.
+#[test]
+fn a_sizzles_as_the_chip_is_soldered_in_and_b_is_quiet() {
+    let (_d, mut app) = on_shelf(&["Emerald", "Zzz"]);
+    fake_picker_faces(&mut app);
+    app.apply(Action::GbaDown(Btn::Start));
+    app.update(0.6);
+    let _ = app.take_sfx();
+    app.apply(Action::GbaDown(Btn::A));
+    assert_eq!(app.take_sfx(), Some(Sfx::Solder));
+    app.update(0.25);
+    assert!(app.core_picker().is_some(), "the lid came down before the sparks were done");
+    let_it_close(&mut app);
+    assert_eq!(app.core_picker(), None);
+
+    app.apply(Action::GbaDown(Btn::Start));
+    app.update(0.6);
+    let _ = app.take_sfx();
+    app.apply(Action::GbaDown(Btn::B));
+    assert_eq!(app.take_sfx(), None);
 }
 
 #[test]

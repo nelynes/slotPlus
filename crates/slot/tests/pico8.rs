@@ -99,7 +99,8 @@ fn splore_board_picks_integer_or_fill() {
     assert_eq!(app.splore_picker(), Some(SploreScreen::Fill));
     app.update(0.25);
     app.apply(Action::GbaDown(Btn::A));
-    app.update(0.4);
+    // A's sparks, then the lid.
+    app.update(0.7);
     assert_eq!(app.splore_picker(), None, "A closes the board");
     assert!(app.splore_fill());
     assert!(slot_store::read_slot_state(d.path()).splore_fill);
@@ -160,7 +161,8 @@ fn a_cart_picked_onto_the_players_pico8_is_handed_off_to_it() {
     assert_eq!(app.core_picker(), Some(Core::Pico8));
     app.update(0.25);
     app.apply(Action::GbaDown(Btn::A));
-    app.update(0.4);
+    // A's sparks, then the lid.
+    app.update(0.7);
     assert_eq!(app.core_picker(), None);
     assert_eq!(
         slot_store::core_for_platform(d.path(), "Aardvark", Platform::Pico8, Core::Mgba),

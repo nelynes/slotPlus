@@ -10,6 +10,9 @@ const TEAR: &[u8] = include_bytes!("../../../../assets/server/tear.pcm");
 const WRAP_TEAR: &[u8] = include_bytes!("../../assets/wrap_tear.pcm");
 /// Original, softly enveloped two-note chime, 240 ms at 48 kHz.
 const ACHIEVEMENT: &[u8] = include_bytes!("../../assets/achievement.pcm");
+/// slotPlus 3.3: a chip soldered into its socket, a quick sizzle, 300 ms at 48 kHz
+/// (tools/sfx/solder.py).
+const SOLDER: &[u8] = include_bytes!("../../assets/solder.pcm");
 const ASSET_HZ: f32 = 48_000.0;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -24,6 +27,7 @@ pub enum Sfx {
     Tear,
     WrapTear,
     Achievement,
+    Solder,
 }
 
 impl Sfx {
@@ -36,7 +40,7 @@ impl Sfx {
             #[cfg(feature = "nds")]
             Sfx::DsEject => 0.011,
             Sfx::PrintBuzz | Sfx::Tear | Sfx::WrapTear => 0.0,
-            Sfx::Achievement => 0.0,
+            Sfx::Achievement | Sfx::Solder => 0.0,
         }
     }
 
@@ -52,6 +56,7 @@ impl Sfx {
             Sfx::Tear => TEAR,
             Sfx::WrapTear => WRAP_TEAR,
             Sfx::Achievement => ACHIEVEMENT,
+            Sfx::Solder => SOLDER,
         }
     }
 
@@ -63,6 +68,7 @@ impl Sfx {
             Sfx::PrintBuzz => 0.40,
             Sfx::Tear => 0.45,
             Sfx::WrapTear => 0.8,
+            Sfx::Solder => 0.8,
         }
     }
 
@@ -107,6 +113,21 @@ fn resampled(pcm: &[u8], sample_rate: u32) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// slotPlus 3.3: the solder sizzle is short, under the insert's loudness, and clean at
+    /// both ends.
+    #[test]
+    fn the_solder_sizzle_is_short_and_fades_at_both_ends() {
+        let samples = Sfx::Solder.render(48_000);
+        let seconds = samples.len() as f32 / 96_000.0;
+        assert!((0.29..0.31).contains(&seconds));
+        let peak = samples.iter().map(|s| s.unsigned_abs()).max().unwrap();
+        assert!((5_000..16_000).contains(&peak), "{peak}");
+        assert!(samples[..8].iter().all(|s| s.unsigned_abs() < 200));
+        assert!(samples[samples.len() - 8..]
+            .iter()
+            .all(|s| s.unsigned_abs() < 200));
+    }
 
     #[test]
     fn achievement_chime_is_brief_quiet_and_fades_at_both_ends() {

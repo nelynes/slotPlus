@@ -7,6 +7,8 @@ pub const LIFT_MS: Millis = 260;
 pub const OPEN_MS: Millis = SLIDE_MS + LIFT_MS;
 pub const CLOSE_MS: Millis = 320;
 pub const HOP_MS: Millis = 180;
+/// slotPlus 3.3: A's sparks, the chip soldered into its socket, before the lid comes down.
+pub const SOLDER_MS: Millis = 300;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum Press {
@@ -92,6 +94,8 @@ pub struct Picker<T: Copy + PartialEq> {
     hop: Option<Hop<T>>,
     close: Option<Close>,
     refusal: Option<Refusal>,
+    /// slotPlus 3.3: when A soldered the chip in, so its sparks show before the lid shuts.
+    soldered: Option<Millis>,
 }
 
 impl<T: Copy + PartialEq> Picker<T> {
@@ -110,6 +114,7 @@ impl<T: Copy + PartialEq> Picker<T> {
             hop: None,
             close: None,
             refusal: None,
+            soldered: None,
         }
     }
 
@@ -200,7 +205,9 @@ impl<T: Copy + PartialEq> Picker<T> {
             return Outcome::Nothing;
         }
         if press == Press::Keep {
-            self.begin_close(now);
+            // slotPlus 3.3: sparks fly as the chip is soldered in, then the lid comes down.
+            self.soldered = Some(now);
+            self.begin_close(now + SOLDER_MS);
             return Outcome::Write(self.seat);
         }
         if press == Press::Back {
@@ -284,6 +291,12 @@ impl<T: Copy + PartialEq> Picker<T> {
             started: now,
             from: self.openness(now),
         });
+    }
+
+    /// slotPlus 3.3: how far A's sparks are, 0 to 1, while they fly.
+    pub fn solder(&self, now: Millis) -> Option<f32> {
+        let q = now.checked_sub(self.soldered?)? as f32 / SOLDER_MS as f32;
+        (q < 1.0).then_some(q)
     }
 
     fn hop_progress(&self, now: Millis) -> Option<f32> {

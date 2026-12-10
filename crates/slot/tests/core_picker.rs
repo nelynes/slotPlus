@@ -1,4 +1,6 @@
-use slot::core_picker::{CorePicker, Outcome, Press, CLOSE_MS, HOP_MS, LIFT_MS, OPEN_MS, SLIDE_MS};
+use slot::core_picker::{
+    CorePicker, Outcome, Press, CLOSE_MS, HOP_MS, LIFT_MS, OPEN_MS, SLIDE_MS, SOLDER_MS,
+};
 use slot_store::{Core, Platform};
 use slot_ui::Millis;
 
@@ -90,7 +92,32 @@ fn keep_writes_where_the_chip_is_heading_and_closes() {
     assert_eq!(p.press(Press::Keep, 450), Outcome::Write(Core::Gpsp));
     assert!(p.closing());
     assert!(!p.finished(450));
-    assert!(p.finished(450 + CLOSE_MS));
+    assert!(p.finished(450 + SOLDER_MS + CLOSE_MS));
+}
+
+/// slotPlus 3.3: A solders the chip in: sparks for SOLDER_MS with the lid still up, then the
+/// close. B has none.
+#[test]
+fn keep_sparks_with_the_lid_up_then_closes() {
+    let mut p = opened(Core::Mgba, 0);
+    let at = OPEN_MS + 50;
+    assert_eq!(p.solder(at), None);
+    p.press(Press::Keep, at);
+    assert_eq!(p.solder(at), Some(0.0));
+    assert_eq!(p.solder(at + SOLDER_MS / 2), Some(0.5));
+    assert_eq!(
+        p.openness(at + SOLDER_MS),
+        1.0,
+        "the lid waits for the sparks"
+    );
+    assert_eq!(p.solder(at + SOLDER_MS), None);
+    assert!(p.openness(at + SOLDER_MS + CLOSE_MS / 2) < 1.0);
+    assert!(!p.finished(at + SOLDER_MS + CLOSE_MS - 1));
+    assert!(p.finished(at + SOLDER_MS + CLOSE_MS));
+
+    let mut b = opened(Core::Mgba, 0);
+    b.press(Press::Back, at);
+    assert_eq!(b.solder(at), None);
 }
 
 #[test]

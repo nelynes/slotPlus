@@ -43,6 +43,8 @@ mod shell;
 mod shot_viewer;
 mod silhouette;
 mod slot_chrome;
+mod solder;
+pub use solder::solder_sparks;
 #[cfg(feature = "nds")]
 pub use box_screen::BoxScreen;
 pub mod hand;
