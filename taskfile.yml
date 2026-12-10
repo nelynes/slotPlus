@@ -1050,6 +1050,9 @@ tasks:
         sha="$(cat vendor/armgba-src.sha)"
         cp vendor/armgba-src.tar.gz "{{.OUT}}/System/licenses/armgba-${sha}.tar.gz"
         cp vendor/armgba-src.meta "{{.OUT}}/System/licenses/armgba-${sha}.meta"
+        for p in cores/armgba/*.patch; do
+          cp "$p" "{{.OUT}}/System/licenses/armgba-$(basename "$p")"
+        done
       - |
         set -euo pipefail
         sha="$(cat vendor/gambatte-src.sha)"
