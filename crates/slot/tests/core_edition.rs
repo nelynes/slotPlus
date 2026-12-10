@@ -310,3 +310,14 @@ fn ultra_marks_the_card_and_starts_nothing_fresh() {
     assert!(a.hidden_rows().contains(&QuickRow::ShelfLifeSwitch));
     assert!(!a.hidden_rows().contains(&QuickRow::ShelfLife));
 }
+
+/// slotPlus 3.3: the shelf picker is Ultra's.
+#[test]
+fn core_has_no_shelf_picker() {
+    let _turn = as_core();
+    let d = card(SlotState::default());
+    let mut a = boot(&d);
+    assert!(!a.shelf_picker_offered());
+    a.apply(Action::ShelfPicker);
+    assert!(!a.shelf_picker_open());
+}

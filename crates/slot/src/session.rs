@@ -327,6 +327,20 @@ impl Session {
                 },
             );
         }
+        // slotPlus 3.3: SELECT + L1 or R1 opens the shelf picker (Ultra), where those are free:
+        // they save and load states only in a game.
+        if self.app.shelf_picker_offered() {
+            for button in [Btn::L1, Btn::R1] {
+                entries.push(Entry {
+                    chord: Chord {
+                        modifier: Some(Mod::Select),
+                        button,
+                    },
+                    action: Action::ShelfPicker,
+                    contexts: Contexts::SHELF,
+                });
+            }
+        }
         if self.app.repair_offered() {
             let chord = Chord {
                 modifier: Some(Mod::Select),

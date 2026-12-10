@@ -69,6 +69,7 @@ pub struct Frontend {
     box_art: BoxArtSync,
     about: AboutFace,
     default_core: DefaultCoreSync,
+    shelf_picker: ShelfPickerSync,
     update_text: UpdateText,
     fetch_sync: FetchSync,
     studio_sync: StudioSync,
@@ -684,6 +685,7 @@ impl Frontend {
             box_art: BoxArtSync::default(),
             about: AboutFace::default(),
             default_core: DefaultCoreSync::default(),
+            shelf_picker: ShelfPickerSync::default(),
             update_text: UpdateText::default(),
             fetch_sync: FetchSync::new(),
             studio_sync: StudioSync::new(),
@@ -1387,6 +1389,7 @@ impl Frontend {
         sync_binding_faces(self.session.app_mut(), compositor);
         sync_about(self.session.app_mut(), compositor, &mut self.about);
         sync_default_core(self.session.app_mut(), compositor, &mut self.default_core);
+        sync_shelf_picker(self.session.app_mut(), compositor, &mut self.shelf_picker);
         sync_update(self.session.app_mut(), compositor, &mut self.update_text);
         sync_fetch_art(self.session.app_mut(), compositor, &mut self.fetch_sync);
         sync_studio(self.session.app_mut(), compositor, &mut self.studio_sync);
@@ -3012,6 +3015,37 @@ fn sync_default_core(app: &mut App, compositor: &mut Compositor, state: &mut Def
         app.set_default_core_text(out);
     }
     state.shown = lines;
+}
+
+/// slotPlus 3.3: the shelf picker's rows, drawn when it opens on a different list.
+#[derive(Default)]
+struct ShelfPickerSync {
+    texes: Vec<Option<TexId>>,
+    shown: Option<Vec<(String, String)>>,
+}
+
+fn sync_shelf_picker(app: &mut App, compositor: &mut Compositor, state: &mut ShelfPickerSync) {
+    let rows = app.shelf_picker_rows();
+    if rows.is_none() || rows == state.shown {
+        return;
+    }
+    let list = rows.clone().unwrap_or_default();
+    state.texes.resize(list.len() * 4, None);
+    let mut slots = state.texes.iter_mut();
+    let mut face = |text: &str, lit: bool| {
+        let f = slot_ui::quick_value_face(text, lit);
+        let slot = slots.next().expect("four faces a row");
+        (upload_rgba(compositor, slot, f.w, f.h, &f.rgba), f.w, f.h)
+    };
+    let faces = list
+        .iter()
+        .map(|(name, count)| slot_ui::shelf_picker::ShelfRowFaces {
+            name: [face(name, false), face(name, true)],
+            count: [face(count, false), face(count, true)],
+        })
+        .collect();
+    app.set_shelf_picker_faces(faces);
+    state.shown = rows;
 }
 
 fn sync_about(app: &mut App, compositor: &mut Compositor, state: &mut AboutFace) {

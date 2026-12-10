@@ -824,6 +824,11 @@ pub struct App {
     reset_prompt: Option<QuickRow>,
     /// slotPlus 3.3: Default Cores asks before a system's every cart, now and later, changes core.
     default_core_prompt: Option<(Platform, Core)>,
+    /// slotPlus 3.3: the shelf picker (#49): the shelves it lists (where each lands) and the one
+    /// chosen.
+    shelf_picker: Option<(Vec<usize>, usize)>,
+    /// slotPlus 3.3: its rows' faces, for the rows `shelf_picker_rows` gave.
+    shelf_picker_faces: Vec<slot_ui::shelf_picker::ShelfRowFaces>,
     /// slotPlus 3.3: that prompt's Cancel and Change legends.
     default_core_legends: Vec<(TexId, u32, u32)>,
     /// slotPlus 3.3: that prompt's title and detail, drawn for the system and core asked about.
@@ -1594,6 +1599,8 @@ impl App {
             repair_prompt: false,
             reset_prompt: None,
             default_core_prompt: None,
+            shelf_picker: None,
+            shelf_picker_faces: Vec::new(),
             default_core_legends: Vec::new(),
             default_core_text: None,
             reset_faces: Vec::new(),
@@ -1906,6 +1913,127 @@ impl App {
 
     fn shelf_mut(&mut self) -> &mut Shelf {
         &mut self.shelves[self.shelf_at].1
+    }
+
+    /// slotPlus 3.3: SELECT + L1 or R1 lists the shelves (Ultra), on the shelf with nothing
+    /// else open, and not in a locked Kid Mode.
+    pub fn shelf_picker_offered(&self) -> bool {
+        !crate::edition::is_core()
+            && matches!(self.phase, Phase::Shelf)
+            && !self.kid_locked()
+            && !self.picker_open()
+            && self.edit.is_none()
+            && self.studio.is_none()
+            && self.shelf_picker.is_none()
+    }
+
+    /// slotPlus 3.3: every shelf L1 and R1 reach, in their order, each where it lands.
+    fn shelf_targets(&self) -> Vec<usize> {
+        let mut out: Vec<usize> = Vec::new();
+        for at in 0..self.shelves.len() {
+            if let Some(to) = self.row_target(at).filter(|to| !out.contains(to)) {
+                out.push(to);
+            }
+        }
+        out
+    }
+
+    fn open_shelf_picker(&mut self) {
+        let targets = self.shelf_targets();
+        if targets.is_empty() {
+            return self.refuse();
+        }
+        let here = self.row_seat(self.shelf_at);
+        let at = targets
+            .iter()
+            .position(|&t| self.row_seat(t) == here)
+            .unwrap_or(0);
+        self.shelf_mut().release_hold();
+        self.play_held = None;
+        self.shelf_picker = Some((targets, at));
+    }
+
+    pub fn shelf_picker_open(&self) -> bool {
+        self.shelf_picker.is_some()
+    }
+
+    /// slotPlus 3.3: the shelf picker's chosen row.
+    pub fn shelf_picker_at(&self) -> Option<usize> {
+        self.shelf_picker.as_ref().map(|(_, at)| *at)
+    }
+
+    /// slotPlus 3.3: the shelf picker's rows: each shelf's name and how many games it has.
+    pub fn shelf_picker_rows(&self) -> Option<Vec<(String, String)>> {
+        let (targets, _) = self.shelf_picker.as_ref()?;
+        Some(
+            targets
+                .iter()
+                .map(|&t| {
+                    let (rack, shelf) = &self.shelves[t];
+                    let name = match rack {
+                        Rack::Collection(i) => self.collections[*i].name.clone(),
+                        rack => rack.name().to_string(),
+                    };
+                    let n = shelf.carts.len();
+                    (name, format!("{n} {}", if n == 1 { "game" } else { "games" }))
+                })
+                .collect(),
+        )
+    }
+
+    pub fn set_shelf_picker_faces(&mut self, faces: Vec<slot_ui::shelf_picker::ShelfRowFaces>) {
+        self.shelf_picker_faces = faces;
+    }
+
+    /// slotPlus 3.3: Up and Down choose, A goes there, B (or SELECT + L1 or R1 again) closes.
+    fn shelf_picker_input(&mut self, action: Action) {
+        let Some((targets, at)) = &mut self.shelf_picker else {
+            return;
+        };
+        let n = targets.len();
+        match action {
+            Action::GbaDown(Btn::Up) => *at = (*at + n - 1) % n,
+            Action::GbaDown(Btn::Down) => *at = (*at + 1) % n,
+            Action::GbaDown(Btn::A) => {
+                let to = targets[*at];
+                self.shelf_picker = None;
+                if to != self.shelf_at {
+                    self.land_on(to);
+                    self.note_shelf();
+                }
+            }
+            Action::GbaDown(Btn::B) | Action::ShelfPicker | Action::QuickMenu => {
+                self.shelf_picker = None
+            }
+            _ => {}
+        }
+    }
+
+    fn draw_shelf_picker(&self, out: &mut Vec<Draw>) {
+        let Some((targets, at)) = &self.shelf_picker else {
+            return;
+        };
+        if self.shelf_picker_faces.len() != targets.len() {
+            return;
+        }
+        let pointer = self.quick_menu_faces.as_ref().map(|f| f.pointer);
+        slot_ui::shelf_picker::ShelfPickerView {
+            rows: &self.shelf_picker_faces,
+            at: *at,
+            pointer,
+            canvas: self.canvas(),
+        }
+        .draw(out);
+        // The footer as Settings has it: the empty slot, B and A.
+        draw_empty_slot(self.canvas(), self.slot_now(), out);
+        if let Some(faces) = &self.quick_menu_faces {
+            let [back, _, open, ..] = match self.legends_light() {
+                true => faces.legend_light,
+                false => faces.legend,
+            };
+            self.draw_side_legend(back, false, self.legend_y(), out);
+            self.draw_side_legend(open, true, self.legend_y(), out);
+        }
     }
 
     fn switch_shelf(&mut self, by: i32) {
@@ -8520,6 +8648,8 @@ impl App {
                 {
                     self.open_moving(now)
                 }
+                _ if self.shelf_picker.is_some() => self.shelf_picker_input(action),
+                Action::ShelfPicker if self.shelf_picker_offered() => self.open_shelf_picker(),
                 _ if self.edit.is_some() && !self.picker_open() => self.edit_input(action, now),
                 Action::SelectTap if !self.picker_open() => self.open_studio(),
                 Action::GbaDown(Btn::Start) if !self.picker_open() => {
@@ -10989,6 +11119,7 @@ impl App {
             || self.clean_all.is_some()
             || self.reset_prompt.is_some()
             || self.default_core_prompt.is_some()
+            || self.shelf_picker.is_some()
             || self.forget_prompt
             || self.delete_prompt
             || self.server_frame().is_some()
@@ -11454,6 +11585,7 @@ impl App {
         if let Some(picker) = self.hold_picker_shown() {
             self.draw_hold_picker(&picker, out);
         }
+        self.draw_shelf_picker(out);
         if let Some(menu) = self.game_menu {
             self.draw_game_menu(menu, out);
         }
