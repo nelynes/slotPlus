@@ -917,6 +917,7 @@ impl Session {
 
     fn sync_speed(&self) {
         let mut ds_running = false;
+        let mut game_running = false;
         if let Some(emu) = &self.emu {
             emu.set_fast_quarters(u32::from(self.app.ff_speed()));
             emu.set_ff_sound(self.app.ff_sound());
@@ -939,8 +940,13 @@ impl Session {
             emu.set_pointer(self.app.pointer());
             emu.set_rewind_recording(self.app.records_rewind());
             ds_running = self.app.core() == Core::Dsperate && speed != Speed::Paused;
+            game_running = speed != Speed::Paused;
         }
-        crate::cpu_governor::hold_full(ds_running);
+        crate::cpu_governor::hold_full(crate::cpu_governor::wants_full(
+            ds_running,
+            game_running,
+            crate::cpu_governor::every_game(),
+        ));
         crate::ds_tune::hold(ds_running);
     }
 

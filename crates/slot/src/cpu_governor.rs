@@ -1,9 +1,16 @@
-//! The CPU's frequency governor while a DS game plays. Slot leaves the
+//! The CPU's frequency governor while a game plays. Slot leaves the
 //! governor at the kernel's default, which on the H700 holds the CPU at its
 //! full fixed speed; a DS game runs so close to its frame budget that any
 //! governor clocking down mid-race costs frames, so while one plays every
 //! policy is set to performance, and each is handed back to the governor it
 //! had before, whatever that was.
+//!
+//! On the GKD 350H Ultra, BasedOS leaves both clusters on `ondemand`, which
+//! reads slot's bursty frames as light load: on its first test every GBA core
+//! took about twice as long a frame as on the RG SP (mGBA 8.5 ms, worst 28.6)
+//! and a third of the frames missed the panel. There every game is held at
+//! full speed while it runs, as plorpOS does there by default, and the shelf
+//! keeps BasedOS's governor.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,6 +22,18 @@ const FULL: &str = "performance";
 static HELD: AtomicBool = AtomicBool::new(false);
 /// Each policy's governor from before it was held, to give back.
 static BEFORE: Mutex<Vec<(std::path::PathBuf, String)>> = Mutex::new(Vec::new());
+
+/// Whether a running game needs the CPU held at full speed: a DS game always,
+/// any game that isn't paused on a handheld whose governor clocks down (the GKD).
+pub fn wants_full(ds_running: bool, game_running: bool, every_game: bool) -> bool {
+    ds_running || (every_game && game_running)
+}
+
+/// Whether this handheld holds every running game at full speed: the GKD.
+pub fn every_game() -> bool {
+    static EVERY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *EVERY.get_or_init(crate::baseos::is_gkd)
+}
 
 /// Hold the CPU at full speed, or give each policy back its own governor.
 /// Only on the handheld (slot is run from the card, which sets SLOT_ROOT),
@@ -72,6 +91,23 @@ fn give_back(was: &[(std::path::PathBuf, String)]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ds_game_is_always_held_and_other_games_only_where_every_game_is() {
+        assert!(wants_full(true, true, false));
+        assert!(
+            !wants_full(false, true, false),
+            "the H700 is already at full speed"
+        );
+        assert!(
+            wants_full(false, true, true),
+            "the GKD holds every running game"
+        );
+        assert!(
+            !wants_full(false, false, true),
+            "a paused game or the shelf is let go"
+        );
+    }
 
     #[test]
     fn each_policy_goes_to_performance_and_back_to_its_own_governor() {
