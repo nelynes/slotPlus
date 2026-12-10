@@ -1047,7 +1047,7 @@ impl Session {
             .spawn(move || {
                 let resume = match clean {
                     true => Ok(None),
-                    false => persist::read_resume(&root, platform, core, &stem),
+                    false => persist::read_current_resume(&root, platform, core, &stem),
                 };
                 launch("resume state read");
                 let palette = crate::core::palette_for(core, chosen, platform, &rom, player);
