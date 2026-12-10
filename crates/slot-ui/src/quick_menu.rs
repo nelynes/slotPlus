@@ -210,10 +210,18 @@ pub enum QuickRow {
     /// slotPlus Core: one switch for all of Shelf Life (shrink wrap, dust and wear), in place
     /// of its page.
     ShelfLifeSwitch,
+    /// slotPlus 3.3: Play → Default Cores: one core for a whole system, a row for each system
+    /// with games and a choice of cores.
+    DefaultCores,
+    DefaultCoreGba,
+    DefaultCoreGbav,
+    DefaultCoreGb,
+    DefaultCoreGbc,
+    DefaultCorePico8,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 186 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 192 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -402,6 +410,12 @@ impl QuickRow {
         QuickRow::Online,
         QuickRow::Kid,
         QuickRow::ShelfLifeSwitch,
+        QuickRow::DefaultCores,
+        QuickRow::DefaultCoreGba,
+        QuickRow::DefaultCoreGbav,
+        QuickRow::DefaultCoreGb,
+        QuickRow::DefaultCoreGbc,
+        QuickRow::DefaultCorePico8,
     ];
 
     /// slotPlus 3.1: grouped by what someone is trying to do. Look is how the shelf looks
@@ -651,13 +665,36 @@ impl QuickRow {
 
     /// Play. Fast Forward's speed carries its sound, and one Resume row covers a cart going
     /// in and the handheld starting up.
-    pub const GAME: [QuickRow; 5] = [
+    pub const GAME: [QuickRow; 6] = [
         QuickRow::FastForward,
         QuickRow::Rewind,
         QuickRow::Rumble,
         QuickRow::LeftStick,
         QuickRow::ResumeInsert,
+        QuickRow::DefaultCores,
     ];
+
+    /// slotPlus 3.3: Play → Default Cores, each system's row shown when it has games.
+    pub const DEFAULT_CORES: [QuickRow; 5] = [
+        QuickRow::DefaultCoreGba,
+        QuickRow::DefaultCoreGbav,
+        QuickRow::DefaultCoreGb,
+        QuickRow::DefaultCoreGbc,
+        QuickRow::DefaultCorePico8,
+    ];
+
+    /// slotPlus 3.3: the system a Default Cores row sets.
+    pub fn default_core_system(self) -> Option<slot_store::Platform> {
+        use slot_store::Platform;
+        Some(match self {
+            QuickRow::DefaultCoreGba => Platform::Gba,
+            QuickRow::DefaultCoreGbav => Platform::Gbav,
+            QuickRow::DefaultCoreGb => Platform::Gb,
+            QuickRow::DefaultCoreGbc => Platform::Gbc,
+            QuickRow::DefaultCorePico8 => Platform::Pico8,
+            _ => return None,
+        })
+    }
 
     pub const PLAY: [QuickRow; 10] = [
         QuickRow::Resume,
@@ -754,7 +791,13 @@ impl QuickRow {
             | QuickRow::Rumble
             | QuickRow::LeftStick
             | QuickRow::ResumeInsert
+            | QuickRow::DefaultCores
             | QuickRow::ResumePowerOn => &QuickRow::GAME,
+            QuickRow::DefaultCoreGba
+            | QuickRow::DefaultCoreGbav
+            | QuickRow::DefaultCoreGb
+            | QuickRow::DefaultCoreGbc
+            | QuickRow::DefaultCorePico8 => &QuickRow::DEFAULT_CORES,
             QuickRow::Wallpaper
             | QuickRow::WallpaperTint
             | QuickRow::Theme
@@ -867,6 +910,7 @@ impl QuickRow {
             QuickRow::WifiPower => Some(QuickRow::Wifi),
             QuickRow::RaUsername => Some(QuickRow::Achievements),
             QuickRow::ShrinkWrap => Some(QuickRow::ShelfLife),
+            QuickRow::DefaultCoreGba => Some(QuickRow::DefaultCores),
             QuickRow::RaSetsStatus => Some(QuickRow::RaDownload),
             QuickRow::ControlsShelf => Some(QuickRow::Controls),
             QuickRow::ShelfPrev => Some(QuickRow::ControlsShelf),
@@ -907,6 +951,7 @@ impl QuickRow {
             QuickRow::Shortcuts => Some(QuickRow::SHORTCUTS[0]),
             QuickRow::General => Some(QuickRow::GENERAL[0]),
             QuickRow::ShelfLife => Some(QuickRow::SHELF_LIFE[0]),
+            QuickRow::DefaultCores => Some(QuickRow::DEFAULT_CORES[0]),
             QuickRow::System => Some(QuickRow::SYSTEM[0]),
             QuickRow::Online => Some(QuickRow::ONLINE[0]),
             QuickRow::Kid => Some(QuickRow::KID[0]),
@@ -1032,6 +1077,12 @@ impl QuickRow {
             QuickRow::Kid => "Kid Mode",
             QuickRow::Online => "Online",
             QuickRow::ShelfLife | QuickRow::ShelfLifeSwitch => "Shelf Life",
+            QuickRow::DefaultCores => "Default Cores",
+            QuickRow::DefaultCoreGba => "Game Boy Advance",
+            QuickRow::DefaultCoreGbav => "GBA Video",
+            QuickRow::DefaultCoreGb => "Game Boy",
+            QuickRow::DefaultCoreGbc => "Game Boy Color",
+            QuickRow::DefaultCorePico8 => "PICO-8",
             QuickRow::ShrinkWrap => "Shrink Wrap",
             QuickRow::Dust => "Dust",
             QuickRow::Wear => "Wear",
@@ -1189,6 +1240,7 @@ impl QuickRow {
                 | QuickRow::PlayGameplay
                 | QuickRow::General
                 | QuickRow::ShelfLife
+                | QuickRow::DefaultCores
                 | QuickRow::CleanAllCarts
                 | QuickRow::System
                 | QuickRow::Online
@@ -1383,10 +1435,17 @@ pub enum QuickValue {
     /// slotPlus Core: a system's two looks, sharp pixels or its original screen's.
     Clean,
     Retro,
+    /// slotPlus 3.3: a system's default core (Play → Default Cores).
+    CoreMgba,
+    CoreArmgba,
+    CoreGpsp,
+    CoreGambatte,
+    CoreFake08,
+    CorePico8,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 76] = [
+    pub const ALL: [QuickValue; 82] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1463,6 +1522,12 @@ impl QuickValue {
         QuickValue::PowerOn,
         QuickValue::Clean,
         QuickValue::Retro,
+        QuickValue::CoreMgba,
+        QuickValue::CoreArmgba,
+        QuickValue::CoreGpsp,
+        QuickValue::CoreGambatte,
+        QuickValue::CoreFake08,
+        QuickValue::CorePico8,
     ];
 
     /// slotPlus: a day's play in a locked Kid Mode.
@@ -1508,6 +1573,20 @@ impl QuickValue {
         self as usize
     }
 
+    /// slotPlus 3.3: a core as a Default Cores value.
+    pub fn core(core: slot_store::Core) -> Option<QuickValue> {
+        use slot_store::Core;
+        Some(match core {
+            Core::Mgba => QuickValue::CoreMgba,
+            Core::Armgba => QuickValue::CoreArmgba,
+            Core::Gpsp => QuickValue::CoreGpsp,
+            Core::Gambatte => QuickValue::CoreGambatte,
+            Core::Fake08 => QuickValue::CoreFake08,
+            Core::Pico8 => QuickValue::CorePico8,
+            _ => return None,
+        })
+    }
+
     pub fn text(self) -> &'static str {
         match self {
             QuickValue::Speed1_5 => "1.5×",
@@ -1526,6 +1605,12 @@ impl QuickValue {
             QuickValue::PowerOn => "Power On",
             QuickValue::Clean => "Clean",
             QuickValue::Retro => "Retro",
+            QuickValue::CoreMgba => "mGBA",
+            QuickValue::CoreArmgba => "armGBA",
+            QuickValue::CoreGpsp => "gpSP",
+            QuickValue::CoreGambatte => "Gambatte",
+            QuickValue::CoreFake08 => "fake-08",
+            QuickValue::CorePico8 => "PICO-8",
             QuickValue::Lcd3x => "LCD",
             QuickValue::Grid => "Grid",
             QuickValue::Dot => "Dot",
@@ -2710,8 +2795,9 @@ mod layout_tests {
     /// clock and battery and above a one-line help, on the RG SP's 640x480 and the TV's.
     #[test]
     fn every_page_keeps_its_rows_between_the_status_bar_and_the_help_line() {
-        let pages: [&[QuickRow]; 34] = [
+        let pages: [&[QuickRow]; 35] = [
             &QuickRow::MAIN,
+            &QuickRow::DEFAULT_CORES,
             &QuickRow::ONLINE,
             &QuickRow::KID,
             &QuickRow::ACHIEVEMENTS,

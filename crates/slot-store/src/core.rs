@@ -228,6 +228,8 @@ impl Core {
 pub fn read_selected_cores(root: &Path) -> HashMap<String, Core> {
     crate::ini::read(root, SELECTED_CORE_FILE)
         .into_iter()
+        // slotPlus 3.3: not a system's default (`GBA/*`).
+        .filter(|(key, _)| !key.ends_with("/*"))
         .filter_map(|(stem, name)| Core::parse(&name).map(|core| (stem, core)))
         .collect()
 }
@@ -242,6 +244,8 @@ pub fn core_for_platform(root: &Path, stem: &str, platform: Platform, gb_core: C
         .filter(|core| core.runs(platform))
         // slotPlus 3.3: a cart left on the player's own PICO-8 plays on fake-08 once that's gone.
         .filter(|core| *core != Core::Pico8 || crate::pico8::native(root).is_some())
+        // slotPlus 3.3: the system's own default, from Settings → Play → Default Cores.
+        .or_else(|| system_default(&lines, root, platform))
         .unwrap_or_else(|| match platform {
             Platform::Gb | Platform::Gbc if gb_core.runs(platform) => gb_core,
             other => Core::default_for(other),
@@ -262,6 +266,62 @@ pub fn write_selected_core(
     };
     let bare = crate::ini::set(&existing, stem, None)?;
     let out = crate::ini::set(&bare, &core_key(platform, stem), Some(core.as_str()))?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    crate::atomic::atomic_write(&path, out.as_bytes())
+}
+
+/// slotPlus 3.3: the key a system's default core is kept under in `selected_core.txt`, beside
+/// its carts' own: `GBA/*` (no file on the card can be named `*`).
+fn default_key(platform: Platform) -> String {
+    core_key(platform, "*")
+}
+
+fn system_default(
+    lines: &HashMap<String, String>,
+    root: &Path,
+    platform: Platform,
+) -> Option<Core> {
+    lines
+        .get(&default_key(platform))
+        .and_then(|name| Core::parse(name))
+        .filter(|core| core.runs(platform))
+        .filter(|core| *core != Core::Pico8 || crate::pico8::native(root).is_some())
+}
+
+/// slotPlus 3.3: the core a system's carts play on when none has been picked for one, if the
+/// player has set one (Settings → Play → Default Cores).
+pub fn default_core(root: &Path, platform: Platform) -> Option<Core> {
+    system_default(&crate::ini::read(root, SELECTED_CORE_FILE), root, platform)
+}
+
+/// slotPlus 3.3: one core for a whole system, now and later: it becomes the system's default,
+/// and every cart of that system picked one at a time (`stems`, and any other entry under the
+/// system's folder) gives its own choice up for it.
+pub fn write_default_core(
+    root: &Path,
+    platform: Platform,
+    core: Core,
+    stems: &[&str],
+) -> std::io::Result<()> {
+    let path = root.join(SELECTED_CORE_FILE);
+    let existing = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e),
+    };
+    let prefix = core_key(platform, "");
+    let mut out = existing.clone();
+    for (key, _) in crate::ini::parse(&existing) {
+        if key.starts_with(&prefix) {
+            out = crate::ini::set(&out, &key, None)?;
+        }
+    }
+    for stem in stems {
+        out = crate::ini::set(&out, stem, None)?;
+    }
+    out = crate::ini::set(&out, &default_key(platform), Some(core.as_str()))?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }

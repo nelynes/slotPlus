@@ -2775,3 +2775,57 @@ fn kid_mode_has_its_own_page_under_system() {
     press(&mut a, Btn::B);
     assert_eq!(a.quick_menu(), Some(QuickRow::System));
 }
+
+/// slotPlus 3.3: Play → Default Cores lists each system with games and a choice of cores. A
+/// change asks first; A moves every cart of the system, and B leaves things as they were.
+#[test]
+fn default_cores_asks_then_moves_every_cart_of_a_system() {
+    let (d, mut a, _clock) = on_carousel();
+    use slot_store::Core;
+    let hidden = a.hidden_rows();
+    for (row, shown) in [
+        (QuickRow::DefaultCoreGba, true),
+        (QuickRow::DefaultCoreGb, true),
+        (QuickRow::DefaultCoreGbc, true),
+        (QuickRow::DefaultCoreGbav, false),
+        (QuickRow::DefaultCorePico8, false),
+    ] {
+        assert_eq!(!hidden.contains(&row), shown, "{row:?}");
+    }
+    slot_store::write_selected_core(d.path(), Platform::Gba, "Emerald", Core::Gpsp).unwrap();
+
+    open_at(&mut a, QuickRow::DefaultCoreGba);
+    assert_eq!(a.quick_value(QuickRow::DefaultCoreGba), Some(QuickValue::CoreMgba));
+    press(&mut a, Btn::Right);
+    let lines = a.default_core_lines().expect("a change asks first");
+    assert_eq!(lines[0], "Play GBA on armGBA?");
+    press(&mut a, Btn::B);
+    assert_eq!(a.default_core_lines(), None);
+    assert_eq!(slot_store::default_core(d.path(), Platform::Gba), None, "B changed it");
+
+    press(&mut a, Btn::Right);
+    press(&mut a, Btn::A);
+    assert_eq!(a.default_core_lines(), None);
+    assert_eq!(a.quick_menu(), Some(QuickRow::DefaultCoreGba), "A left the page");
+    assert_eq!(a.quick_value(QuickRow::DefaultCoreGba), Some(QuickValue::CoreArmgba));
+    for stem in ["Emerald", "Fusion"] {
+        assert_eq!(
+            slot_store::core_for_platform(d.path(), stem, Platform::Gba, Core::Mgba),
+            Core::Armgba,
+            "{stem}"
+        );
+    }
+    assert_eq!(
+        slot_store::core_for_platform(d.path(), "Crystal", Platform::Gbc, a.gb_core()),
+        a.gb_core(),
+        "a Game Boy Color cart moved"
+    );
+}
+
+/// Default Cores is the shelf's: a running game keeps its core until it's out.
+#[test]
+fn default_cores_is_not_offered_in_a_game() {
+    let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    let a = app_playing_in(d.path(), "Emerald");
+    assert!(a.hidden_rows().contains(&QuickRow::DefaultCores));
+}

@@ -24,6 +24,14 @@ impl QuickRow {
             QuickRow::CartSlot => "Bespoke shows each system's own handheld at the slot.",
             QuickRow::ShowTitles => "Writes each game's name under its cart.",
             QuickRow::ShelfLife => "Shrink wrap, dust and wear that carts pick up over time.",
+            QuickRow::DefaultCores => "One core for every game of a system, now and later.",
+            QuickRow::DefaultCoreGba
+            | QuickRow::DefaultCoreGbav
+            | QuickRow::DefaultCoreGb
+            | QuickRow::DefaultCoreGbc
+            | QuickRow::DefaultCorePico8 => {
+                "Every cart of this system, now and later, plays on it."
+            }
             QuickRow::ShrinkWrap => "Unplayed games stay shrink-wrapped, price sticker on.",
             QuickRow::ShelfLifeSwitch => "Shrink wrap, dust and wear that carts pick up over time.",
             QuickRow::Dust => "Carts you haven't played in a while slowly gather dust.",

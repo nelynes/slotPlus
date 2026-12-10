@@ -68,6 +68,7 @@ pub struct Frontend {
     clocks: Clocks,
     box_art: BoxArtSync,
     about: AboutFace,
+    default_core: DefaultCoreSync,
     update_text: UpdateText,
     fetch_sync: FetchSync,
     studio_sync: StudioSync,
@@ -682,6 +683,7 @@ impl Frontend {
             clocks: Clocks::default(),
             box_art: BoxArtSync::default(),
             about: AboutFace::default(),
+            default_core: DefaultCoreSync::default(),
             update_text: UpdateText::default(),
             fetch_sync: FetchSync::new(),
             studio_sync: StudioSync::new(),
@@ -1384,6 +1386,7 @@ impl Frontend {
         sync_box_art(self.session.app_mut(), compositor, &mut self.box_art);
         sync_binding_faces(self.session.app_mut(), compositor);
         sync_about(self.session.app_mut(), compositor, &mut self.about);
+        sync_default_core(self.session.app_mut(), compositor, &mut self.default_core);
         sync_update(self.session.app_mut(), compositor, &mut self.update_text);
         sync_fetch_art(self.session.app_mut(), compositor, &mut self.fetch_sync);
         sync_studio(self.session.app_mut(), compositor, &mut self.studio_sync);
@@ -2969,6 +2972,46 @@ fn sync_update(app: &mut App, compositor: &mut Compositor, state: &mut UpdateTex
         faces.push((upload(compositor, &mut state.detail, detail), dw, dh));
     }
     app.set_update_faces(faces);
+}
+
+/// slotPlus 3.3: Default Cores' prompt: its legends once, its words for the system and core
+/// asked about whenever they change.
+#[derive(Default)]
+struct DefaultCoreSync {
+    legends: bool,
+    lines: [Option<TexId>; 3],
+    shown: Option<[String; 3]>,
+}
+
+fn sync_default_core(app: &mut App, compositor: &mut Compositor, state: &mut DefaultCoreSync) {
+    if !state.legends {
+        let ink = slot_ui::footer_ink(false);
+        let legends = prompt_legends(ink, "Cancel", "Change")
+            .into_iter()
+            .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h))
+            .collect();
+        app.set_default_core_legends(legends);
+        state.legends = true;
+    }
+    let lines = app.default_core_lines();
+    if lines == state.shown {
+        return;
+    }
+    if let Some(text) = &lines {
+        let faces = [
+            menu_face(&text[0]),
+            menu_detail_face(&text[1]),
+            menu_detail_face(&text[2]),
+        ];
+        let mut slots = state.lines.iter_mut();
+        let out = faces.map(|face| {
+            let slot = slots.next().expect("three lines");
+            let id = upload_rgba(compositor, slot, face.w, face.h, &face.rgba);
+            (id, face.w, face.h)
+        });
+        app.set_default_core_text(out);
+    }
+    state.shown = lines;
 }
 
 fn sync_about(app: &mut App, compositor: &mut Compositor, state: &mut AboutFace) {

@@ -427,3 +427,62 @@ fn a_neogeo_pocket_cart_always_gets_beetle_neopop() {
     assert_eq!(Core::Ngp.text(), "Beetle NeoPop");
     assert_eq!(Core::BY_INDEX[Core::Ngp.index()], Core::Ngp);
 }
+
+/// slotPlus 3.3: one core for a whole system. Every cart of it switches, picked one at a time
+/// or not, and so does a cart that arrives later; other systems keep theirs; a cart can still
+/// be changed on its own afterwards.
+#[test]
+fn a_systems_default_core_moves_every_cart_of_it_now_and_later() {
+    let d = tempfile::tempdir().unwrap();
+    write_selected_core(d.path(), Platform::Gba, "Emerald", Core::Gpsp).unwrap();
+    write_selected_core(d.path(), Platform::Gba, "Ruby", Core::Mgba).unwrap();
+    write_selected_core(d.path(), Platform::Gbc, "Crystal", Core::Mgba).unwrap();
+    assert_eq!(slot_store::default_core(d.path(), Platform::Gba), None);
+
+    slot_store::write_default_core(d.path(), Platform::Gba, Core::Armgba, &["Emerald", "Ruby"])
+        .unwrap();
+    assert_eq!(
+        slot_store::default_core(d.path(), Platform::Gba),
+        Some(Core::Armgba)
+    );
+    for stem in ["Emerald", "Ruby", "Arrived Later"] {
+        assert_eq!(
+            core_for_platform(d.path(), stem, Platform::Gba, Core::Gambatte),
+            Core::Armgba,
+            "{stem}"
+        );
+    }
+    assert_eq!(
+        core_for_platform(d.path(), "Crystal", Platform::Gbc, Core::Gambatte),
+        Core::Mgba,
+        "another system's cart moved"
+    );
+    assert!(!read_selected_cores(d.path())
+        .keys()
+        .any(|k| k.ends_with('*')));
+
+    write_selected_core(d.path(), Platform::Gba, "Emerald", Core::Gpsp).unwrap();
+    assert_eq!(
+        core_for_platform(d.path(), "Emerald", Platform::Gba, Core::Gambatte),
+        Core::Gpsp
+    );
+    assert_eq!(
+        core_for_platform(d.path(), "Ruby", Platform::Gba, Core::Gambatte),
+        Core::Armgba
+    );
+}
+
+/// A Game Boy default goes ahead of the old hidden `gb_core` setting.
+#[test]
+fn a_game_boy_default_goes_ahead_of_gb_core() {
+    let d = tempfile::tempdir().unwrap();
+    slot_store::write_default_core(d.path(), Platform::Gb, Core::Armgba, &[]).unwrap();
+    assert_eq!(
+        core_for_platform(d.path(), "Red", Platform::Gb, Core::Mgba),
+        Core::Armgba
+    );
+    assert_eq!(
+        core_for_platform(d.path(), "Gold", Platform::Gbc, Core::Mgba),
+        Core::Mgba
+    );
+}

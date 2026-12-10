@@ -822,6 +822,12 @@ pub struct App {
     repairing: bool,
     repair_prompt: bool,
     reset_prompt: Option<QuickRow>,
+    /// slotPlus 3.3: Default Cores asks before a system's every cart, now and later, changes core.
+    default_core_prompt: Option<(Platform, Core)>,
+    /// slotPlus 3.3: that prompt's Cancel and Change legends.
+    default_core_legends: Vec<(TexId, u32, u32)>,
+    /// slotPlus 3.3: that prompt's title and detail, drawn for the system and core asked about.
+    default_core_text: Option<[(TexId, u32, u32); 3]>,
     reset_faces: Vec<(TexId, u32, u32)>,
     delete_prompt: bool,
     delete_faces: Vec<(TexId, u32, u32)>,
@@ -1200,7 +1206,9 @@ pub enum HandOff {
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
-const CORE_HIDDEN: [QuickRow; 65] = [
+const CORE_HIDDEN: [QuickRow; 66] = [
+    // slotPlus 3.3: each system comes set up in Core.
+    QuickRow::DefaultCores,
     // Look: only the one Shelf Life switch.
     // No RetroAchievements in Core, so nothing to stamp.
     QuickRow::Stamps,
@@ -1585,6 +1593,9 @@ impl App {
             repairing: false,
             repair_prompt: false,
             reset_prompt: None,
+            default_core_prompt: None,
+            default_core_legends: Vec::new(),
+            default_core_text: None,
             reset_faces: Vec::new(),
             delete_prompt: false,
             delete_faces: Vec::new(),
@@ -3502,7 +3513,14 @@ impl App {
                 CleanResets::Both => QuickValue::Both,
                 CleanResets::Disabled => QuickValue::Disabled,
             }),
-            QuickRow::ShelfLife => None,
+            QuickRow::ShelfLife | QuickRow::DefaultCores => None,
+            QuickRow::DefaultCoreGba
+            | QuickRow::DefaultCoreGbav
+            | QuickRow::DefaultCoreGb
+            | QuickRow::DefaultCoreGbc
+            | QuickRow::DefaultCorePico8 => row
+                .default_core_system()
+                .and_then(|system| QuickValue::core(self.system_core(system))),
             QuickRow::RommProtocol => Some(match self.romm.protocol {
                 crate::romm::Protocol::Https => QuickValue::Https,
                 crate::romm::Protocol::Http => QuickValue::Http,
@@ -4626,6 +4644,20 @@ impl App {
                 }
             }
             false => hidden.push(QuickRow::ShelfLifeSwitch),
+        }
+        // slotPlus 3.3: Default Cores, from the shelf only (a game keeps its core till it's out),
+        // a row for each system with games and more than one core to pick from.
+        if matches!(self.phase, Phase::Playing { .. }) {
+            hidden.push(QuickRow::DefaultCores);
+        }
+        for row in QuickRow::DEFAULT_CORES {
+            let shown = row.default_core_system().is_some_and(|system| {
+                self.carts().any(|c| c.platform == system)
+                    && self.system_core_choices(system).len() > 1
+            });
+            if !shown {
+                hidden.push(row);
+            }
         }
         // A page with nothing left on it isn't offered either.
         for _ in 0..3 {
@@ -6525,6 +6557,7 @@ impl App {
             && !self.picker_open()
             && !self.repair_prompt
             && self.reset_prompt.is_none()
+            && self.default_core_prompt.is_none()
             && self.studio.is_none()
             && self.fetch_art.is_none();
         match self.phase {
@@ -8380,6 +8413,14 @@ impl App {
             }
             return;
         }
+        if let Some((system, core)) = self.default_core_prompt {
+            match action {
+                Action::GbaDown(Btn::A) => self.set_default_core(system, core),
+                Action::GbaDown(Btn::B) => self.default_core_prompt = None,
+                _ => {}
+            }
+            return;
+        }
         if let Some(row) = self.reset_prompt {
             match action {
                 Action::GbaDown(Btn::A) => self.reset_page(row),
@@ -8894,6 +8935,7 @@ impl App {
             | QuickRow::Shortcuts
             | QuickRow::General
             | QuickRow::ShelfLife
+            | QuickRow::DefaultCores
             | QuickRow::System
             | QuickRow::Online
             | QuickRow::Kid
@@ -8956,6 +8998,11 @@ impl App {
             | QuickRow::MonthlySummary
             | QuickRow::PadSwap
             | QuickRow::CleanResets
+            | QuickRow::DefaultCoreGba
+            | QuickRow::DefaultCoreGbav
+            | QuickRow::DefaultCoreGb
+            | QuickRow::DefaultCoreGbc
+            | QuickRow::DefaultCorePico8
             | QuickRow::Wallpaper
             | QuickRow::WallpaperTint
             | QuickRow::Resume
@@ -9043,6 +9090,21 @@ impl App {
     }
 
     fn change_setting(&mut self, row: QuickRow, right: bool) {
+        // slotPlus 3.3: a system's default core asks first, as it moves every cart of it.
+        if let Some(system) = row.default_core_system() {
+            let choices = self.system_core_choices(system);
+            let at = self.system_core(system);
+            let n = choices.len();
+            let Some(i) = choices.iter().position(|c| *c == at) else {
+                return;
+            };
+            if n < 2 {
+                return;
+            }
+            let to = choices[if right { (i + 1) % n } else { (i + n - 1) % n }];
+            self.default_core_prompt = Some((system, to));
+            return;
+        }
         match row {
             QuickRow::RommProtocol => {
                 self.romm.protocol = match self.romm.protocol {
@@ -9362,7 +9424,12 @@ impl App {
             QuickRow::MonthlySummary => s.monthly = !s.monthly,
             QuickRow::PadSwap => s.pad_swap = !s.pad_swap,
             QuickRow::CleanResets => s.clean_resets = s.clean_resets.step(right),
-            QuickRow::ShelfLife | QuickRow::ShelfLifeSwitch => return,
+            QuickRow::ShelfLife | QuickRow::ShelfLifeSwitch | QuickRow::DefaultCores => return,
+            QuickRow::DefaultCoreGba
+            | QuickRow::DefaultCoreGbav
+            | QuickRow::DefaultCoreGb
+            | QuickRow::DefaultCoreGbc
+            | QuickRow::DefaultCorePico8 => return,
             QuickRow::KidAllowance => {
                 let all = QuickValue::ALLOWANCE;
                 let now = all
@@ -10921,6 +10988,7 @@ impl App {
             || self.kid_prompt.is_some()
             || self.clean_all.is_some()
             || self.reset_prompt.is_some()
+            || self.default_core_prompt.is_some()
             || self.forget_prompt
             || self.delete_prompt
             || self.server_frame().is_some()
@@ -11030,6 +11098,13 @@ impl App {
         }
         if let Some(row) = self.reset_prompt {
             return self.draw_prompt(&self.reset_prompt_faces(row), out);
+        }
+        if self.default_core_prompt.is_some() {
+            if let (Some([title, d1, d2]), [cancel, change]) =
+                (self.default_core_text, &self.default_core_legends[..])
+            {
+                return self.draw_prompt(&[title, d1, d2, *cancel, *change], out);
+            }
         }
         if self.forget_prompt {
             return self.draw_prompt(&self.forget_faces, out);
@@ -19071,6 +19146,78 @@ impl App {
                     since: self.now(),
                 });
             }
+        }
+    }
+
+    /// slotPlus 3.3: the cores a system's carts can play on, in its board's order.
+    fn system_core_choices(&self, system: Platform) -> Vec<Core> {
+        let mut board = Core::board(system);
+        board.dedup();
+        let native = self
+            .root
+            .as_deref()
+            .is_some_and(|root| slot_store::pico8::native(root).is_some());
+        board.retain(|c| *c != Core::Pico8 || native);
+        board
+    }
+
+    /// slotPlus 3.3: the core a system's carts play on unless one has its own: its default
+    /// from Default Cores, else slotPlus's.
+    fn system_core(&self, system: Platform) -> Core {
+        let set = self
+            .root
+            .as_deref()
+            .and_then(|root| slot_store::default_core(root, system));
+        set.unwrap_or_else(|| match system {
+            Platform::Gb | Platform::Gbc if self.state.gb_core.runs(system) => self.state.gb_core,
+            other => Core::default_for(other),
+        })
+    }
+
+    /// slotPlus 3.3: what Default Cores asks: the system and the core, while the prompt is up.
+    pub fn default_core_lines(&self) -> Option<[String; 3]> {
+        let (system, core) = self.default_core_prompt?;
+        let name = match system {
+            Platform::Gba => "GBA",
+            Platform::Gbav => "GBA Video",
+            Platform::Gbc => "Game Boy Color",
+            Platform::Pico8 => "PICO-8",
+            _ => "Game Boy",
+        };
+        Some([
+            format!("Play {name} on {}?", core.text()),
+            "This changes every cart on that shelf".into(),
+            "and every cart added to it later.".into(),
+        ])
+    }
+
+    pub fn set_default_core_text(&mut self, lines: [(TexId, u32, u32); 3]) {
+        self.default_core_text = Some(lines);
+    }
+
+    pub fn set_default_core_legends(&mut self, legends: Vec<(TexId, u32, u32)>) {
+        self.default_core_legends = legends;
+    }
+
+    /// slotPlus 3.3: one core for a whole system, its carts' own choices given up for it.
+    fn set_default_core(&mut self, system: Platform, core: Core) {
+        self.default_core_prompt = None;
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        let stems: Vec<String> = self
+            .carts()
+            .filter(|c| c.platform == system)
+            .map(|c| c.stem.clone())
+            .collect();
+        let stems: Vec<&str> = stems.iter().map(String::as_str).collect();
+        match slot_store::write_default_core(&root, system, core, &stems) {
+            Ok(()) => eprintln!(
+                "slot: core: every {} cart plays on {} now",
+                system.dir_name(),
+                core.as_str()
+            ),
+            Err(e) => eprintln!("slot: core: could not write the default core: {e}"),
         }
     }
 
