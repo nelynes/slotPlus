@@ -5290,7 +5290,7 @@ impl App {
         let Some((tex, w, h)) = self.trophy_face.filter(|_| self.selected_has_set()) else {
             return;
         };
-        let (x, y) = slot_ui::trophy_spot(w, h);
+        let (x, y) = slot_ui::trophy_spot(self.canvas(), w, h);
         out.push(Draw::Tex {
             x,
             y,

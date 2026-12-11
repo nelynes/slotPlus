@@ -262,7 +262,7 @@ impl Notifications {
             let alpha = (t / 0.25).min(1.0) * ((READY_S - t) / 0.4).clamp(0.0, 1.0);
             draws.push(Draw::Tex {
                 x: READY_MARGIN,
-                y: slot_gfx::OUT_H as f32 - READY_MARGIN - h as f32,
+                y: session.app().canvas().h - READY_MARGIN - h as f32,
                 w: w as f32,
                 h: h as f32,
                 tex,
