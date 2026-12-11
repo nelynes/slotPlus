@@ -227,12 +227,30 @@ pub fn palette_for(
     link: Option<u8>,
 ) -> Option<GbColors> {
     // Only a Game Boy game takes a palette: slotPlus's other systems aren't GBA either.
-    // slotPlus 3.3: on armGBA, only Auto and the original screens (`GbColors::on_armgba`).
+    // slotPlus 3.3: on armGBA, only Auto and the original screens (`GbColors::on_armgba`); the
+    // Super Game Boy only on mGBA, for a game made for it (`takes_sgb`).
     (link.is_none() && matches!(platform.hardware(), Platform::Gb | Platform::Gbc) && dmg_only(rom))
-        .then_some(match core {
+        .then(|| match core {
             Core::Armgba => chosen.on_armgba(),
+            _ if chosen == GbColors::Sgb && !takes_sgb(core, rom) => GbColors::Auto,
             _ => chosen,
         })
+}
+
+/// slotPlus 3.3: whether this game runs on a Super Game Boy on this core: one made for it (its
+/// header says so, as the Super Game Boy itself checks), on mGBA, the one core with one.
+pub fn takes_sgb(core: Core, rom: &Path) -> bool {
+    use std::io::Read;
+    let mut header = [0u8; 0x150];
+    core == Core::Mgba
+        && std::fs::File::open(rom)
+            .and_then(|mut f| f.read_exact(&mut header))
+            .is_ok_and(|_| sgb_header(&header))
+}
+
+/// A cartridge header made for the Super Game Boy: its SGB flag, and the new licensee code.
+pub fn sgb_header(header: &[u8]) -> bool {
+    header.len() >= 0x14C && header[0x146] == 0x03 && header[0x14B] == 0x33
 }
 
 pub fn dmg_only(rom: &Path) -> bool {
@@ -530,7 +548,9 @@ pub fn palette_options(which: Core, colors: GbColors) -> Vec<(&'static str, &'st
             ("gambatte_gb_colorization", "internal"),
             ("gambatte_gb_internal_palette", p.gambatte_name()),
         ],
-        (Core::Gambatte, GbColors::Auto) => vec![("gambatte_gb_colorization", "GBC")],
+        (Core::Gambatte, GbColors::Auto | GbColors::Sgb) => {
+            vec![("gambatte_gb_colorization", "GBC")]
+        }
         _ => vec![("mgba_gb_colors", colors.core_name())],
     }
 }
@@ -539,7 +559,7 @@ pub fn palette_options(which: Core, colors: GbColors) -> Vec<(&'static str, &'st
 /// colours it; the others on an original Game Boy or Pocket, with that screen's shades. The
 /// screen changes at once; the console only when the game next starts (`armgba_colours_it`).
 fn armgba_palette(colors: GbColors) -> Vec<(&'static str, &'static str)> {
-    let (model, screen) = match colors.on_armgba().index() {
+    let (model, screen) = match colors.armgba_index() {
         1 => ("Game Boy", "grayscale"),
         2 => ("Game Boy", "measured"),
         3 => ("Game Boy Pocket", "pocket measured"),
@@ -622,6 +642,13 @@ pub fn apply_core_options(
     if which == Core::Mgba {
         core.set_option("mgba_sgb_borders", "OFF");
         match palette {
+            // slotPlus 3.3: a game made for the Super Game Boy, on one; borders off, so the
+            // picture stays the Game Boy's.
+            Some(GbColors::Sgb) => {
+                core.set_option("mgba_gb_model", "Super Game Boy");
+                core.set_option("mgba_gb_colors_preset", "0");
+                core.set_option("mgba_gb_colors", GbColors::Sgb.core_name());
+            }
             Some(p) => {
                 core.set_option("mgba_gb_model", "Game Boy");
                 core.set_option("mgba_gb_colors_preset", "0");

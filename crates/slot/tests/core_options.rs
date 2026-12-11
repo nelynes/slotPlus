@@ -489,3 +489,75 @@ fn armgba_on_a_game_boy_game_has_its_own_colour_option_and_five_looks() {
         Some(GbColors::Auto)
     );
 }
+
+fn gb_rom(d: &tempfile::TempDir, name: &str, sgb: bool, cgb: u8) -> std::path::PathBuf {
+    let rom = d.path().join(name);
+    let mut header = vec![0u8; 0x150];
+    header[0x143] = cgb;
+    if sgb {
+        header[0x146] = 0x03;
+        header[0x14B] = 0x33;
+    }
+    std::fs::write(&rom, header).unwrap();
+    rom
+}
+
+/// slotPlus 3.3: the Palette row's Super Game Boy runs a game made for it on mGBA's Super
+/// Game Boy; any other game, or on a core without one, takes Auto.
+#[test]
+fn the_super_game_boy_is_only_for_a_game_made_for_it_on_mgba() {
+    use slot_store::GbColors;
+    let d = tempfile::tempdir().unwrap();
+    let made = gb_rom(&d, "Kirby2.gb", true, 0x00);
+    let plain = gb_rom(&d, "Tetris.gb", false, 0x00);
+    let colour = gb_rom(&d, "Yellow.gb", true, 0x80);
+    let pick = |core, rom: &std::path::Path| {
+        slot::core::palette_for(core, GbColors::Sgb, Platform::Gb, rom, None)
+    };
+    assert_eq!(pick(Core::Mgba, &made), Some(GbColors::Sgb));
+    assert_eq!(pick(Core::Mgba, &plain), Some(GbColors::Auto));
+    assert_eq!(pick(Core::Gambatte, &made), Some(GbColors::Auto));
+    assert_eq!(pick(Core::Armgba, &made), Some(GbColors::Auto));
+    assert_eq!(pick(Core::Mgba, &colour), None, "a Game Boy Color game stays one");
+    assert!(slot::core::takes_sgb(Core::Mgba, &made));
+    assert!(!slot::core::takes_sgb(Core::Mgba, &plain));
+    assert!(!slot::core::takes_sgb(Core::Gambatte, &made));
+    // An old licensee code isn't the Super Game Boy's, whatever the flag says.
+    let mut header = std::fs::read(&made).unwrap();
+    header[0x14B] = 0x01;
+    assert!(!slot::core::sgb_header(&header));
+    assert_eq!(
+        slot::core::palette_options(Core::Gambatte, GbColors::Sgb),
+        slot::core::palette_options(Core::Gambatte, GbColors::Auto)
+    );
+    assert_eq!(
+        slot::core::palette_options(Core::Mgba, GbColors::Sgb),
+        [("mgba_gb_colors", "SGB 1-A")]
+    );
+}
+
+#[test]
+fn the_super_game_boy_asks_mgba_for_one_without_borders() {
+    let _g = common::core_lock();
+    let path = dylib_for(Core::Mgba);
+    if !path.exists() {
+        eprintln!("no mgba dylib on this host, skipping");
+        return;
+    }
+    let mut core = LibretroCore::open(&path).expect("open core");
+    slot::core::apply_core_options(
+        &mut core,
+        Core::Mgba,
+        Platform::Gb,
+        "auto",
+        false,
+        false,
+        Some(slot_store::GbColors::Sgb),
+    );
+    let set: std::collections::HashMap<String, String> = core.options().into_iter().collect();
+    let get = |k: &str| set.get(k).map(String::as_str);
+    assert_eq!(get("mgba_gb_model"), Some("Super Game Boy"));
+    assert_eq!(get("mgba_sgb_borders"), Some("OFF"));
+    assert_eq!(get("mgba_gb_colors_preset"), Some("0"));
+    assert_eq!(get("mgba_gb_colors"), Some("SGB 1-A"));
+}

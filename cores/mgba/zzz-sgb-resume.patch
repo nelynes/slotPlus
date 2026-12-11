@@ -1,0 +1,25 @@
+--- a/src/gb/serialize.c
++++ b/src/gb/serialize.c
+@@ -210,6 +210,13 @@
+ 	if (!canSgb) {
+ 		gb->model &= ~GB_MODEL_SGB;
+ 	}
++	/* slotPlus: a state made off the Super Game Boy, loaded into one the player picked, stays
++	 * on it, its Super Game Boy side as a fresh one's until the game sends its colours. */
++	bool sgbFresh = false;
++	if ((requested & GB_MODEL_SGB) && requested < GB_MODEL_CGB && !(gb->model & GB_MODEL_SGB) && gb->model < GB_MODEL_CGB) {
++		gb->model = requested;
++		sgbFresh = true;
++	}
+ 
+ 	GBUnmapBIOS(gb);
+ 	GBMemoryDeserialize(gb, state);
+@@ -222,7 +229,7 @@
+ 		GBMapBIOS(gb);
+ 	}
+ 
+-	if (gb->model & GB_MODEL_SGB && canSgb) {
++	if (gb->model & GB_MODEL_SGB && canSgb && !sgbFresh) {
+ 		GBSGBDeserialize(gb, state);
+ 	}
+ 

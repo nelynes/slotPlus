@@ -855,6 +855,10 @@ pub struct App {
     /// slotPlus 3.3: whether the game in play started on armGBA's Game Boy Color (the palette
     /// was Auto) rather than an original Game Boy (`palette_waits`).
     palette_started_coloured: bool,
+    /// slotPlus 3.3: whether the game in play can run on mGBA's Super Game Boy, and whether it
+    /// did (`palette_waits`).
+    palette_takes_sgb: bool,
+    palette_started_sgb: bool,
     palette_pending: Option<GbColors>,
     sunlight_manual: Option<u8>,
     link_player: Option<u8>,
@@ -1623,6 +1627,8 @@ impl App {
             colour_pending: None,
             palette_live: false,
             palette_started_coloured: true,
+            palette_takes_sgb: false,
+            palette_started_sgb: false,
             palette_pending: None,
             sunlight_manual: None,
             link_player: None,
@@ -3414,40 +3420,59 @@ impl App {
     }
 
     /// slotPlus 3.3: the palette as the game in play shows it: on armGBA, one of its five
-    /// looks (`GbColors::on_armgba`).
-    fn shown_gb_colors(&self) -> GbColors {
-        match self.palette_live && self.core == Core::Armgba {
-            true => self.state.gb_colors().on_armgba(),
-            false => self.state.gb_colors(),
+    /// looks (`GbColors::on_armgba`); the Super Game Boy as Auto in a game that can't take it.
+    pub fn shown_gb_colors(&self) -> GbColors {
+        let chosen = self.state.gb_colors();
+        match self.palette_live {
+            true if self.core == Core::Armgba => chosen.on_armgba(),
+            true if !self.palette_takes_sgb => chosen.without_sgb(),
+            _ => chosen,
         }
     }
 
     /// Steps the Game Boy palette, kept for the card. In a game on armGBA (`in_game`) only
     /// through the five looks it has; a step that changes armGBA's console says it shows when
-    /// the game starts again.
+    /// the game starts again. slotPlus 3.3: in a game that can't take the Super Game Boy, the
+    /// step passes it by.
     fn step_gb_colors(&mut self, right: bool, in_game: bool) -> GbColors {
-        let armgba = in_game && self.palette_live && self.core == Core::Armgba;
-        let from = self.state.gb_colors();
-        let to = match (armgba, right) {
+        let live = in_game && self.palette_live;
+        let armgba = live && self.core == Core::Armgba;
+        let skips_sgb = live && !self.palette_takes_sgb;
+        let from = match skips_sgb {
+            true => self.state.gb_colors().without_sgb(),
+            false => self.state.gb_colors(),
+        };
+        let step = |c: GbColors| match right {
+            true => c.next(),
+            false => c.prev(),
+        };
+        let to = match (armgba, step(from)) {
             (true, _) => from.step_on_armgba(right),
-            (false, true) => from.next(),
-            (false, false) => from.prev(),
+            (false, GbColors::Sgb) if skips_sgb => step(GbColors::Sgb),
+            (false, to) => to,
         };
         self.state.set_gb_colors(to);
-        self.palette_pending = Some(to);
+        let waits = self.palette_waits(to);
+        // mGBA takes the Super Game Boy, or leaves it, only as the game starts; till then the
+        // game keeps the colours it has.
+        if !waits || self.core == Core::Armgba {
+            self.palette_pending = Some(self.shown_gb_colors());
+        }
         self.persist();
-        if self.palette_waits(to) {
+        if waits {
             self.hud.toast(Toast::PaletteNextStart, self.now());
         }
         to
     }
 
-    /// Whether, on armGBA, `to` asks for another console than the game started on (its Game
-    /// Boy Color for Auto, else an original Game Boy), which only a restart brings.
+    /// Whether `to` asks for another console than the game started on, which only a restart
+    /// brings: on armGBA, its Game Boy Color (for Auto) or an original Game Boy; slotPlus 3.3:
+    /// on mGBA, the Super Game Boy or not, for a game that can run on one.
     fn palette_waits(&self, to: GbColors) -> bool {
-        self.palette_live
-            && self.core == Core::Armgba
-            && crate::core::armgba_colours_it(to) != self.palette_started_coloured
+        let armgba = self.core == Core::Armgba
+            && crate::core::armgba_colours_it(to) != self.palette_started_coloured;
+        let sgb = self.palette_takes_sgb && (to == GbColors::Sgb) != self.palette_started_sgb;
+        self.palette_live && (armgba || sgb)
     }
 
     pub fn set_quick_palette_faces(&mut self, dim: (TexId, u32, u32), lit: (TexId, u32, u32)) {
@@ -7581,6 +7606,14 @@ impl App {
     pub fn set_palette_live(&mut self, live: bool) {
         self.palette_live = live;
         self.palette_started_coloured = crate::core::armgba_colours_it(self.state.gb_colors());
+        self.set_palette_takes_sgb(false);
+    }
+
+    /// slotPlus 3.3: whether the game in play can run on mGBA's Super Game Boy
+    /// (`core::takes_sgb`); it did if the palette is the Super Game Boy.
+    pub fn set_palette_takes_sgb(&mut self, takes: bool) {
+        self.palette_takes_sgb = takes;
+        self.palette_started_sgb = takes && self.state.gb_colors() == GbColors::Sgb;
     }
 
     pub fn palette_live(&self) -> bool {

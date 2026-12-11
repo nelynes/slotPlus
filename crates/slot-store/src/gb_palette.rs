@@ -124,35 +124,44 @@ impl GbPalette {
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum GbColors {
     Auto,
+    /// slotPlus 3.3: a game made for the Super Game Boy runs on one (mGBA's), which colours it
+    /// as the game asks; any other game, or on another core, shows as Auto.
+    Sgb,
     Palette(GbPalette),
 }
 
 impl GbColors {
+    /// Auto, Super Game Boy, then the palettes, the Palette row's order.
     pub fn all() -> impl Iterator<Item = GbColors> {
-        std::iter::once(GbColors::Auto).chain(GbPalette::all().map(GbColors::Palette))
+        [GbColors::Auto, GbColors::Sgb]
+            .into_iter()
+            .chain(GbPalette::all().map(GbColors::Palette))
     }
+
+    pub const COUNT: usize = GbPalette::COUNT + 2;
 
     pub fn index(self) -> usize {
         match self {
             GbColors::Auto => 0,
-            GbColors::Palette(p) => p.index() + 1,
+            GbColors::Sgb => 1,
+            GbColors::Palette(p) => p.index() + 2,
+        }
+    }
+
+    fn at(index: usize) -> GbColors {
+        match index % Self::COUNT {
+            0 => GbColors::Auto,
+            1 => GbColors::Sgb,
+            n => GbColors::Palette(GbPalette((n - 2) as u8)),
         }
     }
 
     pub fn next(self) -> GbColors {
-        match self {
-            GbColors::Auto => GbColors::Palette(GbPalette(0)),
-            GbColors::Palette(p) if p.index() + 1 == GbPalette::COUNT => GbColors::Auto,
-            GbColors::Palette(p) => GbColors::Palette(p.next()),
-        }
+        Self::at(self.index() + 1)
     }
 
     pub fn prev(self) -> GbColors {
-        match self {
-            GbColors::Auto => GbColors::Palette(GbPalette((GbPalette::COUNT - 1) as u8)),
-            GbColors::Palette(p) if p.index() == 0 => GbColors::Auto,
-            GbColors::Palette(p) => GbColors::Palette(p.prev()),
-        }
+        Self::at(self.index() + Self::COUNT - 1)
     }
 
     /// slotPlus 3.3: the looks armGBA can give an original Game Boy game: Auto (coloured by
@@ -160,18 +169,26 @@ impl GbColors {
     /// original Game Boy's or Pocket's screen), the first of `NAMES`.
     pub const ARMGBA: usize = 5;
 
-    /// slotPlus 3.3: this choice as armGBA shows it: one of its five, or Auto for a Game Boy
-    /// Color or Super Game Boy palette it hasn't got.
+    /// slotPlus 3.3: this choice as armGBA shows it: one of its five, or Auto for the Super
+    /// Game Boy or a Game Boy Color or Super Game Boy palette it hasn't got.
     pub fn on_armgba(self) -> GbColors {
-        match self.index() < Self::ARMGBA {
-            true => self,
-            false => GbColors::Auto,
+        match self {
+            GbColors::Palette(p) if p.index() + 1 < Self::ARMGBA => self,
+            _ => GbColors::Auto,
+        }
+    }
+
+    /// slotPlus 3.3: which of armGBA's five this is, 0 for Auto.
+    pub fn armgba_index(self) -> usize {
+        match self.on_armgba() {
+            GbColors::Palette(p) => p.index() + 1,
+            _ => 0,
         }
     }
 
     /// slotPlus 3.3: the next or previous of armGBA's five, round and round.
     pub fn step_on_armgba(self, right: bool) -> GbColors {
-        let at = self.on_armgba().index();
+        let at = self.armgba_index();
         let to = match right {
             true => (at + 1) % Self::ARMGBA,
             false => (at + Self::ARMGBA - 1) % Self::ARMGBA,
@@ -182,16 +199,29 @@ impl GbColors {
         }
     }
 
+    /// slotPlus 3.3: this choice as a game shows it that can't take the Super Game Boy (one
+    /// not made for it, or on a core without one): Auto.
+    pub fn without_sgb(self) -> GbColors {
+        match self {
+            GbColors::Sgb => GbColors::Auto,
+            other => other,
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             GbColors::Auto => "Auto",
+            GbColors::Sgb => "Super Game Boy",
             GbColors::Palette(p) => p.label(),
         }
     }
 
+    /// The name mGBA's `mgba_gb_colors` takes. The Super Game Boy starts on its own first
+    /// palette, until the game sends its colours.
     pub fn core_name(self) -> &'static str {
         match self {
             GbColors::Auto => "Auto",
+            GbColors::Sgb => "SGB 1-A",
             GbColors::Palette(p) => p.core_name(),
         }
     }
