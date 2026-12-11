@@ -20,7 +20,7 @@ New shelves, a new core, new ways to play. Full notes are in the [3.3 release](h
 
 <img src=".github/resources/new-in-3.3/03-pokemon-link.jpg" width="100%" alt="Pokémon Red linked to Pokémon Blue, and Pokémon Ruby linked to Pokémon Sapphire">
 
-- **Trade between versions.** Any two Pokémon games of a generation link over Wi-Fi: Red with Blue, Gold with Crystal, Ruby with Sapphire, FireRed with Emerald. Each handheld plays its own game and save.
+- **Trade between versions** (experimental). Any two Pokémon games of a generation link over Wi-Fi: Red with Blue, Gold with Crystal, Ruby with Sapphire, FireRed with Emerald. Each handheld plays its own game and save.
 
 <img src=".github/resources/new-in-3.3/04-get-around.jpg" width="100%" alt="The Default Cores page and the shelf picker">
 

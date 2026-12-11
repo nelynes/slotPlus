@@ -22,11 +22,11 @@ To upgrade, use Settings → Online → Check for Updates, or replace the `Syste
 - **Original Game Boy screens on armGBA:** Grayscale, DMG Green, GB Pocket and GB Light.
 - **Sparks** when a chip is soldered onto a board.
 
-### Trade between versions
+### Trade between versions (experimental)
 
 <img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.3/.github/resources/new-in-3.3/03-pokemon-link.jpg" width="100%" alt="Pokémon Red linked to Pokémon Blue, and Pokémon Ruby linked to Pokémon Sapphire">
 
-- **Any two Pokémon games of a generation link** over Wi-Fi: Red, Blue, Green, Yellow, Gold, Silver and Crystal; Ruby, Sapphire, FireRed, LeafGreen and Emerald.
+- **Any two Pokémon games of a generation link** over Wi-Fi: Red, Blue, Green, Yellow, Gold, Silver and Crystal; Ruby, Sapphire, FireRed, LeafGreen and Emerald. Experimental: so far it has been tried on just two handhelds, so tell us how it goes.
 
 ### Getting around (Ultra)
 
