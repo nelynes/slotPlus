@@ -1,34 +1,47 @@
 <div align="center">
 
-<img src=".github/resources/banner.png" width="100%" alt="slot.+ Ultra: everything Slot does for the Game Boy family, and eight more shelves, each with its own cart. Beside Slot's Game Boy Advance, Game Boy Color and Game Boy carts, a shelf of carts for the WonderSwan, Atari Lynx, Pokémon mini, Game Gear, NeoGeo Pocket, TurboGrafx-16, Nintendo DS and PokeDaisy. Below, the major extras: optional Shelf Life (shrink wrap, dust and wear), every cart opens to its board with your play time on a sticker, RetroAchievements with progress on the cart and the set on the Game Boy Printer (DS achievements are in development), play on your TV over HDMI, see-through Game Boy pixels, and a bespoke slot for each shelf. Also save backups, romhack patches, Kid Mode with play time, DS screen layouts and stylus, RomM and Gamebit. Rather just play? slotPlus Core has the same shelves, set up for you.">
+<img src=".github/resources/banner.png" width="100%" alt="slot.+ Ultra: everything Slot does for the Game Boy family, and nine more shelves, each with its own cart. Beside Slot's Game Boy Advance, Game Boy Color and Game Boy carts, a shelf of carts for the WonderSwan, Atari Lynx, Pokémon mini, Game Gear, NeoGeo Pocket, TurboGrafx-16, Nintendo DS, PokeDaisy and PICO-8. Below, the major extras: optional Shelf Life (shrink wrap, dust and wear), every cart opens to its board with your play time on a sticker, RetroAchievements with progress on the cart and the set on the Game Boy Printer (DS achievements are in development), play on your TV over HDMI, see-through Game Boy pixels, and a bespoke slot for each shelf. Also save backups, romhack patches, Kid Mode with play time, DS screen layouts and stylus, RomM and Gamebit, and armGBA for the Game Boy family. Rather just play? slotPlus Core has the same shelves, set up for you.">
 
 </div>
 
 ---
 
-# New in 3.2: Shelf Life, Part Two
+# New in 3.3: More to Play
+
+New shelves, a new core, new ways to play. Full notes are in the [3.3 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3).
+
+<img src=".github/resources/new-in-3.3/01-pico8.jpg" width="100%" alt="The PICO-8 shelf with Splore in the middle, and a PICO-8 cart opened to its board with fake-08 and PICO-8 sockets">
+
+- **A PICO-8 shelf.** Put `.p8` and `.p8.png` carts in `Games/PICO8/` and they play on fake-08, each a fantasy cartridge with its own label, name and author. Own PICO-8? Put it in `Bios/` and Splore leads the shelf to find new carts, and any cart can play on PICO-8 itself. [More on PICO-8](SYSTEMS.md#pico-8)
+
+<img src=".github/resources/new-in-3.3/02-armgba.jpg" width="100%" alt="A Game Boy Advance board with three sockets in a triangle and a Game Boy board with three side by side, the armGBA chip being soldered in on each">
+
+- **armGBA, a third core** for the Game Boy Advance, Game Boy and Game Boy Color: about one and a half times as fast as mGBA, with the same saves. START on a cart opens its board, and A solders the chip in, with sparks and a sizzle.
+
+<img src=".github/resources/new-in-3.3/03-pokemon-link.jpg" width="100%" alt="Pokémon Red linked to Pokémon Blue, and Pokémon Ruby linked to Pokémon Sapphire">
+
+- **Trade between versions.** Any two Pokémon games of a generation link over Wi-Fi: Red with Blue, Gold with Crystal, Ruby with Sapphire, FireRed with Emerald. Each handheld plays its own game and save.
+
+<img src=".github/resources/new-in-3.3/04-get-around.jpg" width="100%" alt="The Default Cores page and the shelf picker">
+
+- **Default Cores and the shelf picker** (Ultra). Settings → Play → Default Cores sets the core for a whole system. SELECT + L1 or R1 lists every shelf with games, and A goes straight there.
+- **Super Game Boy colours.** Pick Super Game Boy in the Game Boy's Palette row, and games made for it play in the colours they chose, screen by screen.
+- **The DS at full speed.** DSperate 4.4.2, tuned for the RG SP: Mario Kart DS and Pokémon Black 2 run at full speed, and games start in about a second.
+- **And more:** your achievements from inside a game and sets fetched for games that arrive (Ultra), colour correction and shaders on the PokeDaisy shelf, Play-On's shoulder buttons with the lid shut and songs listed by title, and pages that scroll.
+
+## Last time, 3.2: Shelf Life, Part Two
 
 More for your carts to show off. Full notes are in the [3.2 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2).
 
-- **Play-On, a music cart.** Did you know the GBA had it's own music player cart (check out the Play-Yan). Play-On brings that to slotPlus. Put songs in a `Music/` folder and a Play-On cart joins your Game Boy Advance games. A little cart climbs a staircase of your songs: folders are doors, A plays, and the album's cover shows while it plays. Playlists, Sort By (name, newest, year, artist or album), Jump To and a Sleep Timer are on X, and with the lid shut the music plays on. All inspired by the Play-Yan.
-- **Beaten and Mastered stamps.** Games you've beaten or mastered in RetroAchievements get a stamp on a little shop sticker on their cart (Ultra).
-- **The Game Boy Printer prints more.** X on a screenshot prints it, and the print is kept beside it. At the start of each month it prints a summary of last month's play: time played, your five most played games and the achievements you earned.
-- **Play with a wired controller.** Plug a USB controller into the USB-C port with an OTG adapter, and play on the handheld or on a TV over HDMI. If your controller has A at the bottom, Settings → Controls → Swap A/B and X/Y turns it round.
-- **RomM in slotPlus Ultra.** Pair with your RomM server and the games you send arrive on the card, wrapped as a gift, for every system slotPlus plays.
-- **Newer cores:** PokeDaisy 1.6.2.2 and Gearsystem 3.9.27.
-- **Fixes:** Fetch Missing Art finds labels for every system, blue dots go away sooner, and Download Achievement Sets keeps going through Wi-Fi hiccups.
-
-## Last time, 3.1: Play or Tinker
-
-One slotPlus with every system, in two editions, and Settings regrouped by what you're doing. Full notes are in the [3.1 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.1).
-
-- **Two editions.** Both play every system. **slotPlus Core** comes set up for you and just plays. **slotPlus Ultra** has every option. [Which one is for you?](#which-edition)
-- **Settings, regrouped** into Look, Library, Play, Screen, Controls, Online and System. The [settings guide](SETTINGS.md#where-things-moved-in-31) shows where everything moved.
-- **A PokeDaisy shelf.** Pokémon games in `Games/PokeDaisy/` play on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), with its companion on X and its quick menu on Y.
+- **Play-On, a music cart.** Put songs in a `Music/` folder and a Play-On cart joins your Game Boy Advance games: a little cart climbs a staircase of your songs, with playlists, Sort By, Jump To and a Sleep Timer, and the music plays on with the lid shut.
+- **Beaten and Mastered stamps** on the carts of games you've beaten or mastered in RetroAchievements (Ultra).
+- **The Game Boy Printer prints more:** your screenshots, and a summary of each month's play.
+- **Play with a wired controller,** on the handheld or on a TV over HDMI.
+- **RomM in slotPlus Ultra,** for every system slotPlus plays.
 
 # Coming Soon
 
-<img src=".github/resources/roadmap.jpg" width="100%" alt="The slotPlus roadmap: 3.0, The Cart Remembers, 3.1, Play or Tinker, and 3.2, Shelf Life, Part Two, are out, with 3.3, More to Play, to come">
+<img src=".github/resources/roadmap.jpg" width="100%" alt="The slotPlus 3 roadmap: 3.0, The Cart Remembers, 3.1, Play or Tinker, 3.2, Shelf Life, Part Two, and 3.3, More to Play, are out. Up next in 3.4: DS games on the PokeDaisy shelf and a USB-C link cable">
 
 # What is slotPlus?
 
@@ -55,6 +68,7 @@ Switch between them any time from Settings → Online → Check for Updates, or 
 | TurboGrafx-16 / TurboExpress | `Games/TG16/` | `.pce` (HuCards) | Beetle PCE Fast | Not needed |
 | Nintendo DS | `Games/NDS/` | `.nds` | DSperate | Not needed |
 | PokeDaisy (Pokémon games for GBA, GB, GBC) | `Games/PokeDaisy/` | `.gba` `.gb` `.gbc` | PokeDaisy | Not needed |
+| PICO-8 | `Games/PICO8/` | `.p8` `.p8.png` | fake-08, or PICO-8 itself | Not needed; your own PICO-8 in `Bios/` for Splore |
 
 > [!IMPORTANT]
 > Atari Lynx games need `lynxboot.img`, the Lynx boot ROM. It is **not included**. Put your own copy in `BIOS/`.
@@ -64,7 +78,7 @@ Switch between them any time from Settings → Online → Check for Updates, or 
 - **Folders:** each system's folders under `Games`, `Labels`, `Saves`, `States` and `Bezels` are created for you on first boot.
 - **Carts:** each system has its own cart, drawn in Slot's look. WonderSwan games get a black cart, WonderSwan Color games a frosted clear one, and a HuCard turns over to go into the slot contacts first.
 - **RetroAchievements** (Ultra): Game Boy, Game Boy Color, Game Boy Advance, WonderSwan, Atari Lynx, Game Gear, NeoGeo Pocket and TurboGrafx-16 games, the PokeDaisy shelf's too, earn softcore achievements, with a banner in Slot's style. Enter your account in Settings → Online → RetroAchievements and download the sets for your games from there. Achievements earned with Wi-Fi off are sent from the shelf. [More](crates/slot-achievements/README.md).
-- **Cart Slot:** set Settings → Look → Cart Slot to Bespoke (Core starts there) and the slot on each shelf becomes the back of that system's handheld: a pearl WonderSwan, a Lynx II, a blue Pokémon mini, a Game Gear, a carbon NeoGeo Pocket Color, a TurboExpress, a silver DS Lite, and a meadow of daisies on the PokeDaisy shelf. The Game Boy shelves keep Slot's own.
+- **Cart Slot:** set Settings → Look → Cart Slot to Bespoke (Core starts there) and the slot on each shelf becomes the back of that system's handheld: a pearl WonderSwan, a Lynx II, a blue Pokémon mini, a Game Gear, a carbon NeoGeo Pocket Color, a TurboExpress, a silver DS Lite, a meadow of daisies on the PokeDaisy shelf, and a made-up console in pixel art for PICO-8. The Game Boy shelves keep Slot's own.
 
 **Where everything is in Settings is in the [settings guide](SETTINGS.md). Controls, label art sizes, bezels, saves, the DS's screen layouts and stylus, and how Lynx and WonderSwan games that turn sideways work are all in the [systems guide](SYSTEMS.md).**
 
