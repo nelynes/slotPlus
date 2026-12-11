@@ -341,8 +341,69 @@ impl DsView {
         }
     }
 
-    /// The screens drawn: the main one, and the other where the layout shows
-    /// it too, drawn over the main one.
+    /// The screens drawn on a canvas of `canvas` pixels: the main one, and the other where the
+    /// layout shows it too, drawn over the main one. Places are in the canvas's pixels. The
+    /// 720x480 canvas has the layouts as they've always been; any other (the GKD's 800x720, the
+    /// RG CubeXX's 720x720, a TV) has each layout fitted to its own shape.
+    pub fn parts_on(self, canvas: (f32, f32)) -> (DsPart, Option<DsPart>) {
+        if canvas == (720.0, 480.0) {
+            return self.parts();
+        }
+        let part = |screen: DsScreen, dst| DsPart {
+            screen,
+            src: screen.source_rect(),
+            dst,
+        };
+        let (cw, ch) = canvas;
+        let (sw, sh) = (256.0f32, 192.0f32);
+        let centred = |w: f32, h: f32| [((cw - w) / 2.0).floor(), ((ch - h) / 2.0).floor(), w, h];
+        let (main, other) = (self.main, self.main.other());
+        // The main screen as big as the canvas takes, keeping 4:3.
+        let fill = {
+            let s = (cw / sw).min(ch / sh);
+            centred(sw * s, sh * s)
+        };
+        match self.layout {
+            // Both, filling the height.
+            DsLayout::Stacked => {
+                let h = ch.min(cw * 1.5);
+                let [x, y, w, _] = centred(h / 1.5, h);
+                (
+                    part(main, [x, y, w, h / 2.0]),
+                    Some(part(other, [x, y + h / 2.0, w, h / 2.0])),
+                )
+            }
+            // The main screen alone at the biggest whole scale.
+            DsLayout::Single => {
+                let k = (cw / sw).min(ch / sh).floor().max(1.0);
+                (part(main, centred(sw * k, sh * k)), None)
+            }
+            DsLayout::Fill => (part(main, fill), None),
+            // The main screen on the left, at most four fifths of the width; the other beside it,
+            // as wide as what's left.
+            DsLayout::Side => {
+                let s = (ch / sh).min(cw * 0.8 / sw);
+                let (w, h) = (sw * s, sh * s);
+                let y = ((ch - h) / 2.0).floor();
+                let ow = cw - w;
+                (
+                    part(main, [0.0, y, w, h]),
+                    Some(part(other, [w, y, ow, ow * 0.75])),
+                )
+            }
+            // The main screen filling, the other at 1x in its bottom right corner.
+            DsLayout::Corner => {
+                let [x, y, w, h] = fill;
+                (
+                    part(main, fill),
+                    Some(part(other, [x + w - sw, y + h - sh, sw, sh])),
+                )
+            }
+        }
+    }
+
+    /// The screens drawn on the 720x480 canvas: the main one, and the other where the layout
+    /// shows it too, drawn over the main one.
     pub fn parts(self) -> (DsPart, Option<DsPart>) {
         let part = |screen: DsScreen, dst| DsPart {
             screen,

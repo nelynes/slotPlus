@@ -77,3 +77,44 @@ fn the_gkd_game_boy_opens_full_size_with_no_sp_screen() {
         );
     }
 }
+
+/// The DS's layouts on the GKD's 800x720 canvas (drawn 2x on its 1600x1440 panel), each fitted
+/// to its shape; the 720x480 canvas keeps them as they were.
+#[test]
+fn the_gkd_ds_layouts_fit_its_canvas() {
+    use slot::video_mode::{DsLayout, DsScreen, DsView};
+    let on = |layout| {
+        let (main, other) = DsView {
+            main: DsScreen::Top,
+            layout,
+        }
+        .parts_on((800.0, 720.0));
+        (main.dst, other.map(|o| o.dst))
+    };
+    // Both filling the height, 3.75x: 960x1440 on the panel.
+    assert_eq!(
+        on(DsLayout::Stacked),
+        ([160.0, 0.0, 480.0, 360.0], Some([160.0, 360.0, 480.0, 360.0]))
+    );
+    // One at the biggest whole scale, 6x on the panel.
+    assert_eq!(on(DsLayout::Single), ([16.0, 72.0, 768.0, 576.0], None));
+    // One filling the width at 4:3.
+    assert_eq!(on(DsLayout::Fill), ([0.0, 60.0, 800.0, 600.0], None));
+    // Main four fifths of the width, the other beside it.
+    assert_eq!(
+        on(DsLayout::Side),
+        ([0.0, 120.0, 640.0, 480.0], Some([640.0, 120.0, 160.0, 120.0]))
+    );
+    // Main filling, the other at 1x (2x on the panel) in its bottom right corner.
+    assert_eq!(
+        on(DsLayout::Corner),
+        ([0.0, 60.0, 800.0, 600.0], Some([544.0, 468.0, 256.0, 192.0]))
+    );
+    for layout in DsLayout::ALL {
+        let view = DsView {
+            main: DsScreen::Bottom,
+            layout,
+        };
+        assert_eq!(view.parts_on((720.0, 480.0)), view.parts(), "{layout:?}");
+    }
+}

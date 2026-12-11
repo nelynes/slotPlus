@@ -6160,9 +6160,18 @@ impl App {
         }
     }
 
-    /// The DS screens drawn, the main one and maybe the other over it.
+    /// The DS screens drawn, the main one and maybe the other over it, in the canvas's pixels.
     pub fn ds_parts(&self) -> (DsPart, Option<DsPart>) {
-        self.ds_view_shown().parts()
+        let c = self.canvas();
+        self.ds_view_shown().parts_on((c.w, c.h))
+    }
+
+    /// A place on the canvas in the 720x480 units a game's layout is given in, which span the
+    /// whole canvas.
+    fn out_units(&self, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+        let c = self.canvas();
+        let (sx, sy) = (slot_gfx::OUT_W as f32 / c.w, slot_gfx::OUT_H as f32 / c.h);
+        [x * sx, y * sy, w * sx, h * sy]
     }
 
     /// The DS's other screen, where its layout draws one over the main one:
@@ -6171,7 +6180,7 @@ impl App {
         if self.playing_platform() != Platform::Nds {
             return None;
         }
-        self.ds_parts().1.map(|p| (p.src, p.dst))
+        self.ds_parts().1.map(|p| (p.src, self.out_units(p.dst)))
     }
 
     /// Whether the game is drawn sharp bilinear: a DS game, whose layouts
@@ -6431,7 +6440,7 @@ impl App {
         if self.playing_platform() == Platform::Nds {
             return GameLayout {
                 panel: false,
-                rect: self.ds_parts().0.dst,
+                rect: self.out_units(self.ds_parts().0.dst),
             };
         }
         let (sizing, source) = self.picture();
