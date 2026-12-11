@@ -285,6 +285,9 @@ pub struct MusicPlayer {
     lid_hold: bool,
     /// slotPlus 3.3: a shoulder button paused the song with the lid shut.
     lid_paused: bool,
+    /// slotPlus 3.3: Lid Buttons has been opened, so its row in More drops its blue dot (as a
+    /// new row in Settings does). Kept in the save.
+    lid_seen: bool,
 }
 
 /// slotPlus: a folder's steps' tags, being read.
@@ -330,6 +333,10 @@ const LID_ROWS: usize = 5;
 const HIT_ROW: usize = 4;
 /// How the save marks Accidental Hit Prevention on, after the four buttons' jobs.
 const HOLD_WORD: &str = "hold";
+/// slotPlus 3.3: on the lid line of the save once Lid Buttons has been opened.
+const SEEN_WORD: &str = "seen";
+/// slotPlus 3.3: the blue dot beside a new row, as Settings marks one.
+const NEW_DOT: [u8; 3] = [0x2f, 0x8c, 0xff];
 /// Its help, under the page while it's picked.
 const HIT_HELP: &str = "Accidental hit prevention: buttons";
 const HIT_HELP_2: &str = "need a longer press to work.";
@@ -422,6 +429,7 @@ impl MusicPlayer {
             relist_due: false,
             lid: lid_keys::DEFAULT,
             lid_hold: false,
+            lid_seen: false,
             lid_paused: false,
         }
     }
@@ -970,6 +978,10 @@ impl MusicPlayer {
                     }
                 } else if row == Some(MoreRow::LidButtons) && pressed(ButtonMask::A) {
                     self.set_more_view(MoreView::Lid(0));
+                    if !self.lid_seen {
+                        self.lid_seen = true;
+                        self.keep();
+                    }
                 } else if pressed(ButtonMask::A) {
                     match (row, &more.on) {
                         (Some(MoreRow::AddToPlaylist), _) => {
@@ -1327,6 +1339,9 @@ impl MusicPlayer {
         if self.lid_hold {
             lid.push(HOLD_WORD);
         }
+        if self.lid_seen {
+            lid.push(SEEN_WORD);
+        }
         self.kept = format!(
             "{SAVE_MAGIC}\n{source}\n{index}\n{at}\n{}\n{}\n{}\n{}\n",
             self.order.word(),
@@ -1358,6 +1373,7 @@ impl MusicPlayer {
                 // slotPlus 3.3: the lid buttons; an older save keeps the defaults.
                 let words = lines.next().unwrap_or_default();
                 self.lid_hold = words.split_whitespace().any(|w| w == HOLD_WORD);
+                self.lid_seen = words.split_whitespace().any(|w| w == SEEN_WORD);
                 let lid: Vec<LidKey> = words.split_whitespace().filter_map(LidKey::parse).collect();
                 if let Ok(lid) = <[LidKey; 4]>::try_from(lid) {
                     self.lid = lid;
@@ -1763,6 +1779,17 @@ impl MusicPlayer {
                 (MoreView::Lid(_), _) => self.lid.get(k).map(|key| key.text().to_string()),
                 _ => None,
             };
+            // slotPlus 3.3: Lid Buttons wears the blue dot until it's opened.
+            if matches!(
+                (&more.view, more.rows().get(k)),
+                (MoreView::Main(_), Some(MoreRow::LidButtons))
+            ) && !self.lid_seen
+            {
+                let dx = bx + 7 + s.width(row, Type::Title) + 4;
+                s.rect(dx, y + 6, 4, 4, NEW_DOT);
+                s.rect(dx + 1, y + 5, 2, 6, NEW_DOT);
+                s.rect(dx - 1, y + 7, 6, 2, NEW_DOT);
+            }
             if let Some(value) = value {
                 let v = format!("< {value} >");
                 let vw = s.width(&v, Type::Title);
@@ -2473,6 +2500,35 @@ mod tests {
         let order = p.order();
         p.lid_job(LidKey::PlayOrder);
         assert_ne!(p.order(), order, "Play Order");
+    }
+
+    /// slotPlus 3.3: Lid Buttons wears the blue dot until it's first opened, and the cart
+    /// remembers it was.
+    #[test]
+    fn lid_buttons_loses_its_blue_dot_once_opened_and_the_cart_keeps_that() {
+        let (_d, m) = card();
+        let mut p = MusicPlayer::new();
+        p.load(&m).unwrap();
+        assert!(!p.lid_seen, "new to this player");
+        tap(&mut p, ButtonMask::X);
+        let rows = p.more.as_ref().unwrap().rows();
+        let at = rows.iter().position(|r| *r == MoreRow::LidButtons).unwrap();
+        for _ in 0..at {
+            tap(&mut p, ButtonMask::DOWN);
+        }
+        tap(&mut p, ButtonMask::A);
+        assert!(p.lid_seen, "opened");
+        let mut again = MusicPlayer::new();
+        again.load(&m).unwrap();
+        again.load_save_ram(&p.save_ram().unwrap()).unwrap();
+        assert!(again.lid_seen, "kept");
+        let mut old = MusicPlayer::new();
+        old.load(&m).unwrap();
+        let before = format!(
+            "{SAVE_MAGIC}\n\n0\n0\nin-order\nclassic\nname\nplay-pause previous next play-order\n"
+        );
+        old.load_save_ram(before.as_bytes()).unwrap();
+        assert!(!old.lid_seen, "a save from before has it unseen");
     }
 
     /// slotPlus 3.3: Hit Prevention, last on the Lid Buttons page, toggles and is kept.

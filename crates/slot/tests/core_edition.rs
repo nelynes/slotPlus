@@ -321,3 +321,29 @@ fn core_has_no_shelf_picker() {
     a.apply(Action::ShelfPicker);
     assert!(!a.shelf_picker_open());
 }
+
+/// slotPlus 3.3: with the player's PICO-8 on the card, Splore leads the PICO-8 shelf in both
+/// editions: Core has Wi-Fi too (the user, 2026-12-11).
+#[test]
+fn splore_leads_the_pico8_shelf_in_core_and_ultra() {
+    let d = tmp_root_with_carts(&[]);
+    std::fs::create_dir_all(d.path().join("Bios")).unwrap();
+    std::fs::write(d.path().join("Bios/pico8_64"), b"").unwrap();
+    std::fs::write(d.path().join("Bios/pico8.dat"), b"").unwrap();
+    std::fs::create_dir_all(d.path().join("Games/PICO8")).unwrap();
+    std::fs::write(d.path().join("Games/PICO8/Aardvark.p8"), b"__lua__\n").unwrap();
+    let stems = |a: &App| -> Vec<String> {
+        a.carts()
+            .filter(|c| c.platform == slot_store::Platform::Pico8)
+            .map(|c| c.stem.clone())
+            .collect()
+    };
+    {
+        let _turn = as_edition(false);
+        let (a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
+        assert_eq!(stems(&a), ["Splore", "Aardvark"]);
+    }
+    let _turn = as_core();
+    let (a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
+    assert_eq!(stems(&a), ["Splore", "Aardvark"]);
+}
