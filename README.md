@@ -25,7 +25,7 @@ New shelves, a new core, new ways to play. Full notes are in the [3.3 release](h
 <img src=".github/resources/new-in-3.3/04-get-around.jpg" width="100%" alt="The Default Cores page and the shelf picker">
 
 - **Default Cores and the shelf picker** (Ultra). Settings → Play → Default Cores sets the core for a whole system. SELECT + L1 or R1 lists every shelf with games, and A goes straight there.
-- **Super Game Boy colours.** Pick Super Game Boy in the Game Boy's Palette row, and games made for it play in the colours they chose, screen by screen.
+- **Super Game Boy colours.** Pick Super Game Boy in the Game Boy's Palette row, and games made for it play in the colours they chose, screen by screen. (Only available on mgba core)
 - **The DS at full speed.** DSperate 4.4.2, tuned for the RG SP: Mario Kart DS and Pokémon Black 2 run at full speed, and games start in about a second.
 - **And more:** your achievements from inside a game and sets fetched for games that arrive (Ultra), colour correction and shaders on the PokeDaisy shelf, Play-On's shoulder buttons with the lid shut and songs listed by title, and pages that scroll.
 
