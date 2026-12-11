@@ -550,6 +550,9 @@ pub struct SlotState {
     pub rewind: bool,
     pub gb_palettes: bool,
     pub gb_palette: GbPalette,
+    /// slotPlus 3.3: the Palette row's Super Game Boy: a game made for it runs on mGBA's Super
+    /// Game Boy, which colours it as the game asks. Over `gb_palettes`, which it leaves alone.
+    pub gb_sgb: bool,
     pub appearance: Appearance,
     pub wallpaper: WallpaperPick,
     pub wallpaper_tint: WallpaperTint,
@@ -627,15 +630,18 @@ pub struct SlotState {
 
 impl SlotState {
     pub fn gb_colors(&self) -> GbColors {
-        match self.gb_palettes {
-            true => GbColors::Palette(self.gb_palette),
-            false => GbColors::Auto,
+        match (self.gb_sgb, self.gb_palettes) {
+            (true, _) => GbColors::Sgb,
+            (false, true) => GbColors::Palette(self.gb_palette),
+            (false, false) => GbColors::Auto,
         }
     }
 
     pub fn set_gb_colors(&mut self, to: GbColors) {
+        self.gb_sgb = to == GbColors::Sgb;
         match to {
             GbColors::Auto => self.gb_palettes = false,
+            GbColors::Sgb => {}
             GbColors::Palette(p) => {
                 self.gb_palettes = true;
                 self.gb_palette = p;
@@ -822,6 +828,7 @@ impl Default for SlotState {
             rewind: true,
             gb_palettes: false,
             gb_palette: GbPalette::DEFAULT,
+            gb_sgb: false,
             appearance: Appearance::Dark,
             wallpaper: WallpaperPick::Default,
             wallpaper_tint: WallpaperTint::Off,
@@ -981,6 +988,9 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("shader_pm={}\n", s.shader_pm.name()));
     text.push_str(&format!("shader_pico8={}\n", s.shader_pico8.name()));
     text.push_str(&format!("pm_full_screen={}\n", u8::from(s.pm_full_screen)));
+    if s.gb_sgb {
+        text.push_str("gb_sgb=1\n");
+    }
     text.push_str(&format!("saturation={}\n", s.saturation));
     text.push_str(&format!("contrast={}\n", s.contrast));
     text.push_str(&format!("wallpaper_tint={}\n", s.wallpaper_tint.key()));
@@ -1120,6 +1130,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shader_pm = None;
     let mut shader_pico8 = None;
     let mut pm_full_screen = None;
+    let mut gb_sgb = None;
     let mut auto_load = None;
     let mut resume_insert = None;
     let mut resume_power_on = None;
@@ -1285,6 +1296,7 @@ fn parse(text: &str) -> Option<SlotState> {
                 shader_pico8 = Shader::parse(value).filter(|s| Shader::PICO8.contains(s))
             }
             "pm_full_screen" => pm_full_screen = flag(value),
+            "gb_sgb" => gb_sgb = flag(value),
             "shader_lynx" => {
                 shader_lynx = Shader::parse(value).filter(|s| Shader::LYNX.contains(s))
             }
@@ -1354,6 +1366,7 @@ fn parse(text: &str) -> Option<SlotState> {
         rewind: rewind.unwrap_or(fallback.rewind),
         gb_palettes: gb_palettes.unwrap_or(fallback.gb_palettes),
         gb_palette: gb_palette.unwrap_or(fallback.gb_palette),
+        gb_sgb: gb_sgb.unwrap_or(fallback.gb_sgb),
         appearance: appearance.unwrap_or(fallback.appearance),
         wallpaper: wallpaper.unwrap_or(fallback.wallpaper),
         wallpaper_tint: wallpaper_tint.unwrap_or(fallback.wallpaper_tint),

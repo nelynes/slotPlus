@@ -61,12 +61,17 @@ fn named(name: &str) -> GbPalette {
 #[test]
 fn colours_run_auto_then_every_palette_and_wrap() {
     let all: Vec<GbColors> = GbColors::all().collect();
-    assert_eq!(all.len(), 49);
+    assert_eq!(all.len(), 50);
     assert_eq!(all[0], GbColors::Auto);
-    assert_eq!(all[1], GbColors::Palette(named("Grayscale")));
+    // slotPlus 3.3: the Super Game Boy next to Auto.
+    assert_eq!(all[1], GbColors::Sgb);
+    assert_eq!(all[2], GbColors::Palette(named("Grayscale")));
     assert_eq!(GbColors::Auto.prev(), GbColors::Palette(named("SGB 4-H")));
     assert_eq!(GbColors::Palette(named("SGB 4-H")).next(), GbColors::Auto);
-    assert_eq!(GbColors::Auto.next(), GbColors::Palette(named("Grayscale")));
+    assert_eq!(GbColors::Auto.next(), GbColors::Sgb);
+    assert_eq!(GbColors::Sgb.next(), GbColors::Palette(named("Grayscale")));
+    assert_eq!(GbColors::Sgb.prev(), GbColors::Auto);
+    assert_eq!(GbColors::Sgb.label(), "Super Game Boy");
     assert_eq!(GbColors::Auto.label(), "Auto");
     assert_eq!(GbColors::Auto.core_name(), "Auto");
     assert_eq!(
@@ -194,4 +199,55 @@ fn armgba_steps_round_its_five_looks() {
     }
     assert_eq!(named("SGB 2-C").on_armgba(), GbColors::Auto);
     assert_eq!(named("GBC Red ↑A").step_on_armgba(true), named("Grayscale"));
+}
+
+#[test]
+fn the_super_game_boy_is_kept_over_the_palette_underneath() {
+    let mut s = SlotState {
+        gb_palettes: true,
+        gb_palette: named("GB Pocket"),
+        ..SlotState::default()
+    };
+    s.set_gb_colors(GbColors::Sgb);
+    assert_eq!(s.gb_colors(), GbColors::Sgb);
+    assert_eq!(s.gb_palette, named("GB Pocket"));
+    s.set_gb_colors(GbColors::Auto);
+    assert!(!s.gb_sgb && !s.gb_palettes);
+}
+
+#[test]
+fn the_super_game_boy_survives_the_card() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("Config")).unwrap();
+    let mut s = SlotState::default();
+    s.set_gb_colors(GbColors::Sgb);
+    slot_store::write_slot_state(d.path(), &s).unwrap();
+    let back = slot_store::read_slot_state(d.path());
+    assert_eq!(back.gb_colors(), GbColors::Sgb);
+    s.set_gb_colors(GbColors::Auto);
+    slot_store::write_slot_state(d.path(), &s).unwrap();
+    assert_eq!(
+        slot_store::read_slot_state(d.path()).gb_colors(),
+        GbColors::Auto
+    );
+}
+
+#[test]
+fn armgba_and_games_without_one_show_the_super_game_boy_as_auto() {
+    assert_eq!(GbColors::Sgb.on_armgba(), GbColors::Auto);
+    assert_eq!(GbColors::Sgb.without_sgb(), GbColors::Auto);
+    assert_eq!(GbColors::Sgb.armgba_index(), 0);
+    let pocket = GbColors::Palette(named("GB Pocket"));
+    assert_eq!(pocket.on_armgba(), pocket);
+    assert_eq!(pocket.armgba_index(), 3);
+    assert_eq!(
+        GbColors::Palette(named("GBC Brown ↑")).on_armgba(),
+        GbColors::Auto
+    );
+    let mut seen = vec![GbColors::Auto];
+    while seen.len() < 6 {
+        seen.push(seen[seen.len() - 1].step_on_armgba(true));
+    }
+    assert_eq!(seen[5], GbColors::Auto, "armGBA's five go round");
+    assert!(!seen.contains(&GbColors::Sgb));
 }

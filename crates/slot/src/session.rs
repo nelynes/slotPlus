@@ -1013,7 +1013,7 @@ impl Session {
             Some(CoreState::Ready) => {
                 if let (true, Some(emu)) = (self.app.palette_live(), &self.emu) {
                     for (key, value) in
-                        crate::core::palette_options(self.app.core(), self.app.gb_colors())
+                        crate::core::palette_options(self.app.core(), self.app.shown_gb_colors())
                     {
                         emu.set_option(key, value);
                     }
@@ -1084,7 +1084,9 @@ impl Session {
                 let ws_vertical = platform == Platform::Ws && slot_store::ws_vertical(&rom);
                 let lynx_turn = (platform == Platform::Lynx)
                     .then(|| crate::hold_picker::lynx_setup(&root, &stem));
+                let takes_sgb = palette.is_some() && crate::core::takes_sgb(core, &rom);
                 Loaded {
+                    takes_sgb,
                     opened,
                     rom,
                     platform,
@@ -1114,6 +1116,7 @@ impl Session {
             return true;
         };
         self.app.set_palette_live(loaded.palette_live);
+        self.app.set_palette_takes_sgb(loaded.takes_sgb);
         self.app.set_named_core(loaded.opened.named);
         let ring = self.sink.ring();
         let sav = self.app.card_read("save", loaded.sav);
@@ -1225,6 +1228,8 @@ struct Loaded {
     platform: Platform,
     player: Option<u8>,
     palette_live: bool,
+    /// slotPlus 3.3: the game can run on mGBA's Super Game Boy (`core::takes_sgb`).
+    takes_sgb: bool,
     sav: std::io::Result<Option<Vec<u8>>>,
     resume: std::io::Result<Option<Vec<u8>>>,
     ws_vertical: bool,

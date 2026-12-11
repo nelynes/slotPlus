@@ -1389,8 +1389,11 @@ fn the_game_boy_page_steps_the_palette_from_auto() {
     assert_eq!(a.gb_colors_label(), "Auto");
     let grey = GbColors::Palette(GbPalette::parse("Grayscale").unwrap());
     let last = GbColors::Palette(GbPalette::parse("SGB 4-H").unwrap());
+    // slotPlus 3.3: the Super Game Boy comes next to Auto.
     for (btn, want) in [
+        (Btn::Right, GbColors::Sgb),
         (Btn::Right, grey),
+        (Btn::Left, GbColors::Sgb),
         (Btn::Left, GbColors::Auto),
         (Btn::Left, last),
     ] {

@@ -40,6 +40,35 @@ fn playing_on(core: Core) -> (App, TempDir) {
     (app, d)
 }
 
+/// slotPlus 3.3: a Pokémon game's links run on armGBA's Separate link (`link_family`): the
+/// game on armGBA, already loaded with it on the cable.
+fn on_armgba_loaded(app: &mut App, serial: &'static str) {
+    app.set_core(Core::Armgba);
+    app.set_link_loaded(serial);
+}
+
+/// An armGBA host's invite for Gen 3 Pokémon.
+fn heard_armgba_host(d: &TempDir, kind: LinkKind) -> slot::ble::Heard {
+    let mut heard = common::heard_host(d, "Emerald", 7, AP, -60);
+    heard.advert.core = Core::Armgba;
+    heard.advert.game_crc = slot::link_family::Family::PokemonGba.tag();
+    heard.advert.kind = kind;
+    heard
+}
+
+fn joins_armgba(app: &mut App, ble: &FakeBleRemote, d: &TempDir, kind: LinkKind) -> bool {
+    ble.hear(heard_armgba_host(d, kind));
+    let deadline = Instant::now() + BAIL;
+    while app.join_target() != Some(AP) {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        app.update(1.0 / 60.0);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    true
+}
+
 const AP: HostAp = HostAp {
     freq_mhz: 5180,
     bssid: [2, 0, 0, 0, 0, 1],
@@ -166,6 +195,7 @@ fn the_host_is_client_zero_and_the_joiner_client_one() {
 #[test]
 fn a_on_pick_starts_the_link_in_the_picked_role() {
     let (mut app, _d) = playing_on(Core::Gpsp);
+    on_armgba_loaded(&mut app, "armgba_cable");
     app.apply(Action::GameMenu);
     app.apply(Action::GbaDown(Btn::Right));
     app.apply(Action::GbaDown(Btn::A));
@@ -512,8 +542,12 @@ fn the_link_screen_draws_its_role_over_the_game() {
 }
 
 fn session_playing_on_gpsp() -> (Session, TempDir, Millis) {
+    session_playing_on_gpsp_as("POKEMON EMER", "BPEE")
+}
+
+fn session_playing_on_gpsp_as(title: &str, code: &str) -> (Session, TempDir, Millis) {
     let d = common::tmp_root_with_carts(&["Emerald"]);
-    common::write_hack_header(&d, "Emerald", "POKEMON EMER", "BPEE");
+    common::write_hack_header(&d, "Emerald", title, code);
     slot_store::write_selected_core(d.path(), Platform::Gba, "Emerald", Core::Gpsp)
         .expect("write core");
     write_slot_state(
@@ -608,7 +642,8 @@ fn a_started_link_reaches_the_emulator_thread_with_its_transport() {
 
 #[test]
 fn a_button_the_menu_is_using_never_reaches_the_game() {
-    let (mut s, _d, mut now) = session_playing_on_gpsp();
+    // slotPlus 3.3: not a Pokémon game, whose link would reload it on armGBA first.
+    let (mut s, _d, mut now) = session_playing_on_gpsp_as("MARIO GOLF", "BMGE");
     step(
         &mut s,
         &mut now,
@@ -1054,6 +1089,7 @@ fn select_on_pick_switches_the_hardware_and_the_cart_keeps_it() {
 fn a_in_the_mode_the_game_already_runs_starts_the_link_straight_away() {
     let _link = common::link_port_lock();
     let (mut app, d) = playing_on(Core::Gpsp);
+    on_armgba_loaded(&mut app, "armgba_cable");
     let ble = listening(&mut app);
     app.apply(Action::GameMenu);
     app.apply(Action::GbaDown(Btn::Right));
@@ -1065,7 +1101,10 @@ fn a_in_the_mode_the_game_already_runs_starts_the_link_straight_away() {
         None,
         "a mode the game already runs asked for a reload"
     );
-    assert!(joins(&mut app, &ble, &d, "Emerald"), "A started no link");
+    assert!(
+        joins_armgba(&mut app, &ble, &d, LinkKind::Cable),
+        "A started no link"
+    );
     app.apply(Action::GbaDown(Btn::B));
     settle(&mut app);
 }
@@ -1076,7 +1115,7 @@ fn a_in_a_switched_mode_asks_for_the_game_to_reload_first() {
     let (mut app, _d, _ble) = switched_and_picked();
     assert_eq!(
         app.take_link_reload(),
-        Some(("Emerald".to_string(), "rfu")),
+        Some(("Emerald".to_string(), "armgba_wireless")),
         "no reload asked for, or the wrong one"
     );
     assert_eq!(
@@ -1160,7 +1199,10 @@ fn a_reload_that_fails_goes_back_to_the_mode_the_game_came_from() {
     let _link = common::link_port_lock();
     let (mut app, _d, _ble) = switched_and_picked();
     app.set_link_sprites(fake_link_sprites());
-    assert_eq!(app.take_link_reload(), Some(("Emerald".to_string(), "rfu")));
+    assert_eq!(
+        app.take_link_reload(),
+        Some(("Emerald".to_string(), "armgba_wireless"))
+    );
     app.link_reload_failed();
     assert_eq!(
         app.take_link_reload(),
@@ -1273,7 +1315,7 @@ fn a_reloads_only_for_a_serial_the_core_was_not_loaded_with() {
     let _link = common::link_port_lock();
     let (mut app, d) = playing_on(Core::Gpsp);
     let ble = listening(&mut app);
-    app.set_link_loaded("rfu");
+    on_armgba_loaded(&mut app, "armgba_wireless");
     app.apply(Action::GameMenu);
     app.apply(Action::GbaDown(Btn::Right));
     select(&mut app);
@@ -1281,10 +1323,10 @@ fn a_reloads_only_for_a_serial_the_core_was_not_loaded_with() {
     assert_eq!(
         app.take_link_reload(),
         None,
-        "the adapter, picked over a core loaded on rfu, asked for a reload"
+        "the adapter, picked over a core loaded for it, asked for a reload"
     );
     assert!(
-        joins_on(&mut app, &ble, &d, "Emerald", LinkKind::Wireless),
+        joins_armgba(&mut app, &ble, &d, LinkKind::Wireless),
         "A started no link"
     );
     app.apply(Action::GbaDown(Btn::B));
@@ -1294,8 +1336,8 @@ fn a_reloads_only_for_a_serial_the_core_was_not_loaded_with() {
     app.apply(Action::GbaDown(Btn::A));
     assert_eq!(
         app.take_link_reload(),
-        Some(("Emerald".to_string(), "auto")),
-        "the cable, picked over a core loaded on rfu, linked without a reload"
+        Some(("Emerald".to_string(), "armgba_cable")),
+        "the cable, picked over a core loaded for the adapter, linked without a reload"
     );
 }
 
@@ -1342,14 +1384,11 @@ fn a_switch_is_refused_over_a_resume_the_core_would_not_take() {
         Some(GameMenu::Pick(LinkRow::Join)),
         "the refusal left Pick"
     );
+    // slotPlus 3.3: a Pokémon game links only on armGBA, so the other mode needs the move too.
     select(&mut app);
     app.apply(Action::GbaDown(Btn::A));
-    assert!(
-        joins(&mut app, &ble, &d, "Emerald"),
-        "the mode the game already runs did not link"
-    );
-    app.apply(Action::GbaDown(Btn::B));
-    settle(&mut app);
+    assert_eq!(app.take_link_reload(), None, "the other mode reloaded");
+    let _ = (ble, d);
 }
 
 #[test]
@@ -1466,13 +1505,16 @@ fn a_link_in_a_switched_mode_reloads_the_game_and_then_starts_the_link() {
         step(&mut s, &mut now, &[]);
         std::thread::sleep(Duration::from_millis(1));
     }
+    // slotPlus 3.3: a Pokémon game's link moves it to armGBA, which starts from the game's
+    // own save: a gpSP state means nothing to it.
     assert_eq!(
-        counter(&s),
-        played,
-        "the reloaded game did not come back where it left off"
+        s.app().core(),
+        Core::Armgba,
+        "the link did not move to armGBA"
     );
+    assert_eq!(counter(&s), 0, "armGBA was handed gpSP's state");
 
-    ble.hear(common::heard_host(&d, "Emerald", 7, AP, -60));
+    ble.hear(heard_armgba_host(&d, LinkKind::Wireless));
     let deadline = Instant::now() + BAIL;
     while s.app().join_target() != Some(AP)
         || !matches!(
@@ -1689,7 +1731,8 @@ fn a_cart_gpsp_cannot_link_is_refused_on_gpsp_and_carried_by_mgbas_cable() {
 #[test]
 fn a_wireless_adapter_cart_on_mgba_still_says_to_switch_to_gpsp() {
     let d = common::tmp_root_with_carts(&["Emerald", "Zzz"]);
-    common::write_retail_header(&d, "Emerald", "POKEMON EMER", "BPEE");
+    // slotPlus 3.3: not a Pokémon game, which links on armGBA.
+    common::write_retail_header(&d, "Emerald", "MARIO GOLF", "BMGE");
     let mut app = seated_on(&d, Core::Mgba);
     app.apply(Action::GameMenu);
     assert!(
@@ -1705,7 +1748,8 @@ fn a_wireless_adapter_cart_on_mgba_still_says_to_switch_to_gpsp() {
 
 #[test]
 fn the_link_overlay_on_gambatte_says_to_switch_to_mgba() {
-    let d = common::tmp_root_with_gb_carts(&["Pokemon Red", "Zzz"]);
+    // slotPlus 3.3: not a Pokémon game, which links on armGBA.
+    let d = common::tmp_root_with_gb_carts(&["Tetris", "Zzz"]);
     let mut app = seated_on_platform(&d, Core::Gambatte, Platform::Gb);
     app.apply(Action::GameMenu);
     assert!(!app.game_menu_open(), "Gambatte opened the link overlay");
@@ -1860,6 +1904,7 @@ fn the_shortcut_still_opens_the_screen_when_nothing_is_linked() {
 fn a_join_that_hears_no_host_says_nobody_arrived() {
     let _link = common::link_port_lock();
     let (mut app, _d) = playing_on(Core::Gpsp);
+    on_armgba_loaded(&mut app, "armgba_cable");
     app.apply(Action::GameMenu);
     app.apply(Action::GbaDown(Btn::Right));
     select(&mut app);
@@ -1956,6 +2001,7 @@ fn a_dropped_link_names_the_hardware_it_ran_on() {
 fn a_joiner_draws_the_hosts_adapter_and_its_own_cable_afterwards() {
     let _link = common::link_port_lock();
     let (mut app, d) = playing_on(Core::Gpsp);
+    on_armgba_loaded(&mut app, "armgba_cable");
     app.set_link_sprites(fake_link_sprites());
     app.set_link_spawn(Box::new(|role, _, held| {
         LinkStarter::spawn_held_with(
@@ -1981,9 +2027,7 @@ fn a_joiner_draws_the_hosts_adapter_and_its_own_cable_afterwards() {
     );
     app.apply(Action::GbaDown(Btn::Right));
     app.apply(Action::GbaDown(Btn::A));
-    let mut heard = common::heard_host(&d, "Emerald", 7, AP, -60);
-    heard.advert.kind = LinkKind::Wireless;
-    ble.hear(heard);
+    ble.hear(heard_armgba_host(&d, LinkKind::Wireless));
     let deadline = Instant::now() + BAIL;
     let reload = loop {
         if let Some(reload) = app.take_link_reload() {
@@ -1996,13 +2040,13 @@ fn a_joiner_draws_the_hosts_adapter_and_its_own_cable_afterwards() {
         app.update(1.0 / 60.0);
         std::thread::sleep(Duration::from_millis(1));
     };
-    assert_eq!(reload, ("Emerald".to_string(), "rfu"));
+    assert_eq!(reload, ("Emerald".to_string(), "armgba_wireless"));
     assert_eq!(
         drawn_hardware(&app),
         LinkKind::Wireless,
         "the joiner drew a plug over the reload for a host on the adapter"
     );
-    app.set_link_loaded("rfu");
+    app.set_link_loaded("armgba_wireless");
     app.link_reload_done();
     assert!(reaches_waiting(&mut app), "the join never started");
     assert_eq!(
@@ -2038,5 +2082,46 @@ fn a_joiner_draws_the_hosts_adapter_and_its_own_cable_afterwards() {
         drawn_hardware(&app),
         LinkKind::Cable,
         "the host's adapter stayed on the joiner's own link screen"
+    );
+}
+
+/// slotPlus 3.3: a Pokémon game opens the link screen on any core that runs it, Gambatte and
+/// mGBA too: its link moves to armGBA, where different carts of a generation trade.
+#[test]
+fn a_pokemon_game_opens_the_link_screen_on_any_core() {
+    let d = common::tmp_root_with_gb_carts(&["Pokemon Red", "Zzz"]);
+    for core in [Core::Gambatte, Core::Mgba, Core::Armgba] {
+        let mut app = seated_on_platform(&d, core, Platform::Gb);
+        app.apply(Action::GameMenu);
+        assert!(
+            app.game_menu_open(),
+            "{core:?} kept the link screen from Pokémon Red"
+        );
+    }
+    let d = common::tmp_root_with_carts(&["Emerald", "Zzz"]);
+    common::write_retail_header(&d, "Emerald", "POKEMON EMER", "BPEE");
+    for core in [Core::Mgba, Core::Gpsp, Core::Armgba] {
+        let mut app = seated_on(&d, core);
+        app.apply(Action::GameMenu);
+        assert!(
+            app.game_menu_open(),
+            "{core:?} kept the link screen from Emerald"
+        );
+    }
+}
+
+/// A Pokémon game's host moves to armGBA's Separate link first, on the cable or the adapter
+/// it picked, and its invite is for the whole generation.
+#[test]
+fn a_pokemon_host_moves_to_armgba_before_it_hosts() {
+    let _link = common::link_port_lock();
+    let (mut app, _d) = playing_on(Core::Gpsp);
+    let _ble = listening(&mut app);
+    app.apply(Action::GameMenu);
+    app.apply(Action::GbaDown(Btn::A));
+    assert_eq!(app.link_core(), Some(Core::Armgba));
+    assert_eq!(
+        app.take_link_reload(),
+        Some(("Emerald".to_string(), "armgba_cable"))
     );
 }

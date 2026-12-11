@@ -1011,3 +1011,36 @@ fn achievements_shows_the_sets_printout_only_for_a_game_with_a_set() {
         "B is the printout's, not the menu's"
     );
 }
+
+/// slotPlus 3.3: the Super Game Boy, after Auto, only in a game that can run on one (made for
+/// it, on mGBA); it, or leaving it, shows on the next start.
+#[test]
+fn the_super_game_boy_is_offered_only_to_a_game_that_takes_it() {
+    let (_d, mut a) = playing();
+    a.set_palette_live(true);
+    a.set_palette_takes_sgb(true);
+    go_to(&mut a, QuickRow::Palette);
+    press(&mut a, Btn::Right);
+    assert_eq!(a.gb_colors(), slot_store::GbColors::Sgb);
+    assert_eq!(a.gb_colors_label(), "Super Game Boy");
+    assert_eq!(a.take_gb_colors(), None, "the game changed before its next start");
+    assert_eq!(a.toast(), Some(slot_ui::Toast::PaletteNextStart));
+    press(&mut a, Btn::Left);
+    assert_eq!(a.gb_colors(), slot_store::GbColors::Auto);
+    assert_eq!(
+        a.take_gb_colors(),
+        Some(slot_store::GbColors::Auto),
+        "back to how the game started, at once"
+    );
+
+    let grey = slot_store::GbColors::Palette(slot_store::GbPalette::parse("Grayscale").unwrap());
+    press(&mut a, Btn::Right);
+    a.set_palette_takes_sgb(false);
+    assert_eq!(a.gb_colors(), slot_store::GbColors::Sgb);
+    assert_eq!(a.gb_colors_label(), "Auto", "a game without one shows it as Auto");
+    press(&mut a, Btn::Right);
+    assert_eq!(a.gb_colors(), grey, "a game without one stepped onto the Super Game Boy");
+    press(&mut a, Btn::Left);
+    press(&mut a, Btn::Right);
+    assert_eq!(a.gb_colors(), grey, "Auto's next, in a game without one, is Grayscale");
+}

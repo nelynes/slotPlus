@@ -32,7 +32,8 @@ type Roles = Arc<Mutex<Vec<RadioRole>>>;
 
 fn playing_on(core: Core) -> (App, TempDir, FakeBleRemote, Roles) {
     let d = common::tmp_root_with_carts(&["Emerald", "Zzz"]);
-    common::write_hack_header(&d, "Emerald", "POKEMON EMER", "BPEE");
+    // slotPlus 3.3: a link game that isn't Pokémon, whose links go to armGBA (`link_family`).
+    common::write_hack_header(&d, "Emerald", "ADVANCEWARS", "AWRE");
     let mut app = common::boot(d.path());
     app.apply(Action::Insert);
     app.set_core(core);
@@ -1787,4 +1788,84 @@ fn the_early_join_waits_for_home_wifi_to_let_go() {
         vec![(RadioRole::Join(AP), true, 1)],
         "the early join started before home Wi-Fi stopped"
     );
+}
+
+/// slotPlus 3.3: an armGBA host's Pokémon invite is for the whole generation.
+fn pokemon_from_armgba(kind: slot::link_kind::LinkKind) -> impl Fn(&TempDir) -> slot::ble::Heard {
+    move |_| slot::ble::Heard {
+        advert: slot::invite::Advert {
+            session: 7,
+            game_crc: slot::link_family::Family::PokemonGba.tag(),
+            core: Core::Armgba,
+            bios_crc: 0,
+            kind,
+            freq_mhz: AP.freq_mhz,
+            bssid: AP.bssid,
+            platform: Platform::Gba,
+        },
+        nickname: Some("Dad".to_string()),
+        rssi: -60,
+        at: slot::ble::clock(),
+    }
+}
+
+fn pokemon_on(core: Core, title: &str, code: &str) -> Kid {
+    let d = common::tmp_root_with_carts(&["Emerald", "Zzz"]);
+    common::write_retail_header(&d, "Emerald", title, code);
+    slot_store::write_selected_core(d.path(), Platform::Gba, "Emerald", core).expect("write core");
+    let mut kid = kid_session(
+        d,
+        kid_slot(
+            slot_store::KidMode::Shelves,
+            Some(("Emerald", Platform::Gba)),
+        ),
+        (Platform::Gba, core, "Emerald"),
+        Far::Waits,
+    );
+    kid.ready_on(core);
+    kid
+}
+
+#[test]
+fn a_different_pokemon_game_joins_an_armgba_host_on_armgba() {
+    let mut kid = pokemon_on(Core::Mgba, "POKEMON FIRE", "BPRE");
+    kid.card_for(pokemon_from_armgba(slot::link_kind::LinkKind::Cable));
+    kid.press(Btn::A);
+    kid.ready_on(Core::Armgba);
+    assert_eq!(kid.s.app().link_core(), Some(Core::Armgba));
+    kid.until("the join never started", |k| !k.joined().is_empty());
+    assert_eq!(kid.joined(), vec![RadioRole::Join(AP)]);
+}
+
+#[test]
+fn a_game_without_the_adapter_ignores_a_wireless_pokemon_invite() {
+    let mut kid = pokemon_on(Core::Mgba, "POKEMON RUBY", "AXVE");
+    let heard = pokemon_from_armgba(slot::link_kind::LinkKind::Wireless);
+    let wireless = heard(&kid.d);
+    kid.ble.hear(wireless);
+    idle_kid(&mut kid, 300);
+    assert!(
+        kid.s.app().invite_card().is_none(),
+        "Ruby was offered the wireless adapter"
+    );
+    let cable = pokemon_from_armgba(slot::link_kind::LinkKind::Cable)(&kid.d);
+    kid.ble.hear(slot::ble::Heard {
+        advert: slot::invite::Advert {
+            session: 8,
+            ..cable.advert
+        },
+        ..cable
+    });
+    kid.until("the cable invite never showed", |k| {
+        k.s.app().invite_card().is_some()
+    });
+}
+
+#[test]
+fn a_pokemon_invite_from_armgba_finds_a_game_of_its_generation_on_the_shelf() {
+    let (mut app, d, ble) = kid_on_shelf(true);
+    common::write_retail_header(&d, "Emerald", "POKEMON LEAF", "BPGE");
+    ble.hear(pokemon_from_armgba(slot::link_kind::LinkKind::Cable)(&d));
+    assert!(card_up(&mut app), "the card never opened");
+    assert_eq!(app.invite_card().expect("a card").stem, "Emerald");
 }
