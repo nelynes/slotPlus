@@ -985,18 +985,18 @@ impl QuickRow {
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
     pub const NEW: [QuickRow; 5] = [
-        // 3.2: Shelf Life's stamps and monthly summary, RomM in Ultra, and the wired
-        // controller's swap (shown only with one plugged in).
-        QuickRow::Stamps,
-        QuickRow::MonthlySummary,
-        QuickRow::PrintMonth,
-        QuickRow::Romm,
-        QuickRow::PadSwap,
+        // 3.3: Default Cores (Ultra), the in-game Achievements list (Ultra), the PICO-8
+        // page's Shader (with PICO-8 games), and the Palette rows' Super Game Boy.
+        QuickRow::DefaultCores,
+        QuickRow::AchievementList,
+        QuickRow::Pico8Shader,
+        QuickRow::GbPalette,
+        QuickRow::Palette,
     ];
 
     /// slotPlus: which version `NEW` is the list for. The rows whose dots have been cleared
     /// are kept on the card against it.
-    pub const NEW_FOR: &'static str = "3.2";
+    pub const NEW_FOR: &'static str = "3.3";
 
     /// slotPlus: whether this row wears the blue dot: it's new, or it opens a page with a new
     /// row on it, and it isn't hidden or `seen` (pressed, or pointed at for a while).

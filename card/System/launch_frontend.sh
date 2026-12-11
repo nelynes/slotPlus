@@ -137,6 +137,12 @@ fi
 # On the GKD, Config/trace also records every input device slot opens and every button and stick
 # event, into Logs/input-trace.log, while the port is new.
 [ -n "$GKD" ] && [ -f "$SD/Config/trace" ] && export SLOT_TRACE_INPUT=1
+# With it, armGBA writes its Wireless Adapter's commands and messages to Logs/rfu-trace.log
+# (the last session's kept as rfu-trace.log.1).
+if [ -n "${SLOT_TRACE:-}" ]; then
+	[ -f "$LOGS/rfu-trace.log" ] && mv -f "$LOGS/rfu-trace.log" "$LOGS/rfu-trace.log.1"
+	export ARMGBA_RFU_TRACE="$LOGS/rfu-trace.log"
+fi
 log "exec $SYS/slot"
 
 exec "$LOADER" "$SYS/slot" > "$LOGS/slot.log" 2>&1

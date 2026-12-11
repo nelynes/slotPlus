@@ -69,7 +69,7 @@ The in-game menu (MENU in a game) hasn't changed, except that it has the same li
 How the shelf looks.
 
 - **Theme**
-- **Wallpaper**, and **Wallpaper Tint** once a picture is the wallpaper. With Wallpaper set to Shelf, a picture named after a shelf (`ws.png`, `lynx.png`, `pokemini.png`, `pokedaisy.png`, `gg.png`, `ngp.png`, `tg16.png`, `nds.png`) shows on that shelf.
+- **Wallpaper**, and **Wallpaper Tint** once a picture is the wallpaper. With Wallpaper set to Shelf, a picture named after a shelf (`ws.png`, `lynx.png`, `pokemini.png`, `pokedaisy.png`, `gg.png`, `ngp.png`, `tg16.png`, `nds.png`, `pico8.png`) shows on that shelf.
 - **Cart Slot:** Slot's own, or Bespoke, where each shelf's slot is the back of that system's handheld.
 - **Game Titles**
 - **Shelf Life:** Shrink Wrap, Dust, Wear, Beaten Stamps and Monthly Summary (each On or Off; the stamps mark games you've beaten or mastered in RetroAchievements, and the summary prints last month's play at the start of each month), Print Last Month, Clean Button Resets (what holding B on a cart takes off: Wear, Dust, Both or Disabled), and Clean All Carts.
@@ -94,6 +94,7 @@ How games play.
 - **Rumble**
 - **Left Stick as D-Pad**
 - **Resume:** when a game picks up where you left it: Off, when a cart goes in (Insert), when the handheld starts (Power On), or Both
+- **Default Cores** (Ultra, on the shelf): one row for each system with games and more than one core, to play every cart of that system on one core, those on the card and those added later. It asks before it changes them; a single cart can still be changed on its own board
 
 ### Screen
 
@@ -101,9 +102,10 @@ How games play.
 - A page for each system with games on the card:
   - **Game Boy Advance:** Shader, Overlay, Color Correction, Frame Blending, Bezel, Scale
   - **Game Boy Color:** the same, plus Stretch
-  - **Game Boy:** the same as Game Boy Color, plus Palette
+  - **Game Boy:** the same as Game Boy Color, plus Palette (Auto, Super Game Boy for games made for it, then the palettes)
   - **WonderSwan, Atari Lynx, Game Gear, NeoGeo Pocket, TurboGrafx-16, Nintendo DS:** Shader and Bezel
   - **Pokémon mini:** Shader, Bezel and Full Screen
+  - **PICO-8:** Shader (Off or Shimmerless)
 
 In a game, SELECT + B / A steps through that system's shaders. The [systems guide](SYSTEMS.md) has what each system's page offers.
 
@@ -135,11 +137,11 @@ The handheld itself.
 
 ### In a game (MENU)
 
-Resume, Undo Save, Undo Load, Undo Reset, States, Screenshots, Guide, Settings (Screen, Gameplay and Controls for the game you're playing) and Exit Game.
+Resume, Undo Save, Undo Load, Undo Reset, States, Screenshots, Guide, Achievements (Ultra, for a game with a set: the set's printout), Settings (Screen, Gameplay and Controls for the game you're playing) and Exit Game.
 
 ### The blue dots
 
-A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.2 they mark Beaten Stamps, Monthly Summary and Print Last Month (Look → Shelf Life), RomM (Library) and Swap A/B and X/Y (Controls).
+A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.3 they mark Default Cores (Play), the PICO-8 page's Shader (Screen, with PICO-8 games on the card), the Game Boy's Palette (Screen, and in a game) for its Super Game Boy, and Achievements in the in-game menu.
 
 ---
 

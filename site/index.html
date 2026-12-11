@@ -26,7 +26,7 @@
     <span class="menu-bars" aria-hidden="true"></span>
   </button>
   <nav class="tabs" id="section-tabs" role="tablist" aria-label="Sections">
-    <button class="tab" role="tab" id="t-new" aria-controls="new" aria-selected="false" tabindex="-1">New in 3.2</button>
+    <button class="tab" role="tab" id="t-new" aria-controls="new" aria-selected="false" tabindex="-1">New in 3.3</button>
     <button class="tab" role="tab" id="t-install" aria-controls="install" aria-selected="false" tabindex="-1">Installing</button>
     <button class="tab" role="tab" id="t-features" aria-controls="features" aria-selected="false" tabindex="-1"><span class="tab-plus">+</span>Features</button>
     <button class="tab" role="tab" id="t-systems" aria-controls="systems" aria-selected="false" tabindex="-1">Systems</button>
@@ -54,8 +54,8 @@
       <li class="edition core-ed"><span class="ed-name">Core</span><span class="ed-sys">Set up for you. Put games on the card and play.</span></li>
       <li class="edition ultra-ed"><span class="ed-name">Ultra</span><span class="ed-sys">Every option, RetroAchievements, RomM and more, for tinkerers.</span></li>
     </ul>
-    <p class="sub news-link"><span class="new-dot" aria-hidden="true"></span>slotPlus 3.2 is out. <a href="#new">See what's new</a></p>
-    <p class="sub">Both play WonderSwan, Atari Lynx, Pokémon mini, Game Gear, NeoGeo Pocket, TurboGrafx-16, Nintendo DS and Pokémon games on PokeDaisy, beside everything Slot does for Game Boy, Game Boy Color and Game Boy Advance. <a href="https://github.com/nelynes/slotPlus/releases/latest">All releases</a></p>
+    <p class="sub news-link"><span class="new-dot" aria-hidden="true"></span>slotPlus 3.3 is out. <a href="#new">See what's new</a></p>
+    <p class="sub">Both play WonderSwan, Atari Lynx, Pokémon mini, Game Gear, NeoGeo Pocket, TurboGrafx-16, Nintendo DS, PICO-8 and Pokémon games on PokeDaisy, beside everything Slot does for Game Boy, Game Boy Color and Game Boy Advance. <a href="https://github.com/nelynes/slotPlus/releases/latest">All releases</a></p>
   </div>
 
   <div class="hero-device">
@@ -90,61 +90,62 @@
 
 <section class="panel reference news" id="new" role="tabpanel" aria-labelledby="t-new" hidden>
   <div class="wrap">
-    <h2>New in 3.2: Shelf Life, Part Two</h2>
-    <p class="lede">More for your carts to show off. Every change is in the <a href="https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2">release notes</a>.</p>
+    <h2>New in 3.3: More to Play</h2>
+    <p class="lede">New shelves, a new core, new ways to play. Every change is in the <a href="https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3">release notes</a>.</p>
 
     <figure class="news-item" id="new-roadmap">
-      <img src="media/new/roadmap.jpg" width="1600" height="900" loading="lazy" alt="The slotPlus 3 roadmap: 3.0, The Cart Remembers, 3.1, Play or Tinker, and 3.2, Shelf Life, Part Two, are out, with 3.3, More to Play, to come">
+      <img src="media/new/roadmap.jpg" width="1600" height="900" loading="lazy" alt="The slotPlus 3 roadmap: 3.0, The Cart Remembers, 3.1, Play or Tinker, 3.2, Shelf Life, Part Two, and 3.3, More to Play, are out. Up next in 3.4: DS games on the PokeDaisy shelf and a USB-C link cable">
     </figure>
 
-    <figure class="news-item" id="new-play-on">
+    <figure class="news-item" id="new-pico8">
+      <img src="media/new/3.3/01-pico8.jpg" width="1600" height="900" loading="lazy" alt="The PICO-8 shelf with Splore in the middle, and a PICO-8 cart opened to its board with fake-08 and PICO-8 sockets">
       <figcaption>
         <p class="badges"><span class="badge core">Core</span><span class="badge ultra">Ultra</span></p>
-        <h3>Play-On, a Music Cart</h3>
-        <p>Put songs in a <code>Music/</code> folder (MP3, OGG, FLAC, WAV or M4A, and <code>.m3u</code> playlists) and a white Play-On cart joins your Game Boy Advance games. Inside, a little cart climbs a staircase of your songs: folders are doors, <kbd>A</kbd> plays, and the album's cover shows while a song plays. <kbd>X</kbd> has playlists, a Sleep Timer, Sort By (name, newest, year, artist or album) and Jump To; <kbd>Y</kbd> picks the play order. Shut the lid and the music plays on. <a href="https://github.com/nelynes/slotPlus/blob/main/SYSTEMS.md#play-on-the-music-cart">Controls</a></p>
+        <h3>A PICO-8 Shelf</h3>
+        <p>Put <code>.p8</code> and <code>.p8.png</code> carts in <code>Games/PICO8/</code> and they play on fake-08, each a fantasy cartridge with its own label, name and author, read from the cart. Own PICO-8? Put <code>pico8_64</code> and <code>pico8.dat</code> from its Raspberry Pi download in <code>Bios/</code>: a Splore cart leads the shelf to browse and play the games on PICO-8's forum, and any cart can play on PICO-8 itself, for the newest games. Hold <kbd>X</kbd> on a cart for three seconds to delete it. <a href="https://github.com/nelynes/slotPlus/blob/main/SYSTEMS.md#pico-8">More</a></p>
       </figcaption>
     </figure>
 
-    <figure class="news-item" id="new-stamps">
+    <figure class="news-item" id="new-armgba">
+      <img src="media/new/3.3/02-armgba.jpg" width="1600" height="900" loading="lazy" alt="A Game Boy Advance board with three sockets in a triangle and a Game Boy board with three side by side, the armGBA chip being soldered in on each">
+      <figcaption>
+        <p class="badges"><span class="badge core">Core</span><span class="badge ultra">Ultra</span></p>
+        <h3>armGBA, a Third Core</h3>
+        <p>Game Boy Advance, Game Boy and Game Boy Color carts get a third chip on their board: <a href="https://github.com/MagnominusGit/armGBA">armGBA</a>, about one and a half times as fast as mGBA, with the same saves. <kbd>START</kbd> on a cart opens it; <kbd>A</kbd> solders the chip in, with sparks and a sizzle. On armGBA an original Game Boy game can also play in an original Game Boy's or Pocket's greys and greens.</p>
+      </figcaption>
+    </figure>
+
+    <figure class="news-item" id="new-link">
+      <img src="media/new/3.3/03-pokemon-link.jpg" width="1600" height="900" loading="lazy" alt="Pokémon Red linked to Pokémon Blue, and Pokémon Ruby linked to Pokémon Sapphire">
+      <figcaption>
+        <p class="badges"><span class="badge core">Core</span><span class="badge ultra">Ultra</span></p>
+        <h3>Trade Between Versions</h3>
+        <p>Any two Pokémon games of a generation link over Wi-Fi: Red, Blue, Green, Yellow, Gold, Silver and Crystal with each other, and Ruby, Sapphire, FireRed, LeafGreen and Emerald. Each handheld plays its own game and save; the link runs on armGBA and moves back after, so save in the game first. A handheld on 3.2 or older still links only with the same game.</p>
+      </figcaption>
+    </figure>
+
+    <figure class="news-item" id="new-get-around">
+      <img src="media/new/3.3/04-get-around.jpg" width="1600" height="900" loading="lazy" alt="The Default Cores page and the shelf picker">
       <figcaption>
         <p class="badges"><span class="badge ultra">Ultra</span></p>
-        <h3>Beaten and Mastered Stamps</h3>
-        <p>A game you've beaten in RetroAchievements gets a blue BEATEN stamp on a little shop sticker on its cart, and one you've mastered a red MASTERED one. Turn them off in Settings → Look → Shelf Life.</p>
+        <h3>Default Cores and the Shelf Picker</h3>
+        <p>Settings → Play → Default Cores sets the core for a whole system: every cart on that shelf, and every one added later. With lots of shelves, hold <kbd>SELECT</kbd> and press <kbd>L1</kbd> or <kbd>R1</kbd> on the shelf for a list of every shelf with games; <kbd>A</kbd> goes straight there.</p>
       </figcaption>
     </figure>
 
-    <figure class="news-item" id="new-printer">
-      <figcaption>
-        <p class="badges"><span class="badge core">Core</span><span class="badge ultra">Ultra</span></p>
-        <h3>The Game Boy Printer Prints More</h3>
-        <p>At the start of each month the printer prints last month: time played, your five most played games with their labels, and the achievements you earned, kept in <code>Screenshots/Monthly/</code>. In Ultra, <kbd>X</kbd> on a screenshot prints it too, and the print is kept beside it.</p>
-      </figcaption>
-    </figure>
-
-    <figure class="news-item" id="new-controller">
-      <figcaption>
-        <p class="badges"><span class="badge core">Core</span><span class="badge ultra">Ultra</span></p>
-        <h3>Play with a Wired Controller</h3>
-        <p>Plug a USB controller into the USB-C port with an OTG adapter, any time, and play on the handheld or on your TV over HDMI. Buttons go by position, as on a Game Boy Advance; if yours has A at the bottom, Settings → Controls → Swap A/B and X/Y turns it round. <a href="https://github.com/nelynes/slotPlus/blob/main/SYSTEMS.md#a-wired-controller">More</a></p>
-      </figcaption>
-    </figure>
-
-    <figure class="news-item" id="new-romm">
-      <figcaption>
-        <p class="badges"><span class="badge ultra">Ultra</span></p>
-        <h3>RomM</h3>
-        <p>Pair with your RomM server (5.4.0 or later) in Settings → Library → RomM, and the games you send from RomM arrive on the card, wrapped as a gift on their system's shelf, for every system slotPlus plays.</p>
-      </figcaption>
-    </figure>
-
-    <figure class="news-item" id="new-fixes">
+    <figure class="news-item" id="new-more">
+      <img src="media/new/3.3/05-and-more.jpg" width="1600" height="900" loading="lazy" alt="The rest of 3.3 in short">
       <figcaption>
         <h3>And More</h3>
         <ul class="news-list">
-          <li><strong>Newer cores:</strong> PokeDaisy 1.6.2.2 and Gearsystem 3.9.27.</li>
-          <li><strong>The blue dots</strong> in Settings mark what's new in 3.2, and go once you've looked.</li>
-          <li><strong>Fetch Missing Art</strong> finds labels for every system, from slotPlus's own art set first.</li>
-          <li><strong>Download Achievement Sets</strong> keeps going through Wi-Fi hiccups.</li>
+          <li><strong>Super Game Boy colours:</strong> pick Super Game Boy in the Game Boy's Palette row, and games made for it play in the colours they chose, on mGBA.</li>
+          <li><strong>The DS at full speed:</strong> DSperate 4.4.2, tuned for the RG SP; games start in about a second.</li>
+          <li><strong>Achievements in a game</strong> (Ultra): the in-game menu shows the game's set as its printout.</li>
+          <li><strong>Sets for games that arrive</strong> (Ultra): new games get their achievement set fetched quietly.</li>
+          <li><strong>PokeDaisy:</strong> colour correction and shaders over the game, the companion left sharp.</li>
+          <li><strong>Play-On:</strong> choose what the shoulder buttons do with the lid shut, and songs listed by title.</li>
+          <li><strong>Long pages scroll,</strong> and changing a game's core never brings back an older resume.</li>
+          <li><strong>The blue dots</strong> in Settings mark what's new in 3.3, and go once you've looked.</li>
         </ul>
       </figcaption>
     </figure>
@@ -360,7 +361,7 @@
       <li class="step" id="shelves" data-clip="main.mp4">
         <p class="badges"><span class="badge core">Core</span><span class="badge ultra">Ultra</span></p>
         <h3>More Shelves</h3>
-        <p><kbd>L1</kbd> and <kbd>R1</kbd> switch shelves, just like slot.<br>WonderSwan, Atari Lynx, Pokémon mini, Game Gear, NeoGeo Pocket, TurboGrafx-16, Nintendo DS and PokeDaisy each get one, as soon as they have games on the card.</p>
+        <p><kbd>L1</kbd> and <kbd>R1</kbd> switch shelves, just like slot.<br>WonderSwan, Atari Lynx, Pokémon mini, Game Gear, NeoGeo Pocket, TurboGrafx-16, Nintendo DS, PokeDaisy and PICO-8 each get one, as soon as they have games on the card. In Ultra, <kbd>SELECT</kbd> + <kbd>L1</kbd> or <kbd>R1</kbd> lists them all.</p>
       </li>
       <li class="step" id="carts" data-still="carts.webp">
         <p class="badges"><span class="badge core">Core</span><span class="badge ultra">Ultra</span></p>
@@ -435,6 +436,7 @@
       <button class="subtab" role="tab" id="t-sys-tg16" aria-controls="sys-tg16" aria-selected="false" tabindex="-1">TurboGrafx-16</button>
       <button class="subtab" role="tab" id="t-sys-nds" aria-controls="sys-nds" aria-selected="false" tabindex="-1">Nintendo DS</button>
       <button class="subtab" role="tab" id="t-sys-pokedaisy" aria-controls="sys-pokedaisy" aria-selected="false" tabindex="-1">PokeDaisy</button>
+      <button class="subtab" role="tab" id="t-sys-pico8" aria-controls="sys-pico8" aria-selected="false" tabindex="-1">PICO-8</button>
     </nav>
 
     <div class="subpanel" id="sys-shared" role="tabpanel" aria-labelledby="t-sys-shared">
@@ -676,6 +678,30 @@
         <div class="key"><dt>The rest</dt><dd>As on the game's own shelf</dd></div>
       </dl>
     </div>
+
+    <div class="subpanel" id="sys-pico8" role="tabpanel" aria-labelledby="t-sys-pico8" hidden>
+      <p class="badges"><span class="badge core">Core</span><span class="badge ultra">Ultra</span></p>
+      <p class="lede"><a href="https://www.lexaloffle.com/pico-8.php">PICO-8</a> is Lexaloffle's fantasy console: tiny games on a 128x128 screen in 16 colours. Its games play on <a href="https://github.com/jtothebell/fake-08">fake-08</a>, an open PICO-8 player, so the shelf needs nothing else. If you own PICO-8, add it for Splore and to play any cart on PICO-8 itself.</p>
+      <dl class="keys">
+        <div class="key"><dt>Games</dt><dd><code>.p8</code> and <code>.p8.png</code> carts in <code>Games/PICO8/</code></dd></div>
+        <div class="key"><dt>BIOS</dt><dd>Not needed. For Splore and PICO-8 itself, <code>pico8_64</code> and <code>pico8.dat</code> from PICO-8's Raspberry Pi download, in <code>Bios/</code></dd></div>
+        <div class="key"><dt>Core</dt><dd>fake-08, or PICO-8 itself, picked per cart on its board when PICO-8 is in <code>Bios/</code></dd></div>
+        <div class="key"><dt>Label art</dt><dd>None needed: each cart carries its own label picture, name and author</dd></div>
+        <div class="key"><dt>Picture</dt><dd>Sharp and square, at 3x or filling the screen's height, kept per game. Shader: Off or Shimmerless, which keeps every pixel the same size when it fills the height (Core keeps Shimmerless)</dd></div>
+        <div class="key"><dt>Cart</dt><dd>A fantasy cartridge: light grey, a ribbed grip, the cart's label in a dark window and its name and author on a paper strip. With Cart Slot on Bespoke, a made-up console drawn as pixel art in PICO-8's colours</dd></div>
+        <div class="key"><dt>Saves</dt><dd>A game's saved data in <code>Saves/PICO8/cdata/</code>, shared with PICO-8 itself, plus save states and resume on fake-08. No rewind</dd></div>
+        <div class="key"><dt>Splore</dt><dd>With PICO-8 in <code>Bios/</code>, a clear blue Splore cart leads the shelf. Put it in and slotPlus steps aside for PICO-8, in Splore; press <kbd>Menu</kbd> to come back, and every game you played there is a cart on the shelf. <kbd>START</kbd> on the Splore cart picks Integer (3x) or Fill (the screen's height). Needs Wi-Fi</dd></div>
+        <div class="key"><dt>Delete a cart</dt><dd>Hold <kbd>X</kbd> on it for three seconds: it falls apart into pixels and leaves the card with its states. Its saved data stays</dd></div>
+      </dl>
+      <h3>Controls</h3>
+      <dl class="keys">
+        <div class="key"><dt><kbd>B</kbd> / <kbd>A</kbd></dt><dd>PICO-8's O and X</dd></div>
+        <div class="key"><dt><kbd>Start</kbd></dt><dd>PICO-8's pause menu</dd></div>
+        <div class="key"><dt><kbd>L1</kbd> / <kbd>R1</kbd></dt><dd>Fill the screen's height / back to 3x</dd></div>
+        <div class="key"><dt>Hold <kbd>X</kbd> / <kbd>Y</kbd></dt><dd>Turbo A / turbo B</dd></div>
+        <div class="key"><dt>While PICO-8 runs</dt><dd><kbd>Menu</kbd> goes back to the shelf; the volume keys, the lid and the power button work as in a game</dd></div>
+      </dl>
+    </div>
   </div>
 </section>
 
@@ -693,14 +719,15 @@
 
     <h3>Emulation</h3>
     <dl class="keys">
-      <div class="key"><dt>Game Boy Advance</dt><dd><a href="https://mgba.io">mGBA</a> and <a href="https://github.com/libretro/gpsp">gpSP</a></dd></div>
-      <div class="key"><dt>Game Boy and Color</dt><dd><a href="https://mgba.io">mGBA</a></dd></div>
+      <div class="key"><dt>Game Boy Advance</dt><dd><a href="https://mgba.io">mGBA</a>, <a href="https://github.com/MagnominusGit/armGBA">armGBA</a> by MagnominusGit and <a href="https://github.com/libretro/gpsp">gpSP</a></dd></div>
+      <div class="key"><dt>Game Boy and Color</dt><dd><a href="https://mgba.io">mGBA</a> and <a href="https://github.com/MagnominusGit/armGBA">armGBA</a></dd></div>
       <div class="key"><dt>WonderSwan</dt><dd><a href="https://github.com/libretro/beetle-wswan-libretro">Beetle WonderSwan</a>, from Mednafen's Cygne</dd></div>
       <div class="key"><dt>Atari Lynx</dt><dd><a href="https://github.com/libretro/beetle-lynx-libretro">Beetle Lynx</a>, from Mednafen</dd></div>
       <div class="key"><dt>Pokémon mini</dt><dd><a href="https://github.com/libretro/PokeMini">PokeMini</a> by JustBurn</dd></div>
       <div class="key"><dt>Game Gear</dt><dd><a href="https://github.com/drhelius/Gearsystem">Gearsystem</a> by Ignacio Sanchez</dd></div>
       <div class="key"><dt>NeoGeo Pocket</dt><dd><a href="https://github.com/libretro/beetle-ngp-libretro">Beetle NeoPop</a>, from Mednafen</dd></div>
       <div class="key"><dt>TurboGrafx-16</dt><dd><a href="https://github.com/libretro/beetle-pce-fast-libretro">Beetle PCE Fast</a>, from Mednafen</dd></div>
+      <div class="key"><dt>PICO-8</dt><dd><a href="https://github.com/jtothebell/fake-08">fake-08</a> by jtothebell, with <a href="https://github.com/thwonp/plorpOS">plorpOS</a>'s patches and its way of handing off to PICO-8 itself, by thwonp</dd></div>
       <div class="key"><dt>Nintendo DS</dt><dd><a href="https://github.com/beebono/DSperate">DSperate</a> by beebono, through <a href="https://github.com/thwonp/dsperate-lr">dsperate-lr</a> by thwonp</dd></div>
       <div class="key"><dt>RetroAchievements</dt><dd><a href="https://github.com/RetroAchievements/rcheevos">rcheevos</a> by RetroAchievements, under MIT, ported from <a href="https://github.com/pvaibhav/slot">Prashant Vaibhav's fork of slot</a></dd></div>
       <div class="key"><dt>Underlying OS</dt><dd><a href="https://github.com/pvaibhav/BaseOS">BaseOS</a> by <a href="https://github.com/pvaibhav">Prashant Vaibhav</a></dd></div>
@@ -727,7 +754,7 @@
       <p>slotPlus's additions, code, cart art, and the site were put together by <a href="https://github.com/nelynes">nelynes</a> and Claude, but always reviewed and tested before committing. Claude helped to troubleshoot bugs, and fill my knowledge gap of Rust.</p>
     </div>
 
-    <p class="credits-fine">Game Boy and Nintendo DS are trademarks of Nintendo. WonderSwan is a trademark of Bandai. Lynx is a trademark of Atari. Game Gear is a trademark of Sega. NeoGeo Pocket is a trademark of SNK. TurboGrafx-16, PC Engine, TurboExpress and HuCard are trademarks of their respective owners. slotPlus is not affiliated with any of them.</p>
+    <p class="credits-fine">Game Boy and Nintendo DS are trademarks of Nintendo. WonderSwan is a trademark of Bandai. Lynx is a trademark of Atari. Game Gear is a trademark of Sega. NeoGeo Pocket is a trademark of SNK. TurboGrafx-16, PC Engine, TurboExpress and HuCard are trademarks of their respective owners. PICO-8 is made by Lexaloffle Games. slotPlus is not affiliated with any of them.</p>
   </div>
 </section>
 

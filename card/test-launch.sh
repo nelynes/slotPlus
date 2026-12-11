@@ -253,4 +253,23 @@ gkd_launch
 grep -qx "UPDATING SLOT" "$TMP/splash.log" 2>/dev/null \
 	|| fail "the GKD's splash was not given the message alone: $(cat "$TMP/splash.log" 2>/dev/null)"
 
+# Config/trace also points armGBA's Wireless Adapter trace at Logs, keeping the last one.
+printf '#!/bin/sh\necho "rfu=$ARMGBA_RFU_TRACE" >> "%s"\n' "$TMP/env.log" > "$TMP/envloader"
+chmod 755 "$TMP/envloader"
+trace_launch() {
+	rm -f "$TMP/env.log"
+	SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" AGS_HOLD=0 \
+		AGS_LOADER="$TMP/envloader" AGS_SYNC="$TMP/sync" sh "$SCRIPT" 2>/dev/null || true
+}
+setup
+mkdir -p "$TMP/card/Config" "$TMP/card/Logs"
+: > "$TMP/card/Config/trace"
+echo "last session" > "$TMP/card/Logs/rfu-trace.log"
+trace_launch
+grep -qx "rfu=$TMP/card/Logs/rfu-trace.log" "$TMP/env.log" || fail "trace on did not name armGBA's trace: $(cat "$TMP/env.log")"
+[ "$(cat "$TMP/card/Logs/rfu-trace.log.1" 2>/dev/null)" = "last session" ] || fail "the last adapter trace was not kept"
+rm -f "$TMP/card/Config/trace"
+trace_launch
+grep -qx "rfu=" "$TMP/env.log" || fail "trace off still named armGBA's trace: $(cat "$TMP/env.log")"
+
 echo "launch: all passed"
