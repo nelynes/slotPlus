@@ -1214,18 +1214,6 @@ pub enum HandOff {
     Cart { rom: PathBuf, fill: bool },
 }
 
-/// slotPlus 3.3: the carts this edition shows. Core plays PICO-8 carts on fake-08 only, so
-/// it has no Splore cart (the user, 2026-12-11).
-pub fn for_edition(carts: Vec<Cart>) -> Vec<Cart> {
-    if !crate::edition::is_core() {
-        return carts;
-    }
-    carts
-        .into_iter()
-        .filter(|c| !slot_store::pico8::is_splore(c))
-        .collect()
-}
-
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
 const CORE_HIDDEN: [QuickRow; 66] = [
@@ -1785,7 +1773,7 @@ impl App {
         crate::server::sweep_names(root);
         slot_store::header_index::load(root);
         crate::boot_time::mark("root");
-        let carts = for_edition(scan(root).unwrap_or_default());
+        let carts = scan(root).unwrap_or_default();
         retain_headers(&carts);
         crate::boot_time::mark("scan");
         let mut app = App::new(carts);
@@ -17488,7 +17476,6 @@ impl App {
     }
 
     fn adopt_rescan(&mut self, carts: Vec<Cart>) {
-        let carts = for_edition(carts);
         retain_headers(&carts);
         if let Some(root) = self.root.clone() {
             self.gifts.retain_games(&root, &carts);

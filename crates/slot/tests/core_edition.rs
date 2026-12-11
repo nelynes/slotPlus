@@ -322,10 +322,10 @@ fn core_has_no_shelf_picker() {
     assert!(!a.shelf_picker_open());
 }
 
-/// slotPlus 3.3: Core plays PICO-8 carts on fake-08; with the player's PICO-8 on the card,
-/// Ultra's shelf leads with Splore and Core's has no Splore at all.
+/// slotPlus 3.3: with the player's PICO-8 on the card, Splore leads the PICO-8 shelf in both
+/// editions: Core has Wi-Fi too (the user, 2026-12-11).
 #[test]
-fn core_has_no_splore_and_ultra_does() {
+fn splore_leads_the_pico8_shelf_in_core_and_ultra() {
     let d = tmp_root_with_carts(&[]);
     std::fs::create_dir_all(d.path().join("Bios")).unwrap();
     std::fs::write(d.path().join("Bios/pico8_64"), b"").unwrap();
@@ -345,5 +345,5 @@ fn core_has_no_splore_and_ultra_does() {
     }
     let _turn = as_core();
     let (a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
-    assert_eq!(stems(&a), ["Aardvark"]);
+    assert_eq!(stems(&a), ["Splore", "Aardvark"]);
 }

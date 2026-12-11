@@ -11,7 +11,7 @@ To upgrade, use Settings → Online → Check for Updates, or replace the `Syste
 <img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.3/.github/resources/new-in-3.3/01-pico8.jpg" width="100%" alt="The PICO-8 shelf with Splore in the middle, and a PICO-8 cart opened to its board with fake-08 and PICO-8 sockets">
 
 - **PICO-8 carts** (`.p8`, `.p8.png` in `Games/PICO8/`) play on [fake-08](https://github.com/jtothebell/fake-08), with their own labels, saves, save states and resume.
-- **Splore (Ultra) and PICO-8 itself**, with `pico8_64` and `pico8.dat` in `Bios/`. Games played in Splore join the shelf.
+- **Splore and PICO-8 itself**, with `pico8_64` and `pico8.dat` in `Bios/`. Games played in Splore join the shelf.
 - **Delete a cart** by holding X on it.
 
 ### armGBA, a third core
