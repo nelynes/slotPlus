@@ -2,78 +2,56 @@
 
 ## [1.16.0-plus3.3](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3)
 
-slotPlus 3.3, "More to Play": a PICO-8 shelf, armGBA as a third core for the Game Boy Advance, Game Boy and Game Boy Color, Pokémon trades and battles between different versions, Default Cores and a shelf picker, Super Game Boy colours, and the DS at full speed. Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
+slotPlus 3.3, "More to Play". Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
 
-To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip. On slotPlus 3.0, replace the `System` folder by hand.
 
 ### A PICO-8 shelf
 
 <img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.3/.github/resources/new-in-3.3/01-pico8.jpg" width="100%" alt="The PICO-8 shelf with Splore in the middle, and a PICO-8 cart opened to its board with fake-08 and PICO-8 sockets">
 
-- **PICO-8 carts on the shelf.** Put `.p8` and `.p8.png` carts in `Games/PICO8/` and they play on [fake-08](https://github.com/jtothebell/fake-08), an open PICO-8 player, so nothing else is needed. Each one is a fantasy cartridge with its own label picture in a dark window, and its name and author on a paper strip, both read from the cart. The picture is sharp and square: L1 fills the screen's height, R1 goes back to 3x, and the Shimmerless shader keeps every pixel the same size as it scrolls. A game's saved data is kept in `Saves/PICO8/cdata/`, with save states and resume as on every other shelf. With Cart Slot set to Bespoke, the slot is slotPlus's own, drawn as pixel art in PICO-8's colours. In both editions; Core keeps Shimmerless on.
-- **Splore and PICO-8 itself, if you own it.** Put `pico8_64` and `pico8.dat` from PICO-8's Raspberry Pi download in `Bios/`, and a clear blue Splore cart leads the shelf. Put it in and slotPlus steps aside for PICO-8, in Splore, to browse and play the games on PICO-8's forum; press Menu to come back, and every game you played there is now a cart on the shelf. START on the Splore cart picks Integer (3x, sharp) or Fill (the screen's height). Any cart can also play on PICO-8 itself, for the newest games fake-08 can't run yet: START on it, move the chip to PICO-8, and press A. While PICO-8 runs, the volume keys, the lid and the power button work as they do in a game.
-- **Delete a cart from the shelf.** Hold X on a PICO-8 cart for three seconds: it shakes harder as you hold, then falls apart into pixels, and is gone from the card with its save states. Its saved data stays.
+- **PICO-8 carts** (`.p8`, `.p8.png` in `Games/PICO8/`) play on [fake-08](https://github.com/jtothebell/fake-08), with their own labels, saves, save states and resume.
+- **Splore and PICO-8 itself**, with `pico8_64` and `pico8.dat` in `Bios/`. Games played in Splore join the shelf.
+- **Delete a cart** by holding X on it.
 
 ### armGBA, a third core
 
 <img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.3/.github/resources/new-in-3.3/02-armgba.jpg" width="100%" alt="A Game Boy Advance board with three sockets in a triangle and a Game Boy board with three side by side, the armGBA chip being soldered in on each">
 
-- **armGBA for the Game Boy Advance, Game Boy and Game Boy Color.** [armGBA](https://github.com/MagnominusGit/armGBA), a recompiler made for small handhelds, is about one and a half times as fast as mGBA on the RG SP, with the same saves, so a game moves between cores and keeps its progress. A Game Boy Advance board holds three cores in a triangle, mGBA at the bottom left, armGBA at the top and gpSP at the bottom right: Left and Right walk the chip round, Up takes it to armGBA. A Game Boy or Game Boy Color board holds mGBA, armGBA and Gambatte side by side. Pokémon Gold, Silver and Crystal keep their clock when they change core.
-- **An original Game Boy's screens on armGBA.** Through the Palette row, an original Game Boy game on armGBA plays on a Game Boy Color (Auto, which colours it) or on an original Game Boy or Pocket, in Grayscale, DMG Green, GB Pocket or GB Light.
-- **Sparks when a chip goes in.** A on a cart's board solders the chip in: a quick burst of sparks off its legs and a sizzle, so you can see and hear your choice take. B and START still put the board back unchanged.
+- **[armGBA](https://github.com/MagnominusGit/armGBA)** for the Game Boy Advance, Game Boy and Game Boy Color: faster than mGBA, with the same saves.
+- **Original Game Boy screens on armGBA:** Grayscale, DMG Green, GB Pocket and GB Light.
+- **Sparks** when a chip is soldered onto a board.
 
 ### Trade between versions
 
 <img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.3/.github/resources/new-in-3.3/03-pokemon-link.jpg" width="100%" alt="Pokémon Red linked to Pokémon Blue, and Pokémon Ruby linked to Pokémon Sapphire">
 
-- **Any two Pokémon games of a generation link.** Until now two handhelds could link only with the very same game. Now Red, Blue, Green, Yellow, Gold, Silver and Crystal link with each other (Gold, Silver and Crystal reach the first four through their Time Capsule), and so do Ruby, Sapphire, FireRed, LeafGreen and Emerald, over Wi-Fi as before. Each handheld plays its own game and save. Host or Join moves the game onto armGBA for the link, whatever core it plays on, and back after, so save in the game first: it starts the link from its save. FireRed, LeafGreen and Emerald link by the Wireless Adapter or the cable (SELECT picks), Ruby and Sapphire by the cable. A host's invite reaches every handheld with a game of that generation, in play or on the shelf. A handheld on slotPlus 3.2 or older still links only with the same game, as before. Other games link as they did.
+- **Any two Pokémon games of a generation link** over Wi-Fi: Red, Blue, Green, Yellow, Gold, Silver and Crystal; Ruby, Sapphire, FireRed, LeafGreen and Emerald.
 
 ### Getting around (Ultra)
 
 <img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.3/.github/resources/new-in-3.3/04-get-around.jpg" width="100%" alt="The Default Cores page and the shelf picker">
 
-- **Default Cores.** Settings → Play → Default Cores lists each system with games and more than one core (Game Boy Advance, GBA Video, Game Boy, Game Boy Color, and PICO-8 with PICO-8 on the card). Change one and it asks first, then every cart of that system plays on the new core, those on the card now and those added later. A single cart can still be changed on its own board.
-- **The shelf picker.** With lots of shelves, hold SELECT and press L1 or R1 on the shelf: every shelf with games is listed with how many it holds, Recents and Favorites included when they have games. Up and Down choose, A goes straight there, B closes the list. Not in a locked Kid Mode.
+- **Default Cores** (Settings → Play) sets the core for a whole system.
+- **The shelf picker:** hold SELECT and press L1 or R1 on the shelf.
 
 ### And more
 
 <img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.3/.github/resources/new-in-3.3/05-and-more.jpg" width="100%" alt="The rest of 3.3 in short">
 
-- **Super Game Boy colours.** The Game Boy's Palette row (in a game, or Settings → Screen → Game Boy) has **Super Game Boy** after Auto. A Game Boy game made for the Super Game Boy (Pokémon Red and Blue, Donkey Kong '94, Kirby's Dream Land 2 and others) then plays on mGBA's Super Game Boy, in the colours the game picks for each screen and each part of it, at the Game Boy's size without the border. It takes effect the next time the game starts. Other games, and games on Gambatte or armGBA, play as Auto. With `sgb_bios.bin` in `BIOS/`, mGBA starts through it.
-- **Your achievements from inside a game (Ultra).** The in-game menu has Achievements, after Guide, for a game with a set: it shows the set's printout, earned and still to earn, without leaving the game. Up and Down scroll, B goes back.
-- **Achievement sets for games that arrive (Ultra).** A game that's new on the shelf, sent from RomM, uploaded through Gamebit or copied from a computer, gets its achievement set and badges fetched quietly, once you're back on the shelf, while you're signed in to RetroAchievements. The trophy just appears on its cart.
-- **The DS at full speed.** DS games play on DSperate 4.4.2 (from 3.4.1), built and tuned for the RG SP: Mario Kart DS, Pokémon Black 2, Golden Sun: Dark Dawn and Contra 4 run at full speed, and games start in about a second (Pokémon Black 2 used to take 22).
-- **PokeDaisy's screen.** Games on the PokeDaisy shelf take their system's Color Correction and shader (the LCD ones for the Game Boy and Game Boy Color), over the game only, so the companion beside it stays sharp.
-- **Play-On with the lid shut.** More → Lid Buttons chooses what L1, R1, L2 and R2 do while the lid is shut on a playing song: previous or next song, play or pause, back or on ten seconds, volume, or the play order. Out of the box L1 and R1 skip back and on, L2 plays and pauses and R2 changes the play order. Nothing counts for a moment after the lid shuts, and Hit Prevention, if you turn it on, has each button wait for a half-second press, so a knock in a pocket does nothing.
-- **Play-On lists songs by title.** Songs show the title from their tags, and the file's name only when there's none; Sort By Name and Jump To follow the titles.
-- **Long pages scroll.** A Settings page with more rows than fit the screen scrolls, rather than running under the clock and the help line. The in-game menu does too.
-- **The blue dots** mark Default Cores, the in-game Achievements row, PICO-8's Shader and the Game Boy's Palette.
+- **Super Game Boy colours** for games made for it.
+- **Achievements in the in-game menu** (Ultra).
+- **Achievement sets for new games** fetched automatically (Ultra).
+- **The DS at full speed** on DSperate 4.4.2, and games start in about a second.
+- **PokeDaisy** games take their system's Color Correction and shader.
+- **Play-On:** lid buttons for music with the lid shut, and songs listed by title.
+- **Long pages scroll.**
 
 ### Fixes
 
-- **Changing a game's core no longer brings back an older resume.** Each core keeps its own resume, so going back to a core you'd played a game on before could resume it from where you were then, older than its save. Now, as a game opens, a resume state older than another core's for that game is set aside, and the game starts from its save.
-- **The About page shows Slot's sticker again,** with the PokeDaisy credit under it. Since 3.1 the credit had taken the sticker's place.
-- **The monthly summary prints every game's name.** Only Play-On had a name on the receipt; games now print by their file's name.
-
-### Still on slotPlus 3.0?
-
-- **Install 3.3 by hand.** Releases no longer carry `slot-plus.zip`, the name slotPlus 3.0 looked for, so Check for Updates on 3.0 finds nothing. Download `slot-plusultra.zip` and replace the `System` folder on your card. From then on, Check for Updates works again.
-
-## [1.16.0-plus3.2.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2.2)
-
-A small fix to slotPlus 3.2, in both editions. Update from Settings → Online → Check for Updates, or replace the `System` folder on your card.
-
-### Fixes
-
-- **Play-On with the lid shut plays as long as you like.** With the lid shut on a playing song, the handheld powered off after the Lid Off time (at most 30 minutes) even though the music was still going. The lid watcher now waits while Play-On plays, and the handheld only sleeps once the music stops: paused, the last song over, or the Sleep Timer run out. Then it powers off after your Lid Off time, as usual.
-
-## [1.16.0-plus3.2.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2.1)
-
-A small fix to slotPlus 3.2, in both editions. Update from Settings → Online → Check for Updates, or replace the `System` folder on your card.
-
-### Fixes
-
-- **Play-On's More box while a song plays.** While a song played, Up and Down turned the volume, so the More box (X) couldn't be moved through. Up and Down now always belong to Play-On: they move a few steps on the stairs, and the pointer in the More box. Turn the volume with the handheld's volume buttons, as everywhere else.
+- Changing a game's core no longer brings back an older resume.
+- The About page shows Slot's sticker again.
+- The monthly summary prints every game's name.
 
 ## [1.16.0-plus3.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2)
 
