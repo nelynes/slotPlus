@@ -225,6 +225,67 @@ run absent bt down && rc=0 || rc=$?
 grep -q 'hci0 down' "$TMP/hciconfig.log" || fail "bt down did not lower hci0"
 grep -q 'block bluetooth' "$TMP/rfkill.log" || fail "bt down did not block bluetooth"
 
+# The GKD: Bluetooth attached by BasedOS's command (a fake patchram that makes hci0), radios
+# unblocked through sysfs, no rfkill tool and no rtk_hciattach; wext beside nl80211; no hosting.
+gkd() {
+	BASEOS_TARGET=gkd350hultra AGS_BT_CONF="$TMP/bt.conf" AGS_RFKILL_SYS="$TMP/rfkill" \
+		AGS_GKD_BT_WAIT=8 run "$@"
+}
+gkd_reset() {
+	reset no
+	rm -rf "$TMP/bt/hci0" "$TMP/rfkill"
+	mkdir -p "$TMP/rfkill/rfkill0" "$TMP/rfkill/rfkill1"
+	echo wlan > "$TMP/rfkill/rfkill0/type"
+	echo 1 > "$TMP/rfkill/rfkill0/soft"
+	echo bluetooth > "$TMP/rfkill/rfkill1/type"
+	echo 1 > "$TMP/rfkill/rfkill1/soft"
+	make_fake patchram "$TMP/patchram.log" "mkdir -p '$TMP/bt/hci0'" 'exec sleep 30'
+	echo "BT_ATTACH=\"$TMP/bin/patchram --enable_hci --baudrate 1500000 /dev/ttyS4\"" > "$TMP/bt.conf"
+}
+
+gkd_reset
+gkd absent bt up && rc=0 || rc=$?
+[ "$rc" = 0 ] || fail "GKD bt up exited $rc"
+grep -q 'enable_hci --baudrate 1500000 /dev/ttyS4' "$TMP/patchram.log" || fail "GKD bt up did not attach with BasedOS's command"
+[ "$(cat "$TMP/rfkill/rfkill1/soft")" = 0 ] || fail "GKD bt up left Bluetooth blocked"
+[ "$(cat "$TMP/rfkill/rfkill0/soft")" = 1 ] || fail "GKD bt up unblocked Wi-Fi too"
+grep -q 'hci0 up' "$TMP/hciconfig.log" || fail "GKD bt up did not raise hci0"
+[ ! -e "$TMP/hciattach.log" ] || fail "GKD bt up ran the H700's rtk_hciattach"
+gkd absent bt up && rc=0 || rc=$?
+[ "$(grep -c . "$TMP/patchram.log")" = 1 ] || fail "GKD bt up attached a second time"
+gkd absent bt down && rc=0 || rc=$?
+[ "$rc" = 0 ] || fail "GKD bt down exited $rc"
+grep -q 'hci0 down' "$TMP/hciconfig.log" || fail "GKD bt down did not lower hci0"
+[ "$(cat "$TMP/rfkill/rfkill1/soft")" = 1 ] || fail "GKD bt down left Bluetooth unblocked"
+[ ! -f "$TMP/run/slotbt.pid" ] || fail "GKD bt down kept the attach"
+
+gkd_reset
+mkdir -p "$TMP/bt/hci0"
+gkd absent bt up >/dev/null && rc=0 || rc=$?
+[ "$rc" = 0 ] || fail "GKD bt up with BasedOS's Bluetooth already on exited $rc"
+[ ! -e "$TMP/patchram.log" ] || fail "GKD bt up attached over BasedOS's own attach"
+gkd absent bt down
+[ "$(cat "$TMP/rfkill/rfkill1/soft")" = 0 ] || fail "GKD bt down blocked BasedOS's own Bluetooth"
+
+gkd_reset
+rm -f "$TMP/bt.conf"
+gkd absent bt up && rc=0 || rc=$?
+[ "$rc" = 1 ] || fail "GKD bt up with no attach exited $rc, want 1"
+grep -q 'no attach' "$TMP/trace.log" || fail "GKD bt up did not say why"
+
+gkd_reset
+gkd absent link join 5180 02:aa:bb:cc:dd:ee >/dev/null && rc=0 || rc=$?
+[ "$rc" = 0 ] || fail "GKD join exited $rc"
+grep -q -- '-i wlan0 .*-Dnl80211,wext' "$TMP/sup.log" || fail "GKD join did not offer wext: $(cat "$TMP/sup.log")"
+gkd absent link host && rc=0 || rc=$?
+[ "$rc" = 1 ] || fail "GKD host exited $rc, want 1"
+grep -q 'host from the other handheld' "$TMP/trace.log" || fail "GKD host did not say why"
+[ ! -f "$TMP/run/slotlink.session" ] || fail "GKD host left a session mark"
+
+reset yes
+run absent link join 5180 02:aa:bb:cc:dd:ee >/dev/null
+grep -q -- '-Dnl80211$' "$TMP/sup.log" || fail "the H700's join changed driver: $(cat "$TMP/sup.log")"
+
 reset yes
 run absent link sideways 2>/dev/null && rc=0 || rc=$?
 [ "$rc" = 2 ] || fail "bad verb exited $rc, want 2"

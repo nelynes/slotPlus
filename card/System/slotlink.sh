@@ -30,6 +30,19 @@ RANDOM_SRC="${AGS_RANDOM_SRC:-/proc/sys/kernel/random/uuid}"
 UPTIME="${AGS_UPTIME:-/proc/uptime}"
 CTRL_DIR="${AGS_CTRL_DIR:-/var/run/wpa_supplicant}"
 
+# The GKD 350H Ultra on BasedOS: an AP6611S (Broadcom BCM4345C0) in place of the H700's Realtek
+# RTL8821CS. Its Bluetooth is attached the way BasedOS's own basedos-bluetooth does it (the
+# command is in BT_CONF), without bluetoothd: slot talks to hci0 itself. Its Wi-Fi driver,
+# bcmdhd, has no second interface for an access point, so the GKD joins a link but can't host.
+GKD=""
+[ "${BASEOS_TARGET:-}" = gkd350hultra ] && GKD=1
+BT_CONF="${AGS_BT_CONF:-/usr/share/basedos/bluetooth.conf}"
+RFKILL_SYS="${AGS_RFKILL_SYS:-/sys/class/rfkill}"
+GKD_BT_WAIT="${AGS_GKD_BT_WAIT:-60}"
+WPA_DRIVER=nl80211
+# plorpOS falls back to wext on BasedOS.
+[ -n "$GKD" ] && WPA_DRIVER=nl80211,wext
+
 trace() {
 	[ -n "$LINK_TRACE" ] || return 0
 	echo "slotlink: $(cut -d' ' -f1 "$UPTIME" 2>/dev/null) $*" >> "$LINK_TRACE" 2>/dev/null
@@ -144,6 +157,11 @@ pick_freq() {
 link_host() {
 	echo "$$" > "$LINK_MARK"
 	trace_attempt "host: asked"
+	if [ -n "$GKD" ]; then
+		trace "host: the GKD has no access point interface, host from the other handheld"
+		/bin/rm -f "$LINK_MARK"
+		return 1
+	fi
 	link_clear
 	wifi_up
 	wait_dev wlan1 4 || {
@@ -230,7 +248,7 @@ link_join() {
 
 	link_sta_conf "$freq" "$bssid"
 	supplicant_stop "$CTRL_DIR" wlan0
-	if $WPA_SUPPLICANT -B -i wlan0 -c "$RUN/slotlink-sta.conf" -Dnl80211 >/dev/null 2>&1; then
+	if $WPA_SUPPLICANT -B -i wlan0 -c "$RUN/slotlink-sta.conf" -D"$WPA_DRIVER" >/dev/null 2>&1; then
 		trace "join: attempt on $freq $bssid"
 		if link_wait "$CTRL_DIR" wlan0 "$LINK_PIN_WAIT_S" "$LINK_RESCAN" "$freq"; then
 			$IP addr add "$LINK_PEER_IP" dev wlan0 2>/dev/null || true
@@ -265,7 +283,7 @@ wifi_start() {
 	/bin/mkdir -p "$CTRL_DIR"
 	supplicant_stop "$CTRL_DIR" wlan0
 	: > "$WIFI_MARK"
-	$WPA_SUPPLICANT -B -i wlan0 -c "$1" -Dnl80211 >/dev/null 2>&1 || return 3
+	$WPA_SUPPLICANT -B -i wlan0 -c "$1" -D"$WPA_DRIVER" >/dev/null 2>&1 || return 3
 	n=0
 	while [ "$n" -lt 20 ]; do
 		$WPA_CLI -p "$CTRL_DIR" -i wlan0 ping 2>/dev/null | grep -q PONG && return 0
@@ -294,7 +312,52 @@ wifi_off() {
 	return 0
 }
 
+# bt_soft 0|1: unblock or block the Bluetooth radios through sysfs (BasedOS has no rfkill tool).
+bt_soft() {
+	for r in "$RFKILL_SYS"/rfkill*; do
+		[ "$(cat "$r/type" 2>/dev/null)" = bluetooth ] && echo "$1" > "$r/soft" 2>/dev/null
+	done
+	return 0
+}
+
+gkd_bt_up() {
+	bt_soft 0
+	if [ ! -e "$BT_SYS/hci0" ] && ! { [ -f "$BT_PID" ] && kill -0 "$(cat "$BT_PID")" 2>/dev/null; }; then
+		BT_ATTACH=""
+		# shellcheck disable=SC1090
+		[ -f "$BT_CONF" ] && . "$BT_CONF"
+		if [ -z "$BT_ATTACH" ]; then
+			trace "bt: no hci0, and no attach in $BT_CONF"
+			return 1
+		fi
+		trace "bt: attaching ($BT_ATTACH)"
+		# The attach loads the chip's firmware, then stays running as its line discipline.
+		$BT_ATTACH >/dev/null 2>&1 &
+		echo "$!" > "$BT_PID"
+	fi
+	n=0
+	while [ ! -e "$BT_SYS/hci0" ] && [ "$n" -lt "$GKD_BT_WAIT" ]; do
+		sleep 0.25 2>/dev/null || sleep 1
+		n=$((n + 1))
+	done
+	[ -e "$BT_SYS/hci0" ] || { trace "bt: no hci0 after the attach"; return 1; }
+	$HCICONFIG hci0 up >/dev/null 2>&1
+	trace "bt: hci0 up"
+}
+
+gkd_bt_down() {
+	$HCICONFIG hci0 down >/dev/null 2>&1 || true
+	# Only a chip slot attached: one BasedOS's own Bluetooth attached stays.
+	if [ -f "$BT_PID" ]; then
+		kill "$(cat "$BT_PID")" 2>/dev/null || true
+		/bin/rm -f "$BT_PID"
+		bt_soft 1
+	fi
+	return 0
+}
+
 bt_up() {
+	[ -n "$GKD" ] && { gkd_bt_up; return; }
 	$RFKILL unblock bluetooth 2>/dev/null || true
 	if ! { [ -f "$BT_PID" ] && kill -0 "$(cat "$BT_PID")" 2>/dev/null; }; then
 		$RTK_HCIATTACH -n -s 115200 ttyS1 rtk_h5 >/dev/null 2>&1 &
@@ -310,6 +373,7 @@ bt_up() {
 }
 
 bt_down() {
+	[ -n "$GKD" ] && { gkd_bt_down; return; }
 	$HCICONFIG hci0 down >/dev/null 2>&1 || true
 	if [ -f "$BT_PID" ]; then
 		kill "$(cat "$BT_PID")" 2>/dev/null || true
