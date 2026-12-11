@@ -381,9 +381,9 @@ In Gamebit, the PokeDaisy folder is one system with all three systems' games in 
 
 PICO-8 has no L or R, so L1 and R1 size the picture, as on the Game Boy.
 
-### Splore
+### Splore (Ultra)
 
-With `pico8_64` and `pico8.dat` from your copy of PICO-8 (its Raspberry Pi download) in `Bios/`, a Splore cart leads the PICO-8 shelf. Put it in and slot saves everything and steps aside for PICO-8 itself (a "Loading Splore..." box shows for the few seconds PICO-8 takes to start), in Splore: browse, favourite and play the games on PICO-8's forum. Press Menu to leave PICO-8, and slot starts again on the shelf, where every game you played in Splore is now a cart of its own, played on fake-08 with resume and states like any other. A cart you delete from the shelf stays deleted unless you play it in Splore again later.
+In slotPlus Ultra, with `pico8_64` and `pico8.dat` from your copy of PICO-8 (its Raspberry Pi download) in `Bios/`, a Splore cart leads the PICO-8 shelf. Put it in and slot saves everything and steps aside for PICO-8 itself (a "Loading Splore..." box shows for the few seconds PICO-8 takes to start), in Splore: browse, favourite and play the games on PICO-8's forum. Press Menu to leave PICO-8, and slot starts again on the shelf, where every game you played in Splore is now a cart of its own, played on fake-08 with resume and states like any other. A cart you delete from the shelf stays deleted unless you play it in Splore again later.
 
 Press START on the Splore cart to open it and pick how PICO-8 fills the screen: move the chip to **Integer** (3x, 384 pixels square, sharp, with a border all round) or **Fill** (the screen's full height, 480 pixels square, slightly soft), then press A to keep it. Splore starts that way from then on. Fill has PICO-8 draw its pixels at 4x and smooth that down to the screen's height, which keeps them even in the same way as Shimmerless.
 

@@ -321,3 +321,29 @@ fn core_has_no_shelf_picker() {
     a.apply(Action::ShelfPicker);
     assert!(!a.shelf_picker_open());
 }
+
+/// slotPlus 3.3: Core plays PICO-8 carts on fake-08; with the player's PICO-8 on the card,
+/// Ultra's shelf leads with Splore and Core's has no Splore at all.
+#[test]
+fn core_has_no_splore_and_ultra_does() {
+    let d = tmp_root_with_carts(&[]);
+    std::fs::create_dir_all(d.path().join("Bios")).unwrap();
+    std::fs::write(d.path().join("Bios/pico8_64"), b"").unwrap();
+    std::fs::write(d.path().join("Bios/pico8.dat"), b"").unwrap();
+    std::fs::create_dir_all(d.path().join("Games/PICO8")).unwrap();
+    std::fs::write(d.path().join("Games/PICO8/Aardvark.p8"), b"__lua__\n").unwrap();
+    let stems = |a: &App| -> Vec<String> {
+        a.carts()
+            .filter(|c| c.platform == slot_store::Platform::Pico8)
+            .map(|c| c.stem.clone())
+            .collect()
+    };
+    {
+        let _turn = as_edition(false);
+        let (a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
+        assert_eq!(stems(&a), ["Splore", "Aardvark"]);
+    }
+    let _turn = as_core();
+    let (a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
+    assert_eq!(stems(&a), ["Aardvark"]);
+}
