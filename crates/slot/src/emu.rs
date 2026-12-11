@@ -856,11 +856,13 @@ impl Worker {
         // Fast forward's quarter frames owed, for its 1.5x (slotPlus's `owed`
         // is the normal-speed pacer above).
         let mut ff_owed = 0u32;
+        let mut traffic = LinkTraffic::new();
         while !self.shared.stop.load(Ordering::Relaxed) {
             for cmd in self.cmds.try_iter() {
                 self.apply(cmd, core.as_mut(), &mut transport, &mut cable, &link);
             }
 
+            let mut heard_now = 0;
             if let Some(t) = transport.as_mut() {
                 match cable.as_mut() {
                     Some(c) => {
@@ -890,7 +892,9 @@ impl Worker {
                             }
                         }
                     }
-                    None => drain_transport(t.as_mut(), &link, MAX_LINK_PACKETS_PER_PRESENT),
+                    None => {
+                        heard_now = drain_transport(t.as_mut(), &link, MAX_LINK_PACKETS_PER_PRESENT)
+                    }
                 }
                 if t.peer_ended() {
                     self.shared.peer_ended.store(true, Ordering::Relaxed);
@@ -900,7 +904,7 @@ impl Worker {
                 }
             }
             core.pump_link();
-            flush_outbound(&mut transport, &link);
+            let mut sent_now = flush_outbound(&mut transport, &link);
 
             let speed = self.speed();
             self.shared.observed.store(speed as u8, Ordering::Release);
@@ -1106,7 +1110,12 @@ impl Worker {
                         ff = (0, 0, Duration::ZERO, Instant::now());
                     }
                 }
-                flush_outbound(&mut transport, &link);
+                sent_now += flush_outbound(&mut transport, &link);
+                if transport.is_some() && crate::session::trace() {
+                    if let Some(line) = traffic.present(heard_now, sent_now, Instant::now()) {
+                        eprintln!("{line}");
+                    }
+                }
                 self.publish(core.video_xrgb8888(), core.frame_size(), core.game_rect());
                 self.shared
                     .lcd_icons
@@ -1374,12 +1383,80 @@ fn unpack_touch(packed: u32) -> Option<(u8, u8)> {
     (packed != NO_TOUCH).then_some(((packed >> 8) as u8, packed as u8))
 }
 
-fn flush_outbound(transport: &mut Option<Box<dyn LinkChannel>>, link: &Link) {
+fn flush_outbound(transport: &mut Option<Box<dyn LinkChannel>>, link: &Link) -> u32 {
     let Some(t) = transport.as_deref_mut() else {
-        return;
+        return 0;
     };
+    let mut sent = 0;
     while let Some(packet) = link.take_outbound() {
         t.send(NETPACKET_RELIABLE, &packet);
+        sent += 1;
+    }
+    sent
+}
+
+/// A link's traffic as the emulator sees it, for `Config/trace`: packets in and out, the most
+/// that arrived in one present, and the longest wait between presents that brought any. A burst
+/// after a silence is what Wi-Fi does to a link that sends a packet a frame (armGBA's Wireless
+/// Adapter keeps only four unread).
+struct LinkTraffic {
+    presents: u32,
+    sent: u32,
+    heard: u32,
+    most: u32,
+    bursts: u32,
+    last_heard: Option<Instant>,
+    silence: Duration,
+}
+
+impl LinkTraffic {
+    const EVERY: u32 = 300;
+    /// More than armGBA's Wireless Adapter queue holds.
+    const BURST: u32 = 4;
+
+    fn new() -> Self {
+        LinkTraffic {
+            presents: 0,
+            sent: 0,
+            heard: 0,
+            most: 0,
+            bursts: 0,
+            last_heard: None,
+            silence: Duration::ZERO,
+        }
+    }
+
+    fn present(&mut self, heard: u32, sent: u32, now: Instant) -> Option<String> {
+        self.presents += 1;
+        self.sent += sent;
+        self.heard += heard;
+        self.most = self.most.max(heard);
+        if heard > Self::BURST {
+            self.bursts += 1;
+        }
+        if heard > 0 {
+            if let Some(last) = self.last_heard {
+                self.silence = self.silence.max(now - last);
+            }
+            self.last_heard = Some(now);
+        }
+        if self.presents < Self::EVERY {
+            return None;
+        }
+        let line = format!(
+            "slot: link: {} in, {} out over {} presents; most {} in one present, {} presents over {}; longest silence {:.0} ms",
+            self.heard,
+            self.sent,
+            self.presents,
+            self.most,
+            self.bursts,
+            Self::BURST,
+            self.silence.as_secs_f64() * 1000.0
+        );
+        let last = self.last_heard;
+        *self = LinkTraffic::new();
+        self.last_heard = last;
+        Some(line)
     }
 }
 
@@ -1492,17 +1569,45 @@ fn lock_scale(fixed: bool, rate: &mut TickRate, sent: Instant, tick: u64) -> Opt
     (!fixed).then_some(measured).flatten()
 }
 
-fn drain_transport(transport: &mut dyn LinkChannel, link: &Link, cap: u32) {
+fn drain_transport(transport: &mut dyn LinkChannel, link: &Link, cap: u32) -> u32 {
+    let mut heard = 0;
     for _ in 0..cap {
         let Some(packet) = transport.try_recv() else {
             break;
         };
         link.push_inbound(packet);
+        heard += 1;
     }
+    heard
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn link_traffic_reports_bursts_and_silences_every_300_presents() {
+        let mut t = super::LinkTraffic::new();
+        let start = std::time::Instant::now();
+        let ms = |n: u64| start + std::time::Duration::from_millis(n);
+        let mut line = None;
+        for p in 0..300u64 {
+            // A packet a present, but none for presents 100-109, then the ten arrive together.
+            let heard = match p {
+                100..=109 => 0,
+                110 => 11,
+                _ => 1,
+            };
+            line = t.present(heard, 1, ms(p * 16));
+        }
+        let line = line.expect("a line at the 300th present");
+        assert!(line.contains("300 out"), "{line}");
+        assert!(
+            line.contains("most 11 in one present, 1 presents over 4"),
+            "{line}"
+        );
+        assert!(line.contains("longest silence 176 ms"), "{line}");
+        assert!(t.present(1, 1, ms(4800)).is_none(), "counts start again");
+    }
+
     #[test]
     fn a_core_near_sixty_is_owed_one_frame_every_present() {
         for fps in [0.0, 59.73, 59.8, 60.0] {
