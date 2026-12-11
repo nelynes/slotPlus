@@ -110,6 +110,12 @@ fi
 # seconds of play, the core's frame rate and frame times, and the sound
 # buffer's level, into Logs/slot.log.
 [ -f "$SD/Config/trace" ] && export SLOT_TRACE=1 && log "trace on"
+# With it, armGBA writes its Wireless Adapter's commands and messages to Logs/rfu-trace.log
+# (the last session's kept as rfu-trace.log.1).
+if [ -n "${SLOT_TRACE:-}" ]; then
+	[ -f "$LOGS/rfu-trace.log" ] && mv -f "$LOGS/rfu-trace.log" "$LOGS/rfu-trace.log.1"
+	export ARMGBA_RFU_TRACE="$LOGS/rfu-trace.log"
+fi
 log "exec $SYS/slot"
 
 exec "$LOADER" "$SYS/slot" > "$LOGS/slot.log" 2>&1

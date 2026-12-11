@@ -1,0 +1,264 @@
+slotPlus: the Wireless Adapter over a network asks to join again until answered, and can trace.
+
+- A client's join goes to a room heard lately, open or not when last heard, and is asked again
+  every 6 frames until the host answers, as a real adapter keeps trying while the game polls.
+  Over a network a single request could reach a host between rooms (a game in a wireless lobby
+  switches between hosting and searching), which dropped it and left the client connecting until
+  the game gave up with its link error.
+- A host answers a repeated join from a console already joined with the same answer, and a
+  client takes that repeated answer without leaving.
+- With ARMGBA_RFU_TRACE naming a file, every adapter command but the data ones, and every
+  message on the air, is written there with the time (a line like the last is counted).
+
+diff --git a/src/io/rfu.c b/src/io/rfu.c
+index 4bcd536..4845614 100644
+--- a/src/io/rfu.c
++++ b/src/io/rfu.c
+@@ -5,7 +5,11 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ #include "gba.h"
+ 
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
++#include <time.h>
+ 
+ // The Game Boy Advance Wireless Adapter, as Nintendo's wireless library (pokeemerald's librfu)
+ // drives it, with the commands and replies documented by gba-link-connection (afska) and gpSP.
+@@ -97,11 +101,122 @@ static int self(struct GBA* gba) {
+ 	return gba->sio.air ? gba->sio.air->self : 0;
+ }
+ 
++// slotPlus: a trace of what the adapter does, for a frontend that names a file in
++// ARMGBA_RFU_TRACE. Each line has the wall clock in ms and the console's own time in frames. A
++// line like the one before it is counted, not written again.
++static FILE* traceOut;
++
++// What is still buffered is written as the core is unloaded.
++__attribute__((destructor)) static void traceClose(void) {
++	if (traceOut) {
++		fclose(traceOut);
++		traceOut = NULL;
++	}
++}
++
++static FILE* traceFile(void) {
++	static bool tried;
++	if (!tried) {
++		tried = true;
++		const char* path = getenv("ARMGBA_RFU_TRACE");
++		if (path && *path) {
++			traceOut = fopen(path, "a");
++			if (traceOut) {
++				setvbuf(traceOut, NULL, _IOFBF, 1 << 16);
++				fprintf(traceOut, "armgba rfu trace start\n");
++			}
++		}
++	}
++	return traceOut;
++}
++
++__attribute__((format(printf, 2, 3))) static void trace(struct GBA* gba, const char* format, ...) {
++	static char last[160];
++	static unsigned repeats;
++	FILE* file = traceFile();
++	if (!file) {
++		return;
++	}
++	char line[160];
++	va_list args;
++	va_start(args, format);
++	vsnprintf(line, sizeof(line), format, args);
++	va_end(args);
++	if (!strcmp(line, last)) {
++		++repeats;
++		return;
++	}
++	if (repeats) {
++		fprintf(file, "  (and %u more)\n", repeats);
++		repeats = 0;
++	}
++	strcpy(last, line);
++	struct timespec wall;
++	clock_gettime(CLOCK_MONOTONIC, &wall);
++	// Written out once a second, not a line at a time, to keep the card's writes few.
++	static time_t flushed;
++	if (wall.tv_sec != flushed) {
++		flushed = wall.tv_sec;
++		fflush(file);
++	}
++	fprintf(file, "%lld.%03ld f%ld c%d %s\n", (long long) wall.tv_sec, wall.tv_nsec / 1000000,
++	        (long) (timingCurrentTime(gba) / 280896), self(gba), line);
++}
++
++static const char* airName(uint8_t type) {
++	static const char* const names[] = { "?", "ROOM", "SEARCH", "JOIN", "ACCEPT", "REJECT", "HOST_DATA", "CLIENT_DATA", "DROP", "LEAVE" };
++	return type < sizeof(names) / sizeof(names[0]) ? names[type] : "?";
++}
++
++static const char* radioName(int radio) {
++	static const char* const names[] = { "idle", "host", "searching", "connecting", "client" };
++	return radio >= 0 && radio < 5 ? names[radio] : "?";
++}
++
++static void traceAir(struct GBA* gba, const char* way, int other, const uint8_t* message, size_t size) {
++	if (!traceFile() || !size) {
++		return;
++	}
++	struct Rfu* rfu = &gba->sio.rfu;
++	char detail[48] = "";
++	switch (message[0]) {
++	case AIR_ROOM:
++		if (size >= 5) {
++			snprintf(detail, sizeof(detail), "live %u slot %u id %04x", message[1], message[2], get16(message + 3));
++		}
++		break;
++	case AIR_JOIN:
++	case AIR_DROP:
++		if (size >= 3) {
++			snprintf(detail, sizeof(detail), "id %04x", get16(message + 1));
++		}
++		break;
++	case AIR_ACCEPT:
++	case AIR_REJECT:
++		if (size >= 6) {
++			snprintf(detail, sizeof(detail), "slot %u host %04x client %04x", message[1], get16(message + 2), get16(message + 4));
++		}
++		break;
++	case AIR_LEAVE:
++		if (size >= 4) {
++			snprintf(detail, sizeof(detail), "slot %u id %04x", message[1], get16(message + 2));
++		}
++		break;
++	case AIR_HOST_DATA:
++	case AIR_CLIENT_DATA:
++		snprintf(detail, sizeof(detail), "%zu bytes", size);
++		break;
++	}
++	trace(gba, "air %s %d %s %s [%s id %04x open %d]", way, other, airName(message[0]), detail,
++	      radioName(rfu->radio), rfu->id, rfu->open);
++}
++
+ static bool network(struct GBA* gba) {
+ 	return gba->sio.air && gba->sio.air->network;
+ }
+ 
+ static void airSend(struct GBA* gba, int to, const uint8_t* message, size_t size) {
++	traceAir(gba, "out", to, message, size);
+ 	const struct RfuAir* air = gba->sio.air;
+ 	if (air && air->send) {
+ 		air->send(air, to, message, size);
+@@ -317,6 +432,19 @@ static int listClients(struct Rfu* rfu) {
+ }
+ 
+ // Asks the room with this ID to take this console; the host's answer finishes the connection.
++// slotPlus: asks to join, and asks again every JOIN_AGAIN until answered (in connectStatus), as a
++// real adapter keeps trying while the game polls; over a network one request can reach a host
++// that is between rooms, which drops it.
++enum { JOIN_AGAIN = 6 * FRAME };
++
++static void sendJoin(struct GBA* gba) {
++	struct Rfu* rfu = &gba->sio.rfu;
++	uint8_t message[3] = { AIR_JOIN };
++	put16(message + 1, rfu->hostId);
++	airSend(gba, rfu->hostConsole, message, sizeof(message));
++	rfu->connected = now(gba) + JOIN_AGAIN;
++}
++
+ static void connect(struct GBA* gba, uint16_t hostId) {
+ 	struct Rfu* rfu = &gba->sio.rfu;
+ 	rfu->radio = RADIO_CONNECTING;
+@@ -326,20 +454,27 @@ static void connect(struct GBA* gba, uint16_t hostId) {
+ 	rfu->answered = true;
+ 	rfu->rx.count = 0;
+ 	for (int i = 0; i < RFU_ROOMS; ++i) {
+-		if (rfu->rooms[i].heard && rfu->rooms[i].live && rfu->rooms[i].id == hostId) {
++		// slotPlus: a room heard with this ID lately, open or not when last heard: over a network
++		// the host's last word may predate its game reopening the room, as a game in a wireless
++		// lobby switches between hosting and searching.
++		if (rfu->rooms[i].heard && rfu->rooms[i].id == hostId &&
++		    (rfu->rooms[i].live || !arrived(gba, rfu->rooms[i].at + HEARD))) {
+ 			rfu->hostConsole = rfu->rooms[i].console;
+ 			rfu->answered = false;
+-			uint8_t message[3] = { AIR_JOIN };
+-			put16(message + 1, hostId);
+-			airSend(gba, rfu->hostConsole, message, sizeof(message));
++			sendJoin(gba);
++			trace(gba, "connect to %04x on console %d", hostId, rfu->hostConsole);
+ 			return;
+ 		}
+ 	}
++	trace(gba, "connect to %04x: no such room heard", hostId);
+ }
+ 
+ // A connection being made: whether it has finished, and how it ended.
+ static uint32_t connectStatus(struct GBA* gba) {
+ 	struct Rfu* rfu = &gba->sio.rfu;
++	if (rfu->radio == RADIO_CONNECTING && !rfu->answered && arrived(gba, rfu->connected)) {
++		sendJoin(gba);
++	}
+ 	if (rfu->radio == RADIO_CONNECTING && rfu->answered && arrived(gba, rfu->connected)) {
+ 		rfu->radio = rfu->number < RFU_SLOTS ? RADIO_CLIENT : RADIO_IDLE;
+ 		if (rfu->radio == RADIO_IDLE) {
+@@ -652,7 +787,15 @@ static bool waits(uint8_t command) {
+ // A whole command has arrived: the acknowledgement goes on the wire, and the reply after it.
+ static void respond(struct GBA* gba) {
+ 	struct Rfu* rfu = &gba->sio.rfu;
++	uint8_t command = rfu->command;
++	uint32_t first = rfu->length ? rfu->words[0] : 0;
+ 	int result = execute(gba);
++	// slotPlus: every command but the data ones, with its first word in and out.
++	if (command != 0x24 && command != 0x25 && command != 0x26 && command != 0x11 && command != 0x27 && command != 0x35 &&
++	    command != 0x37) {
++		trace(gba, "cmd %02x in %08x -> %d %08x [%s id %04x open %d n %u]", command, first, result,
++		      result > 0 ? rfu->words[0] : 0, radioName(rfu->radio), rfu->id, rfu->open, rfu->number);
++	}
+ 	if (result < 0) {
+ 		rfu->words[0] = -result;
+ 		rfu->length = 1;
+@@ -928,6 +1071,7 @@ void rfuReceive(struct GBA* gba, int from, const uint8_t* message, size_t size)
+ 	if (!rfu->attached || !size) {
+ 		return;
+ 	}
++	traceAir(gba, "in", from, message, size);
+ 	bool client = (rfu->radio == RADIO_CLIENT || rfu->radio == RADIO_CONNECTING) && rfu->hostConsole == from;
+ 	switch (message[0]) {
+ 	case AIR_ROOM:
+@@ -942,6 +1086,21 @@ void rfuReceive(struct GBA* gba, int from, const uint8_t* message, size_t size)
+ 		break;
+ 	case AIR_JOIN: {
+ 		if (size < 3 || rfu->radio != RADIO_HOST || get16(message + 1) != rfu->id) {
++			trace(gba, "join for %04x refused unheard: %s id %04x", get16(message + 1), radioName(rfu->radio), rfu->id);
++			break;
++		}
++		// slotPlus: a join asked again (the answer was still on its way) gets the same answer.
++		bool again = false;
++		for (int slot = 0; slot < RFU_SLOTS && !again; ++slot) {
++			if (rfu->clients[slot].active && rfu->clients[slot].console == from) {
++				uint8_t answer[6] = { AIR_ACCEPT, slot };
++				put16(answer + 2, rfu->id);
++				put16(answer + 4, rfu->clients[slot].id);
++				airSend(gba, from, answer, sizeof(answer));
++				again = true;
++			}
++		}
++		if (again) {
+ 			break;
+ 		}
+ 		for (int slot = 0; slot < RFU_SLOTS; ++slot) {
+@@ -972,10 +1131,14 @@ void rfuReceive(struct GBA* gba, int from, const uint8_t* message, size_t size)
+ 		}
+ 		if (client && rfu->radio == RADIO_CONNECTING && !rfu->answered && get16(message + 2) == rfu->hostId) {
+ 			rfu->answered = true;
++			rfu->connected = now(gba);
+ 			if (message[0] == AIR_ACCEPT && message[1] < RFU_SLOTS) {
+ 				rfu->number = message[1];
+ 				rfu->id = get16(message + 4);
+ 			}
++		} else if (message[0] == AIR_ACCEPT && client && rfu->radio == RADIO_CLIENT && message[1] == rfu->number &&
++		           get16(message + 2) == rfu->hostId && get16(message + 4) == rfu->id) {
++			// slotPlus: the answer to a join asked again, after the first answer made the link.
+ 		} else if (message[0] == AIR_ACCEPT) {
+ 			// The connection was given up before the answer came.
+ 			sendLeave(gba, from, message[1], get16(message + 4));
