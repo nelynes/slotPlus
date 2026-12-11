@@ -75,6 +75,14 @@ const GKD_GBA_SCALES: &[Scale] = &[Scale::Integer, Scale::IntegerPlus, Scale::Fu
 /// picture opens full size, 10x, which is the whole screen.
 const GKD_GB_SCALES: &[Scale] = &[Scale::Integer, Scale::Fit];
 
+/// A Game Boy or Game Boy Color game on the GKD: no SP Screen, no Stretch (the user,
+/// 2026-12-10), just the whole screen at 10x.
+fn gkd_game_boy(platform: Platform) -> bool {
+    matches!(platform.hardware(), Platform::Gb | Platform::Gbc)
+        && !platform.is_pokedaisy()
+        && video_mode::gba_scales_square()
+}
+
 /// A Game Boy or Game Boy Color scale as the GKD draws it: SP Screen, the default, becomes
 /// Integer. Elsewhere unchanged.
 fn gkd_gb_scale(scale: Scale) -> Scale {
@@ -6092,6 +6100,10 @@ impl App {
         if self.playing_platform() == Platform::Pm {
             self.video_mode = self.pm_picture();
         }
+        // The GKD's Game Boy and Game Boy Color have no Stretch: always the whole screen.
+        if gkd_game_boy(self.playing_platform()) {
+            self.video_mode = VideoMode::Actual;
+        }
     }
 
     fn pm_picture(&self) -> VideoMode {
@@ -6468,7 +6480,7 @@ impl App {
     }
 
     pub fn stretch_choices(&self, platform: Platform) -> Vec<Stretch> {
-        if platform.hardware() == Platform::Gba {
+        if platform.hardware() == Platform::Gba || gkd_game_boy(platform) {
             return Vec::new();
         }
         let mut seen = Vec::new();
@@ -6568,7 +6580,9 @@ impl App {
     }
 
     fn slot_owns_the_shoulders(&self) -> bool {
+        // The GKD's Game Boy has no Stretch for L1 and R1 to switch to.
         matches!(self.phase, Phase::Playing { .. })
+            && !gkd_game_boy(self.platform)
             && matches!(
                 self.platform.hardware(),
                 Platform::Gb
