@@ -13,7 +13,7 @@ New shelves, a new core, new ways to play. Full notes are in the [3.3 release](h
 <img src=".github/resources/new-in-3.3/01-pico8.jpg" width="100%" alt="The PICO-8 shelf with Splore in the middle, and a PICO-8 cart opened to its board with fake-08 and PICO-8 sockets">
 
 - **A PICO-8 shelf.** Put `.p8` and `.p8.png` carts in `Games/PICO8/` and they play on fake-08, each a fantasy cartridge with its own label, name and author.
-- **Own PICO-8?** Put your retail version files in `Bios/` and Splore leads the shelf to find new carts, and any cart can play on PICO-8 itself. [More on PICO-8](SYSTEMS.md#pico-8)
+- **Own PICO-8?** Put your retail version files (pico8_64 and pico8.dat from PICO-8's Raspberry Pi download) in `Bios/` and Splore leads the shelf to find new carts, and any cart can play on PICO-8 itself. [More on PICO-8](SYSTEMS.md#pico-8)
 
 <img src=".github/resources/new-in-3.3/02-armgba.jpg" width="100%" alt="A Game Boy Advance board with three sockets in a triangle and a Game Boy board with three side by side, the armGBA chip being soldered in on each">
 
