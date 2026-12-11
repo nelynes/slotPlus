@@ -18,7 +18,7 @@ To upgrade, use Settings → Online → Check for Updates, or replace the `Syste
 
 <img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.3/.github/resources/new-in-3.3/02-armgba.jpg" width="100%" alt="A Game Boy Advance board with three sockets in a triangle and a Game Boy board with three side by side, the armGBA chip being soldered in on each">
 
-- **[armGBA](https://github.com/MagnominusGit/armGBA)** for the Game Boy Advance, Game Boy and Game Boy Color: faster than mGBA, with the same saves.
+- **[armGBA](https://github.com/MagnominusGit/armGBA)** for the Game Boy Advance, Game Boy and Game Boy Color: faster than mGBA, with the same saves. slotPlus Core plays them on armGBA unless you pick another core.
 - **Original Game Boy screens on armGBA:** Grayscale, DMG Green, GB Pocket and GB Light.
 - **Sparks** when a chip is soldered onto a board.
 

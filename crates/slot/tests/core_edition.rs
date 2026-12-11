@@ -347,3 +347,33 @@ fn splore_leads_the_pico8_shelf_in_core_and_ultra() {
     let (a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
     assert_eq!(stems(&a), ["Splore", "Aardvark"]);
 }
+
+/// slotPlus Core plays the Game Boy Advance, Game Boy and Game Boy Color on armGBA when no
+/// core is picked (the user, 2026-12-11); Ultra keeps mGBA and the card's Game Boy core. A
+/// cart's own pick, and a system's default from Ultra, still win.
+#[test]
+fn core_plays_the_game_boy_family_on_armgba() {
+    use slot_store::{Core, Platform};
+    let d = card(SlotState::default());
+    let root = d.path();
+    {
+        let _turn = as_edition(false);
+        let a = boot(&d);
+        assert_eq!(a.own_core(root, "Emerald", Platform::Gba), Core::Mgba);
+        assert_eq!(a.own_core(root, "Tetris", Platform::Gb), a.gb_core());
+    }
+    let _turn = as_core();
+    let a = boot(&d);
+    for (stem, platform) in [
+        ("Emerald", Platform::Gba),
+        ("Tetris", Platform::Gb),
+        ("Crystal", Platform::Gbc),
+    ] {
+        assert_eq!(a.own_core(root, stem, platform), Core::Armgba, "{platform:?}");
+    }
+    assert_eq!(a.own_core(root, "Movie", Platform::Gbav), Core::Mgba, "GBA Video");
+    slot_store::write_selected_core(root, Platform::Gb, "Tetris", Core::Gambatte).unwrap();
+    assert_eq!(a.own_core(root, "Tetris", Platform::Gb), Core::Gambatte, "its own pick");
+    slot_store::write_default_core(root, Platform::Gba, Core::Gpsp, &[]).unwrap();
+    assert_eq!(a.own_core(root, "Emerald", Platform::Gba), Core::Gpsp, "the system's");
+}

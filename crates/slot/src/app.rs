@@ -1880,7 +1880,7 @@ impl App {
         let (Some(root), Some(platform)) = (&self.root, platform) else {
             return;
         };
-        let core = slot_store::core_for_platform(root, stem, platform, self.state.gb_core);
+        let core = self.own_core(root, stem, platform);
         let ring = StateRing::new(root, platform, core, stem);
         match ring.retire_resume(&format_stamp(self.wall_secs())) {
             Ok(Some(to)) => eprintln!("slot: resume: moved {stem}'s state to {}", to.display()),
@@ -6963,7 +6963,7 @@ impl App {
             return;
         };
         let (stem, platform) = (cart.stem.clone(), cart.platform);
-        let own = slot_store::core_for_platform(&root, &stem, platform, self.gb_core());
+        let own = self.own_core(&root, &stem, platform);
         if own == self.core {
             return;
         }
@@ -7428,8 +7428,7 @@ impl App {
         let seated = matches!(self.phase, Phase::Inserting { t, .. } if t >= INSERT_S);
         let native = cart.platform == Platform::Pico8
             && !slot_store::pico8::is_splore(cart)
-            && slot_store::core_for_platform(root, &cart.stem, cart.platform, self.state.gb_core)
-                == Core::Pico8;
+            && self.own_core(root, &cart.stem, cart.platform) == Core::Pico8;
         (seated && native).then(|| cart.rom.clone())
     }
 
@@ -7804,7 +7803,7 @@ impl App {
             return;
         };
         let (stem, platform) = (cart.stem.clone(), cart.platform);
-        let own = slot_store::core_for_platform(&root, &stem, platform, self.gb_core());
+        let own = self.own_core(&root, &stem, platform);
         let (_, serial) = self.link_mode(&stem);
         let moved = own != self.core
             || (own == Core::Gpsp && self.link_loaded.is_some_and(|loaded| loaded != serial))
@@ -14842,8 +14841,7 @@ impl App {
         if Core::choices(cart.platform).len() < 2 && !slot_ui::shows_board_alone(cart.platform) {
             return;
         }
-        let seat =
-            slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
+        let seat = self.own_core(&root, &cart.stem, cart.platform);
         let mut board = Core::board(cart.platform);
         // slotPlus 3.3: a PICO-8 cart's second socket is for the player's own PICO-8, only when
         // it's on the card; without it the board is fake-08's alone.
@@ -19391,10 +19389,27 @@ impl App {
             .root
             .as_deref()
             .and_then(|root| slot_store::default_core(root, system));
-        set.unwrap_or_else(|| match system {
-            Platform::Gb | Platform::Gbc if self.state.gb_core.runs(system) => self.state.gb_core,
+        set.unwrap_or_else(|| self.fallback_core(system))
+    }
+
+    /// slotPlus 3.3: the core a cart plays on when neither it nor its system has one picked.
+    /// slotPlus Core plays the Game Boy Advance, Game Boy and Game Boy Color on armGBA (the
+    /// user, 2026-12-11); GBA Video stays on mGBA. Ultra: mGBA, or the card's Game Boy core.
+    pub fn fallback_core(&self, platform: Platform) -> Core {
+        match platform {
+            Platform::Gba | Platform::Gb | Platform::Gbc if crate::edition::is_core() => {
+                Core::Armgba
+            }
+            Platform::Gb | Platform::Gbc if self.state.gb_core.runs(platform) => {
+                self.state.gb_core
+            }
             other => Core::default_for(other),
-        })
+        }
+    }
+
+    /// A cart's core: its own, its system's default, or `fallback_core`.
+    pub fn own_core(&self, root: &std::path::Path, stem: &str, platform: Platform) -> Core {
+        slot_store::core_for_platform_or(root, stem, platform, self.fallback_core(platform))
     }
 
     /// slotPlus 3.3: what Default Cores asks: the system and the core, while the prompt is up.
