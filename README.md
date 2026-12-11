@@ -17,7 +17,7 @@ New shelves, a new core, new ways to play. Full notes are in the [3.3 release](h
 
 <img src=".github/resources/new-in-3.3/02-armgba.jpg" width="100%" alt="A Game Boy Advance board with three sockets in a triangle and a Game Boy board with three side by side, the armGBA chip being soldered in on each">
 
-- **armGBA, a third core** for the Game Boy Advance, Game Boy and Game Boy Color: about one and a half times as fast as mGBA, with the same saves. START on a cart opens its board, and A solders the chip in, with sparks and a sizzle.
+- **armGBA, a third core** for the Game Boy Advance, Game Boy and Game Boy Color: about one and a half times as fast as mGBA, with the same saves (not states). START on a cart opens its board, and A solders the chip in, with sparks and a sizzle.
 
 <img src=".github/resources/new-in-3.3/03-pokemon-link.jpg" width="100%" alt="Pokémon Red linked to Pokémon Blue, and Pokémon Ruby linked to Pokémon Sapphire">
 
