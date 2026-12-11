@@ -212,8 +212,17 @@ fn open_named(
 /// canvas, and X and Y reach it as buttons.
 pub const POKEDAISY_PANEL: &str = "720x480";
 
+/// slotPlus: the GKD's canvas, 800x720, for PokeDaisy to fit its companion and menus to the
+/// near-square screen rather than letterbox the H700's 3:2.
+pub const GKD_POKEDAISY_PANEL: &str = "800x720";
+
 fn apply_pokedaisy(core: &mut LibretroCore) {
-    core.set_option("pokedaisy_panel", POKEDAISY_PANEL);
+    let panel = if crate::baseos::is_gkd() {
+        GKD_POKEDAISY_PANEL
+    } else {
+        POKEDAISY_PANEL
+    };
+    core.set_option("pokedaisy_panel", panel);
     let (w, h) = Platform::PdGba.source_size();
     core.set_video_size(w, h);
     core.set_takes_xy(true);

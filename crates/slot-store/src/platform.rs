@@ -1,4 +1,14 @@
 use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// slotPlus: PokeDaisy's buffer, as width << 16 | height: 480x320 for the H700's 720x480 canvas;
+/// the GKD sets its own canvas, 800x720, at start-up, as PokeDaisy draws for that.
+static POKEDAISY_BUFFER: AtomicU32 = AtomicU32::new(480 << 16 | 320);
+
+/// slotPlus: the buffer PokeDaisy's frames land in, for a canvas other than 720x480.
+pub fn set_pokedaisy_buffer(w: u32, h: u32) {
+    POKEDAISY_BUFFER.store(w << 16 | h, Ordering::Relaxed);
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Platform {
@@ -222,7 +232,10 @@ impl Platform {
             // PokeDaisy draws its own canvas round the game: 240x160 while playing, 360x240 for its
             // companion and menus, 480x320 for its GBA quick menu (`pokedaisy_panel` is the
             // 720x480 canvas). Each frame is centred in this buffer and fills the screen.
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => (480, 320),
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc => {
+                let wh = POKEDAISY_BUFFER.load(Ordering::Relaxed);
+                (wh >> 16, wh & 0xffff)
+            }
             Platform::Ws => (360, 240),
             // Room for a 512-wide high resolution picture, and 240 lines.
             Platform::Tg16 => (720, 240),

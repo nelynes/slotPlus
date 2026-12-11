@@ -57,7 +57,7 @@ pub use guides::{
 #[cfg(feature = "nds")]
 pub use nds_header::{read_banner, NdsBanner};
 pub use overlay::{overlay_entries, OverlayEntry, OverlayPart};
-pub use platform::Platform;
+pub use platform::{set_pokedaisy_buffer, Platform};
 pub use play_log::{
     month_before, month_key, month_span, play_log_path, play_time_text, read_play_log,
     update_play_log, write_play_log, MonthPlay, PlayLog, PlayRecord,

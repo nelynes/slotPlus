@@ -55,6 +55,10 @@ fn main() {
     }
     // GKD: the shelf and pages rest on the footer, the spare rows above them are wallpaper.
     slot_gfx::set_low_band(slot::baseos::is_gkd());
+    // GKD: PokeDaisy draws for its 800x720 canvas, so its frames need a buffer that size.
+    if slot::baseos::is_gkd() {
+        slot_store::set_pokedaisy_buffer(800, 720);
+    }
     #[cfg(all(feature = "device", not(feature = "nds")))]
     if let Some(mode) = std::env::var_os("SLOT_BLE_PROBE") {
         slot::ble::probe(&mode.to_string_lossy());
