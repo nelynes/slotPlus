@@ -55,6 +55,10 @@ To upgrade, use Settings → Online → Check for Updates, or replace the `Syste
 - **The About page shows Slot's sticker again,** with the PokeDaisy credit under it. Since 3.1 the credit had taken the sticker's place.
 - **The monthly summary prints every game's name.** Only Play-On had a name on the receipt; games now print by their file's name.
 
+### Still on slotPlus 3.0?
+
+- **Install 3.3 by hand.** Releases no longer carry `slot-plus.zip`, the name slotPlus 3.0 looked for, so Check for Updates on 3.0 finds nothing. Download `slot-plusultra.zip` and replace the `System` folder on your card. From then on, Check for Updates works again.
+
 ## [1.16.0-plus3.2.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2.2)
 
 A small fix to slotPlus 3.2, in both editions. Update from Settings → Online → Check for Updates, or replace the `System` folder on your card.

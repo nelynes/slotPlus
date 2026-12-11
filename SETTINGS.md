@@ -23,7 +23,7 @@ Both editions play every system slotPlus has: Game Boy Advance, Game Boy and Gam
 | **RomM and Gamebit** | No | Yes |
 | **Save states, screenshots, guides in a game** | The save, load and screenshot shortcuts only | The full in-game menu, with undo |
 | **Picture** | One Shader row per system: Clean or Retro | Shaders, overlays, frame blending, bezels, scale, stretch, blue light, saturation and contrast |
-| **Download** | `slot-core.zip` | `slot-plusultra.zip` (also published as `slot-plus.zip`) |
+| **Download** | `slot-core.zip` | `slot-plusultra.zip` |
 
 **Not sure?** Ultra is what slotPlus has always been, and what you get if you're updating from 3.0. Core is for handing someone a handheld that just plays.
 

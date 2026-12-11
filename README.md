@@ -54,7 +54,7 @@ A modified Slot. Alongside Slot's Game Boy Advance, Game Boy and Game Boy Color,
 Both editions play every system, and a system only gets a shelf when it has games on the card. Pick by how much you want to set up, from the [releases page](https://github.com/nelynes/slotPlus/releases):
 
 - **`slot-core.zip`, slotPlus Core:** for putting games on the card and playing. A gift, a child's handheld, or anyone who'd rather not open a menu. Each system comes set up, most options are a plain On or Off, and there are no accounts to sign in to. No RetroAchievements, RomM, Gamebit, in-game save-state menu or screenshots menu.
-- **`slot-plusultra.zip`, slotPlus Ultra:** for tinkerers. Every option: RetroAchievements, RomM and Gamebit, save states with undo, screenshots, guides, and shaders, overlays and bezels for every system. The release's `slot-plus.zip` is the same download under its old name.
+- **`slot-plusultra.zip`, slotPlus Ultra:** for tinkerers. Every option: RetroAchievements, RomM and Gamebit, save states with undo, screenshots, guides, and shaders, overlays and bezels for every system.
 
 Switch between them any time from Settings → Online → Check for Updates, or by swapping the `System` folder. Your games and saves stay. The [settings guide](SETTINGS.md#which-edition-is-for-you) compares them in full.
 
