@@ -45,8 +45,8 @@ pub use collections::{
 };
 pub use config::{move_config, CONFIG_DIR};
 pub use core::{
-    core_for_platform, core_for_platform_or, default_core, read_selected_cores, write_default_core,
-    write_selected_core, Core, SELECTED_CORE_FILE,
+    core_for_platform, default_core, read_selected_cores, write_default_core, write_selected_core,
+    Core, SELECTED_CORE_FILE,
 };
 pub use gb_palette::{GbColors, GbPalette};
 pub use gba::{header_clean, header_code, header_title, header_title_code};

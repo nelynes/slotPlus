@@ -235,17 +235,6 @@ pub fn read_selected_cores(root: &Path) -> HashMap<String, Core> {
 }
 
 pub fn core_for_platform(root: &Path, stem: &str, platform: Platform, gb_core: Core) -> Core {
-    let fallback = match platform {
-        Platform::Gb | Platform::Gbc if gb_core.runs(platform) => gb_core,
-        other => Core::default_for(other),
-    };
-    core_for_platform_or(root, stem, platform, fallback)
-}
-
-/// slotPlus 3.3: a cart's core: its own choice, else its system's default (Default Cores),
-/// else `fallback`, the edition's own default for the platform (slotPlus Core plays the Game
-/// Boy family on armGBA).
-pub fn core_for_platform_or(root: &Path, stem: &str, platform: Platform, fallback: Core) -> Core {
     let mut lines = crate::ini::read(root, SELECTED_CORE_FILE);
     lines
         .remove(&core_key(platform, stem))
@@ -257,10 +246,9 @@ pub fn core_for_platform_or(root: &Path, stem: &str, platform: Platform, fallbac
         .filter(|core| *core != Core::Pico8 || crate::pico8::native(root).is_some())
         // slotPlus 3.3: the system's own default, from Settings → Play → Default Cores.
         .or_else(|| system_default(&lines, root, platform))
-        .unwrap_or(if fallback.runs(platform) {
-            fallback
-        } else {
-            Core::default_for(platform)
+        .unwrap_or_else(|| match platform {
+            Platform::Gb | Platform::Gbc if gb_core.runs(platform) => gb_core,
+            other => Core::default_for(other),
         })
 }
 

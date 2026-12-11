@@ -980,9 +980,11 @@ impl Session {
         }
         // slotPlus 3.3: a PICO-8 cart picked to play on the player's own PICO-8: the same,
         // without waiting for Wi-Fi.
+        let gb = self.app.gb_core();
         if self.app.seated_cart().is_some_and(|c| {
             c.platform == slot_store::Platform::Pico8
-                && self.app.own_core(&self.root, &c.stem, c.platform) == slot_store::Core::Pico8
+                && slot_store::core_for_platform(&self.root, &c.stem, c.platform, gb)
+                    == slot_store::Core::Pico8
         }) {
             if let Some(rom) = self.app.native_pico8_seated() {
                 let fill = self.app.splore_fill();
@@ -1032,7 +1034,7 @@ impl Session {
             .is_some_and(slot_store::music::is_music);
         let own = match music {
             true => slot_store::Core::Music,
-            false => self.app.own_core(&self.root, stem, platform),
+            false => slot_store::core_for_platform(&self.root, stem, platform, self.app.gb_core()),
         };
         let core = self
             .app

@@ -45,8 +45,6 @@ From 3.3, a Game Boy Advance cart's board holds three cores, in a triangle: mGBA
 
 A Game Boy or Game Boy Color cart's board holds three too, side by side along its foot: mGBA, armGBA and Gambatte. Left and Right move the chip one socket at a time, and A keeps it.
 
-In slotPlus Core, Game Boy Advance, Game Boy and Game Boy Color games play on armGBA unless you pick another core for a cart; GBA Video stays on mGBA. In Ultra they start on mGBA (Game Boy Advance) and the card's Game Boy core, as before.
-
 | | |
 |---|---|
 | **Core** | [armGBA](https://github.com/MagnominusGit/armGBA) by MagnominusGit: a recompiler for the GBA's CPU with mGBA's picture, sound and save chips, made for small handhelds, and a Game Boy core of its own. About one and a half times as fast as mGBA on the RG SP's kind of CPU. |
