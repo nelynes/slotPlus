@@ -612,6 +612,9 @@ pub struct SlotState {
     pub scale_lynx: Scale,
     pub scale_ngp: Scale,
     pub scale_nes: Scale,
+    /// slotPlus (GKD): NES games shown in a TV's 4:3 (Aspect: 4:3) and not as their pixels
+    /// fall (Uncorrected, 8:7).
+    pub nes_tv_aspect: bool,
     pub scale_tg16: Scale,
     pub stretch_gb: Stretch,
     pub stretch_gbc: Stretch,
@@ -883,6 +886,7 @@ impl Default for SlotState {
             scale_lynx: Scale::Integer,
             scale_ngp: Scale::Integer,
             scale_nes: Scale::Integer,
+            nes_tv_aspect: false,
             scale_tg16: Scale::Integer,
             stretch_gb: Stretch::Classic,
             stretch_gbc: Stretch::Classic,
@@ -1074,6 +1078,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("scale_lynx={}\n", s.scale_lynx.name()));
     text.push_str(&format!("scale_ngp={}\n", s.scale_ngp.name()));
     text.push_str(&format!("scale_nes={}\n", s.scale_nes.name()));
+    text.push_str(&format!("nes_tv_aspect={}\n", u8::from(s.nes_tv_aspect)));
     text.push_str(&format!("scale_tg16={}\n", s.scale_tg16.name()));
     text.push_str(&format!("stretch_gb={}\n", s.stretch_gb.name()));
     text.push_str(&format!("stretch_gbc={}\n", s.stretch_gbc.name()));
@@ -1202,6 +1207,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut scale_lynx = None;
     let mut scale_ngp = None;
     let mut scale_nes = None;
+    let mut nes_tv_aspect = None;
     let mut scale_tg16 = None;
     let mut stretch_gb = None;
     let mut stretch_gbc = None;
@@ -1297,6 +1303,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "scale_lynx" => scale_lynx = Scale::parse(value),
             "scale_ngp" => scale_ngp = Scale::parse(value),
             "scale_nes" => scale_nes = Scale::parse(value),
+            "nes_tv_aspect" => nes_tv_aspect = flag(value),
             "scale_tg16" => scale_tg16 = Scale::parse(value),
             "stretch_gb" => stretch_gb = Stretch::parse(value),
             "stretch_gbc" => stretch_gbc = Stretch::parse(value),
@@ -1444,6 +1451,7 @@ fn parse(text: &str) -> Option<SlotState> {
         scale_lynx: scale_lynx.unwrap_or(fallback.scale_lynx),
         scale_ngp: scale_ngp.unwrap_or(fallback.scale_ngp),
         scale_nes: scale_nes.unwrap_or(fallback.scale_nes),
+        nes_tv_aspect: nes_tv_aspect.unwrap_or(fallback.nes_tv_aspect),
         scale_tg16: scale_tg16.unwrap_or(fallback.scale_tg16),
         stretch_gb: stretch_gb.unwrap_or(fallback.stretch_gb),
         stretch_gbc: stretch_gbc.unwrap_or(fallback.stretch_gbc),

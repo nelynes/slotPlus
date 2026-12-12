@@ -80,11 +80,31 @@ fn own_canvas(
     step: u32,
     picture: (u32, u32),
     sizing: Sizing,
+    shape: Option<(u32, u32)>,
 ) -> GameLayout {
     let (cw, ch) = (canvas.w, canvas.h);
     let step = step.max(1) as f32;
     let (pw, ph) = (picture.0.max(1) as f32, picture.1.max(1) as f32);
+    // A picture shown in a shape of its own (a TV's 4:3): whole sizes count its lines, and
+    // its width follows from the shape.
+    let shaped = shape.map(|(sw, sh)| sw.max(1) as f32 / sh.max(1) as f32);
+    let (w, h) = match (sizing, shaped) {
+        (Sizing::Panel, _) | (_, None) => (0.0, 0.0),
+        (Sizing::Band | Sizing::Integer | Sizing::IntegerPlus, Some(wide)) => {
+            let whole = (ch * step / ph)
+                .min(cw * step / (ph * wide))
+                .floor()
+                .max(1.0);
+            let k = whole + f32::from(u8::from(sizing == Sizing::IntegerPlus));
+            ((ph * k * wide).round() / step, ph * k / step)
+        }
+        (Sizing::Fit, Some(wide)) => {
+            let s = (cw * step / (ph * wide)).min(ch * step / ph);
+            ((ph * wide * s).round() / step, (ph * s).round() / step)
+        }
+    };
     let (w, h) = match sizing {
+        _ if w > 0.0 => (w, h),
         Sizing::Panel => (cw, ch),
         Sizing::Band | Sizing::Integer => {
             let k = (cw * step / pw).min(ch * step / ph).floor().max(1.0) / step;
@@ -111,6 +131,17 @@ fn own_canvas(
 }
 
 pub fn game_layout(window: (u32, u32), picture: (u32, u32), sizing: Sizing) -> GameLayout {
+    game_layout_shaped(window, picture, sizing, None)
+}
+
+/// `game_layout` for a picture shown in a shape other than its pixels' (`shape`, as 4:3). The
+/// shape counts only on a canvas of the picture's own (the GKD); elsewhere it is passed over.
+pub fn game_layout_shaped(
+    window: (u32, u32),
+    picture: (u32, u32),
+    sizing: Sizing,
+    shape: Option<(u32, u32)>,
+) -> GameLayout {
     let size = match crate::layout::fills(window) {
         true => crate::layout::panel_pixels(window),
         false => (OUT_W, OUT_H),
@@ -119,7 +150,7 @@ pub fn game_layout(window: (u32, u32), picture: (u32, u32), sizing: Sizing) -> G
         w: size.0 as f32,
         h: size.1 as f32,
     };
-    if let Some([x, y, w, h]) = table_placement(size, picture, sizing) {
+    if let (None, Some([x, y, w, h])) = (shape, table_placement(size, picture, sizing)) {
         let (sx, sy) = (OUT_W as f32 / canvas.w, OUT_H as f32 / canvas.h);
         return GameLayout {
             panel: false,
@@ -128,7 +159,13 @@ pub fn game_layout(window: (u32, u32), picture: (u32, u32), sizing: Sizing) -> G
     }
     let framed = framed(window);
     if !framed && size != (OUT_W, OUT_H) {
-        return own_canvas(canvas, crate::layout::canvas_scale(window), picture, sizing);
+        return own_canvas(
+            canvas,
+            crate::layout::canvas_scale(window),
+            picture,
+            sizing,
+            shape,
+        );
     }
     let panel = match framed {
         true => size,

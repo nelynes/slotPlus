@@ -233,3 +233,25 @@ fn integer_plus_draws_as_integer_where_the_panel_frames_the_picture() {
         );
     }
 }
+
+/// slotPlus (GKD): an NES picture in a TV's 4:3. Whole sizes count its 224 lines (5x, since 6x
+/// would be wider than the screen), Integer+ is one more with the sides cut, and Full Screen
+/// fills the width (the user, 2026-12-12).
+#[test]
+fn a_4_by_3_picture_on_the_gkd_counts_whole_sizes_by_its_lines() {
+    let nes = (256, 224);
+    let at = |sizing| {
+        let l = slot_gfx::game_layout_shaped(GKD, nes, sizing, Some((4, 3)));
+        canvas_px(GKD, l).map(|v| (v * 2.0).round())
+    };
+    assert_eq!(at(Sizing::Integer), [53.0, 160.0, 1493.0, 1120.0]);
+    assert_eq!(at(Sizing::IntegerPlus), [-96.0, 48.0, 1792.0, 1344.0]);
+    assert_eq!(at(Sizing::Fit), [0.0, 120.0, 1600.0, 1200.0]);
+    // With no shape it is game_layout itself.
+    for sizing in ALL {
+        assert_eq!(
+            slot_gfx::game_layout_shaped(GKD, nes, sizing, None),
+            game_layout(GKD, nes, sizing)
+        );
+    }
+}

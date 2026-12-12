@@ -149,6 +149,9 @@ pub enum QuickRow {
     LynxScale,
     NgpScale,
     NesScale,
+    /// slotPlus (GKD): the NES picture's shape, Uncorrected or 4:3; `Aspect` is its in-game row.
+    NesAspect,
+    Aspect,
     Tg16Scale,
     Scale,
     Stretch,
@@ -229,7 +232,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 199 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 201 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -368,6 +371,8 @@ impl QuickRow {
         QuickRow::LynxScale,
         QuickRow::NgpScale,
         QuickRow::NesScale,
+        QuickRow::NesAspect,
+        QuickRow::Aspect,
         QuickRow::Tg16Scale,
         QuickRow::Scale,
         QuickRow::Stretch,
@@ -658,7 +663,8 @@ impl QuickRow {
     /// screen-high Fill.
     pub const SCREEN_PICO8: [QuickRow; 1] = [QuickRow::Pico8Shader];
     /// slotPlus (GKD): the NES shelf's page.
-    pub const SCREEN_NES: [QuickRow; 2] = [QuickRow::NesShader, QuickRow::NesScale];
+    pub const SCREEN_NES: [QuickRow; 3] =
+        [QuickRow::NesShader, QuickRow::NesScale, QuickRow::NesAspect];
 
     pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
@@ -742,11 +748,12 @@ impl QuickRow {
         QuickRow::PlayControls,
     ];
 
-    pub const PLAY_SCREEN: [QuickRow; 12] = [
+    pub const PLAY_SCREEN: [QuickRow; 13] = [
         QuickRow::Shader,
         QuickRow::Overlay,
         QuickRow::Bezel,
         QuickRow::Scale,
+        QuickRow::Aspect,
         QuickRow::Stretch,
         QuickRow::Palette,
         QuickRow::ColourCorrection,
@@ -796,7 +803,7 @@ impl QuickRow {
             QuickRow::NdsShader | QuickRow::NdsBezel => &QuickRow::SCREEN_NDS,
             QuickRow::PmShader | QuickRow::PmBezel | QuickRow::PmFullScreen => &QuickRow::SCREEN_PM,
             QuickRow::Pico8Shader => &QuickRow::SCREEN_PICO8,
-            QuickRow::NesShader => &QuickRow::SCREEN_NES,
+            QuickRow::NesShader | QuickRow::NesScale | QuickRow::NesAspect => &QuickRow::SCREEN_NES,
             QuickRow::GbaShader
             | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
@@ -908,6 +915,7 @@ impl QuickRow {
             | QuickRow::Bezel
             | QuickRow::Overlay
             | QuickRow::Scale
+            | QuickRow::Aspect
             | QuickRow::Stretch
             | QuickRow::Blending => &QuickRow::PLAY_SCREEN,
             _ => &QuickRow::MAIN,
@@ -1218,6 +1226,7 @@ impl QuickRow {
             | QuickRow::NesScale
             | QuickRow::Tg16Scale
             | QuickRow::Scale => "Scale",
+            QuickRow::NesAspect | QuickRow::Aspect => "Aspect",
             QuickRow::GbStretch | QuickRow::GbcStretch | QuickRow::Stretch => "Stretch",
             QuickRow::GbaBlending
             | QuickRow::GbcBlending
@@ -1451,6 +1460,9 @@ pub enum QuickValue {
     Fit,
     Classic,
     FullScreen,
+    /// slotPlus (GKD): the NES Aspect row's two choices.
+    Uncorrected,
+    FourByThree,
     Mix,
     Ghosting,
     Https,
@@ -1492,7 +1504,7 @@ pub enum QuickValue {
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 83] = [
+    pub const ALL: [QuickValue; 85] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1543,6 +1555,8 @@ impl QuickValue {
         QuickValue::Fit,
         QuickValue::Classic,
         QuickValue::FullScreen,
+        QuickValue::Uncorrected,
+        QuickValue::FourByThree,
         QuickValue::Mix,
         QuickValue::Ghosting,
         QuickValue::Https,
@@ -1716,6 +1730,8 @@ impl QuickValue {
             QuickValue::Fit => "Fit",
             QuickValue::Classic => "Classic",
             QuickValue::FullScreen => "Full Screen",
+            QuickValue::Uncorrected => "Uncorrected",
+            QuickValue::FourByThree => "4:3",
             QuickValue::Mix => "Mix",
             QuickValue::Ghosting => "Ghosting",
             QuickValue::Https => "HTTPS",

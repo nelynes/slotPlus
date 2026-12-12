@@ -5,7 +5,7 @@ mod common;
 use common::{app_booting_at, tmp_root_with_carts, CLOCK_IS_SET};
 use slot::video_mode::VideoMode;
 use slot_store::{write_slot_state, Platform, Scale, SlotState};
-use slot_ui::QuickRow;
+use slot_ui::{QuickRow, QuickValue};
 
 #[test]
 fn the_gkd_game_boy_has_no_sp_screen_and_no_stretch() {
@@ -108,4 +108,36 @@ fn the_gkd_game_boy_has_no_sp_screen_and_no_stretch() {
     let rect = a.game_layout().rect;
     assert_eq!((rect[3] * 1440.0 / 480.0).round(), 1440.0, "{rect:?}");
     assert!(a.taken_buttons().is_empty());
+
+    // Every row of the NES page knows that page as its own.
+    for row in QuickRow::SCREEN_NES {
+        assert_eq!(row.page(), &QuickRow::SCREEN_NES[..], "{row:?}");
+    }
+    // Aspect: Uncorrected or 4:3, on the NES page and in an NES game alone.
+    assert!(!a.hidden_rows().contains(&QuickRow::NesAspect));
+    assert!(!a.in_game_hidden().contains(&QuickRow::Aspect));
+    assert_eq!(
+        a.quick_value(QuickRow::NesAspect),
+        Some(QuickValue::Uncorrected)
+    );
+    a.set_nes_tv_aspect(true);
+    assert_eq!(
+        a.quick_value(QuickRow::Aspect),
+        Some(QuickValue::FourByThree)
+    );
+    // Before a game has drawn, the picture is taken as 240 lines: 5x of those is the full
+    // width, so Full Screen is folded in. (224 lines, as played, are in slot-gfx's placement.)
+    assert_eq!(
+        a.scale_choices(Platform::Nes),
+        [Scale::Integer, Scale::IntegerPlus]
+    );
+    let rect = a.game_layout().rect;
+    let (wide, tall) = (rect[2] * 1600.0 / 720.0, rect[3] * 1440.0 / 480.0);
+    assert_eq!(
+        (wide.round(), tall.round()),
+        (1600.0, 1200.0),
+        "5x of 240 lines"
+    );
+    a.set_platform(Platform::Ngp);
+    assert!(a.in_game_hidden().contains(&QuickRow::Aspect));
 }

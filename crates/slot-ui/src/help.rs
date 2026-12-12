@@ -129,6 +129,9 @@ impl QuickRow {
             | QuickRow::NgpScale
             | QuickRow::NesScale
             | QuickRow::Tg16Scale => "Integer keeps pixels sharp; Fit fills more of the screen.",
+            QuickRow::NesAspect | QuickRow::Aspect => {
+                "Uncorrected keeps pixels square; 4:3 is a TV's shape."
+            }
             QuickRow::Stretch | QuickRow::GbcStretch | QuickRow::GbStretch => {
                 "Full Screen fills the screen, not the original shape."
             }

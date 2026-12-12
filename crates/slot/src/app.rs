@@ -1238,7 +1238,7 @@ pub enum HandOff {
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
-const CORE_HIDDEN: [QuickRow; 73] = [
+const CORE_HIDDEN: [QuickRow; 75] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
     // Look: only the one Shelf Life switch.
@@ -1295,6 +1295,8 @@ const CORE_HIDDEN: [QuickRow; 73] = [
     QuickRow::LynxScale,
     QuickRow::NgpScale,
     QuickRow::NesScale,
+    QuickRow::NesAspect,
+    QuickRow::Aspect,
     QuickRow::Tg16Scale,
     QuickRow::Scale,
     QuickRow::GbStretch,
@@ -3294,6 +3296,10 @@ impl App {
         if self.scale_choices(self.playing_platform()).len() < 2 {
             hidden.push(QuickRow::Scale);
         }
+        // slotPlus (GKD): Aspect is the NES's alone.
+        if !video_mode::gkd_whole(platform) || platform != Platform::Nes {
+            hidden.push(QuickRow::Aspect);
+        }
         if platform != Platform::Pm && self.stretch_choices(self.playing_platform()).len() < 2 {
             hidden.push(QuickRow::Stretch);
         }
@@ -3561,6 +3567,7 @@ impl App {
             (QuickRow::Scale, Platform::Lynx) => QuickRow::LynxScale,
             (QuickRow::Scale, Platform::Ngp) => QuickRow::NgpScale,
             (QuickRow::Scale, Platform::Nes) => QuickRow::NesScale,
+            (QuickRow::Aspect, Platform::Nes) => QuickRow::NesAspect,
             (QuickRow::Scale, Platform::Tg16) => QuickRow::Tg16Scale,
             (QuickRow::Stretch, Platform::Gb) => QuickRow::GbStretch,
             (QuickRow::Stretch, Platform::Gbc) => QuickRow::GbcStretch,
@@ -3583,7 +3590,11 @@ impl App {
             // with no row of its own (no colour correction on a WonderSwan,
             // Lynx, Game Gear or NeoGeo Pocket, no Scale or Stretch off the
             // Game Boy family) has no value to show.
-            QuickRow::Shader | QuickRow::ColourCorrection | QuickRow::Scale | QuickRow::Stretch => {
+            QuickRow::Shader
+            | QuickRow::ColourCorrection
+            | QuickRow::Scale
+            | QuickRow::Aspect
+            | QuickRow::Stretch => {
                 match self.playing_row(row) {
                     own if own == row => None,
                     own => self.quick_value(own),
@@ -3600,6 +3611,10 @@ impl App {
             QuickRow::LynxScale => Some(scale_value(self.resolved_scale(Platform::Lynx))),
             QuickRow::NgpScale => Some(scale_value(self.resolved_scale(Platform::Ngp))),
             QuickRow::NesScale => Some(scale_value(self.resolved_scale(Platform::Nes))),
+            QuickRow::NesAspect => Some(match self.state.nes_tv_aspect {
+                true => QuickValue::FourByThree,
+                false => QuickValue::Uncorrected,
+            }),
             QuickRow::Tg16Scale => Some(scale_value(self.resolved_scale(Platform::Tg16))),
             QuickRow::GbStretch => Some(stretch_value(self.resolved_stretch(Platform::Gb))),
             QuickRow::GbcStretch => Some(stretch_value(self.resolved_stretch(Platform::Gbc))),
@@ -4778,6 +4793,9 @@ impl App {
             if self.scale_choices(platform).len() < 2 {
                 hidden.push(row);
             }
+        }
+        if !video_mode::gkd_whole(Platform::Nes) {
+            hidden.push(QuickRow::NesAspect);
         }
         for (row, platform) in [
             (QuickRow::GbStretch, Platform::Gb),
@@ -6520,7 +6538,12 @@ impl App {
             }
             false => platform.picture(),
         };
-        slot_gfx::game_layout(self.panel, picture, sizing)
+        // slotPlus (GKD): an NES picture in a TV's 4:3 where Aspect asks for it.
+        let shape = (platform == Platform::Nes
+            && self.state.nes_tv_aspect
+            && video_mode::gkd_whole(platform))
+        .then_some((4, 3));
+        slot_gfx::game_layout_shaped(self.panel, picture, sizing, shape)
     }
 
     fn shown_as(
@@ -6563,6 +6586,11 @@ impl App {
             Platform::Gba => &[Scale::Fit, Scale::Integer, Scale::FullScreen],
             _ => &[Scale::SpFrame, Scale::Integer, Scale::Fit],
         }
+    }
+
+    /// slotPlus (GKD): the NES Aspect setting, 4:3 (`true`) or Uncorrected.
+    pub fn set_nes_tv_aspect(&mut self, on: bool) {
+        self.state.nes_tv_aspect = on;
     }
 
     pub fn scale_choices(&self, platform: Platform) -> Vec<Scale> {
@@ -9342,6 +9370,7 @@ impl App {
             | QuickRow::LynxScale
             | QuickRow::NgpScale
             | QuickRow::NesScale
+            | QuickRow::NesAspect
             | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch
@@ -9350,6 +9379,7 @@ impl App {
             | QuickRow::GbBlending
             | QuickRow::Blending
             | QuickRow::Scale
+            | QuickRow::Aspect
             | QuickRow::Stretch
             | QuickRow::Bezel
             | QuickRow::ShelfPrev
@@ -9502,6 +9532,11 @@ impl App {
                 _ => Platform::Gbc,
             };
             self.cycle_scale(platform, right);
+            self.persist();
+            return;
+        }
+        if row == QuickRow::NesAspect {
+            self.state.nes_tv_aspect = !self.state.nes_tv_aspect;
             self.persist();
             return;
         }
@@ -9834,11 +9869,13 @@ impl App {
             | QuickRow::LynxScale
             | QuickRow::NgpScale
             | QuickRow::NesScale
+            | QuickRow::NesAspect
             | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch
             | QuickRow::Blending
             | QuickRow::Scale
+            | QuickRow::Aspect
             | QuickRow::Stretch
             | QuickRow::Bezel
             | QuickRow::General
