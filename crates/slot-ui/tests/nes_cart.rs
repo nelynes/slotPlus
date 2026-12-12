@@ -5,14 +5,15 @@
 use slot_store::{Cart, Platform, ShellChoice};
 use slot_ui::{
     board_face, cart_box, cart_face, cart_interior, is_clear, label_size, mould_of, shell_for,
-    CartFace, Mould, FC_LABEL_H, FC_LABEL_W, FC_LABEL_X, FC_LABEL_Y, FC_ROM_Y, NES_LABEL_H,
-    NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y, NES_ROM_H, NES_ROM_W, NES_ROM_X, NES_ROM_Y,
+    CartFace, Mould, DISK_CARD_H, DISK_LABEL_H, DISK_LABEL_W, DISK_LABEL_Y, FC_LABEL_H, FC_LABEL_W,
+    FC_LABEL_X, FC_LABEL_Y, FC_ROM_Y, NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y,
+    NES_ROM_H, NES_ROM_W, NES_ROM_X, NES_ROM_Y,
 };
 
 fn pak(name: &str) -> Cart {
     Cart {
         platform: Platform::Nes,
-        stem: name.trim_end_matches(".nes").into(),
+        stem: name.rsplit_once('.').map_or(name, |(stem, _)| stem).into(),
         rom: format!("Games/NES/{name}").into(),
         label: None,
         title: String::new(),
@@ -185,4 +186,55 @@ fn a_famicom_board_fills_nine_tenths_of_the_cassette() {
         "the board takes {share}% of the cassette"
     );
     assert!(FC_ROM_Y > rows[0]);
+}
+
+/// A disk card: small and upright on the pak's canvas, its label low, yellow but for the
+/// five games that came on blue (the user, 2026-12-12).
+#[test]
+fn a_disk_game_wears_the_disk_card_yellow_or_blue() {
+    let disk = pak("Metroid (Japan).fds");
+    assert_eq!(mould_of(&disk), Mould::Disk);
+    let f = cart_face(&disk);
+    save(&f, "disk_yellow.png");
+    assert_eq!((f.w, f.h), cart_box(Platform::Nes));
+    let solid = |x: u32, y: u32| at(&f, x, y)[3] > 128;
+    let rows: Vec<u32> = (0..f.h)
+        .filter(|&y| (0..f.w).any(|x| solid(x, y)))
+        .collect();
+    let cols: Vec<u32> = (0..f.w)
+        .filter(|&x| (0..f.h).any(|y| solid(x, y)))
+        .collect();
+    assert_eq!(rows.len() as u32, DISK_CARD_H);
+    assert_eq!(*rows.last().unwrap(), f.h - 1, "it stands on the shelf");
+    // 76 mm by 90 against the pak's 120 by 133.
+    assert_eq!(cols.len() as u32 * 100 / f.w, 63);
+    assert_eq!(label_size(&disk), (DISK_LABEL_W, DISK_LABEL_H));
+    assert!(
+        DISK_LABEL_Y > f.h - DISK_CARD_H / 2,
+        "the label is in the lower half"
+    );
+    // The pale hub keeps its own colour on a yellow card.
+    let hub = at(&f, 55 + 97 - 10, 110 + 94);
+    assert!(hub[2] > 180, "the hub is tinted: {hub:?}");
+
+    let yellow = shell_for(&disk).colour;
+    assert!(yellow[0] > 200 && yellow[2] < 80, "{yellow:?}");
+    for blue in [
+        "Golf - Japan Course (Japan).fds",
+        "Golf - US Course (Japan).fds",
+        "Famicom Grand Prix - F1 Race (Japan).fds",
+        "Famicom Grand Prix II - 3D Hot Rally (Japan).fds",
+        "Nakayama Miho no Tokimeki High School (Japan).fds",
+    ] {
+        let c = shell_for(&pak(blue)).colour;
+        assert!(c[2] > c[0] + 100, "{blue}: {c:?}");
+    }
+    assert_eq!(shell_for(&pak("Golf (Japan).fds")).colour, yellow);
+    save(
+        &cart_face(&pak("Golf - US Course (Japan).fds")),
+        "disk_blue.png",
+    );
+    let back = board_face(&disk);
+    save(&back, "disk_back.png");
+    assert_eq!((back.w, back.h), (f.w, f.h));
 }

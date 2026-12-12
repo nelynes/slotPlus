@@ -83,6 +83,11 @@ pub const NES_ROM_X: u32 = 60;
 pub const NES_ROM_Y: u32 = 214;
 pub const NES_ROM_W: u32 = 88;
 pub const NES_ROM_H: u32 = 38;
+/// slotPlus (GKD): the blank sticker on a disk card's back, `DISK_NAME` moved by `DISK_AT`.
+pub const DISK_NAME_X: u32 = 85;
+pub const DISK_NAME_Y: u32 = 252;
+pub const DISK_NAME_W: u32 = 134;
+pub const DISK_NAME_H: u32 = 40;
 /// slotPlus (GKD): the same on the Famicom board, `FC_ROM` in carts.py moved by `FC_AT`.
 pub const FC_ROM_X: u32 = 41;
 pub const FC_ROM_Y: u32 = 226;
@@ -185,6 +190,10 @@ pub fn board_face(cart: &Cart) -> CartFace {
         slot_store::Platform::Gg => {
             Some((bitmaps::Mould::Gg, (GG_ROM_X, GG_ROM_Y, GG_ROM_W, GG_ROM_H)))
         }
+        slot_store::Platform::Nes if crate::cart::mould_of(cart) == bitmaps::Mould::Disk => Some((
+            bitmaps::Mould::Disk,
+            (DISK_NAME_X, DISK_NAME_Y, DISK_NAME_W, DISK_NAME_H),
+        )),
         slot_store::Platform::Nes if crate::cart::mould_of(cart) == bitmaps::Mould::Fc => Some((
             bitmaps::Mould::Fc,
             (FC_ROM_X, FC_ROM_Y, FC_ROM_W, FC_ROM_H),
@@ -212,7 +221,10 @@ pub fn board_face(cart: &Cart) -> CartFace {
         };
         // slotPlus (GKD): an NES board takes 60% of its pak, so the back half's plastic
         // shows above it.
-        if matches!(mould, bitmaps::Mould::Nes | bitmaps::Mould::Fc) {
+        if matches!(
+            mould,
+            bitmaps::Mould::Nes | bitmaps::Mould::Fc | bitmaps::Mould::Disk
+        ) {
             let board = std::mem::replace(
                 &mut face.rgba,
                 bitmaps::extra_interior(mould).to_vec(),

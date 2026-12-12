@@ -10338,7 +10338,7 @@ impl App {
         // back on the shelf.
         let turn_back = match self
             .seated_cart()
-            .is_some_and(|c| slot_ui::inserts_turned(c.platform))
+            .is_some_and(slot_ui::inserts_turned)
         {
             true => TURN_S,
             false => 0.0,
@@ -11010,7 +11010,7 @@ impl App {
     pub fn turn(&self) -> f32 {
         if !self
             .seated_cart()
-            .is_some_and(|c| slot_ui::inserts_turned(c.platform))
+            .is_some_and(slot_ui::inserts_turned)
         {
             return 0.0;
         }
@@ -14437,9 +14437,9 @@ impl App {
         }
         self.settle_saves();
         let at = self.shelf().index;
-        let Some((cart, platform)) = self.shelf_mut().carts.get_mut(at).map(|c| {
+        let Some((cart, platform, turned)) = self.shelf_mut().carts.get_mut(at).map(|c| {
             c.read_header();
-            (c.stem.clone(), c.platform)
+            (c.stem.clone(), c.platform, slot_ui::inserts_turned(c))
         }) else {
             return;
         };
@@ -14460,7 +14460,7 @@ impl App {
             self.playing_since = None;
         }
         // A cart that goes in upside down turns over first.
-        let t = match slot_ui::inserts_turned(platform) {
+        let t = match turned {
             true => -TURN_S,
             false => 0.0,
         };

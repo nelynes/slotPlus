@@ -67,6 +67,13 @@ pub const NES_LABEL_X: u32 = 123;
 pub const NES_LABEL_Y: u32 = 3;
 pub const NES_LABEL_W: u32 = 144;
 pub const NES_LABEL_H: u32 = 219;
+/// slotPlus (GKD): the disk card's label, `DISK_LABEL` in carts.py moved by `DISK_AT`, and
+/// the card's own height on the pak's canvas.
+pub const DISK_LABEL_X: u32 = 77;
+pub const DISK_LABEL_Y: u32 = 242;
+pub const DISK_LABEL_W: u32 = 150;
+pub const DISK_LABEL_H: u32 = 60;
+pub const DISK_CARD_H: u32 = 228;
 /// slotPlus (GKD): the Famicom cassette's wide label, `FC_LABEL` in carts.py moved by `FC_AT`.
 pub const FC_LABEL_X: u32 = 35;
 pub const FC_LABEL_Y: u32 = 184;
@@ -256,11 +263,11 @@ pub fn mould_of(cart: &Cart) -> Mould {
         Platform::Gg => Mould::Gg,
         Platform::Ngp => Mould::Ngp,
         Platform::Tg16 => Mould::Tg16,
-        // slotPlus (GKD): a Famicom game wears the Famicom cassette; a disk keeps the pak
-        // until the disk card is drawn.
+        // slotPlus (GKD): the Game Pak, the Famicom cassette or the disk card.
         Platform::Nes => match slot_store::nes::media_of(&cart.rom) {
+            slot_store::nes::Media::Nes => Mould::Nes,
             slot_store::nes::Media::Famicom => Mould::Fc,
-            _ => Mould::Nes,
+            slot_store::nes::Media::Disk => Mould::Disk,
         },
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
@@ -276,8 +283,19 @@ pub fn mould_of(cart: &Cart) -> Mould {
 /// Whether a platform's carts go into the slot upside down. A HuCard is drawn
 /// as it is printed, contacts at the top, so it turns end over end before it
 /// goes in contacts first, and turns back when it comes out.
-pub fn inserts_turned(platform: Platform) -> bool {
-    platform == Platform::Tg16
+pub fn inserts_turned(cart: &Cart) -> bool {
+    // slotPlus (GKD): a disk card is drawn label upright, and goes in window first.
+    cart.platform == Platform::Tg16 || mould_of(cart) == Mould::Disk
+}
+
+/// slotPlus (GKD): how much of its box, from the top, a cart leaves empty: a disk card
+/// stands in the foot of the Game Pak's box, so once turned over it must drop by this much
+/// to stand in the foot again.
+pub fn turned_drop(cart: &Cart) -> f32 {
+    match mould_of(cart) {
+        Mould::Disk => (bitmaps::NES_CART_H - DISK_CARD_H) as f32 / bitmaps::NES_CART_H as f32,
+        _ => 0.0,
+    }
 }
 
 /// The mould a platform's carts are drawn from when the cart is not known. A
@@ -463,6 +481,7 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Pico8 => (PICO8_LABEL_X, PICO8_LABEL_Y, PICO8_LABEL_W, PICO8_LABEL_H),
                     Mould::Nes => (NES_LABEL_X, NES_LABEL_Y, NES_LABEL_W, NES_LABEL_H),
                     Mould::Fc => (FC_LABEL_X, FC_LABEL_Y, FC_LABEL_W, FC_LABEL_H),
+                    Mould::Disk => (DISK_LABEL_X, DISK_LABEL_Y, DISK_LABEL_W, DISK_LABEL_H),
                     _ => (LYNX_LABEL_X, LYNX_LABEL_Y, LYNX_LABEL_W, LYNX_LABEL_H),
                 },
                 mask: extra_mask(mould),
@@ -1044,7 +1063,8 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::Pm
         | Mould::Pico8
         | Mould::Nes
-        | Mould::Fc => return,
+        | Mould::Fc
+        | Mould::Disk => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
     };
@@ -1228,7 +1248,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Pm
             | Mould::Pico8
             | Mould::Nes
-            | Mould::Fc => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
+            | Mould::Fc
+            | Mould::Disk => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
             Mould::Notched | Mould::Rounded => {
                 let room = (lh - 2 * PAD) as f32;
                 (room / MAX_LINES as f32, room)
@@ -1309,6 +1330,7 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Nds => 4.0,
         Mould::Pico8 => 6.0,
         Mould::Nes | Mould::Fc => 4.0,
+        Mould::Disk => 3.0,
         _ => 0.0,
     }
 }

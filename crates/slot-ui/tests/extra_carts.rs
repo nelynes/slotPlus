@@ -103,7 +103,8 @@ fn each_cart_has_its_own_mould() {
             Mould::Pm,
             Mould::Pico8,
             Mould::Nes,
-            Mould::Fc
+            Mould::Fc,
+            Mould::Disk
         ]
     );
     assert_eq!(mould_for(Platform::Pico8), Mould::Pico8);

@@ -828,8 +828,19 @@ fn a_turning_cart_is_drawn_turned_about_its_middle_and_a_still_one_plainly() {
 }
 
 #[test]
-fn only_the_hucard_goes_in_upside_down() {
+fn only_the_hucard_and_the_disk_card_go_in_upside_down() {
     for p in Platform::ALL {
-        assert_eq!(slot_ui::inserts_turned(p), p == Platform::Tg16, "{p:?}");
+        let c = Cart { platform: p, ..cart() };
+        assert_eq!(slot_ui::inserts_turned(&c), p == Platform::Tg16, "{p:?}");
     }
+    // slotPlus (GKD): a disk card goes in window first; the paks beside it go straight in.
+    let nes = |rom: &str| Cart { platform: Platform::Nes, rom: rom.into(), ..cart() };
+    let disk = nes("Games/NES/Metroid (Japan).fds");
+    assert!(slot_ui::inserts_turned(&disk));
+    assert!(!slot_ui::inserts_turned(&nes("Games/NES/Metroid (USA).nes")));
+    assert!(!slot_ui::inserts_turned(&nes("Games/NES/Gimmick! (Japan).nes")));
+    // It stands in the foot of the pak's box, so it drops as it turns to stand there again.
+    let drop = slot_ui::turned_drop(&disk);
+    assert!((drop - 110.0 / 338.0).abs() < 0.001, "{drop}");
+    assert_eq!(slot_ui::turned_drop(&cart()), 0.0);
 }

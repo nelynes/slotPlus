@@ -22,12 +22,14 @@ pub enum Mould {
     Nes,
     /// slotPlus (GKD): the Famicom cassette, drawn on the Game Pak's canvas at its true size.
     Fc,
+    /// slotPlus (GKD): the Famicom Disk System's disk card, on the same canvas.
+    Disk,
     #[cfg(feature = "nds")]
     Ds,
 }
 
 impl Mould {
-    pub const ALL: [Mould; 13] = [
+    pub const ALL: [Mould; 14] = [
         Mould::Gba,
         Mould::Notched,
         Mould::Rounded,
@@ -41,10 +43,11 @@ impl Mould {
         Mould::Pico8,
         Mould::Nes,
         Mould::Fc,
+        Mould::Disk,
     ];
 
     /// The shapes slotPlus adds to Slot's three, each its own set of art.
-    pub const EXTRA: [Mould; 10] = [
+    pub const EXTRA: [Mould; 11] = [
         Mould::Ws,
         Mould::Lynx,
         Mould::Gg,
@@ -55,6 +58,7 @@ impl Mould {
         Mould::Pico8,
         Mould::Nes,
         Mould::Fc,
+        Mould::Disk,
     ];
 
     pub fn index(self) -> usize {
@@ -74,7 +78,7 @@ impl Mould {
             Mould::Nds => (NDS_CART_W, NDS_CART_H),
             Mould::Pm => (PM_CART_W, PM_CART_H),
             Mould::Pico8 => (PICO8_CART_W, PICO8_CART_H),
-            Mould::Nes | Mould::Fc => (NES_CART_W, NES_CART_H),
+            Mould::Nes | Mould::Fc | Mould::Disk => (NES_CART_W, NES_CART_H),
         }
     }
 }
@@ -197,6 +201,12 @@ const LYNX_SHELL_PNG: &[u8] = include_bytes!("../../../assets/lynx_neutral.png")
 const LYNX_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/lynx_clear.png");
 const LYNX_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/lynx_interior.png");
 const LYNX_BOARD_PNG: &[u8] = include_bytes!("../../../assets/lynx_board.png");
+const DISK_CART_PNG: &[u8] = include_bytes!("../../../assets/disk_cart.png");
+const DISK_SHELL_PNG: &[u8] = include_bytes!("../../../assets/disk_neutral.png");
+const DISK_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/disk_clear.png");
+const DISK_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/disk_interior.png");
+const DISK_BOARD_PNG: &[u8] = include_bytes!("../../../assets/disk_board.png");
+const DISK_DECAL_PNG: &[u8] = include_bytes!("../../../assets/disk_decal.png");
 const FC_CART_PNG: &[u8] = include_bytes!("../../../assets/fc_cart.png");
 const FC_SHELL_PNG: &[u8] = include_bytes!("../../../assets/fc_neutral.png");
 const FC_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/fc_clear.png");
@@ -259,11 +269,13 @@ pub fn extra_decal(mould: Mould) -> Option<&'static [u8]> {
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
+    static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     let (bytes, slot) = match mould {
         Mould::Ws => (WS_DECAL_PNG, &WS),
         Mould::Lynx => (LYNX_DECAL_PNG, &LYNX),
         Mould::Tg16 => (TG16_DECAL_PNG, &TG16),
         Mould::Pm => (PM_DECAL_PNG, &PM),
+        Mould::Disk => (DISK_DECAL_PNG, &DISK),
         _ => return None,
     };
     let (w, h) = mould.size();
@@ -277,6 +289,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
     static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
+    static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
@@ -288,6 +301,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
         Mould::Gg => (GG_CART_PNG, &GG),
         Mould::Nes => (NES_CART_PNG, &NES),
         Mould::Fc => (FC_CART_PNG, &FC),
+        Mould::Disk => (DISK_CART_PNG, &DISK),
         Mould::Ngp => (NGP_CART_PNG, &NGP),
         Mould::Tg16 => (TG16_CART_PNG, &TG16),
         Mould::Nds => (NDS_CART_PNG, &NDS),
@@ -306,6 +320,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
     static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
+    static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
@@ -317,6 +332,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
         Mould::Gg => (GG_INTERIOR_PNG, &GG),
         Mould::Nes => (NES_INTERIOR_PNG, &NES),
         Mould::Fc => (FC_INTERIOR_PNG, &FC),
+        Mould::Disk => (DISK_INTERIOR_PNG, &DISK),
         Mould::Ngp => (NGP_INTERIOR_PNG, &NGP),
         Mould::Tg16 => (TG16_INTERIOR_PNG, &TG16),
         Mould::Nds => (NDS_INTERIOR_PNG, &NDS),
@@ -335,6 +351,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
     static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
+    static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
@@ -346,6 +363,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
         Mould::Gg => (GG_BOARD_PNG, &GG),
         Mould::Nes => (NES_BOARD_PNG, &NES),
         Mould::Fc => (FC_BOARD_PNG, &FC),
+        Mould::Disk => (DISK_BOARD_PNG, &DISK),
         Mould::Ngp => (NGP_BOARD_PNG, &NGP),
         Mould::Tg16 => (TG16_BOARD_PNG, &TG16),
         Mould::Nds => (NDS_BOARD_PNG, &NDS),
@@ -821,9 +839,11 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
     static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
+    static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static GG_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static NES_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static DISK_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
@@ -849,6 +869,8 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Nes, true) => (NES_CLEAR_PNG, NES_CART_W, NES_CART_H, &NES_CLEAR),
         (Mould::Fc, false) => (FC_SHELL_PNG, NES_CART_W, NES_CART_H, &FC),
         (Mould::Fc, true) => (FC_CLEAR_PNG, NES_CART_W, NES_CART_H, &FC_CLEAR),
+        (Mould::Disk, false) => (DISK_SHELL_PNG, NES_CART_W, NES_CART_H, &DISK),
+        (Mould::Disk, true) => (DISK_CLEAR_PNG, NES_CART_W, NES_CART_H, &DISK_CLEAR),
         (Mould::Ngp, false) => (NGP_SHELL_PNG, NGP_CART_W, NGP_CART_H, &NGP),
         (Mould::Ngp, true) => (NGP_CLEAR_PNG, NGP_CART_W, NGP_CART_H, &NGP_CLEAR),
         (Mould::Tg16, false) => (TG16_SHELL_PNG, TG16_CART_W, TG16_CART_H, &TG16),

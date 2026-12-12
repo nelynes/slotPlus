@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1826,6 +1826,127 @@ def fc_pcb(c):
     return rgb * region[..., None], region
 
 
+# --------------------------------------------------------------------------
+# Famicom Disk System disk card (slotPlus, GKD), after the user's reference
+# photographs (2026-12-12): a small upright card, 76 mm by 90 against the pak's
+# 120 by 133. A shallow channel runs down from the top edge to the hub, with
+# the head window in it; the wide label sits low; and under the label the
+# maker's name is pressed deep into a band along the foot. Ours reads SLOTPLUS
+# (the user). The window and the hub keep their own colours, in the decal.
+# It is drawn label upright; it turns end over end to go in window first.
+
+DISK_W, DISK_H = 194, 228
+# On the NES pak's canvas, standing in the middle (see FC_AT).
+DISK_AT = ((NES_W - DISK_W) // 2, NES_H - DISK_H)
+# The label, as slot-ui's DISK_LABEL_* less DISK_AT: x0, y0, x1, y1. 2.5:1.
+DISK_LABEL = (22, 132, 172, 192)
+DISK_LABEL_R = 3
+DISK_HUB = (97, 94, 15)
+DISK_WINDOW = (91, 14, 103, 70)
+DISK_BAND = (10, 198, 184, 224)
+# Where the back's blank sticker is; `slot_ui::board` writes the game's name there.
+DISK_NAME = (30, 142, 164, 182)
+
+
+def disk_save(img, name):
+    canvas = Image.new("RGBA", (NES_W, NES_H), (0, 0, 0, 0))
+    canvas.paste(img, DISK_AT)
+    canvas.save(os.path.join(ASSETS, name))
+
+
+def disk_body(c):
+    w, h = DISK_W, DISK_H
+    body = f(c.rrect(c.layer(), 0, 0, w, h, 3))
+    # The steps in the top corners.
+    steps = c.layer()
+    c.rrect(steps, -2, -2, 4, 16, 0.5)
+    c.rrect(steps, w - 4, -2, w + 2, 16, 0.5)
+    return np.clip(body - f(steps), 0, 1)
+
+
+def disk_card():
+    w, h = DISK_W, DISK_H
+    c = Canvas(w, h)
+    body = disk_body(c)
+    lx0, ly0, lx1, ly1 = DISK_LABEL
+    hx, hy, hr = DISK_HUB
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, DISK_LABEL_R))
+    # The channel from the top edge down round the hub.
+    half = 39
+    channel = c.layer()
+    c.rrect(channel, hx - half, -4, hx + half, hy + 6, 0)
+    c.ellipse(channel, hx - half, hy + 6 - half * 0.62, hx + half, hy + 6 + half * 0.62)
+    channel = f(channel)
+    hub_seat = f(c.ellipse(c.layer(), hx - hr - 5, hy - hr - 5, hx + hr + 5, hy + hr + 5))
+    wx0, wy0, wx1, wy1 = DISK_WINDOW
+    window = f(c.rrect(c.layer(), wx0 - 2, wy0 - 2, wx1 + 2, wy1 + 2, 1.5))
+    # The square catches by the top corners, and a seam under the channel.
+    holes = c.layer()
+    for x in (12, w - 24):
+        c.rrect(holes, x, 10, x + 12, 24, 1)
+    panel = f(c.rrect(c.layer(), lx0 - 6, ly0 - 6, lx1 + 6, ly1 + 5, DISK_LABEL_R + 3))
+    bx0, by0, bx1, by1 = DISK_BAND
+    band = f(c.rrect(c.layer(), bx0, by0, bx1, by1, 2))
+    name = f(c.text(c.layer(), w / 2, (by0 + by1) / 2 + 0.5, "SLOTPLUS", 24, weight=1.5))
+
+    height = bevel(body, 3.0) * 2.4
+    height -= soft(channel, 0.6) * 1.1
+    height -= soft(hub_seat, 0.5) * 1.2
+    height -= soft(window, 0.4) * 2.0
+    height -= soft(f(holes), 0.4) * 2.4
+    height -= soft(panel, 0.6) * 0.8
+    height -= soft(well, 0.6) * 0.8
+    height += soft(band, 0.6) * 0.9
+    height -= soft(name, 0.35) * 4.0 * band  # pressed deep
+    occl = soft(well, 2.0) * 4 + soft(channel, 2.0) * 3 + soft(f(holes), 0.6) * 12
+    occl += soft(name, 0.5) * 26 * band + soft(hub_seat, 1.0) * 5
+    smooth = np.clip(name * band + f(holes), 0, 1)
+
+    neutral = shade(height, body, well, seed=111, occlusion=occl, smooth=smooth)
+    disk_save(rgba(neutral, body), "disk_neutral.png")
+    disk_save(rgba(clear_from(neutral, body, 112), body), "disk_clear.png")
+    disk_save(rgba(np.full_like(body, 255.0) * body, body), "disk_cart.png")
+    disk_save(interior(c, body, 113, [(16, 206, 4), (w - 16, 206, 4)]), "disk_interior.png")
+
+    # The decal: the head window onto the dark disk, and the pale hub with its hole.
+    rgb = np.zeros((c.H, c.W, 3), np.float32)
+    alpha = np.zeros((c.H, c.W), np.float32)
+    win = f(c.rrect(c.layer(), wx0, wy0, wx1, wy1, 1))
+    rgb = paint(rgb, win, [34, 27, 24])
+    alpha = np.maximum(alpha, win)
+    ring = f(c.ellipse(c.layer(), hx - hr, hy - hr, hx + hr, hy + hr))
+    rgb = paint(rgb, ring, [226, 224, 214])
+    rgb = paint(rgb, f(c.ellipse(c.layer(), hx - hr, hy - hr, hx + hr, hy + hr, width=1)), [150, 148, 140])
+    rgb = paint(rgb, f(c.ellipse(c.layer(), hx - 9, hy - 9, hx + 9, hy + 9, width=1)), [176, 174, 166], 0.8)
+    rgb = paint(rgb, f(c.ellipse(c.layer(), hx - 4.5, hy - 4.5, hx + 4.5, hy + 4.5)), [58, 56, 54])
+    rgb = paint(rgb, f(c.ellipse(c.layer(), hx + 5, hy + 7, hx + 8, hy + 10)), [70, 68, 66])
+    alpha = np.maximum(alpha, ring)
+    disk_save(rgba_colour(rgb, alpha), "disk_decal.png")
+    disk_board(c)
+
+
+def disk_board(c=None):
+    """What a clear card shows, and the back: the magnetic disk itself, dark brown with a
+    faint sheen, its hub, and a blank black sticker where the back's name is written."""
+    c = c or Canvas(DISK_W, DISK_H)
+    hx, hy, hr = DISK_HUB
+    r = 84
+    platter = f(c.ellipse(c.layer(), hx - r, hy - r, hx + r, hy + r))
+    region = platter * disk_body(c)
+    ys, xs = np.mgrid[0:c.H, 0:c.W] / S
+    ang = np.arctan2(ys - hy, xs - hx)
+    sheen = 0.5 + 0.5 * np.cos(ang * 2 + 0.9)
+    rgb = np.ones((c.H, c.W, 3), np.float32) * np.array([44, 34, 30], np.float32)
+    rgb += (sheen * 16)[..., None] + grain((c.H, c.W), 114, 2.0)[..., None]
+    rgb = paint(rgb, f(c.ellipse(c.layer(), hx - hr, hy - hr, hx + hr, hy + hr)), [226, 224, 214])
+    rgb = paint(rgb, f(c.ellipse(c.layer(), hx - 4.5, hy - 4.5, hx + 4.5, hy + 4.5)), [58, 56, 54])
+    nx0, ny0, nx1, ny1 = DISK_NAME
+    sticker = f(c.rrect(c.layer(), nx0 - 4, ny0 - 4, nx1 + 4, ny1 + 4, 3))
+    rgb = paint(rgb, sticker, [24, 24, 28])
+    alpha = np.maximum(region, sticker)
+    disk_save(rgba_colour(rgb * alpha[..., None], alpha), "disk_board.png")
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -1843,6 +1964,8 @@ MOULDS = {
     "nes_board": nes_board,
     "fc": famicom_cassette,
     "fc_board": fc_board,
+    "disk": disk_card,
+    "disk_board": disk_board,
 }
 
 if __name__ == "__main__":

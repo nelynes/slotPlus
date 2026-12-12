@@ -154,7 +154,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
 pub const NES_SHELL: Shell = shell([0x8c, 0x8c, 0x8e], Finish::Solid);
 pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
 pub const FAMICOM_SHELL: Shell = shell([0xf2, 0xa9, 0x1c], Finish::Solid);
-pub const DISK_SHELL: Shell = shell([0xe8, 0xc4, 0x2c], Finish::Solid);
+pub const DISK_SHELL: Shell = shell([0xf0, 0xb4, 0x1e], Finish::Solid);
 
 /// Famicom cassettes came in many colours, a game at a time. The ones known so far, by the
 /// start of the game's name (from the user's photographs, 2026-12-12); the rest take
@@ -174,13 +174,34 @@ fn famicom_shell_for(rom: &Path) -> Shell {
         .map_or(FAMICOM_SHELL, |&(_, colour)| shell(colour, Finish::Solid))
 }
 
+/// Nearly every disk card was yellow. Five games came on blue ones (the user, 2026-12-12):
+/// both Golf courses, the two Famicom Grand Prix games and Tokimeki High School.
+pub const DISK_BLUE_SHELL: Shell = shell([0x2f, 0x5f, 0xd8], Finish::Solid);
+const BLUE_DISKS: &[&str] = &[
+    "golf - japan course",
+    "golf - us course",
+    "famicom grand prix - f1 race",
+    "famicom grand prix ii - 3d hot rally",
+    "nakayama miho no tokimeki high school",
+    "tokimeki high school",
+];
+
+fn disk_shell_for(rom: &Path) -> Shell {
+    let stem = rom.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    let name = stem.to_ascii_lowercase();
+    match BLUE_DISKS.iter().any(|start| name.starts_with(start)) {
+        true => DISK_BLUE_SHELL,
+        false => DISK_SHELL,
+    }
+}
+
 fn nes_shell_for(rom: &Path) -> Shell {
     use slot_store::nes::Media;
     match slot_store::nes::media_of(rom) {
         Media::Nes if slot_store::nes::gold_pak(rom) => NES_GOLD_SHELL,
         Media::Nes => NES_SHELL,
         Media::Famicom => famicom_shell_for(rom),
-        Media::Disk => DISK_SHELL,
+        Media::Disk => disk_shell_for(rom),
     }
 }
 

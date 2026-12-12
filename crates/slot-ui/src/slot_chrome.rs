@@ -155,6 +155,9 @@ impl SlotChrome<'_> {
         let x = centre + (canvas.w / 2.0 - centre) * k - cw / 2.0;
         let y = foot0 + (seated_foot - foot0) * travel - ch;
         let cart_alpha = if seat >= 1.0 && !held { chrome } else { 1.0 };
+        // slotPlus (GKD): a cart that leaves the top of its box empty (a disk card) drops by
+        // that much as it turns over, to stand in the foot of the box again.
+        let y = y + ch * crate::cart::turned_drop(self.cart) * ease(self.turn.clamp(0.0, 1.0));
         let turn = std::f32::consts::PI * ease(self.turn.clamp(0.0, 1.0));
         let sprite = |tex: TexId| match turn {
             0.0 => Draw::Tex {
