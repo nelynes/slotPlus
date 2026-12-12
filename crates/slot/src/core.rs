@@ -85,6 +85,10 @@ pub fn open_core(
     }
     // slotPlus 3.3: DSperate's thread layout and knobs, set before it loads.
     crate::ds_tune::prepare(root, core == Core::Dsperate);
+    // slotPlus (GKD): PokeDaisy's quick menu opens as a grid; its ring overlaps at 800x720.
+    if crate::baseos::is_gkd() && matches!(core, Core::PokedaisyGba | Core::PokedaisyGbc) {
+        crate::pokedaisy::grid_quick_menu_unless_chosen(root);
+    }
     let paths = candidates(root, core);
     match open_named(root, core, platform, serial, colour, palette, link, &paths) {
         Some(core) => Opened { core, named: true },

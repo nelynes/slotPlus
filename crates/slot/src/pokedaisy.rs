@@ -23,6 +23,41 @@ pub fn flies_anywhere(settings: &str) -> bool {
     })
 }
 
+/// slotPlus (GKD): the quick menu as a grid (`quickgrid=1`) unless a layout was already chosen.
+/// The ring's icons overlap on the GKD's 800x720 canvas (the user, 2026-12-11).
+pub fn grid_quick_menu_unless_chosen(root: &Path) {
+    let file = settings_file(root);
+    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    let Some(text) = with_grid_quick_menu(&text) else {
+        return;
+    };
+    let written = file
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(&file, text));
+    match written {
+        Ok(()) => eprintln!("slot: pokedaisy: quick menu set to grid"),
+        Err(e) => eprintln!("slot: pokedaisy: quick menu grid not written: {e}"),
+    }
+}
+
+/// The settings with `quickgrid=1` added, or None when they already name a layout.
+pub fn with_grid_quick_menu(settings: &str) -> Option<String> {
+    let chosen = settings.lines().any(|line| {
+        line.split_once('=')
+            .is_some_and(|(k, _)| k.trim() == "quickgrid")
+    });
+    if chosen {
+        return None;
+    }
+    let mut text = settings.to_string();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str("quickgrid=1\n");
+    Some(text)
+}
+
 /// A check of the settings file that reads it again only when it has changed.
 pub fn flying_anywhere(root: &Path) -> impl FnMut() -> bool + Send {
     let file = settings_file(root);
@@ -41,6 +76,21 @@ pub fn flying_anywhere(root: &Path) -> impl FnMut() -> bool + Send {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_quick_menu_is_made_a_grid_only_when_no_layout_was_chosen() {
+        assert_eq!(with_grid_quick_menu("").as_deref(), Some("quickgrid=1\n"));
+        assert_eq!(
+            with_grid_quick_menu("screen=2\nzoom=1").as_deref(),
+            Some("screen=2\nzoom=1\nquickgrid=1\n")
+        );
+        assert_eq!(
+            with_grid_quick_menu("tabs=31\nquickgrid=0\nlcd=0\n"),
+            None,
+            "a ring kept"
+        );
+        assert_eq!(with_grid_quick_menu("quickgrid=1\n"), None);
+    }
 
     #[test]
     fn flight_area_anywhere_is_read_from_either_key() {
