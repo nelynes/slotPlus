@@ -110,6 +110,9 @@ pub struct SlotChrome<'a> {
     /// The back plastic and the board a see-through cart shows under its front shell.
     pub behind: [Option<TexId>; 2],
     pub slot: Option<(TexId, TexId)>,
+    /// slotPlus (GKD): a whole slot drawn under this one, empty: the NES's, when the Disk
+    /// System drive has risen over it and `slot` is the drive.
+    pub under: Option<(TexId, TexId)>,
     pub canvas: Canvas,
 }
 
@@ -137,6 +140,10 @@ impl SlotChrome<'_> {
             out.push(Draw::Game);
         }
 
+        if self.under.is_some() {
+            draw_slot_back(canvas, self.under, slot_alpha, out);
+            draw_slot_front(canvas, self.under, slot_alpha, out);
+        }
         draw_slot_back(canvas, self.slot, slot_alpha, out);
 
         let (cw, ch) = cart_box(self.cart.platform);
@@ -248,7 +255,12 @@ fn band(x: f32, y: f32, w: f32, h: f32, c: [f32; 4], alpha: f32) -> Draw {
 }
 
 fn strip(canvas: Canvas, tex: TexId, alpha: f32, out: &mut Vec<Draw>) {
-    let y = band_y(canvas);
+    strip_at(canvas, tex, alpha, 0.0, out);
+}
+
+/// A strip `down` below where it rests (the Disk System drive on its way up).
+fn strip_at(canvas: Canvas, tex: TexId, alpha: f32, down: f32, out: &mut Vec<Draw>) {
+    let y = band_y(canvas) + down;
     let tex_w = crate::bitmaps::SLOT_W as f32;
     if canvas.w <= tex_w {
         out.push(Draw::Part {
@@ -385,6 +397,42 @@ pub fn draw_slot_title(canvas: Canvas, title: Printed, alpha: f32, out: &mut Vec
         tex,
         alpha,
     });
+}
+
+/// slotPlus (GKD): where the Disk System drive's lamp sits on its strip, as `LAMP` in
+/// tools/slot_art/diskdrive.py.
+pub const DRIVE_LAMP: (f32, f32) = (474.0, 21.0);
+
+/// slotPlus (GKD): the Disk System drive, `rise` of the way up from under the foot of the
+/// screen (0 hidden, 1 covering the NES's bay), with nothing in it.
+pub fn draw_disk_drive(canvas: Canvas, drive: (TexId, TexId), rise: f32, out: &mut Vec<Draw>) {
+    let rise = rise.clamp(0.0, 1.0);
+    if rise <= 0.0 {
+        return;
+    }
+    let down = ((1.0 - ease(rise)) * MOUTH_H).round();
+    strip_at(canvas, drive.0, 1.0, down, out);
+    strip_at(canvas, drive.1, 1.0, down, out);
+}
+
+/// slotPlus (GKD): the drive's lamp, lit while a disk is in.
+pub fn draw_drive_lamp(canvas: Canvas, alpha: f32, out: &mut Vec<Draw>) {
+    let x = canvas.centred(crate::bitmaps::SLOT_W as f32) + DRIVE_LAMP.0;
+    let y = band_y(canvas) + DRIVE_LAMP.1;
+    let mut rect = |dx: f32, dy: f32, w: f32, h: f32, c: [f32; 3], a: f32| {
+        out.push(Draw::Rect {
+            x: x + dx,
+            y: y + dy,
+            w,
+            h,
+            colour: [c[0], c[1], c[2], a * alpha],
+        });
+    };
+    let red = [1.0, 0.22, 0.16];
+    rect(-6.0, -5.0, 13.0, 11.0, red, 0.16);
+    rect(-4.0, -3.0, 9.0, 7.0, red, 0.26);
+    rect(-2.0, -2.0, 5.0, 5.0, [1.0, 0.25, 0.19], 1.0);
+    rect(-1.0, -1.0, 1.0, 1.0, [1.0, 0.78, 0.7], 1.0);
 }
 
 /// slotPlus (GKD): where the NES slot's power light sits on its strip, as `LED` in

@@ -982,6 +982,10 @@ pub struct App {
     /// The systems with a cart slot of their own: back, front and plugged.
     /// Each system's own cart slot, and whether its plastic is pale.
     bespoke_slots: Vec<(Platform, [TexId; 3], bool)>,
+    /// slotPlus (GKD): the Disk System drive's strips (inside, face, plugged), and its
+    /// movement: whether it is wanted up, since when, and how far up it was then.
+    drive_slot: Option<[TexId; 3]>,
+    drive_move: (bool, Millis, f32),
     /// The charging bolt in the dark and the light theme's ink, for a slot of
     /// a system's own that keeps neither theme.
     bolts: Option<[TexId; 2]>,
@@ -1238,6 +1242,9 @@ pub enum HandOff {
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
+/// slotPlus (GKD): how long the Disk System drive takes to slide up or down.
+const DRIVE_SLIDE_MS: f32 = 260.0;
+
 const CORE_HIDDEN: [QuickRow; 75] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
@@ -1750,6 +1757,8 @@ impl App {
             hud_bolt: None,
             slot_faces: None,
             bespoke_slots: Vec::new(),
+            drive_slot: None,
+            drive_move: (false, 0, 0.0),
             bolts: None,
             shelf_platform: slot_ui::Printed::default(),
             shelf_title: slot_ui::Printed::default(),
@@ -5634,6 +5643,66 @@ impl App {
             .push((platform, [back, front, plugged], light));
     }
 
+    /// slotPlus (GKD): the Disk System drive that rises over the NES slot for a disk card.
+    pub fn set_drive_slot(&mut self, back: TexId, front: TexId, plugged: TexId) {
+        self.drive_slot = Some([back, front, plugged]);
+    }
+
+    /// Whether a cart is a Disk System disk card.
+    fn is_disk(cart: &Cart) -> bool {
+        slot_ui::mould_of(cart) == slot_ui::Mould::Disk
+    }
+
+    /// Whether the drive should be up: the NES's own slot is showing, and the cart in it,
+    /// or else the one under the hand on the shelf, is a disk card.
+    fn drive_wanted(&self) -> bool {
+        if self.drive_slot.is_none() || !self.nes_slot_shown() {
+            return false;
+        }
+        match self.seated_cart() {
+            Some(cart) => Self::is_disk(cart),
+            None => self.selected_cart().is_some_and(Self::is_disk),
+        }
+    }
+
+    /// How far up the drive is now, 0 hidden to 1 over the NES's bay.
+    pub fn drive_rise(&self) -> f32 {
+        let (up, since, from) = self.drive_move;
+        let moved = (self.now().saturating_sub(since)) as f32 / DRIVE_SLIDE_MS;
+        match up {
+            true => (from + moved).min(1.0),
+            false => (from - moved).max(0.0),
+        }
+    }
+
+    /// Start the drive up or down when what it is wanted for changes; it stays where it is
+    /// from one disk card to the next.
+    fn drive_tick(&mut self) {
+        let want = self.drive_wanted();
+        if want != self.drive_move.0 {
+            self.drive_move = (want, self.now(), self.drive_rise());
+        }
+    }
+
+    /// The drive on the shelf, empty, as far up as it has come.
+    fn draw_drive(&self, out: &mut Vec<Draw>) {
+        if let Some([back, front, _]) = self.drive_slot {
+            slot_ui::draw_disk_drive(self.canvas(), (back, front), self.drive_rise(), out);
+        }
+    }
+
+    /// The slot a cart goes into and the one drawn under it: for a disk card the drive, over
+    /// the NES's own; for any other cart its slot alone.
+    fn slots_for(&self, cart: &Cart) -> (Option<(TexId, TexId)>, Option<(TexId, TexId)>) {
+        let own = self.slot_faces_for(&cart.stem);
+        match self.drive_slot {
+            Some([back, front, _]) if Self::is_disk(cart) && self.nes_slot_shown() => {
+                (Some((back, front)), own)
+            }
+            _ => (own, None),
+        }
+    }
+
     /// The charging bolt in each theme's ink, dark first.
     pub fn set_bolt_faces(&mut self, bolts: [TexId; 2]) {
         self.bolts = Some(bolts);
@@ -5688,6 +5757,10 @@ impl App {
     }
 
     fn plugged_now(&self) -> Option<TexId> {
+        // slotPlus (GKD): with a disk card in, the drive's own strip.
+        if let (Some([_, _, plugged]), true) = (self.drive_slot, self.drive_wanted()) {
+            return Some(plugged);
+        }
         self.bespoke_now()
             .map(|([_, _, plugged], _)| plugged)
             .or(self.plugged_face)
@@ -10667,6 +10740,7 @@ impl App {
     }
 
     fn timers(&mut self) {
+        self.drive_tick();
         self.new_hover_tick();
         self.step_ra_scan();
         self.step_server();
@@ -11610,6 +11684,7 @@ impl App {
                             }
                             Some(_) => 0.0,
                         };
+                        self.draw_drive(out);
                         slot_ui::draw_slot_title(
                             self.canvas(),
                             self.shelf_platform,
@@ -11962,12 +12037,16 @@ impl App {
             game: false,
             over: true,
             behind: self.shelf().behind(stem),
-            slot: self.slot_faces_for(stem),
+            slot: self.slots_for(cart).0,
+            under: self.slots_for(cart).1,
             canvas: self.canvas(),
         }
         .draw(out);
         if self.nes_slot_shown() {
             slot_ui::draw_power_light(self.canvas(), 1.0, out);
+            if Self::is_disk(cart) && self.drive_slot.is_some() {
+                slot_ui::draw_drive_lamp(self.canvas(), 1.0, out);
+            }
         }
     }
 
@@ -13547,14 +13626,19 @@ impl App {
                         | Phase::Ejecting { .. }
                 ),
             behind: self.shelf().behind(stem),
-            slot: self.slot_faces_for(stem),
+            slot: self.slots_for(cart).0,
+            under: self.slots_for(cart).1,
             canvas: self.canvas(),
         }
         .draw(out);
         // slotPlus (GKD): the NES's power light comes on once the pak is seated, and fades
         // with the slot as the game takes the screen.
         if self.nes_slot_shown() && self.seat() >= 1.0 {
-            slot_ui::draw_power_light(self.canvas(), 1.0 - self.screen.clamp(0.0, 1.0), out);
+            let alpha = 1.0 - self.screen.clamp(0.0, 1.0);
+            slot_ui::draw_power_light(self.canvas(), alpha, out);
+            if Self::is_disk(cart) && self.drive_slot.is_some() {
+                slot_ui::draw_drive_lamp(self.canvas(), alpha, out);
+            }
         }
     }
 
@@ -18996,6 +19080,7 @@ impl App {
                 over: true,
                 behind: [None, None],
                 slot: self.slot_faces,
+                under: None,
                 canvas,
             }
             .draw(out);

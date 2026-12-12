@@ -891,6 +891,12 @@ impl Frontend {
                 );
             }
         }
+        // slotPlus (GKD): the Disk System drive, where the NES shelf is offered.
+        if slot_store::Platform::Nes.offered() {
+            let [back, front, plugged] = slot_ui::disk_drive_slot()
+                .map(|bytes| compositor.create_texture(slot_ui::SLOT_W, slot_ui::SLOT_H, bytes));
+            self.session.app_mut().set_drive_slot(back, front, plugged);
+        }
         #[cfg(feature = "nds")]
         let ds_slot = {
             let mut upload =

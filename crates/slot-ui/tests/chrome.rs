@@ -177,6 +177,7 @@ fn chrome_into(c: &Cart, seat: f32, out: &mut Vec<Draw>) {
         over: true,
         behind: [None, None],
         slot: None,
+        under: None,
         canvas: Canvas::FRAMED,
     }
     .draw(out);
@@ -211,6 +212,7 @@ fn a_cart_the_row_had_not_finished_moving_slides_across_as_it_goes_in() {
             over: true,
             behind: [None, None],
             slot: None,
+            under: None,
             canvas: Canvas::FRAMED,
         }
         .draw(&mut out);
@@ -272,6 +274,7 @@ fn draw_powering_on(t: f32, out: &mut Vec<Draw>) {
         over: true,
         behind: [None, None],
         slot: None,
+        under: None,
         canvas: Canvas::FRAMED,
     }
     .draw(out);
@@ -741,6 +744,7 @@ fn a_clear_carts_board_goes_into_the_slot_and_comes_out_with_it() {
                 over: false,
                 behind: [Some(interior), Some(board)],
                 slot: None,
+                under: None,
                 canvas: Canvas::FRAMED,
             }
             .draw(&mut out);
@@ -792,6 +796,7 @@ fn a_turning_cart_is_drawn_turned_about_its_middle_and_a_still_one_plainly() {
             over: true,
             behind: [None, None],
             slot: None,
+            under: None,
             canvas: Canvas::FRAMED,
         }
         .draw(&mut out);
@@ -845,4 +850,23 @@ fn only_the_hucard_and_the_disk_card_go_in_upside_down() {
     assert!((lift - 166.0 / 338.0).abs() < 0.001, "{lift}");
     assert_eq!(slot_ui::seated_lift(&disk), 0.0);
     assert_eq!(slot_ui::seated_lift(&cart()), 0.0);
+}
+
+/// slotPlus (GKD): the Disk System drive comes up from under the foot of the screen to rest
+/// where the slot's strip is, and is not drawn at all while it is down.
+#[test]
+fn the_disk_drive_rises_from_under_the_foot_to_the_slots_strip() {
+    let canvas = Canvas::FRAMED;
+    let rest = slot_ui::band_y(canvas);
+    let top = |rise: f32| {
+        let mut out = Vec::new();
+        slot_ui::draw_disk_drive(canvas, (TexId::from_raw(7), TexId::from_raw(8)), rise, &mut out);
+        out.iter().map(|d| quad(d).y).fold(f32::INFINITY, f32::min)
+    };
+    let mut down = Vec::new();
+    slot_ui::draw_disk_drive(canvas, (TexId::from_raw(7), TexId::from_raw(8)), 0.0, &mut down);
+    assert!(down.is_empty(), "drawn while down");
+    assert_eq!(top(1.0), rest);
+    assert!(top(0.5) > rest && top(0.5) < rest + slot_ui::MOUTH_H);
+    assert!(top(0.1) > top(0.5), "it comes up as it rises");
 }

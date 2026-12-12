@@ -160,6 +160,9 @@ const SLOT_PLUGGED_LIGHT_PNG: &[u8] = include_bytes!("../../../assets/slot_plugg
 const SLOT_WS_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_ws_back.png");
 const SLOT_WS_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_ws_front.png");
 const SLOT_WS_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_ws_plugged.png");
+const SLOT_FDS_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_fds_back.png");
+const SLOT_FDS_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_fds_front.png");
+const SLOT_FDS_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_fds_plugged.png");
 const SLOT_NES_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_nes_back.png");
 const SLOT_NES_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_nes_front.png");
 const SLOT_NES_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_nes_plugged.png");
@@ -650,6 +653,20 @@ pub fn bespoke_slot(platform: slot_store::Platform) -> Option<[&'static [u8]; 3]
         }
         _ => None,
     }
+}
+
+/// slotPlus (GKD): the Famicom Disk System drive that rises over the NES slot for a disk
+/// card: the slot's inside, its face, and the whole strip a menu shows with a disk in.
+/// tools/slot_art/diskdrive.py draws them.
+pub fn disk_drive_slot() -> [&'static [u8]; 3] {
+    static B: OnceLock<Vec<u8>> = OnceLock::new();
+    static F: OnceLock<Vec<u8>> = OnceLock::new();
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    [
+        load(SLOT_FDS_BACK_PNG, SLOT_W, SLOT_H, &B),
+        load(SLOT_FDS_FRONT_PNG, SLOT_W, SLOT_H, &F),
+        load(SLOT_FDS_PLUGGED_PNG, SLOT_W, SLOT_H, &P),
+    ]
 }
 
 /// Whether a system's own cart slot is pale plastic, so the battery and clock

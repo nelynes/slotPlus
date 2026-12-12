@@ -891,6 +891,7 @@ fn no_frame_of_the_travel_jumps_further_than_the_cartridge_is_tall() {
                     over: true,
                     behind: [None, None],
                     slot: None,
+                    under: None,
                     canvas: Canvas::FRAMED,
                 }
                 .draw(&mut out);

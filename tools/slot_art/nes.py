@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from strip import H, ROOT, W, embossed, grain, mouth, near, open_mouth, rgb, to_image
+from strip import H, ROOT, W, embossed, grain, mouth, near, open_mouth, rgb, to_image  # noqa: F401
 
 PALE = (205, 203, 196)   # the upper case
 BAND = (140, 139, 142)   # the band along the foot

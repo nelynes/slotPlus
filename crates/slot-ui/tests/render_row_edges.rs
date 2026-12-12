@@ -187,6 +187,7 @@ fn the_slot_takes_over_the_cart_where_the_row_had_it() {
         over: true,
         behind: [None, None],
         slot: None,
+        under: None,
         canvas: Canvas::FRAMED,
     }
     .draw(&mut after);
