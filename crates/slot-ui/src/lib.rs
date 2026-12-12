@@ -92,6 +92,8 @@ pub use cart::{
 };
 // slotPlus 3.3.
 pub use cart::{pico8_label, PICO8_LABEL_H, PICO8_LABEL_W, PICO8_LABEL_X, PICO8_LABEL_Y};
+pub use cart::{NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y};
+pub use board::{NES_ROM_H, NES_ROM_W, NES_ROM_X, NES_ROM_Y};
 pub use cart::{
     gg_label_panel, inserts_turned, label_art, label_on_card, GG_CART_H, GG_CART_W, GG_LABEL_H, GG_LABEL_W, GG_LABEL_X, GG_LABEL_Y,
 };

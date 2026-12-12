@@ -18,12 +18,14 @@ pub enum Mould {
     Pm,
     /// slotPlus 3.3: the PICO-8 cart, a fantasy cartridge (assets/src/carts.py pico8).
     Pico8,
+    /// slotPlus (GKD): the NES Game Pak.
+    Nes,
     #[cfg(feature = "nds")]
     Ds,
 }
 
 impl Mould {
-    pub const ALL: [Mould; 11] = [
+    pub const ALL: [Mould; 12] = [
         Mould::Gba,
         Mould::Notched,
         Mould::Rounded,
@@ -35,10 +37,11 @@ impl Mould {
         Mould::Nds,
         Mould::Pm,
         Mould::Pico8,
+        Mould::Nes,
     ];
 
     /// The shapes slotPlus adds to Slot's three, each its own set of art.
-    pub const EXTRA: [Mould; 8] = [
+    pub const EXTRA: [Mould; 9] = [
         Mould::Ws,
         Mould::Lynx,
         Mould::Gg,
@@ -47,6 +50,7 @@ impl Mould {
         Mould::Nds,
         Mould::Pm,
         Mould::Pico8,
+        Mould::Nes,
     ];
 
     pub fn index(self) -> usize {
@@ -66,6 +70,7 @@ impl Mould {
             Mould::Nds => (NDS_CART_W, NDS_CART_H),
             Mould::Pm => (PM_CART_W, PM_CART_H),
             Mould::Pico8 => (PICO8_CART_W, PICO8_CART_H),
+            Mould::Nes => (NES_CART_W, NES_CART_H),
         }
     }
 }
@@ -81,6 +86,9 @@ pub const WS_CART_H: u32 = 211;
 pub const LYNX_CART_W: u32 = 312;
 pub const LYNX_CART_H: u32 = 328;
 /// A Game Gear pak, a little wider than it is tall, at the WonderSwan's width.
+/// slotPlus (GKD): the NES Game Pak's art, as assets/src/carts.py draws it.
+pub const NES_CART_W: u32 = 304;
+pub const NES_CART_H: u32 = 338;
 pub const GG_CART_W: u32 = 352;
 pub const GG_CART_H: u32 = 329;
 /// A NeoGeo Pocket pak, a little wider than it is tall, at the Game Boy pak's width.
@@ -185,6 +193,11 @@ const LYNX_SHELL_PNG: &[u8] = include_bytes!("../../../assets/lynx_neutral.png")
 const LYNX_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/lynx_clear.png");
 const LYNX_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/lynx_interior.png");
 const LYNX_BOARD_PNG: &[u8] = include_bytes!("../../../assets/lynx_board.png");
+const NES_CART_PNG: &[u8] = include_bytes!("../../../assets/nes_cart.png");
+const NES_SHELL_PNG: &[u8] = include_bytes!("../../../assets/nes_neutral.png");
+const NES_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/nes_clear.png");
+const NES_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/nes_interior.png");
+const NES_BOARD_PNG: &[u8] = include_bytes!("../../../assets/nes_board.png");
 const GG_CART_PNG: &[u8] = include_bytes!("../../../assets/gg_cart.png");
 const GG_SHELL_PNG: &[u8] = include_bytes!("../../../assets/gg_neutral.png");
 const GG_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gg_clear.png");
@@ -253,6 +266,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
     static WS: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
+    static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
@@ -262,6 +276,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
         Mould::Ws => (WS_CART_PNG, &WS),
         Mould::Lynx => (LYNX_CART_PNG, &LYNX),
         Mould::Gg => (GG_CART_PNG, &GG),
+        Mould::Nes => (NES_CART_PNG, &NES),
         Mould::Ngp => (NGP_CART_PNG, &NGP),
         Mould::Tg16 => (TG16_CART_PNG, &TG16),
         Mould::Nds => (NDS_CART_PNG, &NDS),
@@ -278,6 +293,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
     static WS: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
+    static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
@@ -287,6 +303,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
         Mould::Ws => (WS_INTERIOR_PNG, &WS),
         Mould::Lynx => (LYNX_INTERIOR_PNG, &LYNX),
         Mould::Gg => (GG_INTERIOR_PNG, &GG),
+        Mould::Nes => (NES_INTERIOR_PNG, &NES),
         Mould::Ngp => (NGP_INTERIOR_PNG, &NGP),
         Mould::Tg16 => (TG16_INTERIOR_PNG, &TG16),
         Mould::Nds => (NDS_INTERIOR_PNG, &NDS),
@@ -303,6 +320,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
     static WS: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
+    static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
@@ -312,6 +330,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
         Mould::Ws => (WS_BOARD_PNG, &WS),
         Mould::Lynx => (LYNX_BOARD_PNG, &LYNX),
         Mould::Gg => (GG_BOARD_PNG, &GG),
+        Mould::Nes => (NES_BOARD_PNG, &NES),
         Mould::Ngp => (NGP_BOARD_PNG, &NGP),
         Mould::Tg16 => (TG16_BOARD_PNG, &TG16),
         Mould::Nds => (NDS_BOARD_PNG, &NDS),
@@ -785,7 +804,9 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
+    static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static GG_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static NES_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
@@ -807,6 +828,8 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Lynx, true) => (LYNX_CLEAR_PNG, LYNX_CART_W, LYNX_CART_H, &LYNX_CLEAR),
         (Mould::Gg, false) => (GG_SHELL_PNG, GG_CART_W, GG_CART_H, &GG),
         (Mould::Gg, true) => (GG_CLEAR_PNG, GG_CART_W, GG_CART_H, &GG_CLEAR),
+        (Mould::Nes, false) => (NES_SHELL_PNG, NES_CART_W, NES_CART_H, &NES),
+        (Mould::Nes, true) => (NES_CLEAR_PNG, NES_CART_W, NES_CART_H, &NES_CLEAR),
         (Mould::Ngp, false) => (NGP_SHELL_PNG, NGP_CART_W, NGP_CART_H, &NGP),
         (Mould::Ngp, true) => (NGP_CLEAR_PNG, NGP_CART_W, NGP_CART_H, &NGP_CLEAR),
         (Mould::Tg16, false) => (TG16_SHELL_PNG, TG16_CART_W, TG16_CART_H, &TG16),

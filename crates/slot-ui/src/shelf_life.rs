@@ -1486,6 +1486,8 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         // slotPlus 3.3: low on the left of a PICO-8 board, under its two sockets and clear
         // of the print and the contacts.
         Platform::Pico8 => (20, 242),
+        // slotPlus (GKD): on the pak's back plastic, above the NES board.
+        Platform::Nes => (28, 44),
         _ => return None,
     };
     (spot.0 + sw <= back.w && spot.1 + sh <= back.h).then_some(spot)

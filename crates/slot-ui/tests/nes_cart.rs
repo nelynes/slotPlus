@@ -1,0 +1,111 @@
+//! slotPlus (GKD): the NES Game Pak, drawn after the user's reference photographs
+//! (2026-12-12): taller than wide, stepping in at the foot, a tall label right of a ribbed
+//! column, and a board that takes 60% of the shell.
+
+use slot_store::{Cart, Platform, ShellChoice};
+use slot_ui::{
+    board_face, cart_box, cart_face, cart_interior, is_clear, mould_of, shell_for, CartFace, Mould,
+    NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y, NES_ROM_H, NES_ROM_W, NES_ROM_X, NES_ROM_Y,
+};
+
+fn pak(name: &str) -> Cart {
+    Cart {
+        platform: Platform::Nes,
+        stem: name.trim_end_matches(".nes").into(),
+        rom: format!("Games/NES/{name}").into(),
+        label: None,
+        title: String::new(),
+        code: String::new(),
+        shell: None,
+        tags: Vec::new(),
+    }
+}
+
+fn at(face: &CartFace, x: u32, y: u32) -> [u8; 4] {
+    let i = ((y * face.w + x) * 4) as usize;
+    [
+        face.rgba[i],
+        face.rgba[i + 1],
+        face.rgba[i + 2],
+        face.rgba[i + 3],
+    ]
+}
+
+fn save(face: &CartFace, name: &str) {
+    let Ok(dir) = std::env::var("NES_PREVIEW") else {
+        return;
+    };
+    let path = std::path::Path::new(&dir).join(name);
+    let file = std::fs::File::create(path).unwrap();
+    let mut enc = png::Encoder::new(file, face.w, face.h);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header()
+        .unwrap()
+        .write_image_data(&face.rgba)
+        .unwrap();
+}
+
+#[test]
+fn the_pak_is_taller_than_wide_with_a_tall_label_and_steps_in_at_the_foot() {
+    let cart = pak("Super Mario Bros. (World).nes");
+    assert_eq!(mould_of(&cart), Mould::Nes);
+    let (w, h) = cart_box(Platform::Nes);
+    assert!(w * 100 >= h * 86 && w * 100 <= h * 94, "{w}x{h}");
+    // Real labels are about two thirds as wide as tall, and reach the top edge.
+    assert!(NES_LABEL_W * 100 >= NES_LABEL_H * 60 && NES_LABEL_W * 100 <= NES_LABEL_H * 70);
+    assert!(NES_LABEL_Y <= 4);
+    assert!(
+        NES_LABEL_X > w * 3 / 8,
+        "the label sits right of the ribbed column"
+    );
+    let f = cart_face(&cart);
+    save(&f, "nes_grey.png");
+    let width = |y: u32| (0..f.w).filter(|&x| at(&f, x, y)[3] > 128).count();
+    assert!(
+        width(f.h - 20) + 24 < width(f.h / 2),
+        "no step in at the foot"
+    );
+}
+
+#[test]
+fn the_two_zeldas_are_gold_and_the_rest_grey() {
+    let grey = shell_for(&pak("Super Mario Bros. (World).nes"));
+    let gold = shell_for(&pak("Legend of Zelda, The (USA).nes"));
+    assert_ne!(grey, gold);
+    assert!(gold.colour[0] > gold.colour[2] + 80, "{:?}", gold.colour);
+    let f = cart_face(&pak("Zelda II - The Adventure of Link (USA).nes"));
+    save(&f, "nes_gold.png");
+    let [r, _, b, _] = at(&f, 20, 150);
+    assert!(r > b + 50, "the gold pak's plastic is not gold: {r} {b}");
+}
+
+#[test]
+fn a_clear_pak_shows_a_board_that_takes_three_fifths_of_it() {
+    let cart = Cart {
+        shell: ShellChoice::parse("auto 9fd0e8 clear"),
+        ..pak("Mega Man 2 (USA).nes")
+    };
+    assert!(is_clear(&cart));
+    save(&cart_face(&cart), "nes_clear.png");
+    save(&cart_interior(&cart), "nes_clear_interior.png");
+    let back = board_face(&cart);
+    save(&back, "nes_back.png");
+    let green = |px: [u8; 4]| px[1] > px[0].saturating_add(30) && px[1] > px[2].saturating_add(30);
+    let rows: Vec<u32> = (0..back.h)
+        .filter(|&y| (0..back.w).filter(|&x| green(at(&back, x, y))).count() > back.w as usize / 4)
+        .collect();
+    let (top, foot) = (rows[0], *rows.last().unwrap());
+    let share = (back.h - top) * 100 / back.h;
+    assert!(
+        (56..=62).contains(&share),
+        "the board takes {share}% of the pak"
+    );
+    assert!(foot > back.h - 12);
+    // The game's name is printed on the program ROM, inside the board.
+    assert!(NES_ROM_Y > top && NES_ROM_Y + NES_ROM_H < foot);
+    assert!(NES_ROM_X + NES_ROM_W < back.w / 2 + 10);
+    // Above the board the back half's plastic shows.
+    assert_eq!(at(&back, back.w / 2, 60)[3], 255);
+    assert!(!green(at(&back, back.w / 2, 60)));
+}

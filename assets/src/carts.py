@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1486,6 +1486,196 @@ def pico8_board(c=None):
     rgba_colour(board, balpha).save(os.path.join(ASSETS, "pico8_board.png"))
 
 
+# --------------------------------------------------------------------------
+# NES Game Pak (slotPlus, GKD), after the user's reference photographs
+# (2026-12-12): a tall grey pak, a little taller than wide, that steps in on
+# both sides near the foot. A column of finger ribs runs down the left of the
+# face, with a deep stepped scoop at its top and a blank plate at its foot. The
+# tall label sits right of it, reaching the top edge, and a pressed arrow below
+# the label points the way the pak goes in. The contacts are inside the foot,
+# so there is no decal. No makers' names or marks.
+
+NES_W, NES_H = 304, 338
+# The label, as slot-ui's NES_LABEL_*: x0, y0, x1, y1. About 0.66:1, as the labels are.
+NES_LABEL = (123, 3, 267, 222)
+NES_LABEL_R = 5
+NES_STEP_Y, NES_STEP_IN = 262, 17
+NES_GRIP = (48, 113)  # the ribbed column's left and right
+NES_SCOOP_Y = 40  # the scoop's floor ends here
+
+
+def nes_body(c):
+    w, h = NES_W, NES_H
+    upper = c.rrect(c.layer(), 0, 0, w, NES_STEP_Y + 4, 3)
+    lower = c.rrect(c.layer(), NES_STEP_IN, NES_STEP_Y - 6, w - NES_STEP_IN, h, 3)
+    body = np.maximum(f(upper), f(lower))
+    # The little keyways in the top edge, by each corner.
+    keys = c.layer()
+    for x in (10, w - 28):
+        c.rrect(keys, x, -2, x + 18, 3, 0.6)
+    return np.clip(body - f(keys), 0, 1)
+
+
+def nintendo_pak():
+    w, h = NES_W, NES_H
+    c = Canvas(w, h)
+    body = nes_body(c)
+    gx0, gx1 = NES_GRIP
+    lx0, ly0, lx1, ly1 = NES_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0 - 8, lx1, ly1, NES_LABEL_R)) * body
+
+    # The channel the ribs stand in, and the ribs.
+    channel = f(c.rrect(c.layer(), gx0, NES_SCOOP_Y - 2, gx1, h - 2, 2))
+    ribs = c.layer()
+    count, first, last = 20, 47, 304
+    pitch = (last - first) / (count - 1)
+    for k in range(count):
+        y = first + pitch * k
+        c.rrect(ribs, gx0 + 2, y, gx1 - 2, y + 6.4, 1.2)
+    plate = f(c.rrect(c.layer(), gx0 + 2, 317, gx1 - 2, h - 4, 4))
+    # The scoop: four ledges, each a step shallower, the deepest at the top edge.
+    scoop = np.zeros_like(body)
+    ledge = (NES_SCOOP_Y + 2) / 4
+    for k in range(4):
+        step = f(c.rrect(c.layer(), gx0 + 1, -4, gx1 - 1, ledge * (4 - k), 2,
+                         corners=(False, False, True, True)))
+        scoop += step
+    scoop_any = np.clip(scoop, 0, 1)
+    # The ridges that fence the label, and the seam left of the ribs.
+    ridge = c.layer()
+    c.rrect(ridge, gx1 + 1, -2, lx0 - 2, ly1 + 6, 1.5)
+    c.rrect(ridge, lx1 + 2, -2, lx1 + 8, ly1 + 6, 1.5)
+    seam = f(c.rrect(c.layer(), gx0 - 3, -2, gx0 - 1, NES_STEP_Y - 2, 0.6))
+    arrow = f(c.poly(c.layer(), [(147, 236), (169, 236), (158, 253)]))
+
+    height = bevel(body, 3.5) * 2.6
+    height -= soft(channel, 0.5) * 1.5 * (1 - scoop_any)
+    height += soft(f(ribs), 0.45) * 1.9
+    height += soft(plate, 0.6) * 1.5
+    height -= soft(scoop, 0.35) * 1.7
+    height += soft(f(ridge), 0.5) * 1.3
+    height -= soft(seam, 0.3) * 0.8
+    height -= soft(well, 0.7) * 1.2
+    height -= soft(arrow, 0.35) * 1.5
+    occl = soft(well, 2.0) * 4 + soft(channel, 1.2) * 5 * (1 - f(ribs))
+    occl += soft(scoop, 0.5) * 13 + soft(arrow, 0.6) * 7
+    smooth = np.clip(scoop_any + arrow, 0, 1)
+
+    neutral = shade(height, body, well, seed=91, occlusion=occl, smooth=smooth)
+    rgba(neutral, body).save(os.path.join(ASSETS, "nes_neutral.png"))
+    rgba(clear_from(neutral, body, 92), body).save(os.path.join(ASSETS, "nes_clear.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "nes_cart.png"))
+    # The back half's inside: a post in the middle, and a clip post by each top corner
+    # and by each shoulder of the foot.
+    interior(c, body, 93, [(w * 0.5, 96, 8), (28, 26, 5), (w - 28, 26, 5),
+                           (30, 236, 5), (w - 30, 236, 5)]).save(os.path.join(ASSETS, "nes_interior.png"))
+    nes_board(c)
+
+
+def nes_board(c=None):
+    """Only the board (see nes_pcb)."""
+    board, balpha = nes_pcb(c or Canvas(NES_W, NES_H))
+    rgba_colour(board, balpha).save(os.path.join(ASSETS, "nes_board.png"))
+
+
+# --------------------------------------------------------------------------
+# The NES board. The real ones ran from half the shell's height to nearly all
+# of it, as the game needed; ours takes 60% (the user, 2026-12-12), which leaves
+# a clear pak room to show its chips and stickers. Green, two wide ROMs side by
+# side with their legs above and below, the little lockout chip on its side at
+# the left, a mapper chip on a tab at the top right, a half-round bite in each
+# side for the shell's posts, and one row of 36 gold contacts.
+
+NES_GREEN = np.array([26, 116, 60], np.float32)
+NES_TRACE = np.array([70, 176, 104], np.float32)
+NES_GOLD = [214, 176, 92]
+NES_BOARD = (24, 135, 280, 334)  # 60% of the shell, from the foot up
+# Where the program ROM's marking goes; `slot_ui::board` writes the game's name there.
+NES_ROM = (60, 214, 148, 252)
+NES_CHR = (166, 214, 254, 252)
+
+
+def nes_pcb(c):
+    rng = np.random.default_rng(94)
+    x0, y0, x1, y1 = NES_BOARD
+    tab_y = y0 + 34  # left of the tab the board's top edge sits lower
+    outline = c.layer()
+    c.rrect(outline, x0, tab_y, x1, y1, 3)
+    c.rrect(outline, 150, y0, x1, tab_y + 8, 3)
+    bites = c.layer()
+    for bx in (x0, x1):
+        c.ellipse(bites, bx - 6, 262 - 6, bx + 6, 262 + 6)
+    region = np.clip(f(outline) - f(bites), 0, 1)
+
+    rgb = np.ones((c.H, c.W, 3), np.float32) * NES_GREEN
+    blotch = ndimage.gaussian_filter(rng.normal(0, 1, (c.H // 8 + 1, c.W // 8 + 1)), 2.4)
+    blotch = np.kron(blotch / max(blotch.std(), 1e-6), np.ones((8, 8)))[: c.H, : c.W]
+    rgb += (blotch * 5.0)[..., None].astype(np.float32)
+    rgb += grain((c.H, c.W), 95, 3.5)[..., None]
+
+    count = 36
+    fx0, fx1 = x0 + 12, x1 - 12
+    pitch = (fx1 - fx0) / count
+    finger_x = [fx0 + pitch * (k + 0.5) for k in range(count)]
+    fy0, fy1 = 304, 331
+
+    traces = c.layer()
+    d = ImageDraw.Draw(traces)
+    legs = 14
+    stubs = []
+    used = 0
+    for (cx0, cy0, cx1, cy1) in (NES_ROM, NES_CHR):
+        lp = (cx1 - cx0) / legs
+        for i in range(legs):
+            lx = cx0 + lp * (i + 0.72)
+            # Down from the lower legs to the contacts, fanning out a little.
+            k = round((lx - fx0) / pitch - 0.5)
+            k = int(np.clip(k + (-2 if cx0 < 150 else 2), 0, count - 1))
+            route(d, [(lx, cy1 + 3), (lx, cy1 + 16), (finger_x[k], cy1 + 34), (finger_x[k], fy0)], 1.1)
+            # Up from the upper legs to a via.
+            vy = cy0 - 10 - (i % 3) * 5
+            route(d, [(lx, cy0 - 3), (lx, vy)], 1.0)
+            stubs.append((lx, vy - 2))
+            used += 1
+    # The bus across the top of both ROMs, up to the mapper on its tab.
+    route(d, [(52, 190), (262, 190)], 1.3)
+    route(d, [(52, 190), (52, 280), (finger_x[0], 292), (finger_x[0], fy0)], 1.3)
+    route(d, [(262, 190), (262, 150)], 1.3)
+    route(d, [(170, 190), (170, 168), (196, 168)], 1.2)
+    # The lockout chip's lines down to the first contacts.
+    for n, ly in enumerate((224, 236, 248, 260)):
+        route(d, [(44, ly), (36 - n * 0.0, ly), (36, 282 + n * 3), (finger_x[1 + n], 296), (finger_x[1 + n], fy0)], 1.0)
+    rgb = paint(rgb, soft(f(traces), 0.2), NES_TRACE, 0.85)
+
+    pads = c.layer()
+    for x in finger_x:
+        c.rrect(pads, x - pitch * 0.3, fy0, x + pitch * 0.3, fy1, 1.2)
+    g = f(pads)
+    shine = np.linspace(1.06, 0.88, c.H)[:, None]
+    rgb = rgb * (1 - g[..., None]) + (np.array(NES_GOLD, np.float32) * shine[..., None]) * g[..., None]
+
+    rgb = chip_with_legs(c, rgb, *NES_ROM, "tb", (NES_ROM[2] - NES_ROM[0]) / legs, leg=4.0, seed=96)
+    rgb = chip_with_legs(c, rgb, *NES_CHR, "tb", (NES_CHR[2] - NES_CHR[0]) / legs, leg=4.0, seed=97)
+    # The lockout chip, on its side at the left, and the mapper on the tab.
+    rgb = chip_with_legs(c, rgb, 34, 216, 50, 268, "lr", 6.5, leg=3.0, seed=98)
+    rgb = chip_with_legs(c, rgb, 196, 152, 250, 170, "tb", 6.75, leg=3.0, seed=99)
+    rgb = passive(c, rgb, 128, 176, False)
+    rgb = passive(c, rgb, 96, 176, False)
+    rgb = passive(c, rgb, 262, 196, True)
+
+    rgb = silk_text(c, rgb, NES_ROM[0] + 12, NES_ROM[1] - 22, "PRG", 7)
+    rgb = silk_text(c, rgb, NES_CHR[0] + 12, NES_CHR[1] - 22, "CHR", 7)
+    rgb = silk_text(c, rgb, 42, 208, "U3", 6)
+    rgb = silk_text(c, rgb, 186, 146, "U4", 6)
+    rgb = silk_text(c, rgb, 74, 178, "SP-2026N", 7)
+    rgb = silk_mark(c, rgb, 272, 286, year_px=9, name_px=11)
+    rgb = vias(c, rgb, stubs[::2] + [(120, 286), (150, 290), (62, 290)], r=1.7)
+
+    dist = ndimage.distance_transform_edt(region > 0.5) / S
+    rgb = rgb * (1 - 0.35 * np.clip(1.6 - dist, 0, 1))[..., None]
+    return rgb * region[..., None], region
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -1499,6 +1689,8 @@ MOULDS = {
     "nds_board": nds_board,
     "pico8": pico8,
     "pico8_board": pico8_board,
+    "nes": nintendo_pak,
+    "nes_board": nes_board,
 }
 
 if __name__ == "__main__":

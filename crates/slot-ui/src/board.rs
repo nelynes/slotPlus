@@ -78,6 +78,11 @@ pub const PM_ROM_Y: u32 = 24;
 pub const PM_ROM_W: u32 = 102;
 pub const PM_ROM_H: u32 = 46;
 /// slotPlus 3.3: the big square chip on a PICO-8 cart's board (assets/src/carts.py P8_ROM).
+/// slotPlus (GKD): the program ROM on the NES board, as `NES_ROM` in carts.py.
+pub const NES_ROM_X: u32 = 60;
+pub const NES_ROM_Y: u32 = 214;
+pub const NES_ROM_W: u32 = 88;
+pub const NES_ROM_H: u32 = 38;
 pub const PICO8_ROM_X: u32 = 40;
 pub const PICO8_ROM_Y: u32 = 44;
 pub const PICO8_ROM_W: u32 = 110;
@@ -118,6 +123,8 @@ pub fn shows_board_alone(platform: slot_store::Platform) -> bool {
             | slot_store::Platform::PdGbc
             // slotPlus 3.3: PICO-8 carts play on fake-08 alone.
             | slot_store::Platform::Pico8
+            // slotPlus (GKD): and the NES shelf's on FCEUmm alone.
+            | slot_store::Platform::Nes
     )
 }
 
@@ -173,6 +180,10 @@ pub fn board_face(cart: &Cart) -> CartFace {
         slot_store::Platform::Gg => {
             Some((bitmaps::Mould::Gg, (GG_ROM_X, GG_ROM_Y, GG_ROM_W, GG_ROM_H)))
         }
+        slot_store::Platform::Nes => Some((
+            bitmaps::Mould::Nes,
+            (NES_ROM_X, NES_ROM_Y, NES_ROM_W, NES_ROM_H),
+        )),
         slot_store::Platform::Nds => Some((
             bitmaps::Mould::Nds,
             (NDS_ROM_X, NDS_ROM_Y, NDS_ROM_W, NDS_ROM_H),
@@ -190,6 +201,16 @@ pub fn board_face(cart: &Cart) -> CartFace {
             w: fw,
             h: fh,
         };
+        // slotPlus (GKD): an NES board takes 60% of its pak, so the back half's plastic
+        // shows above it.
+        if mould == bitmaps::Mould::Nes {
+            let board = std::mem::replace(
+                &mut face.rgba,
+                bitmaps::extra_interior(mould).to_vec(),
+            );
+            let board = CartFace { rgba: board, w: fw, h: fh };
+            over(&mut face, &board, 0, 0);
+        }
         // slotPlus 3.3: a PICO-8 chip carries the name the cart's code gives.
         let name = match cart.platform {
             slot_store::Platform::Pico8 => crate::cart::label_text(cart),

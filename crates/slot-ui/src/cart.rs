@@ -62,6 +62,11 @@ const PM_LABEL_BOTTOM_R: u32 = 26;
 
 // slotPlus 3.3: PICO-8, one tall well for the label (the cart's picture in a dark window, its
 // name and author on a strip below), as assets/src/carts.py pico8 draws it.
+/// slotPlus (GKD): the NES Game Pak's tall label, as `NES_LABEL` in assets/src/carts.py.
+pub const NES_LABEL_X: u32 = 123;
+pub const NES_LABEL_Y: u32 = 3;
+pub const NES_LABEL_W: u32 = 144;
+pub const NES_LABEL_H: u32 = 219;
 pub const PICO8_LABEL_X: u32 = 24;
 pub const PICO8_LABEL_Y: u32 = 34;
 pub const PICO8_LABEL_W: u32 = 216;
@@ -246,7 +251,7 @@ pub fn mould_of(cart: &Cart) -> Mould {
         Platform::Gg => Mould::Gg,
         Platform::Ngp => Mould::Ngp,
         Platform::Tg16 => Mould::Tg16,
-        Platform::Nes => Mould::Gg,
+        Platform::Nes => Mould::Nes,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
@@ -276,8 +281,8 @@ pub fn mould_for(platform: Platform) -> Mould {
         Platform::Gg => Mould::Gg,
         Platform::Ngp => Mould::Ngp,
         Platform::Tg16 => Mould::Tg16,
-        // slotPlus (GKD): a stand-in until the NES, Famicom and disk card are drawn.
-        Platform::Nes => Mould::Gg,
+        // slotPlus (GKD): the NES Game Pak; the Famicom cassette and disk card are to come.
+        Platform::Nes => Mould::Nes,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
@@ -446,6 +451,7 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Nds => (NDS_LABEL_X, NDS_LABEL_Y, NDS_LABEL_W, NDS_LABEL_H),
                     Mould::Pm => (PM_LABEL_X, PM_LABEL_Y, PM_LABEL_W, PM_LABEL_H),
                     Mould::Pico8 => (PICO8_LABEL_X, PICO8_LABEL_Y, PICO8_LABEL_W, PICO8_LABEL_H),
+                    Mould::Nes => (NES_LABEL_X, NES_LABEL_Y, NES_LABEL_W, NES_LABEL_H),
                     _ => (LYNX_LABEL_X, LYNX_LABEL_Y, LYNX_LABEL_W, LYNX_LABEL_H),
                 },
                 mask: extra_mask(mould),
@@ -1025,7 +1031,8 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::Tg16
         | Mould::Nds
         | Mould::Pm
-        | Mould::Pico8 => return,
+        | Mould::Pico8
+        | Mould::Nes => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
     };
@@ -1207,7 +1214,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Tg16
             | Mould::Nds
             | Mould::Pm
-            | Mould::Pico8 => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
+            | Mould::Pico8
+            | Mould::Nes => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
             Mould::Notched | Mould::Rounded => {
                 let room = (lh - 2 * PAD) as f32;
                 (room / MAX_LINES as f32, room)
@@ -1287,6 +1295,7 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Ngp => 6.0,
         Mould::Nds => 4.0,
         Mould::Pico8 => 6.0,
+        Mould::Nes => 4.0,
         _ => 0.0,
     }
 }
