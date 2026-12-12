@@ -238,3 +238,112 @@ fn a_disk_game_wears_the_disk_card_yellow_or_blue() {
     save(&back, "disk_back.png");
     assert_eq!((back.w, back.h), (f.w, f.h));
 }
+
+/// The play-time and achievements stickers inside each of the three: both on the cart's
+/// back, side by side, clear of the game's name and (on the boards) of the contacts.
+#[test]
+fn the_stickers_inside_each_cart_sit_on_it_side_by_side() {
+    use slot_ui::shelf_life::{self, STICKER_H, STICKER_W};
+    for (name, file) in [
+        ("Mega Man 2 (USA).nes", "nes_stickers.png"),
+        ("Gimmick! (Japan).nes", "fc_stickers.png"),
+        ("Metroid (Japan).fds", "disk_stickers.png"),
+    ] {
+        let cart = pak(name);
+        let mut back = board_face(&cart);
+        let play = shelf_life::sticker_at(&cart, &back).expect(name);
+        let gold = shelf_life::gold_sticker_at(&cart, &back).expect(name);
+        assert_eq!(play.1, gold.1, "{name}: on one line");
+        assert!(
+            play.0 + STICKER_W + 4 <= gold.0,
+            "{name}: {play:?} and {gold:?} overlap"
+        );
+        for (x, y) in [play, gold] {
+            for (cx, cy) in [
+                (x, y),
+                (x + STICKER_W - 1, y),
+                (x, y + STICKER_H - 1),
+                (x + STICKER_W - 1, y + STICKER_H - 1),
+            ] {
+                assert_eq!(
+                    at(&back, cx, cy)[3],
+                    255,
+                    "{name}: a corner at {cx},{cy} is off the cart"
+                );
+            }
+        }
+        // Clear of where the game's name is written, and of the contacts along the foot.
+        let (nx, ny, nw, nh) = match mould_of(&cart) {
+            Mould::Fc => (
+                slot_ui::FC_ROM_X,
+                FC_ROM_Y,
+                slot_ui::FC_ROM_W,
+                slot_ui::FC_ROM_H,
+            ),
+            Mould::Disk => (85, 252, 134, 40),
+            _ => (NES_ROM_X, NES_ROM_Y, NES_ROM_W, NES_ROM_H),
+        };
+        for (x, y) in [play, gold] {
+            let apart = x + STICKER_W <= nx || x >= nx + nw || y + STICKER_H <= ny || y >= ny + nh;
+            assert!(apart, "{name}: a sticker at {x},{y} covers the name");
+            assert!(
+                y + STICKER_H <= back.h - 8,
+                "{name}: a sticker hangs over the foot"
+            );
+        }
+        shelf_life::play_sticker(&mut back, &cart, "12h 30m");
+        shelf_life::achievement_sticker(&mut back, &cart, "12 / 34");
+        save(&back, file);
+    }
+}
+
+/// A shrink-wrapped cart's price tag keeps to the cart itself, however small the cart is in
+/// its box.
+#[test]
+fn a_price_tag_keeps_to_the_cart_it_is_on() {
+    use slot_ui::shelf_life::{self, Look};
+    let look = Look {
+        wrap: true,
+        dust: 0,
+        wear: 0,
+        stamp: None,
+    };
+    for (i, name) in [
+        "Metroid (Japan).fds",
+        "Golf - US Course (Japan).fds",
+        "Zelda no Densetsu (Japan).fds",
+        "Akumajou Dracula (Japan).fds",
+        "Super Mario Bros. 3 (Japan).nes",
+        "Gimmick! (Japan).nes",
+        "Rockman 2 - Dr. Wily no Nazo (Japan).nes",
+        "Mega Man 2 (USA).nes",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let cart = pak(name);
+        let bare = cart_face(&cart);
+        let [bx, by, bw, bh] = shelf_life::drawn_box(&bare);
+        let mut face = cart_face(&cart);
+        shelf_life::apply_look(&mut face, &look, shelf_life::seed_of(&cart));
+        save(&face, &format!("wrapped_{i}.png"));
+        // Nothing is drawn outside the cart's own outline, bar the film's slack.
+        let slack = 8;
+        for y in 0..face.h {
+            for x in 0..face.w {
+                let inside = x + slack >= bx
+                    && x < bx + bw + slack
+                    && y + slack >= by
+                    && y < by + bh + slack;
+                assert!(
+                    inside || at(&face, x, y)[3] == 0,
+                    "{name}: ink at {x},{y}, outside the cart"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        shelf_life::drawn_box(&cart_face(&pak("Metroid (Japan).fds")))[2..],
+        [194, 228]
+    );
+}

@@ -1398,17 +1398,26 @@ fn price_sticker(face: &mut CartFace, seed: u64, money: Money) {
             t
         }
     };
-    // Up in a corner of the film, put on by hand and not quite straight.
-    let (w, h) = (face.w as i64, face.h as i64);
+    // Up in a corner of the film, put on by hand and not quite straight. The corners are
+    // the cart's own, not its box's: a Famicom cassette or a disk card (slotPlus, GKD) is
+    // smaller than the box it is drawn in.
+    let [left, top, w, h] = drawn_box(face).map(i64::from);
     let inset = FILM_SLACK as i64 + 6 + pick(5, 8) as i64;
     let right = pick(6, 3) != 0;
     let low = pick(7, 4) == 0;
-    let x0 = if right {
-        w - tag.w as i64 - inset
-    } else {
-        inset
-    };
-    let y0 = if low { h - tag.h as i64 - inset } else { inset };
+    // A tag too big for a small cart keeps to the cart's left or top edge.
+    let x0 = left
+        + if right {
+            (w - tag.w as i64 - inset).max(0)
+        } else {
+            inset.min((w - tag.w as i64).max(0))
+        };
+    let y0 = top
+        + if low {
+            (h - tag.h as i64 - inset).max(0)
+        } else {
+            inset.min((h - tag.h as i64).max(0))
+        };
     let tilt = (unit(seed ^ 0x711, 8, 8) - 0.5) * 0.28;
     paste(
         face,
@@ -1418,6 +1427,26 @@ fn price_sticker(face: &mut CartFace, seed: u64, money: Money) {
         (x0.max(0) as u32, y0.max(0) as u32),
         tilt,
     );
+}
+
+/// The box round everything drawn on a face: x, y, width and height. The whole face when
+/// nothing is.
+pub fn drawn_box(face: &CartFace) -> [u32; 4] {
+    let (mut x0, mut y0, mut x1, mut y1) = (face.w, face.h, 0, 0);
+    for y in 0..face.h {
+        for x in 0..face.w {
+            if face.rgba[((y * face.w + x) * 4 + 3) as usize] > 127 {
+                x0 = x0.min(x);
+                y0 = y0.min(y);
+                x1 = x1.max(x + 1);
+                y1 = y1.max(y + 1);
+            }
+        }
+    }
+    match x1 > x0 && y1 > y0 {
+        true => [x0, y0, x1 - x0, y1 - y0],
+        false => [0, 0, face.w, face.h],
+    }
 }
 
 /// Stick a small sheet onto a face, turned by `tilt`, with a soft shadow under its lower
@@ -1487,11 +1516,12 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         // of the print and the contacts.
         Platform::Pico8 => (20, 242),
         // slotPlus (GKD): on the pak's back plastic, above the NES board.
-        // A Famicom cassette's board fills it: low on the left, under the program ROM.
-        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => (40, 272),
-        // On a disk card's back, above the name sticker, clear of the hub.
-        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => (62, 130),
-        Platform::Nes => (28, 44),
+        // A Famicom cassette's board fills it: low on the left, under the program ROM, over
+        // the traces running down to the contacts.
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => (46, 273),
+        // Along the foot of a disk card's back, under its name.
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => (70, 303),
+        Platform::Nes => (36, 48),
         _ => return None,
     };
     (spot.0 + sw <= back.w && spot.1 + sh <= back.h).then_some(spot)
@@ -1525,6 +1555,10 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Nds => (122, 174),
         Platform::Gb | Platform::Gbc if gb_shell_of(cart).is_some() => (28, 46),
         Platform::Tg16 => (124, 173),
+        // slotPlus (GKD): beside the play-time sticker on each of the NES shelf's three.
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => (182, 273),
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => (158, 303),
+        Platform::Nes => (124, 48),
         _ => return None,
     };
     (spot.0 + sw <= back.w && spot.1 + sh <= back.h).then_some(spot)
