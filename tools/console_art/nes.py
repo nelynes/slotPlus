@@ -3,13 +3,17 @@
 
     tools/console_art/nes.py [--out DIR]
 
-Writes assets/consoles/nes_front.png (straight on) and nes_angle.png (from the front
-right and a little above), after the user's reference photographs (2026-12-12). Nothing
-in slot uses them yet. The console is a box model in millimetres, projected and painted
-face by face: the pale upper case with its door, the darker base tucked under it, the
-black panel that runs over the top and down the front with the ribbed grille between
-its two blocks, POWER and RESET with the power light, and the two controller sockets.
-No maker's names or marks: the two red lines on the door stand where the name was.
+Writes assets/consoles/nes_front.png (nearly straight on) and nes_angle.png (from the
+front right and above), after the user's reference photographs (2026-12-12). Nothing in
+slot uses them yet.
+
+The console is a box in millimetres. Each face that shows is painted flat as a texture
+(moulded plastic with its grain, seams, recesses and lettering), then set in place in
+perspective. The pale upper case carries the door; the darker base is tucked in under
+it with POWER, RESET and the power light in their tray; the black panel runs over the
+top and down the front, with the ribbed grille between its two blocks and the two
+controller sockets at its foot. Where the maker's name was, the door says slotPlus in
+red, with a tag line under it (the user).
 """
 
 import argparse
@@ -17,28 +21,255 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-SS = 4
+T = 6      # texture pixels per millimetre
+SS = 2     # supersampling of the finished picture
+TAG_LINE = 'PLUG IN AND PLAY'
+
 # The case, in millimetres: x across, y front to back, z up.
 WIDE, DEEP, TALL = 256.0, 203.0, 89.0
-BASE_Z = 34.0          # where the base meets the upper case
-TUCK = 9.0             # how far the base's foot is tucked in under the front
-PANEL = (181.0, 217.0)  # the black panel, across
-DOOR = (20.0, 176.0)   # the door, across
-DOOR_DEEP = 70.0       # how far back the door runs on the top
-GRILLE = (50.0, 150.0)  # the grille, front to back, between the panel's blocks
+BASE_Z = 34.0            # where the base meets the upper case
+TUCK = 9.0               # how far the base's foot is tucked in under the front
+SLOPE = math.hypot(BASE_Z, TUCK)
+PANEL = (181.0, 217.0)   # the black panel, across
+DOOR = (20.0, 176.0)     # the door, across
+DOOR_DEEP = 70.0         # how far back the door's lid runs on the top
+GRILLE = (50.0, 150.0)   # the grille, front to back, between the panel's blocks
 PANEL_END = 176.0
 
-PALE = np.array([208, 206, 198], float)
-BAND = np.array([134, 133, 137], float)
-BLACK = np.array([40, 40, 44], float)
-RED = (196, 52, 44)
+PALE = (208, 206, 198)
+BAND = (136, 135, 139)
+BLACK = (42, 42, 46)
+RED = (198, 50, 42)
+
+FONTS = {
+    'bold': ['/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf', '/usr/share/fonts/opentype/inter/Inter-Bold.otf'],
+    'caps': ['/usr/share/fonts/opentype/inter/Inter-SemiBold.otf', '/usr/share/fonts/opentype/inter/Inter-Bold.otf'],
+}
+
+
+def font(kind, mm):
+    for path in FONTS[kind] + [str(ROOT / 'crates/slot-ui/assets/label.ttf')]:
+        if Path(path).exists():
+            return ImageFont.truetype(path, int(mm * T))
+    raise SystemExit('no font')
+
+
+class Face:
+    """One face, painted flat: `w` by `h` millimetres, y down from its top edge."""
+
+    def __init__(self, w, h, colour, seed, light=1.0, fall=0.06):
+        self.w, self.h = w, h
+        self.W, self.H = int(w * T), int(h * T)
+        rng = np.random.default_rng(seed)
+        ys = np.linspace(0, 1, self.H)[:, None]
+        g = rng.normal(0, 1, (self.H // 2 + 1, self.W // 2 + 1))
+        g = np.kron(g, np.ones((2, 2)))[: self.H, : self.W]
+        g = np.asarray(Image.fromarray((g * 40 + 128).clip(0, 255).astype(np.uint8)).filter(
+            ImageFilter.GaussianBlur(0.8)), float) / 128 - 1
+        v = (1 + fall / 2 - fall * ys) * (1 + g * 0.035) * light
+        self.rgb = np.clip(v[:, :, None] * np.array(colour, float), 0, 255)
+        self.light = light
+
+    def box(self, x0, y0, x1, y1):
+        return (slice(max(0, int(y0 * T)), min(self.H, int(y1 * T))),
+                slice(max(0, int(x0 * T)), min(self.W, int(x1 * T))))
+
+    def mul(self, x0, y0, x1, y1, k):
+        self.rgb[self.box(x0, y0, x1, y1)] *= k
+
+    def fill(self, x0, y0, x1, y1, colour, k=1.0, grainy=True):
+        b = self.box(x0, y0, x1, y1)
+        if grainy:
+            tone = self.rgb[b].mean(axis=2, keepdims=True) / max(self.rgb[b].mean(), 1)
+            self.rgb[b] = np.clip(tone * np.array(colour, float) * k * self.light, 0, 255)
+        else:
+            self.rgb[b] = np.array(colour, float) * k
+
+    def groove(self, x0, y0, x1, y1, w=0.45):
+        """A seam: a dark line with a lit edge below and right of it."""
+        if abs(y1 - y0) < 1e-6:
+            self.mul(x0, y0, x1, y0 + w, 0.62)
+            self.mul(x0, y0 + w, x1, y0 + w + 0.3, 1.08)
+        else:
+            self.mul(x0, y0, x0 + w, y1, 0.62)
+            self.mul(x0 + w, y0, x0 + w + 0.3, y1, 1.08)
+
+    def recess(self, x0, y0, x1, y1, depth=0.84, rim=0.9):
+        """Pressed in: darker, shadowed under its top and left edges, lit along the others."""
+        self.mul(x0, y0, x1, y1, depth)
+        self.mul(x0, y0, x1, y0 + rim, 0.72)
+        self.mul(x0, y0, x0 + rim * 0.7, y1, 0.82)
+        self.mul(x0, y1 - 0.35, x1, y1, 1.16)
+        self.mul(x1 - 0.35, y0, x1, y1, 1.1)
+
+    def raised(self, x0, y0, x1, y1, lift=1.05, rim=0.7):
+        self.mul(x0, y0, x1, y1, lift)
+        self.mul(x0, y0, x1, y0 + rim, 1.16)
+        self.mul(x0, y1 - rim, x1, y1, 0.74)
+        self.mul(x0, y0, x0 + 0.3, y1, 1.08)
+        self.mul(x1 - 0.4, y0, x1, y1, 0.82)
+
+    def image(self):
+        return Image.fromarray(self.rgb.astype(np.uint8), 'RGB')
+
+    def text(self, x, y, words, kind, mm, colour, spacing=0.0, anchor='ls'):
+        img = self.image()
+        d = ImageDraw.Draw(img)
+        f = font(kind, mm)
+        if spacing:
+            cx = x * T
+            for ch in words:
+                d.text((cx, y * T), ch, font=f, fill=colour, anchor=anchor)
+                cx += d.textlength(ch, font=f) + spacing * T
+        else:
+            d.text((x * T, y * T), words, font=f, fill=colour, anchor=anchor)
+        self.rgb = np.asarray(img, float)
+
+    def shape(self, draw):
+        img = self.image()
+        draw(ImageDraw.Draw(img))
+        self.rgb = np.asarray(img, float)
+
+
+def top_face(light):
+    """The top, its front edge at the texture's foot."""
+    f = Face(WIDE, DEEP, PALE, 1, light, fall=-0.05)
+    fy = lambda y: DEEP - y          # millimetres back from the front -> texture y
+    px0, px1 = PANEL
+    dx0, dx1 = DOOR
+    # The door's lid, a hair proud, with its hinge line across the back.
+    f.mul(dx0, fy(DOOR_DEEP), dx1, DEEP, 1.02)
+    f.groove(dx0, fy(DOOR_DEEP), dx0, DEEP)
+    f.groove(dx1, fy(DOOR_DEEP), dx1, DEEP)
+    f.groove(dx0, fy(DOOR_DEEP), dx1, fy(DOOR_DEEP))
+    f.groove(dx0, fy(DOOR_DEEP) + 2.2, dx1, fy(DOOR_DEEP) + 2.2, w=0.3)
+    # The panel's two blocks and the grille between them.
+    for y0, y1 in ((0, GRILLE[0]), (GRILLE[1], PANEL_END)):
+        f.fill(px0, fy(y1), px1, fy(y0), BLACK, 1.12)
+        f.mul(px0, fy(y1), px1, fy(y1) + 0.5, 1.5)
+        f.mul(px0, fy(y0) - 0.5, px1, fy(y0), 0.6)
+        f.mul(px0, fy(y1), px0 + 0.5, fy(y0), 0.6)
+        f.mul(px1 - 0.5, fy(y1), px1, fy(y0), 1.4)
+    f.groove(px0, fy(22), px1, fy(22), w=0.3)
+    f.mul(px0, fy(GRILLE[1]), px1, fy(GRILLE[0]), 0.7)
+    ribs = 16
+    step = (GRILLE[1] - GRILLE[0]) / ribs
+    for k in range(ribs):
+        y = fy(GRILLE[1]) + step * k
+        f.mul(px0 + 1, y + step * 0.12, px1 - 1, y + step * 0.62, 1.42)
+        f.mul(px0 + 1, y + step * 0.12, px1 - 1, y + step * 0.22, 1.08)
+        f.mul(px0 + 1, y + step * 0.62, px1 - 1, y + step * 0.82, 0.8)
+    # The rounded edges: lit toward the front, shaded at the back and sides.
+    f.mul(0, DEEP - 1.6, WIDE, DEEP, 1.07)
+    f.mul(0, 0, WIDE, 1.4, 0.9)
+    f.mul(0, 0, 1.2, DEEP, 0.94)
+    f.mul(WIDE - 1.2, 0, WIDE, DEEP, 0.92)
+    return f.image()
+
+
+def upper_front(light):
+    """The upper case's front, z from TALL at the top down to BASE_Z."""
+    h = TALL - BASE_Z
+    f = Face(WIDE, h, PALE, 2, light)
+    fz = lambda z: TALL - z
+    px0, px1 = PANEL
+    dx0, dx1 = DOOR
+    f.mul(0, 0, WIDE, 1.2, 1.08)
+    # The door, a hair proud, with the thumb catch pressed into its foot.
+    f.mul(dx0, 0, dx1, fz(BASE_Z + 4), 1.025)
+    f.groove(dx0, 0, dx0, fz(BASE_Z + 4))
+    f.groove(dx1, 0, dx1, fz(BASE_Z + 4))
+    f.groove(dx0, fz(BASE_Z + 4), dx1 + 0.4, fz(BASE_Z + 4))
+    mid = (dx0 + dx1) / 2
+    f.recess(mid - 13, fz(BASE_Z + 8), mid + 13, fz(BASE_Z + 4.4), depth=0.86, rim=0.6)
+    # The name in red, and its tag line.
+    f.text(dx0 + 10, fz(57.5), 'slotPlus', 'bold', 11.5, RED)
+    f.text(dx0 + 10.4, fz(50.5), TAG_LINE, 'caps', 3.6, RED, spacing=0.85)
+    # The black panel, with the seam across it and a soft sheen down its left.
+    f.fill(px0, 0, px1, h, BLACK, 1.0)
+    f.mul(px0, 0, px1, 0.6, 1.6)
+    f.mul(px0, 0, px0 + 0.5, h, 0.6)
+    f.mul(px1 - 0.5, 0, px1, h, 1.35)
+    f.mul(px0 + 2, 0, px0 + 9, h, 1.1)
+    f.groove(px0, fz(BASE_Z + 22), px1, fz(BASE_Z + 22), w=0.4)
+    # The lip over the base.
+    f.mul(0, h - 1.0, WIDE, h, 0.8)
+    return f.image()
+
+
+def base_front(light):
+    """The base's sloped front, from under the lip down to the foot."""
+    h = SLOPE
+    f = Face(WIDE, h, BAND, 3, light, fall=0.12)
+    fz = lambda z: (BASE_Z - z) / BASE_Z * h
+    px0, px1 = PANEL
+    # The lip's shadow.
+    for i in range(10):
+        f.mul(0, i * 0.5, WIDE, (i + 1) * 0.5, 0.56 + 0.044 * i)
+    # The tray with the power light, POWER and RESET.
+    f.recess(21, fz(28), 105, fz(6), depth=0.9, rim=0.8)
+    f.recess(26.5, fz(20), 31.5, fz(13.5), depth=0.5, rim=0.4)
+    f.fill(27.3, fz(19.2), 30.7, fz(14.3), (214, 44, 34), grainy=False)
+    f.fill(27.6, fz(18.9), 29.4, fz(17.6), (255, 150, 132), grainy=False)
+    for x0, word in ((37, 'POWER'), (70, 'RESET')):
+        f.mul(x0 - 0.8, fz(25.6), x0 + 29.8, fz(9.4), 0.7)
+        f.fill(x0, fz(25), x0 + 29, fz(10), BAND, 1.04)
+        f.raised(x0, fz(25), x0 + 29, fz(10), lift=1.0, rim=0.9)
+        f.mul(x0, fz(25), x0 + 29, fz(19), 1.07)
+        f.text(x0 + 14.5, fz(13.4), word, 'caps', 3.1, RED, anchor='mm')
+    # The panel's foot, with the two controller sockets.
+    f.fill(px0, 0, px1, h, BLACK, 0.92)
+    f.mul(px0, 0, px0 + 0.5, h, 0.6)
+    f.mul(px1 - 0.5, 0, px1, h, 1.35)
+    for cx, n in ((px0 + 9.5, '1'), (px1 - 9.5, '2')):
+        f.text(cx, fz(30.5), n, 'caps', 2.6, (150, 60, 52), anchor='mm')
+        x0, x1, y0, y1 = cx - 7.5, cx + 7.5, fz(27), fz(5)
+        f.fill(x0, y0, x1, y1, (18, 18, 20), grainy=False)
+        f.mul(x0, y0, x1, y0 + 0.5, 0.5)
+        f.mul(x0, y1 - 0.5, x1, y1, 2.6)
+        f.mul(x1 - 0.5, y0, x1, y1, 2.2)
+
+        def pins(d, cx=cx):
+            for row, count in ((20.5, 4), (13.5, 3)):
+                for k in range(count):
+                    x = (cx - (count - 1) * 1.75 + k * 3.5) * T
+                    y = fz(row) * T
+                    d.ellipse([x - 0.95 * T, y - 0.95 * T, x + 0.95 * T, y + 0.95 * T], fill=(64, 64, 70))
+                    d.ellipse([x - 0.5 * T, y - 0.5 * T, x + 0.5 * T, y + 0.5 * T], fill=(170, 168, 160))
+            d.rounded_rectangle([(cx - 6.6) * T, fz(25.5) * T, (cx + 6.6) * T, fz(8.5) * T], radius=1.4 * T,
+                                outline=(70, 70, 76), width=max(1, T // 3))
+        f.shape(pins)
+    f.mul(0, h - 1.0, WIDE, h, 0.7)
+    return f.image()
+
+
+def side_faces(light):
+    """The right side: the upper case with its vent slots, and the base with its sockets."""
+    up = Face(DEEP, TALL - BASE_Z, PALE, 4, light)
+    up.mul(0, 0, DEEP, 1.2, 1.07)
+    for y in np.arange(118, 188, 8.5):
+        up.recess(y, 9, y + 3.6, 30, depth=0.5, rim=0.5)
+    up.mul(0, TALL - BASE_Z - 1.0, DEEP, TALL - BASE_Z, 0.8)
+    base = Face(DEEP, SLOPE, BAND, 5, light, fall=0.12)
+    for i in range(10):
+        base.mul(0, i * 0.5, DEEP, (i + 1) * 0.5, 0.56 + 0.044 * i)
+    # The sockets toward the back: a dark recess with its yellow and red jacks.
+    base.recess(128, 8, 176, 26, depth=0.42, rim=0.7)
+
+    def jacks(d):
+        for x, colour in ((140, (222, 186, 52)), (152, (200, 52, 44)), (166, (60, 60, 64))):
+            d.ellipse([(x - 3.2) * T, 13.5 * T, (x + 3.2) * T, 19.9 * T], fill=(26, 26, 28))
+            d.ellipse([(x - 2.4) * T, 14.3 * T, (x + 2.4) * T, 19.1 * T], fill=colour)
+            d.ellipse([(x - 0.9) * T, 15.8 * T, (x + 0.9) * T, 17.6 * T], fill=(24, 24, 26))
+    base.shape(jacks)
+    return up.image(), base.image()
 
 
 class View:
-    def __init__(self, yaw, pitch, scale, size, origin, distance=None):
+    def __init__(self, yaw, pitch, scale, size, origin, distance):
         self.yaw, self.pitch = math.radians(yaw), math.radians(pitch)
         self.scale, self.size, self.origin, self.distance = scale, size, origin, distance
 
@@ -49,125 +280,47 @@ class View:
         c, s = math.cos(self.pitch), math.sin(self.pitch)
         depth = y * c - z * s
         up = z * c + y * s
-        k = 1.0 if self.distance is None else self.distance / (self.distance + depth)
+        k = self.distance / (self.distance + depth)
         return ((self.origin[0] + x * self.scale * k) * SS, (self.origin[1] - up * self.scale * k) * SS)
 
 
-def shade(colour, k):
-    return tuple(int(v) for v in np.clip(np.asarray(colour, float) * k, 0, 255))
+def warp(canvas, texture, corners):
+    """Set a texture on the canvas with its corners (top left, top right, bottom right,
+    bottom left) at `corners`."""
+    w, h = texture.size
+    src = [(0, 0), (w, 0), (w, h), (0, h)]
+    rows, rhs = [], []
+    for (x, y), (u, v) in zip(corners, src):
+        rows.append([x, y, 1, 0, 0, 0, -u * x, -u * y])
+        rows.append([0, 0, 0, x, y, 1, -v * x, -v * y])
+        rhs += [u, v]
+    coeffs = np.linalg.solve(np.array(rows, float), np.array(rhs, float))
+    rgba = texture.convert('RGBA')
+    out = rgba.transform(canvas.size, Image.Transform.PERSPECTIVE, tuple(coeffs), Image.Resampling.BICUBIC)
+    mask = Image.new('L', canvas.size, 0)
+    ImageDraw.Draw(mask).polygon(corners, fill=255)
+    canvas.paste(out, (0, 0), mask)
 
 
-class Painter:
-    def __init__(self, view):
-        self.v = view
-        w, h = view.size
-        self.img = Image.new('RGBA', (w * SS, h * SS), (0, 0, 0, 0))
-        self.d = ImageDraw.Draw(self.img)
-
-    def quad(self, pts, colour):
-        self.d.polygon([self.v.at(p) for p in pts], fill=colour)
-
-    def line(self, a, b, colour, width=0.5):
-        self.d.line([self.v.at(a), self.v.at(b)], fill=colour, width=max(1, int(width * self.v.scale * SS)))
-
-    # Rectangles lying in each of the three faces that show.
-    def top(self, x0, y0, x1, y1, colour, z=TALL):
-        self.quad([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], colour)
-
-    def front(self, x0, z0, x1, z1, colour, y=0.0):
-        self.quad([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], colour)
-
-    def side(self, y0, z0, y1, z1, colour, x=WIDE):
-        self.quad([(x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1)], colour)
-
-    def done(self):
-        w, h = self.v.size
-        return self.img.resize((w, h), Image.Resampling.LANCZOS)
-
-
-def base_y(z):
-    """The base's front slopes back to its foot."""
-    return TUCK * (1 - z / BASE_Z)
-
-
-def paint(view, lights):
-    """`lights` is the brightness of the top, front and right faces."""
-    p = Painter(view)
+def paint(view, lights, drop):
     lt, lf, ls = lights
-    px0, px1 = PANEL
-    # The base: its sloped front, and its side, under the upper case.
-    p.quad([(WIDE - 4, base_y(0), 0), (WIDE - 4, DEEP - 6, 0), (WIDE, DEEP, BASE_Z), (WIDE, 0, BASE_Z)],
-           shade(BAND, ls * 0.96))
-    p.quad([(4, base_y(0), 0), (WIDE - 4, base_y(0), 0), (WIDE, 0, BASE_Z), (0, 0, BASE_Z)], shade(BAND, lf * 0.96))
-    # The upper case: side, front, top.
-    p.side(0, BASE_Z, DEEP, TALL, shade(PALE, ls))
-    p.front(0, BASE_Z, WIDE, TALL, shade(PALE, lf))
-    p.top(0, 0, WIDE, DEEP, shade(PALE, lt))
-    # The seam under the upper case's lip, and the side's vent slots.
-    p.front(0, BASE_Z - 1.5, WIDE, BASE_Z, shade(BAND, lf * 0.55))
-    p.side(0, BASE_Z - 1.5, DEEP, BASE_Z, shade(BAND, ls * 0.55))
-    for y in np.arange(120, 186, 9):
-        p.side(y, BASE_Z + 6, y + 4, BASE_Z + 22, shade(PALE, ls * 0.6))
-
-    # The door: its face on the front, its lid on the top, and the two red lines.
-    dx0, dx1 = DOOR
-    p.front(dx0, BASE_Z + 4, dx1, TALL, shade(PALE, lf * 1.03))
-    for a, b in (((dx0, 0, BASE_Z + 4), (dx0, 0, TALL)), ((dx1, 0, BASE_Z + 4), (dx1, 0, TALL)),
-                 ((dx0, 0, BASE_Z + 4), (dx1, 0, BASE_Z + 4))):
-        p.line(a, b, shade(PALE, lf * 0.72), 0.45)
-    p.top(dx0, 0, dx1, DOOR_DEEP, shade(PALE, lt * 1.02))
-    for a, b in (((dx0, 0, TALL), (dx0, DOOR_DEEP, TALL)), ((dx1, 0, TALL), (dx1, DOOR_DEEP, TALL)),
-                 ((dx0, DOOR_DEEP, TALL), (dx1, DOOR_DEEP, TALL))):
-        p.line(a, b, shade(PALE, lt * 0.74), 0.45)
-    p.front(30, 54, 86, 60, RED)
-    p.front(30, 46, 118, 50, RED)
-    # The thumb catch in the middle of the door's foot.
-    p.front((dx0 + dx1) / 2 - 12, BASE_Z + 4, (dx0 + dx1) / 2 + 12, BASE_Z + 7, shade(PALE, lf * 0.8))
-
-    # The black panel: down the front, over the top, with the grille between its blocks.
-    p.front(px0, 0, px1, TALL, shade(BLACK, lf))
-    p.quad([(px0, base_y(0), 0), (px1, base_y(0), 0), (px1, 0, BASE_Z), (px0, 0, BASE_Z)], shade(BLACK, lf * 0.9))
-    p.top(px0, 0, px1, GRILLE[0], shade(BLACK, lt * 1.15))
-    p.top(px0, GRILLE[1], px1, PANEL_END, shade(BLACK, lt * 1.15))
-    p.top(px0, GRILLE[0], px1, GRILLE[1], shade(PALE, lt * 0.84))
-    ribs = 14
-    step = (GRILLE[1] - GRILLE[0]) / ribs
-    for k in range(ribs):
-        y = GRILLE[0] + step * k
-        p.top(px0 + 1, y + step * 0.18, px1 - 1, y + step * 0.72, shade(PALE, lt * 1.0))
-        p.top(px0 + 1, y + step * 0.72, px1 - 1, y + step, shade(PALE, lt * 0.58))
-    p.line((px0, 0, TALL), (px1, 0, TALL), shade(BLACK, 1.9), 0.4)
-    p.line((px0, 0, BASE_Z + 22), (px1, 0, BASE_Z + 22), shade(BLACK, 0.5), 0.4)
-    # The two controller sockets, on the panel's sloped foot.
-    for cx in (px0 + 10, px1 - 10):
-        socket = lambda x0, z0, x1, z1: [(x0, base_y(z0), z0), (x1, base_y(z0), z0), (x1, base_y(z1), z1),
-                                         (x0, base_y(z1), z1)]
-        p.quad(socket(cx - 7, 7, cx + 7, 27), shade(BLACK, 0.45))
-        p.quad(socket(cx - 6, 8, cx + 6, 26), shade(BLACK, 0.72))
-        for row, n in ((20, 4), (13, 3)):
-            for k in range(n):
-                x = cx - (n - 1) * 1.6 + k * 3.2
-                p.quad(socket(x - 0.8, row - 0.9, x + 0.8, row + 0.9), (104, 104, 110))
-
-    # POWER and RESET in their tray on the base, and the power light.
-    tray = lambda x0, z0, x1, z1: [(x0, base_y(z0), z0), (x1, base_y(z0), z0), (x1, base_y(z1), z1),
-                                   (x0, base_y(z1), z1)]
-    p.quad(tray(22, 7, 104, 27), shade(BAND, lf * 0.86))
-    p.quad(tray(27, 14, 31, 19), (60, 24, 22))
-    p.quad(tray(27.6, 14.6, 30.4, 18.4), (220, 54, 40))
-    for x0 in (38, 70):
-        p.quad(tray(x0, 10, x0 + 28, 24), shade(BAND, lf * 0.62))
-        p.quad(tray(x0 + 1, 11, x0 + 27, 23), shade(BAND, lf * 1.02))
-        p.quad(tray(x0 + 6, 13, x0 + 22, 15), RED)
-    return p.done()
-
-
-def with_shadow(img, drop):
-    """A soft shadow on the ground under the console."""
+    w, h = view.size
+    img = Image.new('RGBA', (w * SS, h * SS), (0, 0, 0, 0))
+    q = lambda *pts: [view.at(p) for p in pts]
+    foot_y = TUCK
+    side_up, side_base = side_faces(ls)
+    if abs(view.yaw) > 1e-3:
+        warp(img, side_base, q((WIDE, 0, BASE_Z), (WIDE, DEEP, BASE_Z), (WIDE - 4, DEEP - 6, 0), (WIDE - 4, foot_y, 0)))
+        warp(img, side_up, q((WIDE, 0, TALL), (WIDE, DEEP, TALL), (WIDE, DEEP, BASE_Z), (WIDE, 0, BASE_Z)))
+    warp(img, base_front(lf), q((0, 0, BASE_Z), (WIDE, 0, BASE_Z), (WIDE - 4, foot_y, 0), (4, foot_y, 0)))
+    warp(img, upper_front(lf), q((0, 0, TALL), (WIDE, 0, TALL), (WIDE, 0, BASE_Z), (0, 0, BASE_Z)))
+    warp(img, top_face(lt), q((0, DEEP, TALL), (WIDE, DEEP, TALL), (WIDE, 0, TALL), (0, 0, TALL)))
+    img = img.resize((w, h), Image.Resampling.LANCZOS)
+    # The shadow on the ground under it.
     a = img.split()[3]
     shadow = Image.new('RGBA', img.size, (0, 0, 0, 0))
-    shadow.paste((0, 0, 0, 110), (0, drop), a.transform(img.size, Image.Transform.AFFINE, (1, 0, 0, 0, 1, 0)))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(6))
+    shadow.paste((0, 0, 0, 120), (0, drop), a)
+    shadow = shadow.filter(ImageFilter.GaussianBlur(7))
     out = Image.new('RGBA', img.size, (0, 0, 0, 0))
     out.alpha_composite(shadow)
     out.alpha_composite(img)
@@ -175,13 +328,13 @@ def with_shadow(img, drop):
 
 
 def front_view():
-    # Straight on, from a touch above so a sliver of the top shows.
-    return with_shadow(paint(View(0, 7, 2.4, (640, 300), (320, 262)), (1.05, 1.0, 0.8)), 5)
+    # Nearly straight on, from a little above so some of the top shows.
+    return paint(View(0, 12, 2.5, (800, 420), (400, 318), 1600), (1.05, 1.0, 0.8), 6)
 
 
 def angle_view():
     # From the front right and above, as the reference photographs sit.
-    return with_shadow(paint(View(30, 30, 2.0, (800, 600), (400, 380), distance=1500), (1.04, 0.93, 0.8)), 8)
+    return paint(View(30, 30, 2.3, (900, 680), (450, 440), 1300), (1.05, 0.94, 0.78), 9)
 
 
 def main():
@@ -189,8 +342,8 @@ def main():
     ap.add_argument('--out', default=str(ROOT / 'assets' / 'consoles'))
     out = Path(ap.parse_args().out)
     out.mkdir(parents=True, exist_ok=True)
-    front_view().save(out / 'nes_front.png', optimize=True)
-    angle_view().save(out / 'nes_angle.png', optimize=True)
+    front_view().save(out / 'nes_front.png')
+    angle_view().save(out / 'nes_angle.png')
     print(f'nes_front.png and nes_angle.png in {out}')
 
 
