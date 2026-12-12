@@ -376,6 +376,14 @@ impl Session {
                     continue;
                 }
             }
+            // slotPlus: L3 takes a development screenshot, anywhere; nothing else uses it.
+            if let RawEvent::Down(Btn::L3) | RawEvent::Up(Btn::L3) = ev {
+                if ev == RawEvent::Down(Btn::L3) {
+                    self.app.want_dev_shot();
+                }
+                self.gestures.observe(ev);
+                continue;
+            }
             if self.lid_takes(ev) {
                 self.gestures.observe(ev);
                 continue;

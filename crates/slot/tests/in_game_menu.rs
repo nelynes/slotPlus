@@ -1044,3 +1044,31 @@ fn the_super_game_boy_is_offered_only_to_a_game_that_takes_it() {
     press(&mut a, Btn::Right);
     assert_eq!(a.gb_colors(), grey, "Auto's next, in a game without one, is Grayscale");
 }
+
+/// slotPlus: L3 takes a development screenshot of the whole screen into `Screenshots/Slot/`,
+/// with the capture drawn after everything else; the game's own Screenshots stay as they were.
+#[test]
+fn l3_takes_a_development_screenshot_of_everything_drawn() {
+    let (d, mut a) = playing();
+    a.want_dev_shot();
+    let mut out = Vec::new();
+    a.draw_screen(slot::screen::Screen::Top, &mut out);
+    assert!(
+        matches!(out.last(), Some(slot_gfx::Draw::Capture)),
+        "the capture comes last"
+    );
+    a.shot_taken(4, 2, vec![0x80; 32]);
+    a.flush_shots();
+    let shots: Vec<_> = std::fs::read_dir(d.path().join("Screenshots/Slot"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(shots.len(), 1, "{shots:?}");
+    assert!(shots[0].ends_with(".png"));
+    a.apply(Action::QuickMenu);
+    assert!(
+        a.in_game_hidden().contains(&QuickRow::Screenshots),
+        "a development shot isn't the game's"
+    );
+}

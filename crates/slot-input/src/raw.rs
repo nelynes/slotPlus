@@ -19,6 +19,8 @@ pub enum Btn {
     VolDown,
     Power,
     Lid,
+    /// slotPlus: the left stick pressed in, where there is one (the GKD 350H Ultra).
+    L3,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]

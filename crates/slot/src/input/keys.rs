@@ -22,6 +22,8 @@ pub fn key_to_btn(code: KeyCode) -> Option<Btn> {
         KeyCode::Minus => Btn::VolDown,
         KeyCode::Backslash => Btn::Power,
         KeyCode::BracketRight => Btn::Lid,
+        // slotPlus: the stick click, L3: a development screenshot.
+        KeyCode::F12 => Btn::L3,
         _ => return None,
     })
 }

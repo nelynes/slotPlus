@@ -335,14 +335,16 @@ const DSOS_WANTED: [u16; 18] = [
 pub fn gkd_code_to_btn(code: u16) -> Option<Btn> {
     match code {
         0x13c => Some(Btn::Menu),
+        // slotPlus: the stick pressed in, L3: a development screenshot.
+        0x13d => Some(Btn::L3),
         0x135 => None,
         _ => dsos_code_to_btn(code),
     }
 }
 
-const GKD_WANTED: [u16; 18] = [
-    0x130, 0x131, 0x133, 0x134, 0x13c, 0x136, 0x137, 0x138, 0x139, 0x13a, 0x13b, 0x220, 0x221,
-    0x222, 0x223, 115, 114, 116,
+const GKD_WANTED: [u16; 19] = [
+    0x130, 0x131, 0x133, 0x134, 0x13c, 0x13d, 0x136, 0x137, 0x138, 0x139, 0x13a, 0x13b, 0x220,
+    0x221, 0x222, 0x223, 115, 114, 116,
 ];
 
 pub fn code_to_btn(code: u16) -> Option<Btn> {

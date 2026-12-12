@@ -57,6 +57,7 @@ fn the_gkd_buttons_are_the_ones_evtest_read() {
         (0x13a, Btn::Select),
         (0x13b, Btn::Start),
         (0x13c, Btn::Menu),
+        (0x13d, Btn::L3),
         (0x220, Btn::Up),
         (0x221, Btn::Down),
         (0x222, Btn::Left),
