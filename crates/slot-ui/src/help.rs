@@ -118,9 +118,14 @@ impl QuickRow {
             | QuickRow::Tg16Bezel
             | QuickRow::NdsBezel
             | QuickRow::PmBezel => "A frame drawn around the game.",
-            QuickRow::Scale | QuickRow::GbaScale | QuickRow::GbcScale | QuickRow::GbScale => {
-                "Integer keeps pixels sharp; Fit fills more of the screen."
-            }
+            QuickRow::Scale
+            | QuickRow::GbaScale
+            | QuickRow::GbcScale
+            | QuickRow::GbScale
+            | QuickRow::WsScale
+            | QuickRow::LynxScale
+            | QuickRow::NgpScale
+            | QuickRow::Tg16Scale => "Integer keeps pixels sharp; Fit fills more of the screen.",
             QuickRow::Stretch | QuickRow::GbcStretch | QuickRow::GbStretch => {
                 "Full Screen fills the screen, not the original shape."
             }

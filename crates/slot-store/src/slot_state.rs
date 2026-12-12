@@ -606,6 +606,11 @@ pub struct SlotState {
     pub scale_gba: Scale,
     pub scale_gb: Scale,
     pub scale_gbc: Scale,
+    /// slotPlus (GKD): Scale for the WonderSwan, Lynx, NeoGeo Pocket and TurboGrafx-16.
+    pub scale_ws: Scale,
+    pub scale_lynx: Scale,
+    pub scale_ngp: Scale,
+    pub scale_tg16: Scale,
     pub stretch_gb: Stretch,
     pub stretch_gbc: Stretch,
     pub blending_gba: Blending,
@@ -870,6 +875,10 @@ impl Default for SlotState {
             scale_gba: Scale::Fit,
             scale_gb: Scale::SpFrame,
             scale_gbc: Scale::SpFrame,
+            scale_ws: Scale::Integer,
+            scale_lynx: Scale::Integer,
+            scale_ngp: Scale::Integer,
+            scale_tg16: Scale::Integer,
             stretch_gb: Stretch::Classic,
             stretch_gbc: Stretch::Classic,
             blending_gba: Blending::Off,
@@ -1055,6 +1064,10 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("scale_gba={}\n", s.scale_gba.name()));
     text.push_str(&format!("scale_gb={}\n", s.scale_gb.name()));
     text.push_str(&format!("scale_gbc={}\n", s.scale_gbc.name()));
+    text.push_str(&format!("scale_ws={}\n", s.scale_ws.name()));
+    text.push_str(&format!("scale_lynx={}\n", s.scale_lynx.name()));
+    text.push_str(&format!("scale_ngp={}\n", s.scale_ngp.name()));
+    text.push_str(&format!("scale_tg16={}\n", s.scale_tg16.name()));
     text.push_str(&format!("stretch_gb={}\n", s.stretch_gb.name()));
     text.push_str(&format!("stretch_gbc={}\n", s.stretch_gbc.name()));
     text.push_str(&format!("blending_gba={}\n", s.blending_gba.key()));
@@ -1177,6 +1190,10 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut scale_gba = None;
     let mut scale_gb = None;
     let mut scale_gbc = None;
+    let mut scale_ws = None;
+    let mut scale_lynx = None;
+    let mut scale_ngp = None;
+    let mut scale_tg16 = None;
     let mut stretch_gb = None;
     let mut stretch_gbc = None;
     let mut blending_gba = None;
@@ -1267,6 +1284,10 @@ fn parse(text: &str) -> Option<SlotState> {
             "scale_gba" => scale_gba = Scale::parse(value),
             "scale_gb" => scale_gb = Scale::parse(value),
             "scale_gbc" => scale_gbc = Scale::parse(value),
+            "scale_ws" => scale_ws = Scale::parse(value),
+            "scale_lynx" => scale_lynx = Scale::parse(value),
+            "scale_ngp" => scale_ngp = Scale::parse(value),
+            "scale_tg16" => scale_tg16 = Scale::parse(value),
             "stretch_gb" => stretch_gb = Stretch::parse(value),
             "stretch_gbc" => stretch_gbc = Stretch::parse(value),
             "blending_gba" => blending_gba = Blending::parse(value),
@@ -1407,6 +1428,10 @@ fn parse(text: &str) -> Option<SlotState> {
         scale_gba: scale_gba.unwrap_or(fallback.scale_gba),
         scale_gb: scale_gb.unwrap_or(fallback.scale_gb),
         scale_gbc: scale_gbc.unwrap_or(fallback.scale_gbc),
+        scale_ws: scale_ws.unwrap_or(fallback.scale_ws),
+        scale_lynx: scale_lynx.unwrap_or(fallback.scale_lynx),
+        scale_ngp: scale_ngp.unwrap_or(fallback.scale_ngp),
+        scale_tg16: scale_tg16.unwrap_or(fallback.scale_tg16),
         stretch_gb: stretch_gb.unwrap_or(fallback.stretch_gb),
         stretch_gbc: stretch_gbc.unwrap_or(fallback.stretch_gbc),
         blending_gba: blending_gba.unwrap_or(fallback.blending_gba),

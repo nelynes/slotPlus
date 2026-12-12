@@ -153,11 +153,11 @@ fn the_rows_run_in_the_order_the_user_chose() {
     assert_eq!(QuickRow::SCREEN_PICO8.map(QuickRow::label), ["Shader"]);
     assert_eq!(
         QuickRow::SCREEN_WS.map(QuickRow::label),
-        ["Shader", "Bezel"]
+        ["Shader", "Bezel", "Scale"]
     );
     assert_eq!(
         QuickRow::SCREEN_LYNX.map(QuickRow::label),
-        ["Shader", "Bezel"]
+        ["Shader", "Bezel", "Scale"]
     );
     assert_eq!(
         QuickRow::SCREEN_GG.map(QuickRow::label),
@@ -165,11 +165,11 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     assert_eq!(
         QuickRow::SCREEN_NGP.map(QuickRow::label),
-        ["Shader", "Bezel"]
+        ["Shader", "Bezel", "Scale"]
     );
     assert_eq!(
         QuickRow::SCREEN_TG16.map(QuickRow::label),
-        ["Shader", "Bezel"]
+        ["Shader", "Bezel", "Scale"]
     );
     assert_eq!(QuickRow::ScreenTg16.label(), "TurboGrafx-16");
     assert_eq!(

@@ -138,6 +138,26 @@ pub fn gb_scale(scale: Scale, square: bool) -> Scale {
     }
 }
 
+/// slotPlus (GKD): the WonderSwan, Lynx, NeoGeo Pocket, TurboGrafx-16 and Game Gear draw just
+/// the game's own picture (not the H700's GBA-sized window round it) at its Scale: the biggest
+/// whole size, one past it, or filling the screen in shape (the user, 2026-12-11).
+pub fn gkd_whole(platform: Platform) -> bool {
+    gba_scales_square()
+        && matches!(
+            platform.hardware(),
+            Platform::Ws | Platform::Lynx | Platform::Ngp | Platform::Tg16 | Platform::Gg
+        )
+}
+
+/// A GKD Scale as a sizing for `gkd_whole`'s systems.
+pub fn gkd_sizing(scale: Scale) -> Sizing {
+    match scale {
+        Scale::IntegerPlus => Sizing::IntegerPlus,
+        Scale::FullScreen => Sizing::Fit,
+        Scale::Integer | Scale::SpFrame | Scale::Fit => Sizing::Integer,
+    }
+}
+
 /// Whether the GBA, Game Boy and Game Boy Color get the GKD's Scale choices.
 pub fn gba_scales_square() -> bool {
     static SQUARE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -157,6 +177,9 @@ pub fn picture_for(
     #[cfg(feature = "nds")]
     if platform == Platform::Nds {
         return (Sizing::Fit, WHOLE_TEXTURE);
+    }
+    if gkd_whole(platform) {
+        return (gkd_sizing(scale), source_rect(platform, VideoMode::Stretch));
     }
     if !matches!(
         platform.hardware(),

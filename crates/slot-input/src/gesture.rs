@@ -562,6 +562,12 @@ impl Gestures {
 
     /// Whether SELECT is held as a modifier, for a chord a caller takes
     /// itself. Taking it keeps SELECT from reaching the game.
+    /// slotPlus (GKD): fast forward switched on or off by a chord the caller saw itself
+    /// (a DS game's SELECT + R2, R2 being its stylus).
+    pub fn toggle_fast_forward(&mut self) -> Vec<Action> {
+        self.ff_toggle()
+    }
+
     pub fn take_select_chord(&mut self, now: Millis) -> bool {
         let chording = self.chording(now);
         if chording {

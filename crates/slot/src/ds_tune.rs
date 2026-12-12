@@ -300,6 +300,7 @@ pub fn timing() -> Option<String> {
 /// take the policy from it.
 pub fn enter_emu_thread() {
     let Some(tune) = PENDING.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        big_cores_for_the_game();
         return;
     };
     if !on_device() {
@@ -427,6 +428,39 @@ fn lower_onto_aux(tid: i32, aux: u64) -> bool {
     true
 }
 
+/// slotPlus (GKD): any game but a DS one (which has its own layout) runs its
+/// emulation on the fastest cores. The RK3576 starts every thread on the A53s,
+/// where PokeDaisy's zoomed screens fall behind (2026-12-11 device log).
+fn big_cores_for_the_game() {
+    if !on_device() || !crate::baseos::is_gkd() {
+        return;
+    }
+    let big = fastest_cpus(&|cpu| {
+        std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu{cpu}/cpu_capacity")).ok()
+    });
+    if big == 0 {
+        return;
+    }
+    match set_affinity(0, big) {
+        true => eprintln!("slot: emu: emulation on cpus {}", cpu_list(big)),
+        false => eprintln!("slot: emu: pinning refused"),
+    }
+}
+
+/// The CPUs with the highest `cpu_capacity`; 0 when they are all alike (or unread).
+fn fastest_cpus(capacity: &dyn Fn(u32) -> Option<String>) -> u64 {
+    let caps: Vec<(u32, u32)> = (0..64)
+        .map_while(|c| Some((c, capacity(c)?.trim().parse().ok()?)))
+        .collect();
+    let top = caps.iter().map(|&(_, v)| v).max().unwrap_or(0);
+    if caps.iter().all(|&(_, v)| v == top) {
+        return 0;
+    }
+    caps.iter()
+        .filter(|&&(_, v)| v == top)
+        .fold(0, |m, &(c, _)| m | 1 << c)
+}
+
 fn affinity(tid: i32) -> u64 {
     // SAFETY: cpu_set_t is plain data, filled by the kernel.
     unsafe {
@@ -475,6 +509,15 @@ pub fn cpu_list(mask: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_fastest_cpus_are_the_big_cluster_and_none_when_alike() {
+        let rk3576 = |c: u32| (c < 8).then(|| if c < 4 { "485\n" } else { "1024\n" }.to_string());
+        assert_eq!(cpu_list(fastest_cpus(&rk3576)), "4,5,6,7");
+        let h700 = |c: u32| (c < 4).then(|| "1024".to_string());
+        assert_eq!(fastest_cpus(&h700), 0);
+        assert_eq!(fastest_cpus(&|_| None), 0);
+    }
 
     #[test]
     fn with_no_file_the_layout_is_dsperates_own_at_rr_5() {

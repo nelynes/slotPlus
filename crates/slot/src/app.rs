@@ -1238,7 +1238,7 @@ pub enum HandOff {
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
-const CORE_HIDDEN: [QuickRow; 66] = [
+const CORE_HIDDEN: [QuickRow; 70] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
     // Look: only the one Shelf Life switch.
@@ -1291,6 +1291,10 @@ const CORE_HIDDEN: [QuickRow; 66] = [
     QuickRow::GbaScale,
     QuickRow::GbScale,
     QuickRow::GbcScale,
+    QuickRow::WsScale,
+    QuickRow::LynxScale,
+    QuickRow::NgpScale,
+    QuickRow::Tg16Scale,
     QuickRow::Scale,
     QuickRow::GbStretch,
     QuickRow::GbcStretch,
@@ -3537,6 +3541,10 @@ impl App {
             (QuickRow::Scale, Platform::Gba) => QuickRow::GbaScale,
             (QuickRow::Scale, Platform::Gb) => QuickRow::GbScale,
             (QuickRow::Scale, Platform::Gbc) => QuickRow::GbcScale,
+            (QuickRow::Scale, Platform::Ws) => QuickRow::WsScale,
+            (QuickRow::Scale, Platform::Lynx) => QuickRow::LynxScale,
+            (QuickRow::Scale, Platform::Ngp) => QuickRow::NgpScale,
+            (QuickRow::Scale, Platform::Tg16) => QuickRow::Tg16Scale,
             (QuickRow::Stretch, Platform::Gb) => QuickRow::GbStretch,
             (QuickRow::Stretch, Platform::Gbc) => QuickRow::GbcStretch,
             (QuickRow::PlayBrightness, _) => QuickRow::Brightness,
@@ -3571,6 +3579,10 @@ impl App {
             QuickRow::GbaScale => Some(scale_value(self.resolved_scale(Platform::Gba))),
             QuickRow::GbScale => Some(scale_value(self.resolved_scale(Platform::Gb))),
             QuickRow::GbcScale => Some(scale_value(self.resolved_scale(Platform::Gbc))),
+            QuickRow::WsScale => Some(scale_value(self.resolved_scale(Platform::Ws))),
+            QuickRow::LynxScale => Some(scale_value(self.resolved_scale(Platform::Lynx))),
+            QuickRow::NgpScale => Some(scale_value(self.resolved_scale(Platform::Ngp))),
+            QuickRow::Tg16Scale => Some(scale_value(self.resolved_scale(Platform::Tg16))),
             QuickRow::GbStretch => Some(stretch_value(self.resolved_stretch(Platform::Gb))),
             QuickRow::GbcStretch => Some(stretch_value(self.resolved_stretch(Platform::Gbc))),
             QuickRow::GbaBlending => Some(blending_value(self.state.blending_gba)),
@@ -4735,6 +4747,10 @@ impl App {
             (QuickRow::GbaScale, Platform::Gba),
             (QuickRow::GbScale, Platform::Gb),
             (QuickRow::GbcScale, Platform::Gbc),
+            (QuickRow::WsScale, Platform::Ws),
+            (QuickRow::LynxScale, Platform::Lynx),
+            (QuickRow::NgpScale, Platform::Ngp),
+            (QuickRow::Tg16Scale, Platform::Tg16),
         ] {
             if self.scale_choices(platform).len() < 2 {
                 hidden.push(row);
@@ -6315,6 +6331,13 @@ impl App {
             // slotPlus 3.3: PICO-8's square, as `picture` lays it out.
             Platform::Gba | Platform::Gb | Platform::Gbc | Platform::Pico8 => self.picture().1,
             Platform::Nds => self.ds_parts().0.src,
+            // slotPlus (GKD): the game's own picture, sized by its Scale.
+            _ if video_mode::gkd_whole(self.platform) => video_mode::source_rect_shown(
+                self.platform,
+                VideoMode::Stretch,
+                self.portrait(),
+                self.shown,
+            ),
             _ => video_mode::source_rect_shown(
                 self.platform,
                 self.video_mode,
@@ -6424,6 +6447,11 @@ impl App {
             Platform::Nds => self.state.scale_gba,
             Platform::Gb => gkd_gb_scale(self.state.scale_gb),
             Platform::Gbc => gkd_gb_scale(self.state.scale_gbc),
+            Platform::Ws => self.state.scale_ws,
+            Platform::Lynx => self.state.scale_lynx,
+            Platform::Ngp => self.state.scale_ngp,
+            Platform::Tg16 => self.state.scale_tg16,
+            Platform::Gg => Scale::Integer,
             _ => Scale::default(),
         }
     }
@@ -6460,6 +6488,10 @@ impl App {
         }
         let picture = match source == WHOLE_TEXTURE {
             true => (slot_gfx::SRC_W, slot_gfx::SRC_H),
+            // slotPlus (GKD): a TurboGrafx-16 game's picture changes width as it goes.
+            false if video_mode::gkd_whole(platform) => {
+                video_mode::picture_of(platform, self.shown)
+            }
             false => platform.picture(),
         };
         slot_gfx::game_layout(self.panel, picture, sizing)
@@ -6495,6 +6527,13 @@ impl App {
         match platform.hardware() {
             Platform::Gba if video_mode::gba_scales_square() => GKD_GBA_SCALES,
             Platform::Gb | Platform::Gbc if video_mode::gba_scales_square() => GKD_GB_SCALES,
+            // The Game Gear fills the GKD exactly at 10x: no other size (the user, 2026-12-11).
+            Platform::Gg if video_mode::gba_scales_square() => &[Scale::Integer],
+            Platform::Ws | Platform::Lynx | Platform::Ngp | Platform::Tg16
+                if video_mode::gba_scales_square() =>
+            {
+                GKD_GBA_SCALES
+            }
             Platform::Gba => &[Scale::Fit, Scale::Integer, Scale::FullScreen],
             _ => &[Scale::SpFrame, Scale::Integer, Scale::Fit],
         }
@@ -6586,6 +6625,10 @@ impl App {
             Platform::Nds => self.state.scale_gba = to,
             Platform::Gb => self.state.scale_gb = to,
             Platform::Gbc => self.state.scale_gbc = to,
+            Platform::Ws => self.state.scale_ws = to,
+            Platform::Lynx => self.state.scale_lynx = to,
+            Platform::Ngp => self.state.scale_ngp = to,
+            Platform::Tg16 => self.state.scale_tg16 = to,
             _ => {}
         }
     }
@@ -6621,6 +6664,7 @@ impl App {
         // The GKD's Game Boy has no Stretch for L1 and R1 to switch to.
         matches!(self.phase, Phase::Playing { .. })
             && !gkd_game_boy(self.platform)
+            && !video_mode::gkd_whole(self.platform)
             && matches!(
                 self.platform.hardware(),
                 Platform::Gb
@@ -9263,6 +9307,10 @@ impl App {
             | QuickRow::GbaScale
             | QuickRow::GbScale
             | QuickRow::GbcScale
+            | QuickRow::WsScale
+            | QuickRow::LynxScale
+            | QuickRow::NgpScale
+            | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch
             | QuickRow::GbaBlending
@@ -9402,10 +9450,21 @@ impl App {
             self.step_gb_colors(right, on_armgba);
             return;
         }
-        if let QuickRow::GbaScale | QuickRow::GbScale | QuickRow::GbcScale = row {
+        if let QuickRow::GbaScale
+        | QuickRow::GbScale
+        | QuickRow::GbcScale
+        | QuickRow::WsScale
+        | QuickRow::LynxScale
+        | QuickRow::NgpScale
+        | QuickRow::Tg16Scale = row
+        {
             let platform = match row {
                 QuickRow::GbaScale => Platform::Gba,
                 QuickRow::GbScale => Platform::Gb,
+                QuickRow::WsScale => Platform::Ws,
+                QuickRow::LynxScale => Platform::Lynx,
+                QuickRow::NgpScale => Platform::Ngp,
+                QuickRow::Tg16Scale => Platform::Tg16,
                 _ => Platform::Gbc,
             };
             self.cycle_scale(platform, right);
@@ -9735,6 +9794,10 @@ impl App {
             | QuickRow::GbaScale
             | QuickRow::GbScale
             | QuickRow::GbcScale
+            | QuickRow::WsScale
+            | QuickRow::LynxScale
+            | QuickRow::NgpScale
+            | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch
             | QuickRow::Blending

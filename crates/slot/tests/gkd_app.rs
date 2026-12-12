@@ -52,4 +52,46 @@ fn the_gkd_game_boy_has_no_sp_screen_and_no_stretch() {
         "a saved Stretch opens full size, not stretched"
     );
     assert!(a.taken_buttons().is_empty(), "L1 and R1 switch nothing");
+
+    // Systems that leave bezels at their whole size get Integer, Integer+ and Full Screen;
+    // the Game Gear fills the screen at 10x, so it has Integer alone (the user, 2026-12-11).
+    // The Lynx's Full Screen is its 10x Integer (it fills the width), and the TurboGrafx-16's
+    // its 6x (it fills the height), so theirs is left out.
+    for platform in [Platform::Lynx, Platform::Tg16] {
+        assert_eq!(
+            a.scale_choices(platform),
+            [Scale::Integer, Scale::IntegerPlus],
+            "{platform:?}"
+        );
+    }
+    for platform in [Platform::Ws, Platform::Ngp] {
+        assert_eq!(
+            a.scale_choices(platform),
+            [Scale::Integer, Scale::IntegerPlus, Scale::FullScreen],
+            "{platform:?}"
+        );
+    }
+    assert_eq!(a.scale_choices(Platform::Gg), [Scale::Integer]);
+    let hidden = a.hidden_rows();
+    for row in [
+        QuickRow::WsScale,
+        QuickRow::LynxScale,
+        QuickRow::NgpScale,
+        QuickRow::Tg16Scale,
+    ] {
+        assert!(!hidden.contains(&row), "{row:?} hidden");
+    }
+    // The NeoGeo Pocket draws just its 160x152 picture, at its biggest whole size.
+    a.set_platform(Platform::Ngp);
+    a.set_video_mode(VideoMode::Actual);
+    let src = a.source_rect();
+    assert_eq!((src[2] * 240.0).round(), 160.0, "{src:?}");
+    assert_eq!((src[3] * 160.0).round(), 152.0, "{src:?}");
+    let rect = a.game_layout().rect;
+    let tall = rect[3] * 1440.0 / 480.0;
+    assert_eq!(tall.round(), 152.0 * 9.0, "{rect:?}");
+    assert!(
+        a.taken_buttons().is_empty(),
+        "L1 and R1 switch nothing on the NeoGeo Pocket"
+    );
 }

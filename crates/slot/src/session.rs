@@ -25,6 +25,8 @@ pub struct Session {
     /// Accidental Hit Prevention, and the time of the input being read.
     lid_down: [Option<Millis>; 4],
     lid_now: Millis,
+    /// slotPlus (GKD): R2 went down as a DS game's SELECT + R2 (fast forward), so its release is no stylus.
+    ds_chord_r2: bool,
     achievements: slot_achievements::Service,
     /// Slot's Wi-Fi was up last frame, so RetroAchievements hears when it comes back.
     wifi_up: bool,
@@ -82,6 +84,7 @@ impl Session {
         let mut session = Session {
             lid_down: [None; 4],
             lid_now: 0,
+            ds_chord_r2: false,
             achievements: crate::achievement_service(&root),
             wifi_up: false,
             achievement_sets_seen: None,
@@ -388,7 +391,7 @@ impl Session {
                 self.gestures.observe(ev);
                 continue;
             }
-            if self.ds_takes(ev, now) {
+            if self.ds_takes(ev, now, &mut actions) {
                 self.gestures.observe(ev);
                 continue;
             }
@@ -468,11 +471,21 @@ impl Session {
     /// are taken from slot's L2 and R2 shortcuts (rewind and fast forward) in
     /// a DS game. Letting go of a stylus button still reaches the game, so
     /// nothing it held when the stylus came out stays down.
-    fn ds_takes(&mut self, ev: RawEvent, now: Millis) -> bool {
+    fn ds_takes(&mut self, ev: RawEvent, now: Millis, actions: &mut Vec<Action>) -> bool {
         if !self.app.ds_controls() {
             return false;
         }
         match ev {
+            // slotPlus (GKD): SELECT + R2 switches fast forward on or off; a hold can be
+            // set in Shortcuts as for any game.
+            RawEvent::Down(Btn::R2)
+                if crate::baseos::is_gkd() && self.gestures.take_select_chord(now) =>
+            {
+                self.ds_chord_r2 = true;
+                actions.extend(self.gestures.toggle_fast_forward());
+                true
+            }
+            RawEvent::Up(Btn::R2) if std::mem::take(&mut self.ds_chord_r2) => true,
             RawEvent::Down(Btn::L2) if self.gestures.take_select_chord(now) => {
                 self.app.next_ds_layout();
                 true

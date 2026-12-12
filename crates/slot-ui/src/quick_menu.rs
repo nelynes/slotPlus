@@ -142,6 +142,11 @@ pub enum QuickRow {
     GbStretch,
     GbcScale,
     GbcStretch,
+    /// slotPlus (GKD): Integer, Integer+ or Full Screen for systems whose whole size leaves room.
+    WsScale,
+    LynxScale,
+    NgpScale,
+    Tg16Scale,
     Scale,
     Stretch,
     GbaBlending,
@@ -221,7 +226,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 192 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 196 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -354,6 +359,10 @@ impl QuickRow {
         QuickRow::GbStretch,
         QuickRow::GbcScale,
         QuickRow::GbcStretch,
+        QuickRow::WsScale,
+        QuickRow::LynxScale,
+        QuickRow::NgpScale,
+        QuickRow::Tg16Scale,
         QuickRow::Scale,
         QuickRow::Stretch,
         QuickRow::GbaBlending,
@@ -612,15 +621,24 @@ impl QuickRow {
     /// The WonderSwan, Lynx, Game Gear, NeoGeo Pocket and TurboGrafx-16 cores
     /// have no colour
     /// correction to set, so their pages hold a shader and a bezel.
-    pub const SCREEN_WS: [QuickRow; 2] = [QuickRow::WsShader, QuickRow::WsBezel];
+    pub const SCREEN_WS: [QuickRow; 3] = [QuickRow::WsShader, QuickRow::WsBezel, QuickRow::WsScale];
 
-    pub const SCREEN_LYNX: [QuickRow; 2] = [QuickRow::LynxShader, QuickRow::LynxBezel];
+    pub const SCREEN_LYNX: [QuickRow; 3] = [
+        QuickRow::LynxShader,
+        QuickRow::LynxBezel,
+        QuickRow::LynxScale,
+    ];
 
     pub const SCREEN_GG: [QuickRow; 2] = [QuickRow::GgShader, QuickRow::GgBezel];
 
-    pub const SCREEN_NGP: [QuickRow; 2] = [QuickRow::NgpShader, QuickRow::NgpBezel];
+    pub const SCREEN_NGP: [QuickRow; 3] =
+        [QuickRow::NgpShader, QuickRow::NgpBezel, QuickRow::NgpScale];
 
-    pub const SCREEN_TG16: [QuickRow; 2] = [QuickRow::Tg16Shader, QuickRow::Tg16Bezel];
+    pub const SCREEN_TG16: [QuickRow; 3] = [
+        QuickRow::Tg16Shader,
+        QuickRow::Tg16Bezel,
+        QuickRow::Tg16Scale,
+    ];
     pub const SCREEN_NDS: [QuickRow; 2] = [QuickRow::NdsShader, QuickRow::NdsBezel];
 
     pub const SCREEN_PM: [QuickRow; 3] = [
@@ -756,11 +774,15 @@ impl QuickRow {
             | QuickRow::PlayBlueLight
             | QuickRow::PlaySaturation
             | QuickRow::PlayContrast => &QuickRow::PLAY_SCREEN,
-            QuickRow::WsShader | QuickRow::WsBezel => &QuickRow::SCREEN_WS,
-            QuickRow::LynxShader | QuickRow::LynxBezel => &QuickRow::SCREEN_LYNX,
+            QuickRow::WsShader | QuickRow::WsBezel | QuickRow::WsScale => &QuickRow::SCREEN_WS,
+            QuickRow::LynxShader | QuickRow::LynxBezel | QuickRow::LynxScale => {
+                &QuickRow::SCREEN_LYNX
+            }
             QuickRow::GgShader | QuickRow::GgBezel => &QuickRow::SCREEN_GG,
-            QuickRow::NgpShader | QuickRow::NgpBezel => &QuickRow::SCREEN_NGP,
-            QuickRow::Tg16Shader | QuickRow::Tg16Bezel => &QuickRow::SCREEN_TG16,
+            QuickRow::NgpShader | QuickRow::NgpBezel | QuickRow::NgpScale => &QuickRow::SCREEN_NGP,
+            QuickRow::Tg16Shader | QuickRow::Tg16Bezel | QuickRow::Tg16Scale => {
+                &QuickRow::SCREEN_TG16
+            }
             QuickRow::NdsShader | QuickRow::NdsBezel => &QuickRow::SCREEN_NDS,
             QuickRow::PmShader | QuickRow::PmBezel | QuickRow::PmFullScreen => &QuickRow::SCREEN_PM,
             QuickRow::Pico8Shader => &QuickRow::SCREEN_PICO8,
@@ -1173,9 +1195,14 @@ impl QuickRow {
             QuickRow::ScreenGb => "Game Boy",
             QuickRow::GbBezel => "Bezel",
             QuickRow::GbcBezel => "Bezel",
-            QuickRow::GbaScale | QuickRow::GbScale | QuickRow::GbcScale | QuickRow::Scale => {
-                "Scale"
-            }
+            QuickRow::GbaScale
+            | QuickRow::GbScale
+            | QuickRow::GbcScale
+            | QuickRow::WsScale
+            | QuickRow::LynxScale
+            | QuickRow::NgpScale
+            | QuickRow::Tg16Scale
+            | QuickRow::Scale => "Scale",
             QuickRow::GbStretch | QuickRow::GbcStretch | QuickRow::Stretch => "Stretch",
             QuickRow::GbaBlending
             | QuickRow::GbcBlending
