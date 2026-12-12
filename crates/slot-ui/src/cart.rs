@@ -74,6 +74,7 @@ pub const DISK_LABEL_Y: u32 = 242;
 pub const DISK_LABEL_W: u32 = 150;
 pub const DISK_LABEL_H: u32 = 60;
 pub const DISK_CARD_H: u32 = 228;
+pub const FC_CASSETTE_H: u32 = 172;
 /// slotPlus (GKD): the Famicom cassette's wide label, `FC_LABEL` in carts.py moved by `FC_AT`.
 pub const FC_LABEL_X: u32 = 35;
 pub const FC_LABEL_Y: u32 = 184;
@@ -288,12 +289,13 @@ pub fn inserts_turned(cart: &Cart) -> bool {
     cart.platform == Platform::Tg16 || mould_of(cart) == Mould::Disk
 }
 
-/// slotPlus (GKD): how much of its box, from the top, a cart leaves empty: a disk card
-/// stands in the foot of the Game Pak's box, so once turned over it must drop by this much
-/// to stand in the foot again.
-pub fn turned_drop(cart: &Cart) -> f32 {
+/// slotPlus (GKD): how far up its box a cart rides as it seats, as a share of the box. The
+/// Famicom cassette stands in the foot of the Game Pak's box with the top empty, so it seats
+/// that much higher and its top shows in the slot as a pak's does. A disk card has turned
+/// over by then, which puts it at the top of the box already.
+pub fn seated_lift(cart: &Cart) -> f32 {
     match mould_of(cart) {
-        Mould::Disk => (bitmaps::NES_CART_H - DISK_CARD_H) as f32 / bitmaps::NES_CART_H as f32,
+        Mould::Fc => (bitmaps::NES_CART_H - FC_CASSETTE_H) as f32 / bitmaps::NES_CART_H as f32,
         _ => 0.0,
     }
 }

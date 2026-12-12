@@ -11966,6 +11966,9 @@ impl App {
             canvas: self.canvas(),
         }
         .draw(out);
+        if self.nes_slot_shown() {
+            slot_ui::draw_power_light(self.canvas(), 1.0, out);
+        }
     }
 
     fn draw_prompt(&self, faces: &[(TexId, u32, u32)], out: &mut Vec<Draw>) {
@@ -13548,6 +13551,20 @@ impl App {
             canvas: self.canvas(),
         }
         .draw(out);
+        // slotPlus (GKD): the NES's power light comes on once the pak is seated, and fades
+        // with the slot as the game takes the screen.
+        if self.nes_slot_shown() && self.seat() >= 1.0 {
+            slot_ui::draw_power_light(self.canvas(), 1.0 - self.screen.clamp(0.0, 1.0), out);
+        }
+    }
+
+    /// slotPlus (GKD): whether the slot drawn now is the NES's own.
+    fn nes_slot_shown(&self) -> bool {
+        self.bespoke_now().is_some()
+            && self.seated_cart().map_or_else(
+                || self.shelves[self.shelf_at].0.platform() == Some(Platform::Nes),
+                |c| c.platform == Platform::Nes,
+            )
     }
 
     pub fn alert_visible(&self) -> bool {

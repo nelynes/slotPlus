@@ -155,9 +155,9 @@ impl SlotChrome<'_> {
         let x = centre + (canvas.w / 2.0 - centre) * k - cw / 2.0;
         let y = foot0 + (seated_foot - foot0) * travel - ch;
         let cart_alpha = if seat >= 1.0 && !held { chrome } else { 1.0 };
-        // slotPlus (GKD): a cart that leaves the top of its box empty (a disk card) drops by
-        // that much as it turns over, to stand in the foot of the box again.
-        let y = y + ch * crate::cart::turned_drop(self.cart) * ease(self.turn.clamp(0.0, 1.0));
+        // slotPlus (GKD): a cart that leaves the top of its box empty (a Famicom cassette)
+        // rides up by that much as it seats, so its top shows in the slot.
+        let y = y - ch * crate::cart::seated_lift(self.cart) * travel;
         let turn = std::f32::consts::PI * ease(self.turn.clamp(0.0, 1.0));
         let sprite = |tex: TexId| match turn {
             0.0 => Draw::Tex {
@@ -385,6 +385,33 @@ pub fn draw_slot_title(canvas: Canvas, title: Printed, alpha: f32, out: &mut Vec
         tex,
         alpha,
     });
+}
+
+/// slotPlus (GKD): where the NES slot's power light sits on its strip, as `LED` in
+/// tools/slot_art/nes.py.
+pub const NES_LIGHT: (f32, f32) = (66.0, 49.0);
+
+/// slotPlus (GKD): the NES slot's power light, lit: drawn over the front strip once a pak
+/// is seated, before the game takes the screen (the user, 2026-12-12). The plugged strip
+/// has it lit already.
+pub fn draw_power_light(canvas: Canvas, alpha: f32, out: &mut Vec<Draw>) {
+    let x = canvas.centred(crate::bitmaps::SLOT_W as f32) + NES_LIGHT.0;
+    let y = band_y(canvas) + NES_LIGHT.1;
+    let mut rect = |dx: f32, dy: f32, w: f32, h: f32, c: [f32; 3], a: f32| {
+        out.push(Draw::Rect {
+            x: x + dx,
+            y: y + dy,
+            w,
+            h,
+            colour: [c[0], c[1], c[2], a * alpha],
+        });
+    };
+    let red = [1.0, 0.24, 0.16];
+    // The glow on the plastic round it, then the lens and its glint.
+    rect(-8.0, -6.0, 17.0, 13.0, red, 0.14);
+    rect(-6.0, -4.0, 13.0, 9.0, red, 0.22);
+    rect(-3.0, -2.0, 7.0, 5.0, [1.0, 0.27, 0.19], 1.0);
+    rect(-2.0, -2.0, 3.0, 2.0, [1.0, 0.75, 0.67], 1.0);
 }
 
 pub fn draw_plugged_slot(canvas: Canvas, plugged: Option<TexId>, alpha: f32, out: &mut Vec<Draw>) {

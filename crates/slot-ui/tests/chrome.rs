@@ -839,8 +839,10 @@ fn only_the_hucard_and_the_disk_card_go_in_upside_down() {
     assert!(slot_ui::inserts_turned(&disk));
     assert!(!slot_ui::inserts_turned(&nes("Games/NES/Metroid (USA).nes")));
     assert!(!slot_ui::inserts_turned(&nes("Games/NES/Gimmick! (Japan).nes")));
-    // It stands in the foot of the pak's box, so it drops as it turns to stand there again.
-    let drop = slot_ui::turned_drop(&disk);
-    assert!((drop - 110.0 / 338.0).abs() < 0.001, "{drop}");
-    assert_eq!(slot_ui::turned_drop(&cart()), 0.0);
+    // A Famicom cassette stands in the foot of the pak's box, so it seats higher by the
+    // empty top; a turned disk is at the top of its box already, and a pak fills it.
+    let lift = slot_ui::seated_lift(&nes("Games/NES/Gimmick! (Japan).nes"));
+    assert!((lift - 166.0 / 338.0).abs() < 0.001, "{lift}");
+    assert_eq!(slot_ui::seated_lift(&disk), 0.0);
+    assert_eq!(slot_ui::seated_lift(&cart()), 0.0);
 }
