@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1676,6 +1676,156 @@ def nes_pcb(c):
     return rgb * region[..., None], region
 
 
+# --------------------------------------------------------------------------
+# Famicom cassette (slotPlus, GKD), after the user's reference photographs
+# (2026-12-12): the standard Nintendo shape, much smaller than the NES pak and
+# wider than tall (drawn to the same scale: 108 mm against the pak's 120). A
+# wide label in a shallow frame, a plain band under it, and a narrower foot
+# over the contacts. Two small slots in the top edge. The contacts are inside
+# the foot, so there is no decal. No makers' names or marks.
+
+FC_W, FC_H = 274, 172
+# The label, as slot-ui's FC_LABEL_*: x0, y0, x1, y1. About 2.5:1, as the labels are.
+FC_LABEL = (20, 18, 254, 112)
+FC_LABEL_R = 4
+FC_FOOT_Y, FC_FOOT_IN = 138, 20
+
+
+# The cassette is drawn on the NES pak's canvas, standing on its foot in the middle, so
+# the shelf (which gives a system's carts one box) shows both at their true sizes.
+FC_AT = ((NES_W - FC_W) // 2, NES_H - FC_H)
+
+
+def fc_save(img, name):
+    canvas = Image.new("RGBA", (NES_W, NES_H), (0, 0, 0, 0))
+    canvas.paste(img, FC_AT)
+    canvas.save(os.path.join(ASSETS, name))
+
+
+def fc_body(c):
+    w, h = FC_W, FC_H
+    top = c.poly(c.layer(), [(7, 0), (w - 7, 0), (w, 7), (w, FC_FOOT_Y), (0, FC_FOOT_Y), (0, 7)])
+    upper = np.maximum(f(top), f(c.rrect(c.layer(), 0, 8, w, FC_FOOT_Y + 2, 3)))
+    foot = f(c.rrect(c.layer(), FC_FOOT_IN, FC_FOOT_Y - 6, w - FC_FOOT_IN, h, 3))
+    body = np.maximum(upper, foot)
+    slots = c.layer()
+    for x in (30, w - 48):
+        c.rrect(slots, x, -2, x + 18, 2.5, 0.6)
+    return np.clip(body - f(slots), 0, 1)
+
+
+def famicom_cassette():
+    w, h = FC_W, FC_H
+    c = Canvas(w, h)
+    body = fc_body(c)
+    lx0, ly0, lx1, ly1 = FC_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, FC_LABEL_R))
+    # The frame the label sits in, and the panel it is pressed into.
+    panel = f(c.rrect(c.layer(), lx0 - 7, ly0 - 7, lx1 + 7, ly1 + 7, FC_LABEL_R + 4))
+    seam = f(c.rrect(c.layer(), 3, FC_FOOT_Y - 12, w - 3, FC_FOOT_Y - 10.5, 0.5))
+    foot = f(c.rrect(c.layer(), FC_FOOT_IN, FC_FOOT_Y, w - FC_FOOT_IN, h, 3))
+    # The top face slopes back to the top edge.
+    slope = f(c.rrect(c.layer(), 0, 0, w, 9, 0))
+
+    height = bevel(body, 4.0) * 2.8
+    height -= soft(panel, 0.6) * 0.9
+    height -= soft(well, 0.6) * 0.9
+    height -= soft(seam, 0.3) * 1.0
+    height -= soft(foot, 0.8) * 1.4
+    height -= soft(slope, 1.2) * 1.2
+    occl = soft(well, 2.0) * 4 + soft(panel, 1.5) * 2 * (1 - well) + soft(foot, 1.5) * 4
+
+    neutral = shade(height, body, well, seed=101, occlusion=occl)
+    fc_save(rgba(neutral, body), "fc_neutral.png")
+    fc_save(rgba(clear_from(neutral, body, 102), body), "fc_clear.png")
+    fc_save(rgba(np.full_like(body, 255.0) * body, body), "fc_cart.png")
+    fc_save(interior(c, body, 103, [(w * 0.5, 22, 6), (26, 122, 5), (w - 26, 122, 5)]),
+            "fc_interior.png")
+    fc_board(c)
+
+
+def fc_board(c=None):
+    """Only the board (see fc_pcb)."""
+    board, balpha = fc_pcb(c or Canvas(FC_W, FC_H))
+    fc_save(rgba_colour(board, balpha), "fc_board.png")
+
+
+# --------------------------------------------------------------------------
+# The Famicom board. Theirs varied in length too; ours fills 90% of the inside
+# (the user, 2026-12-12), the cassette being small. Two wide ROMs side by side
+# with a post hole between them, and one row of 30 gold contacts in the foot.
+
+FC_BOARD = (12, 15, 262, 170)
+# Where the program ROM's marking goes; `slot_ui::board` writes the game's name there.
+FC_ROM = (26, 60, 120, 98)
+FC_CHR = (154, 60, 248, 98)
+FC_HOLE = (137, 80, 8)
+
+
+def fc_pcb(c):
+    rng = np.random.default_rng(104)
+    x0, y0, x1, y1 = FC_BOARD
+    outline = c.layer()
+    c.rrect(outline, x0, y0, x1, FC_FOOT_Y + 2, 3)
+    c.rrect(outline, FC_FOOT_IN + 6, FC_FOOT_Y - 4, FC_W - FC_FOOT_IN - 6, y1, 2)
+    hx, hy, hr = FC_HOLE
+    cut = c.ellipse(c.layer(), hx - hr, hy - hr, hx + hr, hy + hr)
+    region = np.clip(f(outline) - f(cut), 0, 1)
+
+    rgb = np.ones((c.H, c.W, 3), np.float32) * NES_GREEN
+    blotch = ndimage.gaussian_filter(rng.normal(0, 1, (c.H // 8 + 1, c.W // 8 + 1)), 2.4)
+    blotch = np.kron(blotch / max(blotch.std(), 1e-6), np.ones((8, 8)))[: c.H, : c.W]
+    rgb += (blotch * 5.0)[..., None].astype(np.float32)
+    rgb += grain((c.H, c.W), 105, 3.5)[..., None]
+
+    count = 30
+    fx0, fx1 = FC_FOOT_IN + 12, FC_W - FC_FOOT_IN - 12
+    pitch = (fx1 - fx0) / count
+    finger_x = [fx0 + pitch * (k + 0.5) for k in range(count)]
+    fy0, fy1 = 146, 168
+
+    traces = c.layer()
+    d = ImageDraw.Draw(traces)
+    legs = 14
+    stubs = []
+    for n, (cx0, cy0, cx1, cy1) in enumerate((FC_ROM, FC_CHR)):
+        lp = (cx1 - cx0) / legs
+        for i in range(legs):
+            lx = cx0 + lp * (i + 0.72)
+            k = n * 15 + i + (0 if n == 0 else 1)
+            route(d, [(lx, cy1 + 3), (lx, cy1 + 12), (finger_x[k], cy1 + 30), (finger_x[k], fy0)], 1.1)
+            vy = cy0 - 9 - (i % 3) * 5
+            route(d, [(lx, cy0 - 3), (lx, vy)], 1.0)
+            stubs.append((lx, vy - 2))
+    route(d, [(20, 34), (254, 34)], 1.3)
+    route(d, [(20, 34), (20, 120), (finger_x[14], 132), (finger_x[14], fy0)], 1.2)
+    route(d, [(254, 34), (254, 120), (finger_x[29], 134), (finger_x[29], fy0)], 1.2)
+    rgb = paint(rgb, soft(f(traces), 0.2), NES_TRACE, 0.85)
+
+    pads = c.layer()
+    for x in finger_x:
+        c.rrect(pads, x - pitch * 0.3, fy0, x + pitch * 0.3, fy1, 1.2)
+    g = f(pads)
+    shine = np.linspace(1.06, 0.88, c.H)[:, None]
+    rgb = rgb * (1 - g[..., None]) + (np.array(NES_GOLD, np.float32) * shine[..., None]) * g[..., None]
+
+    rgb = chip_with_legs(c, rgb, *FC_ROM, "tb", (FC_ROM[2] - FC_ROM[0]) / legs, leg=4.0, seed=106)
+    rgb = chip_with_legs(c, rgb, *FC_CHR, "tb", (FC_CHR[2] - FC_CHR[0]) / legs, leg=4.0, seed=107)
+    rgb = passive(c, rgb, 128, 110, False)
+    rgb = silk_text(c, rgb, FC_ROM[0] + 10, 26, "PRG", 7)
+    rgb = silk_text(c, rgb, FC_CHR[0] + 2, 26, "CHR", 7)
+    rgb = silk_text(c, rgb, 110, 26, "SP-2026F", 7)
+    rgb = silk_mark(c, rgb, 250, 24, year_px=9, name_px=11)
+    ring = np.clip(f(c.ellipse(c.layer(), hx - hr - 3, hy - hr - 3, hx + hr + 3, hy + hr + 3))
+                   - f(cut), 0, 1)
+    rgb = paint(rgb, ring, VIA)
+    rgb = vias(c, rgb, stubs[::2], r=1.7)
+
+    dist = ndimage.distance_transform_edt(region > 0.5) / S
+    rgb = rgb * (1 - 0.35 * np.clip(1.6 - dist, 0, 1))[..., None]
+    return rgb * region[..., None], region
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -1691,6 +1841,8 @@ MOULDS = {
     "pico8_board": pico8_board,
     "nes": nintendo_pak,
     "nes_board": nes_board,
+    "fc": famicom_cassette,
+    "fc_board": fc_board,
 }
 
 if __name__ == "__main__":

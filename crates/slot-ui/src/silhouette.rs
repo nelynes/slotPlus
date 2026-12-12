@@ -52,6 +52,7 @@ pub(crate) fn extra_mask(mould: bitmaps::Mould) -> &'static [u8] {
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
     static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
     static NES: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC: OnceLock<Vec<u8>> = OnceLock::new();
     let lock = match mould {
         bitmaps::Mould::Ws => &WS,
         bitmaps::Mould::Lynx => &LYNX,
@@ -62,6 +63,7 @@ pub(crate) fn extra_mask(mould: bitmaps::Mould) -> &'static [u8] {
         bitmaps::Mould::Pm => &PM,
         bitmaps::Mould::Pico8 => &PICO8,
         bitmaps::Mould::Nes => &NES,
+        bitmaps::Mould::Fc => &FC,
         other => panic!("{other:?} is not a slotPlus mould"),
     };
     lock.get_or_init(|| {

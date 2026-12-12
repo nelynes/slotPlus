@@ -4,8 +4,9 @@
 
 use slot_store::{Cart, Platform, ShellChoice};
 use slot_ui::{
-    board_face, cart_box, cart_face, cart_interior, is_clear, mould_of, shell_for, CartFace, Mould,
-    NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y, NES_ROM_H, NES_ROM_W, NES_ROM_X, NES_ROM_Y,
+    board_face, cart_box, cart_face, cart_interior, is_clear, label_size, mould_of, shell_for,
+    CartFace, Mould, FC_LABEL_H, FC_LABEL_W, FC_LABEL_X, FC_LABEL_Y, FC_ROM_Y, NES_LABEL_H,
+    NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y, NES_ROM_H, NES_ROM_W, NES_ROM_X, NES_ROM_Y,
 };
 
 fn pak(name: &str) -> Cart {
@@ -108,4 +109,78 @@ fn a_clear_pak_shows_a_board_that_takes_three_fifths_of_it() {
     // Above the board the back half's plastic shows.
     assert_eq!(at(&back, back.w / 2, 60)[3], 255);
     assert!(!green(at(&back, back.w / 2, 60)));
+}
+
+/// A Famicom game wears the Famicom cassette: on the pak's canvas, standing on its foot, at
+/// nine tenths of the pak's width and about half its height, with a wide label.
+#[test]
+fn a_famicom_game_wears_the_smaller_cassette_with_a_wide_label() {
+    let cart = pak("Rockman 2 - Dr. Wily no Nazo (Japan).nes");
+    assert_eq!(mould_of(&cart), Mould::Fc);
+    assert_eq!(mould_of(&pak("Mega Man 2 (USA).nes")), Mould::Nes);
+    let f = cart_face(&cart);
+    save(&f, "fc_red.png");
+    assert_eq!((f.w, f.h), cart_box(Platform::Nes), "one box for the shelf");
+    let solid = |x: u32, y: u32| at(&f, x, y)[3] > 128;
+    let rows: Vec<u32> = (0..f.h)
+        .filter(|&y| (0..f.w).any(|x| solid(x, y)))
+        .collect();
+    let cols: Vec<u32> = (0..f.w)
+        .filter(|&x| (0..f.h).any(|y| solid(x, y)))
+        .collect();
+    assert_eq!(*rows.last().unwrap(), f.h - 1, "it stands on the shelf");
+    let (w, h) = (cols.len() as u32, rows.len() as u32);
+    assert_eq!((w * 100 / f.w, h * 100 / f.h), (90, 50), "{w}x{h}");
+    assert_eq!(label_size(&cart), (FC_LABEL_W, FC_LABEL_H));
+    assert!(FC_LABEL_W * 10 >= FC_LABEL_H * 23 && FC_LABEL_W * 10 <= FC_LABEL_H * 27);
+    assert!(FC_LABEL_Y > rows[0] && FC_LABEL_X > cols[0]);
+}
+
+#[test]
+fn famicom_cassettes_known_by_name_come_in_their_own_colour() {
+    let colour = |name: &str| shell_for(&pak(name)).colour;
+    let red = colour("Rockman 2 - Dr. Wily no Nazo (Japan).nes");
+    let mario = colour("Super Mario Bros. (Japan).nes");
+    let zelda = colour("Zelda no Densetsu 1 - The Hyrule Fantasy (Japan).nes");
+    let fortress = colour("Air Fortress (Japan).nes");
+    assert!(red[0] > red[1] + 60 && red[0] > red[2] + 60);
+    assert!(
+        mario[0] > 200 && mario[1] > 150 && mario[2] < 90,
+        "yellow: {mario:?}"
+    );
+    assert!(zelda[1] > zelda[0] + 60, "green: {zelda:?}");
+    assert!(fortress[2] > fortress[0] + 100, "blue: {fortress:?}");
+    assert_ne!(colour("Super Mario Bros. 3 (Japan).nes"), red);
+    // The same game outside Japan is a grey pak.
+    assert_ne!(colour("Super Mario Bros. (World).nes"), mario);
+    save(
+        &cart_face(&pak("Super Mario Bros. 3 (Japan).nes")),
+        "fc_yellow.png",
+    );
+    save(
+        &cart_face(&pak("Zelda no Densetsu 1 - The Hyrule Fantasy (Japan).nes")),
+        "fc_green.png",
+    );
+}
+
+#[test]
+fn a_famicom_board_fills_nine_tenths_of_the_cassette() {
+    let cart = Cart {
+        shell: ShellChoice::parse("auto e8e4da clear"),
+        ..pak("Gimmick! (Japan).nes")
+    };
+    save(&cart_face(&cart), "fc_clear.png");
+    let back = board_face(&cart);
+    save(&back, "fc_back.png");
+    let green = |px: [u8; 4]| px[1] > px[0].saturating_add(30) && px[1] > px[2].saturating_add(30);
+    let rows: Vec<u32> = (0..back.h)
+        .filter(|&y| (0..back.w).filter(|&x| green(at(&back, x, y))).count() > 40)
+        .collect();
+    let tall = rows.last().unwrap() - rows[0] + 1;
+    let share = tall * 100 / 172;
+    assert!(
+        (88..=92).contains(&share),
+        "the board takes {share}% of the cassette"
+    );
+    assert!(FC_ROM_Y > rows[0]);
 }

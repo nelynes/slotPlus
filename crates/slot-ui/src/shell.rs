@@ -156,12 +156,30 @@ pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
 pub const FAMICOM_SHELL: Shell = shell([0x9c, 0x23, 0x2e], Finish::Solid);
 pub const DISK_SHELL: Shell = shell([0xe8, 0xc4, 0x2c], Finish::Solid);
 
+/// Famicom cassettes came in many colours, a game at a time. The ones known so far, by the
+/// start of the game's name (from the user's photographs, 2026-12-12); the rest are red.
+const FAMICOM_SHELLS: &[(&str, [u8; 3])] = &[
+    ("super mario bros. 3", [0xf2, 0xa9, 0x1c]),
+    ("super mario bros.", [0xf0, 0xc2, 0x2e]),
+    ("zelda no densetsu", [0x1f, 0x9a, 0x5e]),
+    ("air fortress", [0x1f, 0x6f, 0xd0]),
+];
+
+fn famicom_shell_for(rom: &Path) -> Shell {
+    let stem = rom.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    let name = stem.to_ascii_lowercase();
+    FAMICOM_SHELLS
+        .iter()
+        .find(|(start, _)| name.starts_with(start))
+        .map_or(FAMICOM_SHELL, |&(_, colour)| shell(colour, Finish::Solid))
+}
+
 fn nes_shell_for(rom: &Path) -> Shell {
     use slot_store::nes::Media;
     match slot_store::nes::media_of(rom) {
         Media::Nes if slot_store::nes::gold_pak(rom) => NES_GOLD_SHELL,
         Media::Nes => NES_SHELL,
-        Media::Famicom => FAMICOM_SHELL,
+        Media::Famicom => famicom_shell_for(rom),
         Media::Disk => DISK_SHELL,
     }
 }

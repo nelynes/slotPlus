@@ -1487,6 +1487,8 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         // of the print and the contacts.
         Platform::Pico8 => (20, 242),
         // slotPlus (GKD): on the pak's back plastic, above the NES board.
+        // A Famicom cassette's board fills it: low on the left, under the program ROM.
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => (40, 272),
         Platform::Nes => (28, 44),
         _ => return None,
     };
