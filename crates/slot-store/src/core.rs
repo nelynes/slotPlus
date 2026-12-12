@@ -33,10 +33,12 @@ pub enum Core {
     /// slotPlus 3.3: the player's own PICO-8 (`Bios/pico8_64`), which slot steps aside for,
     /// the PICO-8 board's second choice. Only when it's on the card (`core_for_platform`).
     Pico8,
+    /// slotPlus (GKD): FCEUmm, for the NES shelf's NES, Famicom and Disk System games.
+    Fceumm,
 }
 
 impl Core {
-    pub const ALL: [Core; 15] = [
+    pub const ALL: [Core; 16] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Armgba,
@@ -46,6 +48,7 @@ impl Core {
         Core::Gearsystem,
         Core::Ngp,
         Core::Pce,
+        Core::Fceumm,
         Core::Dsperate,
         Core::Pokemini,
         Core::PokedaisyGba,
@@ -57,7 +60,7 @@ impl Core {
     /// slotPlus 3.3: every core in the order of its number (`index`), for lists looked up
     /// by it. `ALL` is in the picker's order, which no longer matches since armGBA came in
     /// last with a number of its own and sits beside gpSP.
-    pub const BY_INDEX: [Core; 16] = [
+    pub const BY_INDEX: [Core; 17] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
@@ -74,6 +77,7 @@ impl Core {
         Core::Armgba,
         Core::Fake08,
         Core::Pico8,
+        Core::Fceumm,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -94,6 +98,7 @@ impl Core {
             Core::Armgba => "armgba",
             Core::Fake08 => "fake08",
             Core::Pico8 => "pico8",
+            Core::Fceumm => "fceumm",
         }
     }
 
@@ -118,6 +123,7 @@ impl Core {
             Core::Armgba => "armGBA",
             Core::Fake08 => "fake-08",
             Core::Pico8 => "PICO-8",
+            Core::Fceumm => "FCEUmm",
         }
     }
 
@@ -139,6 +145,7 @@ impl Core {
             "armgba" => Some(Core::Armgba),
             "fake08" => Some(Core::Fake08),
             "pico8" => Some(Core::Pico8),
+            "fceumm" => Some(Core::Fceumm),
             _ => None,
         }
     }
@@ -163,6 +170,7 @@ impl Core {
             Core::Gearsystem => platform == Platform::Gg,
             Core::Ngp => platform == Platform::Ngp,
             Core::Pce => platform == Platform::Tg16,
+            Core::Fceumm => platform == Platform::Nes,
             Core::Dsperate => platform == Platform::Nds,
             Core::Pokemini => platform == Platform::Pm,
             Core::PokedaisyGba => platform == Platform::PdGba,
@@ -216,6 +224,7 @@ impl Core {
             Platform::Gg => Core::Gearsystem,
             Platform::Ngp => Core::Ngp,
             Platform::Tg16 => Core::Pce,
+            Platform::Nes => Core::Fceumm,
             Platform::Pm => Core::Pokemini,
             Platform::PdGba => Core::PokedaisyGba,
             Platform::PdGb | Platform::PdGbc => Core::PokedaisyGbc,

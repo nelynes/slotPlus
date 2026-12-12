@@ -76,7 +76,9 @@ pub enum QuickRow {
     PmFullScreen,
     /// slotPlus 3.3: PICO-8's page under Screen, its Shader alone.
     ScreenPico8,
+    ScreenNes,
     Pico8Shader,
+    NesShader,
     General,
     ShelfPrev,
     ShelfNext,
@@ -146,6 +148,7 @@ pub enum QuickRow {
     WsScale,
     LynxScale,
     NgpScale,
+    NesScale,
     Tg16Scale,
     Scale,
     Stretch,
@@ -226,7 +229,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 196 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 199 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -293,7 +296,9 @@ impl QuickRow {
         QuickRow::PmBezel,
         QuickRow::PmFullScreen,
         QuickRow::ScreenPico8,
+        QuickRow::ScreenNes,
         QuickRow::Pico8Shader,
+        QuickRow::NesShader,
         QuickRow::General,
         QuickRow::ShelfPrev,
         QuickRow::ShelfNext,
@@ -362,6 +367,7 @@ impl QuickRow {
         QuickRow::WsScale,
         QuickRow::LynxScale,
         QuickRow::NgpScale,
+        QuickRow::NesScale,
         QuickRow::Tg16Scale,
         QuickRow::Scale,
         QuickRow::Stretch,
@@ -596,7 +602,7 @@ impl QuickRow {
         QuickRow::ScSunlightUp,
     ];
 
-    pub const SCREEN: [QuickRow; 12] = [
+    pub const SCREEN: [QuickRow; 13] = [
         QuickRow::ScreenGeneral,
         QuickRow::ScreenGba,
         QuickRow::ScreenGbc,
@@ -609,6 +615,7 @@ impl QuickRow {
         QuickRow::ScreenNds,
         QuickRow::ScreenPm,
         QuickRow::ScreenPico8,
+        QuickRow::ScreenNes,
     ];
 
     pub const SCREEN_GENERAL: [QuickRow; 4] = [
@@ -650,6 +657,8 @@ impl QuickRow {
     /// slotPlus 3.3: PICO-8 has no LCD to imitate and no bezel: only Shimmerless, for the
     /// screen-high Fill.
     pub const SCREEN_PICO8: [QuickRow; 1] = [QuickRow::Pico8Shader];
+    /// slotPlus (GKD): the NES shelf's page.
+    pub const SCREEN_NES: [QuickRow; 2] = [QuickRow::NesShader, QuickRow::NesScale];
 
     pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
@@ -766,6 +775,7 @@ impl QuickRow {
             | QuickRow::ScreenNds
             | QuickRow::ScreenPm
             | QuickRow::ScreenPico8 => &QuickRow::SCREEN,
+            QuickRow::ScreenNes => &QuickRow::SCREEN,
             QuickRow::Brightness
             | QuickRow::BlueLight
             | QuickRow::Saturation
@@ -786,6 +796,7 @@ impl QuickRow {
             QuickRow::NdsShader | QuickRow::NdsBezel => &QuickRow::SCREEN_NDS,
             QuickRow::PmShader | QuickRow::PmBezel | QuickRow::PmFullScreen => &QuickRow::SCREEN_PM,
             QuickRow::Pico8Shader => &QuickRow::SCREEN_PICO8,
+            QuickRow::NesShader => &QuickRow::SCREEN_NES,
             QuickRow::GbaShader
             | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
@@ -918,6 +929,7 @@ impl QuickRow {
             QuickRow::NdsShader => Some(QuickRow::ScreenNds),
             QuickRow::PmShader => Some(QuickRow::ScreenPm),
             QuickRow::Pico8Shader => Some(QuickRow::ScreenPico8),
+            QuickRow::NesShader => Some(QuickRow::ScreenNes),
             QuickRow::FastForward => Some(QuickRow::Game),
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
@@ -998,6 +1010,7 @@ impl QuickRow {
             QuickRow::ScreenNds => Some(QuickRow::SCREEN_NDS[0]),
             QuickRow::ScreenPm => Some(QuickRow::SCREEN_PM[0]),
             QuickRow::ScreenPico8 => Some(QuickRow::SCREEN_PICO8[0]),
+            QuickRow::ScreenNes => Some(QuickRow::SCREEN_NES[0]),
             _ => None,
         }
     }
@@ -1006,12 +1019,13 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 5] = [
+    pub const NEW: [QuickRow; 6] = [
         // 3.3: Default Cores (Ultra), the in-game Achievements list (Ultra), the PICO-8
         // page's Shader (with PICO-8 games), and the Palette rows' Super Game Boy.
         QuickRow::DefaultCores,
         QuickRow::AchievementList,
         QuickRow::Pico8Shader,
+        QuickRow::NesShader,
         QuickRow::GbPalette,
         QuickRow::Palette,
     ];
@@ -1201,6 +1215,7 @@ impl QuickRow {
             | QuickRow::WsScale
             | QuickRow::LynxScale
             | QuickRow::NgpScale
+            | QuickRow::NesScale
             | QuickRow::Tg16Scale
             | QuickRow::Scale => "Scale",
             QuickRow::GbStretch | QuickRow::GbcStretch | QuickRow::Stretch => "Stretch",
@@ -1233,7 +1248,9 @@ impl QuickRow {
             QuickRow::PmBezel => "Bezel",
             QuickRow::PmFullScreen => "Full Screen",
             QuickRow::ScreenPico8 => "PICO-8",
+            QuickRow::ScreenNes => "NES",
             QuickRow::Pico8Shader => "Shader",
+            QuickRow::NesShader => "Shader",
             QuickRow::GbaOverlay
             | QuickRow::GbOverlay
             | QuickRow::GbcOverlay
@@ -1289,6 +1306,7 @@ impl QuickRow {
                 | QuickRow::ScreenNds
                 | QuickRow::ScreenPm
                 | QuickRow::ScreenPico8
+                | QuickRow::ScreenNes
                 | QuickRow::ScreenGeneral
                 | QuickRow::Network
                 | QuickRow::Wifi
@@ -2867,7 +2885,7 @@ mod layout_tests {
     /// clock and battery and above a one-line help, on the RG SP's 640x480 and the TV's.
     #[test]
     fn every_page_keeps_its_rows_between_the_status_bar_and_the_help_line() {
-        let pages: [&[QuickRow]; 35] = [
+        let pages: [&[QuickRow]; 36] = [
             &QuickRow::MAIN,
             &QuickRow::DEFAULT_CORES,
             &QuickRow::ONLINE,
@@ -2895,6 +2913,7 @@ mod layout_tests {
             &QuickRow::SCREEN_NDS,
             &QuickRow::SCREEN_PM,
             &QuickRow::SCREEN_PICO8,
+            &QuickRow::SCREEN_NES,
             &QuickRow::SCREEN_GBA,
             &QuickRow::SCREEN_GBC,
             &QuickRow::SCREEN_GB,

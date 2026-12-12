@@ -192,6 +192,7 @@ fn open_named(
                 let big = match core {
                     Core::Cygne => Some(Platform::Ws),
                     Core::Pce => Some(Platform::Tg16),
+                    Core::Fceumm => Some(Platform::Nes),
                     Core::Dsperate => Some(Platform::Nds),
                     _ => None,
                 };
@@ -309,6 +310,7 @@ pub fn colour_option(
         | Core::Gearsystem
         | Core::Ngp
         | Core::Pce
+        | Core::Fceumm
         | Core::Dsperate
         | Core::Pokemini
         | Core::Fake08

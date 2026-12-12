@@ -543,6 +543,7 @@ pub struct SlotState {
     pub shader_pm: Shader,
     /// slotPlus 3.3: PICO-8's, Off or Shimmerless.
     pub shader_pico8: Shader,
+    pub shader_nes: Shader,
     /// A Pokémon mini game fills the screen (7.5x) instead of sitting at 6x.
     pub pm_full_screen: bool,
     pub resume_insert: bool,
@@ -610,6 +611,7 @@ pub struct SlotState {
     pub scale_ws: Scale,
     pub scale_lynx: Scale,
     pub scale_ngp: Scale,
+    pub scale_nes: Scale,
     pub scale_tg16: Scale,
     pub stretch_gb: Stretch,
     pub stretch_gbc: Stretch,
@@ -754,6 +756,7 @@ impl Shader {
     /// slotPlus 3.3: PICO-8 had no LCD to imitate: Off, or Shimmerless to keep its pixels even
     /// when the picture fills the screen's height (3.75x).
     pub const PICO8: [Shader; 2] = [Shader::Off, Shader::Shimmerless];
+    pub const NES: [Shader; 3] = [Shader::Off, Shader::Shimmerless, Shader::Simpletex];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -827,6 +830,7 @@ impl Default for SlotState {
             shader_nds: Shader::Off,
             shader_pm: Shader::Grid,
             shader_pico8: Shader::Shimmerless,
+            shader_nes: Shader::Shimmerless,
             pm_full_screen: false,
             resume_insert: true,
             resume_power_on: true,
@@ -878,6 +882,7 @@ impl Default for SlotState {
             scale_ws: Scale::Integer,
             scale_lynx: Scale::Integer,
             scale_ngp: Scale::Integer,
+            scale_nes: Scale::Integer,
             scale_tg16: Scale::Integer,
             stretch_gb: Stretch::Classic,
             stretch_gbc: Stretch::Classic,
@@ -996,6 +1001,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("shader_nds={}\n", s.shader_nds.name()));
     text.push_str(&format!("shader_pm={}\n", s.shader_pm.name()));
     text.push_str(&format!("shader_pico8={}\n", s.shader_pico8.name()));
+    text.push_str(&format!("shader_nes={}\n", s.shader_nes.name()));
     text.push_str(&format!("pm_full_screen={}\n", u8::from(s.pm_full_screen)));
     if s.gb_sgb {
         text.push_str("gb_sgb=1\n");
@@ -1067,6 +1073,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("scale_ws={}\n", s.scale_ws.name()));
     text.push_str(&format!("scale_lynx={}\n", s.scale_lynx.name()));
     text.push_str(&format!("scale_ngp={}\n", s.scale_ngp.name()));
+    text.push_str(&format!("scale_nes={}\n", s.scale_nes.name()));
     text.push_str(&format!("scale_tg16={}\n", s.scale_tg16.name()));
     text.push_str(&format!("stretch_gb={}\n", s.stretch_gb.name()));
     text.push_str(&format!("stretch_gbc={}\n", s.stretch_gbc.name()));
@@ -1142,6 +1149,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shader_nds = None;
     let mut shader_pm = None;
     let mut shader_pico8 = None;
+    let mut shader_nes = None;
     let mut pm_full_screen = None;
     let mut gb_sgb = None;
     let mut auto_load = None;
@@ -1193,6 +1201,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut scale_ws = None;
     let mut scale_lynx = None;
     let mut scale_ngp = None;
+    let mut scale_nes = None;
     let mut scale_tg16 = None;
     let mut stretch_gb = None;
     let mut stretch_gbc = None;
@@ -1287,6 +1296,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "scale_ws" => scale_ws = Scale::parse(value),
             "scale_lynx" => scale_lynx = Scale::parse(value),
             "scale_ngp" => scale_ngp = Scale::parse(value),
+            "scale_nes" => scale_nes = Scale::parse(value),
             "scale_tg16" => scale_tg16 = Scale::parse(value),
             "stretch_gb" => stretch_gb = Stretch::parse(value),
             "stretch_gbc" => stretch_gbc = Stretch::parse(value),
@@ -1316,6 +1326,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "shader_pico8" => {
                 shader_pico8 = Shader::parse(value).filter(|s| Shader::PICO8.contains(s))
             }
+            "shader_nes" => shader_nes = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
             "pm_full_screen" => pm_full_screen = flag(value),
             "gb_sgb" => gb_sgb = flag(value),
             "shader_lynx" => {
@@ -1377,6 +1388,7 @@ fn parse(text: &str) -> Option<SlotState> {
         shader_nds: shader_nds.unwrap_or(fallback.shader_nds),
         shader_pm: shader_pm.unwrap_or(fallback.shader_pm),
         shader_pico8: shader_pico8.unwrap_or(fallback.shader_pico8),
+        shader_nes: shader_nes.unwrap_or(fallback.shader_nes),
         pm_full_screen: pm_full_screen.unwrap_or(fallback.pm_full_screen),
         resume_insert: resume_insert
             .or(auto_load.map(|(insert, _)| insert))
@@ -1431,6 +1443,7 @@ fn parse(text: &str) -> Option<SlotState> {
         scale_ws: scale_ws.unwrap_or(fallback.scale_ws),
         scale_lynx: scale_lynx.unwrap_or(fallback.scale_lynx),
         scale_ngp: scale_ngp.unwrap_or(fallback.scale_ngp),
+        scale_nes: scale_nes.unwrap_or(fallback.scale_nes),
         scale_tg16: scale_tg16.unwrap_or(fallback.scale_tg16),
         stretch_gb: stretch_gb.unwrap_or(fallback.stretch_gb),
         stretch_gbc: stretch_gbc.unwrap_or(fallback.stretch_gbc),

@@ -263,9 +263,13 @@ impl GameButton {
             // The Lynx uses L1 and R1 for its Options, and the WonderSwan uses
             // X, Y, L1 and R1 for its second pad, so both keep every button,
             // as the DS does: its X and Y are the Turbo A and B rows' buttons.
-            Platform::Gba | Platform::Gbav | Platform::Ws | Platform::Lynx | Platform::Nds => {
-                &GameButton::ALL
-            }
+            // slotPlus (GKD): FCEUmm turns a Disk System disk over on L and ejects it on R.
+            Platform::Gba
+            | Platform::Gbav
+            | Platform::Ws
+            | Platform::Lynx
+            | Platform::Nds
+            | Platform::Nes => &GameButton::ALL,
             // The Game Gear, NeoGeo Pocket and TurboGrafx-16 have no L or R, so
             // L1 and R1 stay slot's, to stretch the picture.
             Platform::Gb | Platform::Gbc | Platform::Gg | Platform::Ngp | Platform::Tg16 => {

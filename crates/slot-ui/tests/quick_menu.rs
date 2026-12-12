@@ -147,10 +147,15 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "TurboGrafx-16",
             "Nintendo DS",
             "Pokémon mini",
-            "PICO-8"
+            "PICO-8",
+            "NES"
         ]
     );
     assert_eq!(QuickRow::SCREEN_PICO8.map(QuickRow::label), ["Shader"]);
+    assert_eq!(
+        QuickRow::SCREEN_NES.map(QuickRow::label),
+        ["Shader", "Scale"]
+    );
     assert_eq!(
         QuickRow::SCREEN_WS.map(QuickRow::label),
         ["Shader", "Bezel", "Scale"]

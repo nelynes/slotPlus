@@ -192,6 +192,8 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         Platform::Gb => 4,
         Platform::Gba | Platform::Gbav => 5,
         Platform::Gbc => 6,
+        // The Disk System's own number, 81, comes in with tracking.
+        Platform::Nes => 7,
         Platform::Tg16 => 8,
         Platform::Lynx => 13,
         Platform::Ngp => 14,

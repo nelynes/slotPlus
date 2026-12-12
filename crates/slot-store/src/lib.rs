@@ -17,12 +17,13 @@ mod gba;
 mod guides;
 pub mod header_index;
 pub mod ini;
+pub mod music;
 #[cfg(feature = "nds")]
 mod nds_header;
+pub mod nes;
 pub mod overlay;
-mod platform;
-pub mod music;
 pub mod pico8;
+mod platform;
 pub mod play_log;
 mod ring;
 mod scan;
@@ -57,7 +58,7 @@ pub use guides::{
 #[cfg(feature = "nds")]
 pub use nds_header::{read_banner, NdsBanner};
 pub use overlay::{overlay_entries, OverlayEntry, OverlayPart};
-pub use platform::{set_pokedaisy_buffer, Platform};
+pub use platform::{set_home_consoles, set_pokedaisy_buffer, Platform};
 pub use play_log::{
     month_before, month_key, month_span, play_log_path, play_time_text, read_play_log,
     update_play_log, write_play_log, MonthPlay, PlayLog, PlayRecord,
@@ -70,9 +71,9 @@ pub use scan::{
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};
 pub use slot_state::{
     bezel_for_scale, bezel_scale, legacy_turbo_off, read_slot_state, write_slot_state, Appearance,
-    BatteryDisplay, BezelPick, CleanResets, Blending, KidMode, Recent, Scale, Shader, ShelfMode, SlotState,
-    Stretch, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX, BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX,
-    FF_SPEEDS, FF_SPEED_DEFAULT, KID_SHELF_ALL, LID_OFF_MIN, RECENTS_MAX, SATURATION_MAX,
+    BatteryDisplay, BezelPick, Blending, CleanResets, KidMode, Recent, Scale, Shader, ShelfMode,
+    SlotState, Stretch, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX, BRIGHTNESS_MAX, CONTRAST_MAX,
+    DIM_MAX, FF_SPEEDS, FF_SPEED_DEFAULT, KID_SHELF_ALL, LID_OFF_MIN, RECENTS_MAX, SATURATION_MAX,
     SUNLIGHT_MAX, VOLUME_MAX,
 };
 pub use stamp::{

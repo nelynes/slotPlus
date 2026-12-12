@@ -303,10 +303,13 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 }
 
 #[test]
-fn the_core_list_has_fifteen_entries() {
+fn the_core_list_has_sixteen_entries() {
     // slotPlus: Slot's three and armGBA (3.3), then slotPlus's six, then the experiment, then
-    // PokeDaisy's two, then fake-08 and the player's own PICO-8 (3.3).
-    assert_eq!(Core::ALL.len(), 15);
+    // PokeDaisy's two, then fake-08 and the player's own PICO-8 (3.3), and FCEUmm (GKD).
+    assert_eq!(Core::ALL.len(), 16);
+    assert_eq!(Core::choices(Platform::Nes), vec![Core::Fceumm]);
+    assert_eq!(Core::parse("fceumm"), Some(Core::Fceumm));
+    assert_eq!(Core::BY_INDEX[Core::Fceumm.index()], Core::Fceumm);
 }
 
 #[test]

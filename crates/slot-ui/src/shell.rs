@@ -138,6 +138,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Gg => GG_SHELL,
         Platform::Ngp => NGP_SHELL,
         Platform::Tg16 => TG16_SHELL,
+        Platform::Nes => nes_shell_for(&cart.rom),
         Platform::Nds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
         Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,
@@ -148,6 +149,23 @@ pub fn shell_for(cart: &Cart) -> Shell {
 
 /// A `.wsc` game came on a WonderSwan Color cart, frosted clear; a `.ws` game
 /// on the original black one.
+/// slotPlus (GKD): the NES Game Pak's grey, the gold of the two Zeldas, a Famicom cassette's
+/// red and a disk card's yellow.
+pub const NES_SHELL: Shell = shell([0x8c, 0x8c, 0x8e], Finish::Solid);
+pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
+pub const FAMICOM_SHELL: Shell = shell([0x9c, 0x23, 0x2e], Finish::Solid);
+pub const DISK_SHELL: Shell = shell([0xe8, 0xc4, 0x2c], Finish::Solid);
+
+fn nes_shell_for(rom: &Path) -> Shell {
+    use slot_store::nes::Media;
+    match slot_store::nes::media_of(rom) {
+        Media::Nes if slot_store::nes::gold_pak(rom) => NES_GOLD_SHELL,
+        Media::Nes => NES_SHELL,
+        Media::Famicom => FAMICOM_SHELL,
+        Media::Disk => DISK_SHELL,
+    }
+}
+
 fn ws_shell_for(rom: &Path) -> Shell {
     match rom.extension().and_then(|e| e.to_str()) {
         Some(ext) if ext.eq_ignore_ascii_case("wsc") => WS_SHELL,

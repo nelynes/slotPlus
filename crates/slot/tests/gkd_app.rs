@@ -81,6 +81,12 @@ fn the_gkd_game_boy_has_no_sp_screen_and_no_stretch() {
     ] {
         assert!(!hidden.contains(&row), "{row:?} hidden");
     }
+    // The NES's 256x240 at 6x is the screen's full height, so its Full Screen is the same picture.
+    assert_eq!(
+        a.scale_choices(Platform::Nes),
+        [Scale::Integer, Scale::IntegerPlus]
+    );
+    assert!(!hidden.contains(&QuickRow::NesShader));
     // The NeoGeo Pocket draws just its 160x152 picture, at its biggest whole size.
     a.set_platform(Platform::Ngp);
     a.set_video_mode(VideoMode::Actual);
@@ -94,4 +100,12 @@ fn the_gkd_game_boy_has_no_sp_screen_and_no_stretch() {
         a.taken_buttons().is_empty(),
         "L1 and R1 switch nothing on the NeoGeo Pocket"
     );
+    // An NES game fills the height at 6x, and L1 and R1 are the game's (a disk's side and eject).
+    a.set_platform(Platform::Nes);
+    let src = a.source_rect();
+    assert_eq!((src[2] * 360.0).round(), 256.0, "{src:?}");
+    assert_eq!((src[3] * 240.0).round(), 240.0, "{src:?}");
+    let rect = a.game_layout().rect;
+    assert_eq!((rect[3] * 1440.0 / 480.0).round(), 1440.0, "{rect:?}");
+    assert!(a.taken_buttons().is_empty());
 }

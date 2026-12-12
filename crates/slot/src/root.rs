@@ -94,6 +94,12 @@ pub fn ensure(root: &Path) {
     for sub in DIRS {
         let _ = std::fs::create_dir_all(root.join(sub));
     }
+    // slotPlus (GKD): the NES shelf's folders, where it is offered.
+    if slot_store::Platform::Nes.offered() {
+        for sub in ["Games/NES", "Labels/NES", "Saves/NES", "States/NES"] {
+            let _ = std::fs::create_dir_all(root.join(sub));
+        }
+    }
     move_label_cache(root);
     crate::romm::install::sweep(root);
     if let Err(e) = slot_store::move_config(root) {

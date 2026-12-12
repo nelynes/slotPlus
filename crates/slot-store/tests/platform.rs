@@ -16,6 +16,7 @@ fn every_platform_has_a_directory() {
             "GG",
             "NGP",
             "TG16",
+            "NES",
             "NDS",
             "PokeMini",
             "PokeDaisy",
@@ -41,6 +42,7 @@ fn every_platform_is_a_shelf_of_its_own() {
             Platform::Gg,
             Platform::Ngp,
             Platform::Tg16,
+            Platform::Nes,
             Platform::Nds,
             Platform::Pm,
             Platform::PdGba,
@@ -208,5 +210,35 @@ fn ds_games_take_nds_files_and_keep_both_screens_in_a_canvas_sized_buffer() {
     assert_eq!(
         slot_store::Core::default_for(Platform::Nds),
         slot_store::Core::Dsperate
+    );
+}
+
+/// slotPlus (GKD): the NES shelf holds carts and disks, and is offered only where home
+/// consoles are turned on (the GKD); the H700 passes its folder over.
+#[test]
+fn the_nes_shelf_is_offered_only_where_home_consoles_are() {
+    let d = tempfile::tempdir().unwrap();
+    let games = d.path().join("Games").join("NES");
+    std::fs::create_dir_all(&games).unwrap();
+    for name in [
+        "Mega Man 2 (USA).nes",
+        "Zelda no Densetsu (Japan).fds",
+        "notes.txt",
+    ] {
+        std::fs::write(games.join(name), [0u8; 32]).unwrap();
+    }
+    assert!(!Platform::Nes.offered());
+    assert!(slot_store::scan_platform(d.path(), Platform::Nes)
+        .unwrap()
+        .is_empty());
+    slot_store::set_home_consoles(true);
+    let carts = slot_store::scan_platform(d.path(), Platform::Nes).unwrap();
+    slot_store::set_home_consoles(false);
+    let stems: Vec<&str> = carts.iter().map(|c| c.stem.as_str()).collect();
+    assert_eq!(stems, ["Mega Man 2 (USA)", "Zelda no Densetsu (Japan)"]);
+    assert_eq!(Platform::Nes.picture(), (256, 240));
+    assert_eq!(
+        slot_store::Core::default_for(Platform::Nes),
+        slot_store::Core::Fceumm
     );
 }

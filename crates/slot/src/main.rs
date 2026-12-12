@@ -50,11 +50,14 @@ fn main() {
             eprintln!("slot: --init-root needs a directory");
             std::process::exit(2);
         };
+        slot_store::set_home_consoles(slot::baseos::is_gkd());
         slot::root::ensure(std::path::Path::new(&dir));
         return;
     }
     // GKD: the shelf and pages rest on the footer, the spare rows above them are wallpaper.
     slot_gfx::set_low_band(slot::baseos::is_gkd());
+    // GKD: home consoles join the shelves there (the NES).
+    slot_store::set_home_consoles(slot::baseos::is_gkd());
     // GKD: PokeDaisy draws for its 800x720 canvas, so its frames need a buffer that size.
     if slot::baseos::is_gkd() {
         slot_store::set_pokedaisy_buffer(800, 720);

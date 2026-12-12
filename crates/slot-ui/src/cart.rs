@@ -246,6 +246,7 @@ pub fn mould_of(cart: &Cart) -> Mould {
         Platform::Gg => Mould::Gg,
         Platform::Ngp => Mould::Ngp,
         Platform::Tg16 => Mould::Tg16,
+        Platform::Nes => Mould::Gg,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
@@ -275,6 +276,8 @@ pub fn mould_for(platform: Platform) -> Mould {
         Platform::Gg => Mould::Gg,
         Platform::Ngp => Mould::Ngp,
         Platform::Tg16 => Mould::Tg16,
+        // slotPlus (GKD): a stand-in until the NES, Famicom and disk card are drawn.
+        Platform::Nes => Mould::Gg,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
@@ -347,6 +350,7 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
         | Platform::Gg
         | Platform::Ngp
         | Platform::Tg16
+        | Platform::Nes
         | Platform::Nds
         | Platform::Pm
         | Platform::Pico8

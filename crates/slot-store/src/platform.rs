@@ -10,6 +10,15 @@ pub fn set_pokedaisy_buffer(w: u32, h: u32) {
     POKEDAISY_BUFFER.store(w << 16 | h, Ordering::Relaxed);
 }
 
+/// slotPlus (GKD): whether home consoles (the NES shelf) are offered. The H700's slotPlus is
+/// handhelds only (the user, 2026-12-10), so this is off unless the GKD turns it on.
+static HOME_CONSOLES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// slotPlus (GKD): offer the home consoles' shelves, set once at start-up.
+pub fn set_home_consoles(on: bool) {
+    HOME_CONSOLES.store(on, Ordering::Relaxed);
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Platform {
     #[default]
@@ -34,10 +43,13 @@ pub enum Platform {
     /// slotPlus 3.3: PICO-8, Lexaloffle's fantasy console: a 128x128 screen, 16 colours, run by
     /// fake-08 (or the player's own PICO-8). Its carts are `.p8` text or `.p8.png` pictures.
     Pico8,
+    /// slotPlus (GKD): the NES shelf, `Games/NES/`: NES and Famicom carts (`.nes`) and Famicom
+    /// Disk System disks (`.fds`), run by FCEUmm.
+    Nes,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 15] = [
+    pub const ALL: [Platform; 16] = [
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
@@ -47,6 +59,7 @@ impl Platform {
         Platform::Gg,
         Platform::Ngp,
         Platform::Tg16,
+        Platform::Nes,
         Platform::Nds,
         Platform::Pm,
         Platform::PdGba,
@@ -65,6 +78,12 @@ impl Platform {
         Platform::Lynx,
     ];
 
+    /// slotPlus (GKD): whether this handheld offers the platform at all: a home console only
+    /// where `set_home_consoles` turned them on.
+    pub fn offered(self) -> bool {
+        self != Platform::Nes || HOME_CONSOLES.load(Ordering::Relaxed)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Platform::Gba => "Game Boy Advance",
@@ -75,6 +94,7 @@ impl Platform {
             Platform::Gg => "Game Gear",
             Platform::Ngp => "NeoGeo Pocket",
             Platform::Tg16 => "TurboGrafx-16",
+            Platform::Nes => "NES",
             Platform::Nds => "Nintendo DS",
             Platform::Gbav => "Game Boy Advance Video",
             Platform::Pm => "Pokémon mini",
@@ -95,6 +115,7 @@ impl Platform {
             Platform::Gg => "GG",
             Platform::Ngp => "NGP",
             Platform::Tg16 => "TG16",
+            Platform::Nes => "NES",
             Platform::Nds => "NDS",
             Platform::Gbav => "GBAV",
             Platform::Pm => "PokeMini",
@@ -165,6 +186,8 @@ impl Platform {
             Platform::Ngp => &["ngp", "ngc", "ngpc"],
             // TurboGrafx-16 and PC Engine HuCards, as the TurboExpress played.
             Platform::Tg16 => &["pce"],
+            // NES and Famicom carts, and Famicom Disk System disks.
+            Platform::Nes => &["nes", "fds", "unf", "unif"],
             Platform::Pm => &["min"],
             // A `.p8.png` reads as `png`: `accepts` asks for the `.p8` before it.
             Platform::Pico8 => &["p8", "png"],
@@ -181,6 +204,7 @@ impl Platform {
             // Most HuCard games draw 256x240; some switch to 320, 336 or 512
             // wide, and the frame's own size is used when it does.
             Platform::Tg16 => (256, 240),
+            Platform::Nes => (256, 240),
             // Both screens, stacked, as DSperate draws them.
             Platform::Nds => (256, 384),
             Platform::Ws => (224, 144),
@@ -198,7 +222,7 @@ impl Platform {
         match self {
             Platform::Lynx => (180, 120),
             // The canvas at 2x: a 256 to 352 wide picture lands at 2x.
-            Platform::Tg16 => (360, 240),
+            Platform::Tg16 | Platform::Nes => (360, 240),
             // 96x64 lands at 6x (576x384) in a 120x80 window.
             Platform::Pm => (120, 80),
             _ => (240, 160),
@@ -239,6 +263,7 @@ impl Platform {
             Platform::Ws => (360, 240),
             // Room for a 512-wide high resolution picture, and 240 lines.
             Platform::Tg16 => (720, 240),
+            Platform::Nes => (360, 240),
             // The canvas at 1x: the two screens, 256x384 stacked, sit in the
             // middle, and each view of them is a window onto this buffer.
             Platform::Nds => (720, 480),

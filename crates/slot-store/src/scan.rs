@@ -78,6 +78,9 @@ pub fn scan_shelf(root: &Path, platform: Platform) -> Result<Vec<Cart>, StoreErr
 }
 
 fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError> {
+    // slotPlus (GKD): a home console's games are passed over where they aren't offered.
+    let offered: Vec<Platform> = platforms.iter().copied().filter(|p| p.offered()).collect();
+    let platforms = &offered[..];
     let read = |file: &str| std::fs::read_to_string(root.join(file)).unwrap_or_default();
     let shells = crate::cart_shell::layered(
         &read(crate::CART_SHELL_FILE),
