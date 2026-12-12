@@ -150,17 +150,17 @@ pub fn shell_for(cart: &Cart) -> Shell {
 /// A `.wsc` game came on a WonderSwan Color cart, frosted clear; a `.ws` game
 /// on the original black one.
 /// slotPlus (GKD): the NES Game Pak's grey, the gold of the two Zeldas, a Famicom cassette's
-/// red and a disk card's yellow.
+/// yellow (Super Mario Bros. 3's, the default the user chose, 2026-12-12) and a disk card's.
 pub const NES_SHELL: Shell = shell([0x8c, 0x8c, 0x8e], Finish::Solid);
 pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
-pub const FAMICOM_SHELL: Shell = shell([0x9c, 0x23, 0x2e], Finish::Solid);
+pub const FAMICOM_SHELL: Shell = shell([0xf2, 0xa9, 0x1c], Finish::Solid);
 pub const DISK_SHELL: Shell = shell([0xe8, 0xc4, 0x2c], Finish::Solid);
 
 /// Famicom cassettes came in many colours, a game at a time. The ones known so far, by the
-/// start of the game's name (from the user's photographs, 2026-12-12); the rest are red.
+/// start of the game's name (from the user's photographs, 2026-12-12); the rest take
+/// `FAMICOM_SHELL`.
 const FAMICOM_SHELLS: &[(&str, [u8; 3])] = &[
-    ("super mario bros. 3", [0xf2, 0xa9, 0x1c]),
-    ("super mario bros.", [0xf0, 0xc2, 0x2e]),
+    ("super mario bros. (", [0xf0, 0xc2, 0x2e]),
     ("zelda no densetsu", [0x1f, 0x9a, 0x5e]),
     ("air fortress", [0x1f, 0x6f, 0xd0]),
 ];

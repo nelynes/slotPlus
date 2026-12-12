@@ -119,7 +119,7 @@ fn a_famicom_game_wears_the_smaller_cassette_with_a_wide_label() {
     assert_eq!(mould_of(&cart), Mould::Fc);
     assert_eq!(mould_of(&pak("Mega Man 2 (USA).nes")), Mould::Nes);
     let f = cart_face(&cart);
-    save(&f, "fc_red.png");
+    save(&f, "fc_usual.png");
     assert_eq!((f.w, f.h), cart_box(Platform::Nes), "one box for the shelf");
     let solid = |x: u32, y: u32| at(&f, x, y)[3] > 128;
     let rows: Vec<u32> = (0..f.h)
@@ -139,18 +139,20 @@ fn a_famicom_game_wears_the_smaller_cassette_with_a_wide_label() {
 #[test]
 fn famicom_cassettes_known_by_name_come_in_their_own_colour() {
     let colour = |name: &str| shell_for(&pak(name)).colour;
-    let red = colour("Rockman 2 - Dr. Wily no Nazo (Japan).nes");
+    // With no colour of its own a cassette is Super Mario Bros. 3's yellow (the user's pick).
+    let usual = colour("Rockman 2 - Dr. Wily no Nazo (Japan).nes");
+    assert_eq!(usual, [0xf2, 0xa9, 0x1c]);
+    assert_eq!(colour("Super Mario Bros. 3 (Japan).nes"), usual);
     let mario = colour("Super Mario Bros. (Japan).nes");
     let zelda = colour("Zelda no Densetsu 1 - The Hyrule Fantasy (Japan).nes");
     let fortress = colour("Air Fortress (Japan).nes");
-    assert!(red[0] > red[1] + 60 && red[0] > red[2] + 60);
     assert!(
         mario[0] > 200 && mario[1] > 150 && mario[2] < 90,
         "yellow: {mario:?}"
     );
+    assert_ne!(mario, usual);
     assert!(zelda[1] > zelda[0] + 60, "green: {zelda:?}");
     assert!(fortress[2] > fortress[0] + 100, "blue: {fortress:?}");
-    assert_ne!(colour("Super Mario Bros. 3 (Japan).nes"), red);
     // The same game outside Japan is a grey pak.
     assert_ne!(colour("Super Mario Bros. (World).nes"), mario);
     save(
