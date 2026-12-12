@@ -1,6 +1,23 @@
 use slot::art::index::Look;
 use slot::art::make::{logo_label, real_label, write_new};
-use slot_store::Platform;
+use slot_store::{Cart, Platform};
+
+fn cart(platform: Platform, stem: &str, rom: &str) -> Cart {
+    Cart {
+        platform,
+        stem: stem.into(),
+        rom: rom.into(),
+        label: None,
+        title: String::new(),
+        code: String::new(),
+        shell: None,
+        tags: Vec::new(),
+    }
+}
+
+fn gba() -> Cart {
+    cart(Platform::Gba, "Anything", "Games/GBA/Anything.gba")
+}
 
 fn encode(w: u32, h: u32, rgba: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
@@ -42,13 +59,12 @@ fn near(a: [u8; 3], b: [u8; 3]) -> bool {
 
 #[test]
 fn no_look_uses_the_shelf_hue() {
-    let png = logo_label(
-        &logo_png(),
-        None,
-        "Kirby's Pinball Land (USA, Europe)",
+    let kirby = cart(
         Platform::Gb,
-    )
-    .unwrap();
+        "Kirby's Pinball Land (USA, Europe)",
+        "Games/GB/Kirby's Pinball Land (USA, Europe).gb",
+    );
+    let png = logo_label(&logo_png(), None, &kirby).unwrap();
     assert!(near(corner(&png), [0x15, 0x65, 0x4c]), "{:?}", corner(&png));
 }
 
@@ -58,14 +74,14 @@ fn a_sure_look_sets_the_ground() {
         ground: [0xf9, 0xca, 0x06],
         band: None,
     };
-    let png = logo_label(&logo_png(), Some(&look), "Anything", Platform::Gba).unwrap();
+    let png = logo_label(&logo_png(), Some(&look), &gba()).unwrap();
     assert!(near(corner(&png), [0xf9, 0xca, 0x06]), "{:?}", corner(&png));
 }
 
 #[test]
 fn html_is_not_a_label() {
-    assert!(real_label(b"<html>404</html>", Platform::Gba).is_none());
-    assert!(logo_label(b"<html>404</html>", None, "X", Platform::Gba).is_none());
+    assert!(real_label(b"<html>404</html>", &gba()).is_none());
+    assert!(logo_label(b"<html>404</html>", None, &gba()).is_none());
 }
 
 #[test]
@@ -90,10 +106,29 @@ fn write_new_writes_when_absent() {
 #[test]
 fn a_jpeg_scan_makes_a_real_label() {
     let jpeg = include_bytes!("fixtures/solid_scan.jpg");
-    let png = real_label(jpeg, Platform::Gba).unwrap();
+    let png = real_label(jpeg, &gba()).unwrap();
     let c = corner(&png);
     assert!(
         (c[0] as i32 - 200).abs() <= 6 && (c[1] as i32 - 40).abs() <= 6,
         "{c:?}"
     );
+}
+
+/// slotPlus (GKD): a label is made at its own cart's shape: tall for a Game Pak, wide for a
+/// Famicom cassette and a disk card, though all three are on the NES shelf.
+#[test]
+fn an_nes_shelf_label_takes_its_own_carts_shape() {
+    let scan = encode(600, 288, &[180u8, 60, 60, 255].repeat(600 * 288));
+    let size = |rom: &str| {
+        let png = real_label(&scan, &cart(Platform::Nes, "X", rom)).unwrap();
+        let d = png::Decoder::new(&png[..]).read_info().unwrap();
+        let i = d.info();
+        (i.width, i.height)
+    };
+    let (pw, ph) = size("Games/NES/X (USA).nes");
+    let (fw, fh) = size("Games/NES/X (Japan).nes");
+    let (dw, dh) = size("Games/NES/X (Japan).fds");
+    assert!(ph > pw, "a pak's label is tall: {pw}x{ph}");
+    assert!(fw > fh * 2, "a cassette's label is wide: {fw}x{fh}");
+    assert!(dw > dh * 2, "a disk card's label is wide: {dw}x{dh}");
 }

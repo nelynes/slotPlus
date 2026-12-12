@@ -173,7 +173,7 @@ pub(crate) fn indexed(dir: &Path) -> Vec<(PathBuf, String)> {
 
 /// The systems slot tracks achievements for, in the order a scan visits them. slotPlus: the
 /// PokeDaisy shelf counts as one, its three systems' games together (`PdGba` is its shelf).
-pub(crate) const SYSTEMS: [Platform; 9] = [
+pub(crate) const SYSTEMS: [Platform; 10] = [
     Platform::Gb,
     Platform::Gbc,
     Platform::Gba,
@@ -183,6 +183,8 @@ pub(crate) const SYSTEMS: [Platform; 9] = [
     Platform::Ngp,
     Platform::Tg16,
     Platform::PdGba,
+    // slotPlus (GKD): the NES shelf, where it is offered: carts and Disk System disks.
+    Platform::Nes,
 ];
 
 /// slotPlus: a system's RetroAchievements console ID (rcheevos rc_consoles.h). The
@@ -192,7 +194,8 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         Platform::Gb => 4,
         Platform::Gba | Platform::Gbav => 5,
         Platform::Gbc => 6,
-        // The Disk System's own number, 81, comes in with tracking.
+        // A Disk System disk is console 81 to RetroAchievements; it is found by its hash all
+        // the same, and its memory is read the NES's way (`slot_retro`'s `nes_layout`).
         Platform::Nes => 7,
         Platform::Tg16 => 8,
         Platform::Lynx => 13,
@@ -214,6 +217,8 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
 pub(crate) fn roms(root: &Path) -> Vec<(Platform, Vec<PathBuf>)> {
     SYSTEMS
         .into_iter()
+        // slotPlus (GKD): a home console's games only where its shelf is offered.
+        .filter(|p| p.offered())
         .filter_map(|platform| {
             let mut paths: Vec<PathBuf> =
                 std::fs::read_dir(root.join("Games").join(platform.dir_name()))
@@ -368,7 +373,12 @@ pub(crate) fn content_hash(path: &Path) -> Result<String, String> {
     // (rcheevos rc_hash), which .lnx files carry and .lyx ones don't.
     let mut head = [0; 64];
     let read = file.read(&mut head).map_err(|_| "Cannot read ROM")?;
-    if pce_header(path, size) {
+    // slotPlus (GKD): an NES cart's iNES header and a Disk System disk's fwNES header are
+    // left out (rcheevos rc_hash_nes).
+    let nes = read == 64 && (head.starts_with(b"NES\x1a") || head.starts_with(b"FDS\x1a"));
+    if nes {
+        md5.consume(&head[16..]);
+    } else if pce_header(path, size) {
         // A HuCard dump 512 bytes past a multiple of 8 KB carries a copier's header, which
         // rcheevos rc_hash_pce leaves out (as the core does).
         file.seek(std::io::SeekFrom::Start(512)).map_err(|_| "Cannot read ROM")?;

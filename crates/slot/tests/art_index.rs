@@ -59,3 +59,38 @@ fn an_entry_reads_its_box() {
         Some("NDS/box-3D/00038342.png")
     );
 }
+
+/// slotPlus (GKD): the art set's NES and SNES folders aren't on its Pages site, so their
+/// files are fetched from the repository; every other folder, and slot's own set, as before.
+#[test]
+fn nes_and_snes_art_comes_from_the_repository() {
+    use slot::art::jobs::{PLUS_ART_BASE, PLUS_ART_RAW};
+    let json = r#"{
+        "11111111": {"support-texture": "NES/support-texture/11111111.png", "wheel": "NES/wheel/11111111.png"},
+        "22222222": {"support-texture": "SNES/support-texture/22222222.png"},
+        "33333333": {"support-texture": "GG/support-texture/33333333.png"}
+    }"#;
+    let plus = ArtIndex::parse_at(json, PLUS_ART_BASE).unwrap();
+    let real = |crc| plus.get(crc).unwrap().real.clone().unwrap();
+    assert_eq!(
+        real(0x11111111),
+        format!("{PLUS_ART_RAW}NES/support-texture/11111111.png")
+    );
+    assert_eq!(
+        plus.get(0x11111111).unwrap().logo.clone().unwrap(),
+        format!("{PLUS_ART_RAW}NES/wheel/11111111.png")
+    );
+    assert_eq!(
+        real(0x22222222),
+        format!("{PLUS_ART_RAW}SNES/support-texture/22222222.png")
+    );
+    assert_eq!(
+        real(0x33333333),
+        format!("{PLUS_ART_BASE}GG/support-texture/33333333.png")
+    );
+    let other = ArtIndex::parse_at(json, "https://example.org/").unwrap();
+    assert_eq!(
+        other.get(0x11111111).unwrap().real.clone().unwrap(),
+        "https://example.org/NES/support-texture/11111111.png"
+    );
+}

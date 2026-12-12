@@ -28,11 +28,24 @@ pub fn size(platform: Platform) -> (u32, u32) {
     }
 }
 
+/// slotPlus (GKD): a cart's own label size. The NES shelf's carts come in three shapes,
+/// each with its own label: a tall Game Pak's, a wide Famicom cassette's, a disk card's.
+pub fn size_for(cart: &slot_store::Cart) -> (u32, u32) {
+    match cart.platform {
+        Platform::Nes => well_of(crate::cart::mould_of(cart)),
+        other => size(other),
+    }
+}
+
 /// slotPlus's systems, as Cart Studio+ sizes them: the label at its well's proportion,
 /// read from slotPlus's own cart, at about a GBA label's pixel count.
 fn well_shaped(platform: Platform) -> (u32, u32) {
-    let (_, _, lw, lh) = crate::cart::mould_label_rect(crate::cart::mould_for(platform));
-    let (cw, ch) = crate::cart::mould_for(platform).size();
+    well_of(crate::cart::mould_for(platform))
+}
+
+fn well_of(mould: crate::bitmaps::Mould) -> (u32, u32) {
+    let (_, _, lw, lh) = crate::cart::mould_label_rect(mould);
+    let (cw, ch) = mould.size();
     let (ww, wh) = (lw * cw as f32, lh * ch as f32);
     let k = ((W * H) as f32 / (ww * wh)).sqrt();
     ((ww * k).round() as u32, (wh * k).round() as u32)
@@ -390,8 +403,17 @@ impl Label {
         platform: Platform,
         band: Option<Band>,
     ) -> Option<Label> {
+        Label::from_png_in(png, deep, size(platform), band)
+    }
+
+    /// `from_png`, at a size of its own (`size_for` a cart).
+    pub fn from_png_in(
+        png: &[u8],
+        deep: [u8; 3],
+        (lw, lh): (u32, u32),
+        band: Option<Band>,
+    ) -> Option<Label> {
         let (logo, w, h) = art::decode_png_bytes(png)?;
-        let (lw, lh) = size(platform);
         let rgba = compose(&logo, w, h, lw, lh, deep, pale_for(deep), band);
         Some(Label {
             logo: Some((logo, w, h)),
@@ -404,8 +426,12 @@ impl Label {
     }
 
     pub fn full(png: &[u8], platform: Platform) -> Option<Label> {
+        Label::full_in(png, size(platform))
+    }
+
+    /// `full`, at a size of its own (`size_for` a cart).
+    pub fn full_in(png: &[u8], (lw, lh): (u32, u32)) -> Option<Label> {
         let (art, w, h) = art::decode_png_bytes(png)?;
-        let (lw, lh) = size(platform);
         let mut rgba = art::cover_rgba(&art, w, h, lw, lh)?;
         for p in rgba.chunks_exact_mut(4) {
             let a = p[3] as u32;

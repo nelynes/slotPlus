@@ -200,12 +200,15 @@ pub(crate) fn run(
 /// slotPlus 3.3: whether a ROM on the card is one sets are looked for: in a tracked
 /// system's folder, of a kind its shelf takes.
 pub(crate) fn tracked(root: &Path, path: &Path) -> bool {
-    library::SYSTEMS.into_iter().any(|platform| {
-        path.parent() == Some(root.join("Games").join(platform.dir_name()).as_path())
-            && slot_store::Platform::ALL
-                .into_iter()
-                .any(|p| p.shelf() == platform && p.accepts(path))
-    })
+    library::SYSTEMS
+        .into_iter()
+        .filter(|p| p.offered())
+        .any(|platform| {
+            path.parent() == Some(root.join("Games").join(platform.dir_name()).as_path())
+                && slot_store::Platform::ALL
+                    .into_iter()
+                    .any(|p| p.shelf() == platform && p.accepts(path))
+        })
 }
 
 /// slotPlus 3.3: fetch one newly arrived game's set and badges, quietly, from the network

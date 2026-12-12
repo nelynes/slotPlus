@@ -1347,6 +1347,27 @@ fn a_lynx_game_is_hashed_without_its_header_as_retroachievements_does() {
     );
 }
 
+/// slotPlus (GKD): an NES cart's 16-byte iNES header and a Disk System disk's fwNES header are
+/// left out, as rcheevos rc_hash_nes does; a disk with no header is hashed whole.
+#[test]
+fn nes_and_disk_system_games_are_hashed_without_their_headers() {
+    let d = tempfile::tempdir().unwrap();
+    let body = b"program and pictures".repeat(200);
+    for (name, magic) in [("Cart.nes", b"NES\x1a"), ("Disk.fds", b"FDS\x1a")] {
+        let mut file = magic.to_vec();
+        file.resize(16, 1);
+        file.extend_from_slice(&body);
+        std::fs::write(d.path().join(name), &file).unwrap();
+    }
+    std::fs::write(d.path().join("Bare.fds"), &body).unwrap();
+    let want = format!("{:x}", md5::compute(&body));
+    for name in ["Cart.nes", "Disk.fds", "Bare.fds"] {
+        assert_eq!(library::content_hash(&d.path().join(name)).unwrap(), want, "{name}");
+    }
+    assert!(Game { console: 7, ..game() }.supported_console());
+    assert!(Game { console: 81, ..game() }.supported_console());
+}
+
 #[test]
 fn a_headered_hucard_is_hashed_without_its_header_as_retroachievements_does() {
     let d = tempfile::tempdir().unwrap();

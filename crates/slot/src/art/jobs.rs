@@ -16,6 +16,9 @@ pub const ART_BASE: &str = "https://art.slot-cfw.fyi/";
 /// slotPlus: our own art set, which has slot's art too (copied weekly) and adds labels and
 /// logos for every system slotPlus plays. Asked first; slot's set fills what it lacks.
 pub const PLUS_ART_BASE: &str = "https://nelynes.github.io/slotPlus-art/";
+/// slotPlus (GKD): the art set's NES and SNES folders are harvested but not on its Pages
+/// site (too big), so their files come straight from the repository.
+pub const PLUS_ART_RAW: &str = "https://raw.githubusercontent.com/nelynes/slotPlus-art/main/";
 const CACHE: &str = "Cache/art";
 /// slotPlus: where our set's index is kept, beside slot's.
 const PLUS_CACHE: &str = "Cache/art/plus";
@@ -154,8 +157,8 @@ fn path_of(entry: &Entry, kind: Kind) -> Option<&str> {
 
 fn make_one(kind: Kind, bytes: &[u8], look: Option<&Look>, cart: &Cart) -> Option<Vec<u8>> {
     match kind {
-        Kind::Real => make::real_label(bytes, cart.platform),
-        Kind::Logo => make::logo_label(bytes, look, &cart.stem, cart.platform),
+        Kind::Real => make::real_label(bytes, cart),
+        Kind::Logo => make::logo_label(bytes, look, cart),
     }
 }
 
@@ -667,7 +670,7 @@ pub fn studio_save(root: &Path, cart: &Cart, ground: Option<[u8; 3]>, look: Opti
             }),
             None => look.cloned(),
         };
-        if let Some(png) = make::logo_label(&wheel, look.as_ref(), &cart.stem, cart.platform) {
+        if let Some(png) = make::logo_label(&wheel, look.as_ref(), &cart) {
             let _ = make::relabel(root, cart, &png);
         }
     }

@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use slot_store::{Cart, Platform};
+use slot_store::Cart;
 use slot_ui::house_label::{stops, Label};
 use slot_ui::hue::{fallback_hue, logo_luma};
 
@@ -63,20 +63,19 @@ pub fn as_png(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
     .map(Cow::Owned)
 }
 
-pub fn real_label(scan: &[u8], platform: Platform) -> Option<Vec<u8>> {
-    Label::full(&as_png(scan)?, platform).map(|l| l.png())
+/// A label made from a scan, at the cart's own label size.
+pub fn real_label(scan: &[u8], cart: &Cart) -> Option<Vec<u8>> {
+    let size = slot_ui::house_label::size_for(cart);
+    Label::full_in(&as_png(scan)?, size).map(|l| l.png())
 }
 
-pub fn logo_label(
-    wheel: &[u8],
-    look: Option<&Look>,
-    stem: &str,
-    platform: Platform,
-) -> Option<Vec<u8>> {
+/// A label made from a logo on a ground of its colour, at the cart's own label size.
+pub fn logo_label(wheel: &[u8], look: Option<&Look>, cart: &Cart) -> Option<Vec<u8>> {
     let wheel = as_png(wheel)?;
     let wheel = &wheel[..];
-    let deep = automatic_ground(wheel, look, stem);
-    Label::from_png(wheel, deep, platform, look.and_then(|l| l.band)).map(|l| l.png())
+    let deep = automatic_ground(wheel, look, &cart.stem);
+    let size = slot_ui::house_label::size_for(cart);
+    Label::from_png_in(wheel, deep, size, look.and_then(|l| l.band)).map(|l| l.png())
 }
 
 pub fn automatic_ground(wheel: &[u8], look: Option<&Look>, stem: &str) -> [u8; 3] {

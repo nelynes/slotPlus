@@ -93,6 +93,16 @@ impl ArtIndex {
     }
 }
 
+/// slotPlus (GKD): where a file of our art set is fetched from: its NES and SNES folders
+/// are in the repository but not on the Pages site.
+fn base_for<'a>(base: &'a str, path: &str) -> &'a str {
+    let unpublished = path.starts_with("NES/") || path.starts_with("SNES/");
+    match base == crate::art::jobs::PLUS_ART_BASE && unpublished {
+        true => crate::art::jobs::PLUS_ART_RAW,
+        false => base,
+    }
+}
+
 fn crc_of(key: &str) -> Option<u32> {
     match key.len() == 8 {
         true => u32::from_str_radix(key, 16).ok(),
@@ -101,7 +111,7 @@ fn crc_of(key: &str) -> Option<u32> {
 }
 
 fn entry(raw: &Value, base: &str) -> Entry {
-    let path = |k: &str| raw[k].as_str().map(|p| format!("{base}{p}"));
+    let path = |k: &str| raw[k].as_str().map(|p| format!("{}{p}", base_for(base, p)));
     Entry {
         real: path("support-texture"),
         logo: path("wheel"),

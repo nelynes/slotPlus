@@ -902,6 +902,12 @@ impl RetroCore for LibretroCore {
         // slotPlus: the other systems' cores hand over their RAM whole, laid out as
         // RetroAchievements numbers it (`plain_spans`). A console it doesn't know, with no
         // memory map, still gets the WonderSwan's layout, as before consoles were passed in.
+        // slotPlus (GKD): the NES (7) and the Disk System (81) are read through FCEUmm's map of
+        // the CPU's address space, as rcheevos numbers it: RAM and its mirrors, the
+        // registers, a cart's work RAM or the Disk System's RAM at 0x6000, and the ROM.
+        if matches!(console, 7 | 81) && !self.host.memory.is_empty() {
+            return nes_layout(&self.host.memory, ram);
+        }
         let spans = plain_spans(console).or(self.host.memory.is_empty().then_some(WS_SPANS));
         if let Some(spans) = spans {
             let system = self.memory(MEMORY_SYSTEM_RAM);
@@ -1214,6 +1220,36 @@ fn plain_spans(console: u32) -> Option<Spans> {
         8 => [(0, 0x2000), (0, 0)],
         _ => return None,
     })
+}
+
+/// slotPlus (GKD): the CPU-side descriptors of a memory map (below 0x10000, without the
+/// PPU's bit), copied to their own addresses.
+fn nes_layout(map: &[MemoryDescriptor], ram: &mut [u8]) -> AchievementMemory {
+    let mut valid = AchievementMemory::default();
+    let mut runs: Vec<std::ops::Range<usize>> = Vec::new();
+    for d in map {
+        if d.ptr.is_null() || d.len == 0 || d.select != 0 || d.start >= 0x10000 {
+            continue;
+        }
+        let n = d.len.min(0x10000 - d.start);
+        // The descriptors point into the core's own memory, which stays put until the core
+        // is unloaded; nothing of the core runs while this copies (see `achievement_memory`).
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                (d.ptr as *const u8).add(d.offset),
+                ram[d.start..].as_mut_ptr(),
+                n,
+            );
+        }
+        match runs.last_mut() {
+            Some(run) if run.end == d.start => run.end += n,
+            _ => runs.push(d.start..d.start + n),
+        }
+    }
+    for run in runs {
+        valid.push(run);
+    }
+    valid
 }
 
 fn plain_layout(

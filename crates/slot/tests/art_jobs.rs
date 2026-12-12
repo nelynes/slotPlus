@@ -567,14 +567,14 @@ mod one_cart {
             slot::art::jobs::studio_save(d.path(), &cart, ground, Some(&served));
             std::fs::read(&label).unwrap()
         };
-        let plain = slot::art::make::logo_label(&wheel(), None, &cart.stem, cart.platform).unwrap();
+        let plain = slot::art::make::logo_label(&wheel(), None, &cart).unwrap();
         let recolored = save(Some([20, 90, 60]));
         let want = Look {
             ground: [20, 90, 60],
             band: Some(band),
         };
         let want =
-            slot::art::make::logo_label(&wheel(), Some(&want), &cart.stem, cart.platform).unwrap();
+            slot::art::make::logo_label(&wheel(), Some(&want), &cart).unwrap();
         assert_eq!(recolored, want);
         let automatic = save(None);
         assert_ne!(automatic, plain);

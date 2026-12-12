@@ -7,6 +7,19 @@ pub fn rom_crc(path: &Path) -> std::io::Result<u32> {
     let mut file = std::fs::File::open(path)?;
     let mut hasher = crc32fast::Hasher::new();
     let mut buf = vec![0u8; 64 * 1024];
+    // slotPlus (GKD): No-Intro lists a Disk System disk without the 16-byte fwNES header
+    // ("FDS" 0x1a) many copies carry, and the art set files it so; an NES cart keeps its
+    // iNES header, as No-Intro lists it.
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("fds"))
+    {
+        let mut head = [0u8; 16];
+        let n = read_up_to(&mut file, &mut head)?;
+        if !(n == 16 && head.starts_with(b"FDS\x1a")) {
+            hasher.update(&head[..n]);
+        }
+    }
     loop {
         let n = file.read(&mut buf)?;
         if n == 0 {
@@ -14,6 +27,17 @@ pub fn rom_crc(path: &Path) -> std::io::Result<u32> {
         }
         hasher.update(&buf[..n]);
     }
+}
+
+fn read_up_to(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
+    let mut got = 0;
+    while got < buf.len() {
+        match file.read(&mut buf[got..])? {
+            0 => break,
+            n => got += n,
+        }
+    }
+    Ok(got)
 }
 
 const CRC_CACHE: &str = "Cache/art/crc.txt";

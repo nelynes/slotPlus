@@ -101,3 +101,30 @@ fn the_cache_keeps_other_roms() {
     let text = std::fs::read_to_string(d.path().join("Cache/art/crc.txt")).unwrap();
     assert_eq!(text.lines().count(), 2, "{text}");
 }
+
+/// slotPlus (GKD): a Disk System disk is checksummed without the 16-byte fwNES header many
+/// copies carry, as No-Intro (and so the art set) lists it; an NES cart keeps its header.
+#[test]
+fn a_disk_is_checksummed_without_its_fwnes_header() {
+    let d = tempfile::tempdir().unwrap();
+    let body = b"side A, side B".repeat(500);
+    let mut headered = b"FDS\x1a\x02".to_vec();
+    headered.resize(16, 0);
+    headered.extend_from_slice(&body);
+    std::fs::write(d.path().join("Headered.fds"), &headered).unwrap();
+    std::fs::write(d.path().join("Bare.fds"), &body).unwrap();
+    std::fs::write(d.path().join("Cart.nes"), &headered).unwrap();
+    let want = crc32fast::hash(&body);
+    assert_eq!(
+        slot::art::rom::rom_crc(&d.path().join("Headered.fds")).unwrap(),
+        want
+    );
+    assert_eq!(
+        slot::art::rom::rom_crc(&d.path().join("Bare.fds")).unwrap(),
+        want
+    );
+    assert_eq!(
+        slot::art::rom::rom_crc(&d.path().join("Cart.nes")).unwrap(),
+        crc32fast::hash(&headered)
+    );
+}
