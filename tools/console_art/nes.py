@@ -225,23 +225,28 @@ def base_front(light):
     f.mul(px0, 0, px0 + 0.5, h, 0.6)
     f.mul(px1 - 0.5, 0, px1, h, 1.35)
     for cx, n in ((px0 + 9.5, '1'), (px1 - 9.5, '2')):
-        f.text(cx, fz(30.5), n, 'caps', 2.6, (150, 60, 52), anchor='mm')
-        x0, x1, y0, y1 = cx - 7.5, cx + 7.5, fz(27), fz(5)
-        f.fill(x0, y0, x1, y1, (18, 18, 20), grainy=False)
-        f.mul(x0, y0, x1, y0 + 0.5, 0.5)
-        f.mul(x0, y1 - 0.5, x1, y1, 2.6)
-        f.mul(x1 - 0.5, y0, x1, y1, 2.2)
+        f.text(cx, fz(30.6), n, 'caps', 2.6, (150, 60, 52), anchor='mm')
 
-        def pins(d, cx=cx):
-            for row, count in ((20.5, 4), (13.5, 3)):
+        def socket(d, cx=cx):
+            # The NES's controller socket: taller than wide, its right-hand corners cut off,
+            # with seven pins in two columns, four on the left and three on the right.
+            def outline(x0, y0, x1, y1, cut):
+                return [(x0 * T, y0 * T), ((x1 - cut) * T, y0 * T), (x1 * T, (y0 + cut) * T),
+                        (x1 * T, (y1 - cut) * T), ((x1 - cut) * T, y1 * T), (x0 * T, y1 * T)]
+            x0, x1, y0, y1 = cx - 6.4, cx + 6.4, fz(27.5), fz(4.5)
+            d.polygon(outline(x0 - 0.9, y0 - 0.9, x1 + 0.9, y1 + 0.9, 4.6), fill=(74, 74, 80))
+            d.polygon(outline(x0 - 0.3, y0 - 0.3, x1 + 0.3, y1 + 0.3, 4.3), fill=(12, 12, 14))
+            d.polygon(outline(x0 + 0.5, y0 + 1.1, x1 - 0.2, y1 - 0.2, 3.9), fill=(30, 30, 34))
+            d.line([(x0 * T, y1 * T), ((x1 - 4.2) * T, y1 * T), (x1 * T, (y1 - 4.2) * T)], fill=(96, 96, 102),
+                   width=max(1, T // 3))
+            mid = (y0 + y1) / 2
+            for x, count in ((cx - 2.6, 4), (cx + 2.5, 3)):
                 for k in range(count):
-                    x = (cx - (count - 1) * 1.75 + k * 3.5) * T
-                    y = fz(row) * T
-                    d.ellipse([x - 0.95 * T, y - 0.95 * T, x + 0.95 * T, y + 0.95 * T], fill=(64, 64, 70))
-                    d.ellipse([x - 0.5 * T, y - 0.5 * T, x + 0.5 * T, y + 0.5 * T], fill=(170, 168, 160))
-            d.rounded_rectangle([(cx - 6.6) * T, fz(25.5) * T, (cx + 6.6) * T, fz(8.5) * T], radius=1.4 * T,
-                                outline=(70, 70, 76), width=max(1, T // 3))
-        f.shape(pins)
+                    y = mid + (k - (count - 1) / 2) * 4.6
+                    d.ellipse([(x - 1.25) * T, (y - 1.25) * T, (x + 1.25) * T, (y + 1.25) * T], fill=(8, 8, 10))
+                    d.ellipse([(x - 0.75) * T, (y - 0.75) * T, (x + 0.75) * T, (y + 0.75) * T], fill=(176, 172, 160))
+                    d.ellipse([(x - 0.75) * T, (y - 0.75) * T, (x + 0.1) * T, (y + 0.1) * T], fill=(222, 218, 204))
+        f.shape(socket)
     f.mul(0, h - 1.0, WIDE, h, 0.7)
     return f.image()
 
@@ -295,11 +300,12 @@ def warp(canvas, texture, corners):
         rows.append([0, 0, 0, x, y, 1, -v * x, -v * y])
         rhs += [u, v]
     coeffs = np.linalg.solve(np.array(rows, float), np.array(rhs, float))
+    # Under it, the face in its own middling colour, so no gap shows along an edge.
+    mean = tuple(int(v) for v in np.asarray(texture.resize((1, 1), Image.Resampling.BOX))[0, 0])
+    ImageDraw.Draw(canvas).polygon(corners, fill=mean + (255,))
     rgba = texture.convert('RGBA')
     out = rgba.transform(canvas.size, Image.Transform.PERSPECTIVE, tuple(coeffs), Image.Resampling.BICUBIC)
-    mask = Image.new('L', canvas.size, 0)
-    ImageDraw.Draw(mask).polygon(corners, fill=255)
-    canvas.paste(out, (0, 0), mask)
+    canvas.paste(out, (0, 0), out.split()[3])
 
 
 def paint(view, lights, drop):
@@ -309,7 +315,8 @@ def paint(view, lights, drop):
     q = lambda *pts: [view.at(p) for p in pts]
     foot_y = TUCK
     side_up, side_base = side_faces(ls)
-    if abs(view.yaw) > 1e-3:
+    # The right side shows only from the right of the console.
+    if view.yaw < -1e-3:
         warp(img, side_base, q((WIDE, 0, BASE_Z), (WIDE, DEEP, BASE_Z), (WIDE - 4, DEEP - 6, 0), (WIDE - 4, foot_y, 0)))
         warp(img, side_up, q((WIDE, 0, TALL), (WIDE, DEEP, TALL), (WIDE, DEEP, BASE_Z), (WIDE, 0, BASE_Z)))
     warp(img, base_front(lf), q((0, 0, BASE_Z), (WIDE, 0, BASE_Z), (WIDE - 4, foot_y, 0), (4, foot_y, 0)))
@@ -334,7 +341,7 @@ def front_view():
 
 def angle_view():
     # From the front right and above, as the reference photographs sit.
-    return paint(View(30, 30, 2.3, (900, 680), (450, 440), 1300), (1.05, 0.94, 0.78), 9)
+    return paint(View(-30, 30, 2.3, (900, 680), (450, 440), 1300), (1.05, 0.94, 0.78), 9)
 
 
 def main():
