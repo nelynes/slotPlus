@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.16.0-plus3.3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.4)
+
+Smooth Super Game Boy games.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **Super Game Boy.** Games played with the Palette on Super Game Boy, such as Pokémon Red and Blue, no longer crackle or stutter.
+
 ## [1.16.0-plus3.3.3](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.3)
 
 PICO-8 games made of many carts, and a new look for the update cart.
