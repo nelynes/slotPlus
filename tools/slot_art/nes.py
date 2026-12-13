@@ -25,7 +25,7 @@ PALE = (205, 203, 196)   # the upper case
 BAND = (140, 139, 142)   # the band along the foot
 BLACK = (38, 38, 42)     # the panel on the right
 SEAM_Y = 40              # where the pale case meets the band
-PANEL = (560, 660)       # the black panel's left and right
+PANEL = (526, 626)       # the black panel's left and right
 LED = (66, 49)           # the power light's centre
 BUTTONS = ((84, 138), (146, 200))
 

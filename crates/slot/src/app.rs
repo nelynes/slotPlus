@@ -5984,9 +5984,12 @@ impl App {
     /// The cart slot for the system in play, or on the shelf being looked at:
     /// its own when Cart Slot is Bespoke and it has one, Slot's otherwise.
     /// The menus' legends sit on the band, so on a pale Bespoke slot they take its dark
-    /// ink, as the battery and clock do. In a game they keep the theme's.
+    /// ink, as the battery and clock do. In a game they keep the theme's, but for the in-game
+    /// menu, which sits on the plugged strip (slotPlus: white was lost on the pale NES and
+    /// SNES strips).
     pub fn legends_light(&self) -> bool {
         match self.phase {
+            Phase::Playing { .. } if self.in_game_menu().is_some() => self.band_light(),
             Phase::Playing { .. } | Phase::Polaroids { .. } => self.light(),
             _ => self.band_light(),
         }
