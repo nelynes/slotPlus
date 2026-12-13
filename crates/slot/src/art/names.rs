@@ -13,8 +13,10 @@ use serde_json::Value;
 use slot_store::Cart;
 
 use super::index::{ArtIndex, Entry};
-use super::jobs::PLUS_ART_RAW;
 use crate::update::UpdateFail;
+
+/// The art set's repository, where the names files are read from.
+const PLUS_ART_RAW: &str = "https://raw.githubusercontent.com/nelynes/slotPlus-art/main/";
 
 /// A system's titles: each title's key to its regions and their dumps' checksums.
 type Names = HashMap<String, Vec<(String, u32)>>;
