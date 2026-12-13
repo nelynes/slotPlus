@@ -205,7 +205,13 @@ fn label_for(
     let Ok(crc) = rom::cached_crc(root, &cart.rom) else {
         return Ok(None);
     };
-    let Some(entry) = index.get(crc) else {
+    // slotPlus: a patched rom (a fan translation) has a checksum of its own; its title finds
+    // the art of the game it was made from.
+    let entry = match index.get(crc) {
+        Some(entry) => Some(entry),
+        None => super::names::entry_by_title(root, cart, index, fetch)?,
+    };
+    let Some(entry) = entry else {
         return Ok(None);
     };
     for k in [kind, other(kind)] {
@@ -381,10 +387,17 @@ fn one_box(
     index: &ArtIndex,
     fetch: &(dyn Fn(&str) -> Result<Vec<u8>, UpdateFail> + Sync),
 ) -> BoxOutcome {
-    let Some(entry) = rom::cached_crc(root, &cart.rom)
+    let by_crc = rom::cached_crc(root, &cart.rom)
         .ok()
-        .and_then(|crc| index.get(crc))
-    else {
+        .and_then(|crc| index.get(crc));
+    let entry = match by_crc {
+        Some(entry) => Some(entry),
+        None => match super::names::entry_by_title(root, &cart, index, &mut |url| fetch(url)) {
+            Ok(entry) => entry,
+            Err(e) => return BoxOutcome::Lost(e),
+        },
+    };
+    let Some(entry) = entry else {
         return BoxOutcome::Missed(cart.stem);
     };
     let (boxed, logo) = box_art_paths(root, &cart);
@@ -486,7 +499,9 @@ pub fn studio_art_with(
     let Ok(crc) = rom::cached_crc(root, &cart.rom) else {
         return art;
     };
-    let entry = index.get(crc);
+    let entry = index
+        .get(crc)
+        .or_else(|| super::names::entry_by_title(root, cart, index, fetch).ok().flatten());
     art.look = entry.and_then(|e| e.look.clone());
     let dir = root.join(make::STUDIO_CACHE);
     let label = make::label_path(root, cart);

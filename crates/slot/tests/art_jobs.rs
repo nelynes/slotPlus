@@ -118,6 +118,27 @@ fn logo_falls_back_to_real_when_no_wheel() {
     );
 }
 
+// slotPlus: a fan translation's checksum is its own, so its title finds the original's label.
+#[test]
+fn a_translated_game_wears_the_label_its_title_finds() {
+    let patched = rom(77);
+    let d = card(&[("Mother (Japan) (Translated En).gba", &patched)]);
+    let index = index_for(&[(0xCB08_4AC5, r#""support-texture":"GBA/support-texture/m.png""#)]);
+    let served = HashMap::from([
+        (
+            "https://raw.githubusercontent.com/nelynes/slotPlus-art/main/names/GBA.json"
+                .to_string(),
+            br#"{"mother":{"Japan":"CB084AC5"}}"#.to_vec(),
+        ),
+        (format!("{ART}GBA/support-texture/m.png"), scan_png()),
+    ]);
+    let events = run(d.path(), Kind::Real, &index, served, None);
+    assert!(
+        events.iter().any(|e| matches!(e, ArtEvent::Landed { stem, .. } if stem.starts_with("Mother"))),
+        "{events:?}"
+    );
+}
+
 #[test]
 fn unknown_rom_is_missed() {
     let a = rom(3);
