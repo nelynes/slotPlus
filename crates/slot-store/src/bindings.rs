@@ -271,7 +271,7 @@ impl GameButton {
             | Platform::Nds
             | Platform::Nes => &GameButton::ALL,
             // slotPlus (GKD): the SNES pad's X and Y are the Turbo A and B rows' buttons, as
-            // the DS's are; L and R are the game's.
+            // the DS's are (named X Button and Y Button in game); L and R are the game's.
             Platform::Snes => &GameButton::ALL,
             // The Game Gear, NeoGeo Pocket and TurboGrafx-16 have no L or R, so
             // L1 and R1 stay slot's, to stretch the picture.

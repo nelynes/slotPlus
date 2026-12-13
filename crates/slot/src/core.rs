@@ -204,6 +204,11 @@ fn open_named(
                 if matches!(core, Core::PokedaisyGba | Core::PokedaisyGbc) {
                     apply_pokedaisy(&mut opened);
                 }
+                // slotPlus (GKD): the SNES pad has X and Y of its own: they reach the game as
+                // themselves, not as turbo A and B.
+                if matches!(core, Core::Snes9x | Core::Snes9x2010) {
+                    opened.set_takes_xy(true);
+                }
                 eprintln!("slot: core {}", path.display());
                 return Some(Box::new(opened));
             }

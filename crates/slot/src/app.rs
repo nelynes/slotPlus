@@ -7329,6 +7329,11 @@ impl App {
                 return Some(faces.descriptions[0]);
             }
         }
+        // slotPlus: where X and Y are the game's own buttons, the turbo rows' help (presses A
+        // over and over) would be wrong; they have none.
+        if self.ws_buttons() && matches!(row, QuickRow::GameTurboA | QuickRow::GameTurboB) {
+            return None;
+        }
         faces.help.get(row.index()).copied()
     }
 
@@ -7727,10 +7732,10 @@ impl App {
     /// the turbo rows after the X and Y buttons, which it uses for more than
     /// turbo.
     /// Whether the game's X and Y are buttons of its own, not Turbo A and B:
-    /// a WonderSwan's, or a DS's.
+    /// a WonderSwan's, or a DS's; slotPlus (GKD): or an SNES's.
     pub fn ws_buttons(&self) -> bool {
         self.seated_cart()
-            .is_some_and(|c| matches!(c.platform, Platform::Ws | Platform::Nds))
+            .is_some_and(|c| matches!(c.platform, Platform::Ws | Platform::Nds | Platform::Snes))
     }
 
     pub fn playing_platform(&self) -> Platform {

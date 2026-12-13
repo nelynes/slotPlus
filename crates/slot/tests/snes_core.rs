@@ -79,3 +79,25 @@ fn an_snes_cart_boots_on_both_cores_and_its_picture_fits_the_buffer() {
         opened.unserialize(&state).expect("the state did not load");
     }
 }
+
+/// The SNES pad's X and Y reach the game as themselves, not as turbo A and B.
+#[test]
+fn an_snes_core_takes_x_and_y_as_its_own() {
+    let _g = common::core_lock();
+    for core in [Core::Snes9x, Core::Snes9x2010] {
+        let Some(path) = dylib(core) else {
+            continue;
+        };
+        let d = tempfile::tempdir().unwrap();
+        let opened = slot::core::open_core_for_palette(
+            d.path(),
+            core,
+            Platform::Snes,
+            "",
+            false,
+            None,
+            &[path],
+        );
+        assert!(opened.takes_xy(), "{core:?}");
+    }
+}
