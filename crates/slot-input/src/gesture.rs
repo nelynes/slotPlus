@@ -190,7 +190,8 @@ pub fn anywhere(action: Action) -> bool {
 }
 
 fn leads(b: Btn) -> bool {
-    matches!(b, Btn::Select | Btn::Start | Btn::Menu)
+    // slotPlus (GKD): Home leads its chords, as SELECT does.
+    matches!(b, Btn::Select | Btn::Start | Btn::Menu | Btn::Home)
 }
 
 fn ramp_due(down: Option<Millis>, last: Option<Millis>, now: Millis) -> bool {
@@ -216,6 +217,8 @@ impl Gestures {
                 action,
                 contexts: match (chord.modifier, anywhere(action)) {
                     (Some(Mod::Select | Mod::Menu), _) => Contexts::ALL,
+                    // slotPlus (GKD): Home stands in for SELECT, everywhere SELECT's work.
+                    (Some(Mod::Button(Btn::Home)), _) => Contexts::ALL,
                     (Some(Mod::Button(_)), true) => Contexts::ALL,
                     _ => Contexts::GAME,
                 },

@@ -58,6 +58,8 @@ fn main() {
     slot_gfx::set_low_band(slot::baseos::is_gkd());
     // GKD: home consoles join the shelves there (the NES).
     slot_store::set_home_consoles(slot::baseos::is_gkd());
+    // GKD: Home is the shortcuts' modifier, so SELECT always reaches the game.
+    slot_store::set_home_modifier(slot::baseos::is_gkd());
     if slot::baseos::is_gkd() {
         slot_ui::set_shelf_zoom(slot::baseos::GKD_SHELF_ZOOM);
     }

@@ -1,7 +1,7 @@
 use slot_input::{Action, Btn, Chord, Mod};
 use slot_store::{Binding, Device, Modifier, Shortcut};
 
-const PAIRS: [(Device, Btn); 14] = [
+const PAIRS: [(Device, Btn); 15] = [
     (Device::Up, Btn::Up),
     (Device::Down, Btn::Down),
     (Device::Left, Btn::Left),
@@ -16,6 +16,7 @@ const PAIRS: [(Device, Btn); 14] = [
     (Device::R2, Btn::R2),
     (Device::Select, Btn::Select),
     (Device::Start, Btn::Start),
+    (Device::Home, Btn::Home),
 ];
 
 pub fn device_btn(d: Device) -> Btn {

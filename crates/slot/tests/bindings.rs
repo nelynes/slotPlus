@@ -982,3 +982,13 @@ fn reset_all_on_the_collections_page_leaves_the_shelf_page_alone() {
         Binding::plain(Device::X)
     );
 }
+
+/// slotPlus (GKD): Home leads its chords as SELECT does, so HOME+L2 doesn't clash with L2
+/// alone (Rewind).
+#[test]
+fn a_home_chord_does_not_clash_with_its_button_alone() {
+    use slot_store::{Binding, Device, Modifier};
+    let home = Binding::with(Modifier::Button(Device::Home), Device::L2).unwrap();
+    assert!(Device::Home.leads());
+    assert_eq!(home.modifier, Some(Modifier::Button(Device::Home)));
+}

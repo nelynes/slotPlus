@@ -23,14 +23,29 @@ pub enum Device {
     R2,
     Select,
     Start,
+    /// slotPlus: the GKD 350H Ultra's Home button, its shortcuts' modifier.
+    Home,
+}
+
+/// slotPlus (GKD): whether the shortcuts' modifier is Home, not SELECT. Set once at start-up
+/// where there is a Home button (the user, 2026-12-13: SELECT then always reaches the game).
+static HOME_MODIFIER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_home_modifier(on: bool) {
+    HOME_MODIFIER.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn home_modifier() -> bool {
+    HOME_MODIFIER.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 impl Device {
     pub fn leads(self) -> bool {
-        matches!(self, Device::Select | Device::Start)
+        // slotPlus (GKD): Home leads its chords, as SELECT does.
+        matches!(self, Device::Select | Device::Start | Device::Home)
     }
 
-    pub const ALL: [Device; 14] = [
+    pub const ALL: [Device; 15] = [
         Device::Up,
         Device::Down,
         Device::Left,
@@ -45,6 +60,7 @@ impl Device {
         Device::R2,
         Device::Select,
         Device::Start,
+        Device::Home,
     ];
 
     pub fn key(self) -> &'static str {
@@ -63,6 +79,7 @@ impl Device {
             Device::R2 => "r2",
             Device::Select => "select",
             Device::Start => "start",
+            Device::Home => "home",
         }
     }
 
@@ -82,6 +99,7 @@ impl Device {
             Device::R2 => "R2",
             Device::Select => "SELECT",
             Device::Start => "START",
+            Device::Home => "HOME",
         }
     }
 
@@ -143,6 +161,10 @@ impl Binding {
             _ if first == second => Binding::plain(first),
             (Device::Select, other) | (other, Device::Select) => {
                 Binding::with(Modifier::Select, other)
+            }
+            // slotPlus (GKD): Home leads whatever it is held with.
+            (Device::Home, other) | (other, Device::Home) => {
+                Binding::with(Modifier::Button(Device::Home), other)
             }
             (Device::Start, other) | (other, Device::Start) => {
                 Binding::with(Modifier::Button(Device::Start), other)
@@ -443,7 +465,19 @@ impl Shortcut {
     }
 
     fn default_binding(self) -> Option<Binding> {
-        let select = |b| Binding::with(Modifier::Select, b);
+        let select = |b| match home_modifier() {
+            true => Binding::with(Modifier::Button(Device::Home), b),
+            false => Binding::with(Modifier::Select, b),
+        };
+        self.default_with(select)
+    }
+
+    /// The default as it was with SELECT as the modifier.
+    fn select_default(self) -> Option<Binding> {
+        self.default_with(|b| Binding::with(Modifier::Select, b))
+    }
+
+    fn default_with(self, select: impl Fn(Device) -> Option<Binding>) -> Option<Binding> {
         match self {
             Shortcut::SaveState => select(Device::R1),
             Shortcut::LoadState => select(Device::L1),
@@ -556,6 +590,12 @@ pub fn read_shortcuts(root: &Path) -> ShortcutKeys {
             .into_iter()
             .find(|s| s.key().eq_ignore_ascii_case(key.trim()));
         if let (Some(shortcut), Some(binding)) = (shortcut, Binding::parse(value)) {
+            // slotPlus (GKD): a shortcut still on its SELECT default moves to Home's; one the
+            // player set themselves stays.
+            let binding = match home_modifier() && binding == shortcut.select_default() {
+                true => shortcut.default_binding(),
+                false => binding,
+            };
             keys.set(shortcut, binding);
         }
     }

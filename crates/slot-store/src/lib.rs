@@ -36,6 +36,7 @@ mod zone;
 
 pub use atomic::{atomic_write, sweep_temps};
 pub use bindings::{
+    set_home_modifier,
     read_carousel, read_controls, read_shortcuts, write_carousel, write_controls, write_shortcuts,
     Binding, CarouselAction, CarouselKeys, Controls, Device, GameButton, Modifier, Shortcut,
     ShortcutKeys, COLLECTION_ACTIONS, SHELF_ACTIONS,

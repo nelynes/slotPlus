@@ -1230,3 +1230,28 @@ fn y_in_game_is_untouched() {
     assert_eq!(g.feed(Down(Y), 0), vec![GbaDown(Y)]);
     assert!(g.tick(slot_input::FAVORITE_HOLD_MS).is_empty());
 }
+
+/// slotPlus (GKD): Home leads the shortcuts there, in a game and on the shelf alike, and the
+/// button it is held with never reaches the game; SELECT on its own is the game's.
+#[test]
+fn home_held_with_a_button_is_its_shortcut_in_a_game_and_on_the_shelf() {
+    let home = |button| Chord {
+        modifier: Some(Mod::Button(Home)),
+        button,
+    };
+    for playing in [true, false] {
+        let mut g = Gestures::new();
+        g.set_shortcuts(vec![(home(R1), SaveState), (home(Btn::Up), BrightnessUp)]);
+        g.set_playing(playing);
+        let mut feed = |ev: RawEvent, now| g.feed(ev, now);
+        feed(Down(Home), 0);
+        let out = feed(Down(R1), 40);
+        assert!(out.contains(&SaveState), "{playing}: {out:?}");
+        assert!(!out.contains(&GbaDown(R1)), "{playing}: {out:?}");
+        let up = feed(Up(R1), 80);
+        assert!(!up.contains(&GbaUp(R1)), "{playing}: {up:?}");
+        feed(Up(Home), 120);
+        let out = feed(Down(Btn::Up), 200);
+        assert!(!out.contains(&BrightnessUp), "Up alone is Up: {out:?}");
+    }
+}

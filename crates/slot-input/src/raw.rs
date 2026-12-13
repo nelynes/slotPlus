@@ -21,6 +21,9 @@ pub enum Btn {
     Lid,
     /// slotPlus: the left stick pressed in, where there is one (the GKD 350H Ultra).
     L3,
+    /// slotPlus: the Home button, where there is one (the GKD 350H Ultra): the shortcuts'
+    /// modifier there, in place of SELECT.
+    Home,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]

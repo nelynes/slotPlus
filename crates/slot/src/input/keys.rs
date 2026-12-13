@@ -24,6 +24,8 @@ pub fn key_to_btn(code: KeyCode) -> Option<Btn> {
         KeyCode::BracketRight => Btn::Lid,
         // slotPlus: the stick click, L3: a development screenshot.
         KeyCode::F12 => Btn::L3,
+        // slotPlus: the GKD's Home button, the shortcuts' modifier there.
+        KeyCode::F11 => Btn::Home,
         _ => return None,
     })
 }
