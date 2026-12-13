@@ -24,3 +24,6 @@ pub fn lookup(release: &str, key: &str) -> Option<String> {
         (k == key).then(|| v.trim_matches('"').to_string())
     })
 }
+
+/// slotPlus (GKD): the shelf shows its carts a quarter larger than life on the tall screen.
+pub const GKD_SHELF_ZOOM: f32 = 1.25;

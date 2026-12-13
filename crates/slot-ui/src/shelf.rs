@@ -520,7 +520,9 @@ impl Shelf {
         let ((wa, gba_a), (wb, gba_b)) = (self.slot_width(a), self.slot_width(a + 1));
         let (sa, sb) = (shrink(a as f32 - u), shrink((a + 1) as f32 - u));
         let gap_of = if gba_a || gba_b { CART_W as f32 } else { wa };
-        wa * sa / 2.0 + gap_of * (1.0 - (sa + sb) / 2.0) + wb * sb / 2.0
+        // The gap between neighbours grows with the shelf's zoom, like the carts.
+        let zoom = shelf_zoom();
+        wa * sa / 2.0 + gap_of * (zoom - (sa + sb) / 2.0) + wb * sb / 2.0
     }
 
     fn centre(&self, canvas: Canvas, slot: i32) -> f32 {
@@ -869,7 +871,23 @@ pub fn turn_about(draws: &mut [Draw], centre: [f32; 2], deg: f32) {
 }
 
 fn shrink(offset: f32) -> f32 {
-    1.0 + (SIDE_SCALE - 1.0) * offset.abs().min(1.0)
+    (1.0 + (SIDE_SCALE - 1.0) * offset.abs().min(1.0)) * shelf_zoom()
+}
+
+/// slotPlus (GKD): how much larger than life the shelf shows its carts. The tall screen
+/// leaves the life-size row small under a lot of empty wall; a cart still seats at life
+/// size, shrinking into its slot on the way down.
+static SHELF_ZOOM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn set_shelf_zoom(zoom: f32) {
+    SHELF_ZOOM.store(zoom.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn shelf_zoom() -> f32 {
+    match SHELF_ZOOM.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => 1.0,
+        bits => f32::from_bits(bits),
+    }
 }
 
 fn recede_alpha(face_alpha: f32) -> f32 {

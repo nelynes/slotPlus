@@ -184,7 +184,8 @@ pub use rebuild::{headline_face, rebuild_count_face, rebuild_title_face, Rebuild
 pub use receipt::{receipt_blank, receipt_face, ReceiptText};
 pub use refusal::Refusal;
 pub use shelf::{
-    box_size, foot_y, repeat_gap, rest_y, turn_about, Shelf, HEART_INK, HEART_SCALE,
+    box_size, foot_y, repeat_gap, rest_y, set_shelf_zoom, shelf_zoom, turn_about, Shelf, HEART_INK,
+    HEART_SCALE,
     REPEAT_DELAY_MS,
 };
 pub use shell::{

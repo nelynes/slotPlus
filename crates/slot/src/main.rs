@@ -58,6 +58,9 @@ fn main() {
     slot_gfx::set_low_band(slot::baseos::is_gkd());
     // GKD: home consoles join the shelves there (the NES).
     slot_store::set_home_consoles(slot::baseos::is_gkd());
+    if slot::baseos::is_gkd() {
+        slot_ui::set_shelf_zoom(slot::baseos::GKD_SHELF_ZOOM);
+    }
     // GKD: PokeDaisy draws for its 800x720 canvas, so its frames need a buffer that size.
     if slot::baseos::is_gkd() {
         slot_store::set_pokedaisy_buffer(800, 720);
