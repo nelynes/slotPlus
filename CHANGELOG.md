@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.16.0-plus3.3.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.2)
+
+PICO-8 games can be sent from RomM.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **PICO-8 from RomM.** RomM's PICO-8 games were turned away as a system slotPlus doesn't play. They now land on the PICO-8 shelf, `.p8` and `.p8.png` alike.
+- **A `Games/PICO8` folder** is made on the card like every other shelf's, so a card with no PICO-8 carts yet can take them.
+
 ## [1.16.0-plus3.3.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.1)
 
 Check for Updates works again. 3.3's download was too big for the updater on 3.2.2 and older, which stopped part way. slotPlus Core can update over Wi-Fi again too.
