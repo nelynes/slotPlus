@@ -100,10 +100,10 @@ pub const SNES_ROM_W: u32 = 126;
 pub const SNES_ROM_H: u32 = 26;
 /// slotPlus (GKD): the memory pack's flash chip marking (`PACK_FLASH` in carts.py, on the
 /// canvas).
-pub const PACK_ROM_X: u32 = 104;
-pub const PACK_ROM_Y: u32 = 74;
-pub const PACK_ROM_W: u32 = 96;
-pub const PACK_ROM_H: u32 = 22;
+pub const PACK_ROM_X: u32 = 106;
+pub const PACK_ROM_Y: u32 = 83;
+pub const PACK_ROM_W: u32 = 92;
+pub const PACK_ROM_H: u32 = 21;
 pub const PICO8_ROM_X: u32 = 40;
 pub const PICO8_ROM_Y: u32 = 44;
 pub const PICO8_ROM_W: u32 = 110;
@@ -742,8 +742,8 @@ pub const SNES_SEATS: Seats = Seats {
 
 /// slotPlus (GKD): the memory pack's two sockets, under its flash chip (`PACK_SOCKETS` in
 /// assets/src/carts.py), on the SNES cart's canvas.
-const PACK_SOCKET_U: [f32; 2] = [84.0, 158.0];
-const PACK_SOCKET_V: f32 = 110.0;
+const PACK_SOCKET_U: [f32; 2] = [86.0, 154.0];
+const PACK_SOCKET_V: f32 = 112.0;
 
 pub const PACK_SEATS: Seats = Seats {
     socket_u: PACK_SOCKET_U,
@@ -1042,9 +1042,48 @@ pub fn disk_back_face(cart: &Cart, name: &str) -> CartFace {
     crate::cart::cart_face_with(cart, Some(label.rgba))
 }
 
+/// slotPlus (GKD): where a memory pack's title is written on its label, as
+/// satellaview_labels.py leaves room for it.
+const PACK_TITLE_X: u32 = 25;
+const PACK_TITLE_END: u32 = 116;
+const PACK_TITLE_LINE_Y: u32 = 21;
+
+/// slotPlus (GKD): a memory pack's label: slotPlus's own, with the game's title written on
+/// its line by hand, as someone would have on a pack they had filled. A title starting
+/// "BS " is written without it; the label says Satellaview already.
+pub fn pack_label(cart: &Cart) -> Vec<u8> {
+    let (w, h) = (crate::cart::PACK_LABEL_W, crate::cart::PACK_LABEL_H);
+    let mut label = bitmap_face(bitmaps::pack_label(), w, h);
+    let title = crate::cart::label_text(cart);
+    let title = title.strip_prefix("BS ").unwrap_or(&title);
+    write_owner_down_to(
+        &mut label,
+        title.trim(),
+        PACK_TITLE_X,
+        PACK_TITLE_END,
+        PACK_TITLE_LINE_Y,
+        true,
+        8.0,
+    );
+    label.rgba
+}
+
 /// A name written by hand on a printed line: from `x` to `end`, sitting on the line at
 /// `line_y`; `centred` puts it in the middle of that room, not at its start.
 fn write_owner(face: &mut CartFace, name: &str, x: u32, end: u32, line_y: u32, centred: bool) {
+    write_owner_down_to(face, name, x, end, line_y, centred, 11.0)
+}
+
+/// `write_owner`, writing smaller, down to `min_px`, before a long name is cut short.
+fn write_owner_down_to(
+    face: &mut CartFace,
+    name: &str,
+    x: u32,
+    end: u32,
+    line_y: u32,
+    centred: bool,
+    min_px: f32,
+) {
     let Some(hand) = crate::hand::hand_font() else {
         return;
     };
@@ -1053,7 +1092,7 @@ fn write_owner(face: &mut CartFace, name: &str, x: u32, end: u32, line_y: u32, c
     }
     let room = (end - x) as f32;
     let mut px = 17.0;
-    while px > 11.0 && hand.line_width(name, px) > room {
+    while px > min_px && hand.line_width(name, px) > room {
         px -= 1.0;
     }
     // A name too long for the line even written small stops where the line does.

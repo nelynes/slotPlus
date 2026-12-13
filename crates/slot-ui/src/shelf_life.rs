@@ -1525,7 +1525,7 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         // slotPlus (GKD): on the SNES cart's back plastic above the board, left of the
         // middle post.
         // A memory pack's back: on its head, above the board.
-        Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => (72, 34),
+        Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => (76, 46),
         Platform::Snes => (56, 24),
         _ => return None,
     };
@@ -1564,7 +1564,7 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => (182, 273),
         Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => (158, 303),
         Platform::Nes => (124, 48),
-        Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => (156, 34),
+        Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => (153, 46),
         Platform::Snes => (172, 24),
         _ => return None,
     };

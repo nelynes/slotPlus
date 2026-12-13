@@ -113,6 +113,9 @@ pub struct SlotChrome<'a> {
     /// slotPlus (GKD): a whole slot drawn under this one, empty: the NES's, when the Disk
     /// System drive has risen over it and `slot` is the drive.
     pub under: Option<(TexId, TexId)>,
+    /// slotPlus (GKD): a Satellaview memory pack docking in its adapter cart (the adapter's
+    /// texture), and how far: 0 standing alone on the shelf, 1 docked. See `draw_docked`.
+    pub dock: Option<(f32, TexId)>,
     pub canvas: Canvas,
 }
 
@@ -188,6 +191,17 @@ impl SlotChrome<'_> {
         for tex in self.behind.into_iter().flatten() {
             out.push(sprite(tex));
         }
+        if let (Some((dock, adapter)), Some(face)) = (self.dock, self.face) {
+            draw_docked(
+                canvas,
+                [x, y, cw, ch],
+                face,
+                adapter,
+                dock.clamp(0.0, 1.0),
+                cart_alpha,
+                out,
+            );
+        } else {
         out.push(match self.face {
             Some(tex) => sprite(tex),
             None => {
@@ -206,6 +220,7 @@ impl SlotChrome<'_> {
                 }
             }
         });
+        }
 
         if let Some((tex, alpha)) = self.alert {
             let (w, h) = icon_box(ALERT_PX);
@@ -482,6 +497,69 @@ fn travel(seat: f32, catch: f32) -> f32 {
         let caught = catch + CREEP;
         caught + (1.0 - caught) * ease((seat - CATCH_OUT) / (1.0 - CATCH_OUT))
     }
+}
+
+/// slotPlus (GKD): the Satellaview's two pieces, in canvas units of the SNES cart's box:
+/// where the pack's top stands in its picture, the row its head ends at (above it shows
+/// over the adapter once docked, below it goes down inside), and the adapter's height.
+const PACK_TOP: f32 = 45.0;
+const PACK_HEAD_FOOT: f32 = 106.0;
+const BOX_H: f32 = crate::bitmaps::SNES_CART_H as f32;
+const ADAPTER_H: f32 = crate::bitmaps::BSX_H as f32;
+
+/// slotPlus (GKD): a memory pack and its adapter cart, `dock` of the way through docking, in
+/// the cart's box `[x, y, w, h]`. The pack rises off the shelf, the adapter flies in from
+/// the right to stand where it stood, and the pack drops down into the slot in the
+/// adapter's top, its head seating in the recess. Docked, the two go into the console's
+/// slot together, the adapter's foot where a cart's would be.
+pub fn draw_docked(
+    canvas: Canvas,
+    [x, y, w, h]: [f32; 4],
+    pack: TexId,
+    adapter: TexId,
+    dock: f32,
+    alpha: f32,
+    out: &mut Vec<Draw>,
+) {
+    let u = h / BOX_H;
+    let ah = ADAPTER_H * u;
+    let adapter_y = y + h - ah;
+    // The pack's picture is drawn at this offset down from the box: 0 on the shelf, the
+    // adapter's top at its top when docked, and over the adapter before it drops.
+    let docked = adapter_y - (y + PACK_TOP * u);
+    let raised = docked - (BOX_H - PACK_TOP + 6.0) * u;
+    let phase = |a: f32, b: f32| ((dock - a) / (b - a)).clamp(0.0, 1.0);
+    let rise = ease(phase(0.0, 0.3));
+    let fly = phase(0.22, 0.62);
+    let drop = phase(0.62, 0.92);
+    let drop = drop * drop; // it falls, and stops in the slot
+    let pack_dy = raised * rise + (docked - raised) * drop;
+    // The adapter comes in from beyond the right edge, slowing as it arrives.
+    let fly = 1.0 - (1.0 - fly).powi(3);
+    let from = canvas.w + 8.0;
+    let adapter_x = from + (x - from) * fly;
+    let part = |v0: f32, v1: f32| Draw::Part {
+        x,
+        y: y + pack_dy + v0 * u,
+        w,
+        h: (v1 - v0) * u,
+        tex: pack,
+        alpha,
+        uv: [0.0, v0 / BOX_H, 1.0, (v1 - v0) / BOX_H],
+    };
+    // Below the head goes in behind the adapter; the head stays in front.
+    out.push(part(PACK_HEAD_FOOT, BOX_H));
+    if fly > 0.0 {
+        out.push(Draw::Tex {
+            x: adapter_x,
+            y: adapter_y,
+            w,
+            h: ah,
+            tex: adapter,
+            alpha,
+        });
+    }
+    out.push(part(0.0, PACK_HEAD_FOOT));
 }
 
 pub fn ease(u: f32) -> f32 {

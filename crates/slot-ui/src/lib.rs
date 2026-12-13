@@ -3,6 +3,7 @@ pub use art::{cover, cover_bytes, decode_png_bytes};
 mod bitmaps;
 mod help;
 pub use bitmaps::{
+    bsx_adapter, BSX_H, BSX_W,
     bespoke_slot, disk_drive_slot, bespoke_slot_light, link_port, link_port_light, slot_back, slot_back_light,
     slot_front, slot_front_light, slot_plugged, slot_plugged_light, Mould, SLOT_H, SLOT_W,
 };
@@ -204,7 +205,7 @@ pub use shot_viewer::{
 };
 pub use silhouette::{gb_silhouette, silhouette, GbShell};
 pub use slot_chrome::{
-    band_y, draw_empty_slot, draw_plugged_slot, draw_power_light, draw_disk_drive, draw_drive_lamp, DRIVE_LAMP, NES_LIGHT, draw_slot_back, draw_slot_front, draw_slot_title,
+    band_y, draw_docked, draw_empty_slot, draw_plugged_slot, draw_power_light, draw_disk_drive, draw_drive_lamp, DRIVE_LAMP, NES_LIGHT, draw_slot_back, draw_slot_front, draw_slot_title,
     ease, edge, housing, opening, recess, seated_rect, slot_name_y, SlotChrome, ALERT_PX, LIP_H,
     MOUTH_H, MOUTH_W,
 };

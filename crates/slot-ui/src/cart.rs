@@ -86,14 +86,15 @@ pub const SFC_LABEL_Y: u32 = 10;
 pub const SFC_LABEL_W: u32 = 247;
 pub const SFC_LABEL_H: u32 = 86;
 pub const FC_CASSETTE_H: u32 = 172;
-/// slotPlus (GKD): the Satellaview memory pack's label, `PACK_LABEL` in carts.py moved to
-/// where the pack stands on the SNES cart's canvas (`PACK_AT`, 68 by 32). About 4.3:1.
-pub const PACK_LABEL_X: u32 = 87;
-pub const PACK_LABEL_Y: u32 = 39;
-pub const PACK_LABEL_W: u32 = 130;
-pub const PACK_LABEL_H: u32 = 30;
+/// slotPlus (GKD): the Satellaview memory pack's label, `PACK_LABEL` in carts.py scaled to
+/// the pack's true size and moved to where it stands on the SNES cart's canvas (`PACK_AT`,
+/// 75 by 45). About 4.3:1.
+pub const PACK_LABEL_X: u32 = 92;
+pub const PACK_LABEL_Y: u32 = 51;
+pub const PACK_LABEL_W: u32 = 120;
+pub const PACK_LABEL_H: u32 = 28;
 /// slotPlus (GKD): how tall the memory pack stands in the foot of the SNES cart's canvas.
-pub const PACK_H: u32 = 160;
+pub const PACK_H: u32 = 147;
 /// slotPlus (GKD): the Famicom cassette's wide label, `FC_LABEL` in carts.py moved by `FC_AT`.
 pub const FC_LABEL_X: u32 = 35;
 pub const FC_LABEL_Y: u32 = 184;
@@ -322,7 +323,6 @@ pub fn inserts_turned(cart: &Cart) -> bool {
 pub fn seated_lift(cart: &Cart) -> f32 {
     match mould_of(cart) {
         Mould::Fc => (bitmaps::NES_CART_H - FC_CASSETTE_H) as f32 / bitmaps::NES_CART_H as f32,
-        Mould::Pack => (bitmaps::SNES_CART_H - PACK_H) as f32 / bitmaps::SNES_CART_H as f32,
         _ => 0.0,
     }
 }
@@ -804,6 +804,9 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     // cart; never written by hand.
     let art = match cart.platform {
         Platform::Pico8 => Some(pico8_label(cart, PICO8_LABEL_W, PICO8_LABEL_H)),
+        // slotPlus (GKD): a memory pack always wears slotPlus's own pack label, the title
+        // written on it.
+        Platform::Snes if mould_of(cart) == Mould::Pack => Some(crate::board::pack_label(cart)),
         _ => art,
     };
     if art.is_none() {

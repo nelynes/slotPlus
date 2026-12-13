@@ -2218,11 +2218,15 @@ def super_famicom_cart():
 # label with three dimples, and a narrower body below with a screw each side and the
 # connector's slit along its foot. No makers' names or marks.
 
-PACK_W, PACK_H = 168, 160
-PACK_AT = ((SNES_W - PACK_W) // 2, SNES_H - PACK_H)
+PACK_W, PACK_H = 168, 160  # drawn at this size, then saved at PACK_SIZE
+# Its true size beside the Super Famicom carts (its head is 0.52 of the adapter cart's
+# width in the user's photographs): 154x147 on the canvas.
+PACK_SIZE = (154, 147)
+PACK_AT = ((SNES_W - PACK_SIZE[0]) // 2, SNES_H - PACK_SIZE[1])
 PACK_HEAD = 58  # where the head's sides end and the body begins
 PACK_BODY = (10, 158)  # the body's left and right
-# The label, in the pack's own coordinates. slot-ui's PACK_LABEL_* are these plus PACK_AT.
+# The label, in the pack's own (drawn) coordinates. slot-ui's PACK_LABEL_* are these scaled
+# to PACK_SIZE, plus PACK_AT.
 PACK_LABEL = (19, 7, 149, 37)
 PACK_LABEL_R = 3
 PACK_TONGUE = (84, 44, 27)  # the arch under the label: centre x, top y, half width
@@ -2231,12 +2235,12 @@ PACK_BOARD = (14, 30, 154, 158)
 # The flash chip, pack coordinates. slot-ui's PACK_ROM_* is its marking, on the canvas.
 PACK_FLASH = (30, 38, 138, 68)
 # The core picker's sockets' top left corners, on the canvas, as slot-ui's PACK_SOCKET_*.
-PACK_SOCKETS = ((84, 110), (158, 110))
+PACK_SOCKETS = ((86, 112), (154, 112))
 
 
 def pack_save(img, name):
     canvas = Image.new("RGBA", (SNES_W, SNES_H), (0, 0, 0, 0))
-    canvas.paste(img, PACK_AT)
+    canvas.paste(img.resize(PACK_SIZE, Image.LANCZOS), PACK_AT)
     canvas.save(os.path.join(ASSETS, name))
 
 
@@ -2322,6 +2326,114 @@ def pack_board(c=None):
     pack_save(rgba_colour(rgb * alpha[..., None], alpha), "pack_board.png")
 
 
+
+# --------------------------------------------------------------------------
+# The Satellaview adapter cart (slotPlus, GKD), after the user's photographs of the BS-X
+# cart (2026-12-13): a Super Famicom cart drawn taller (294, square to its width), with a
+# recess across its top where the memory pack's head seats and the dark slot the pack goes
+# down into. Side ribs at its upper corners, four screws, a big label (slotPlus's own,
+# `bsx_label.png` from satellaview_labels.py) across its middle, and below it a ledge and a
+# sunk window with a tab. It is only ever drawn whole, coloured and labelled, docking the
+# pack and going into the slot: `bsx_adapter.png`. No makers' names or marks.
+
+BSX_W, BSX_H = SNES_W, 294
+BSX_X0, BSX_X1 = SFC_X0, SFC_X1
+BSX_LABEL = (28, 96, 274, 183)
+BSX_SEAMS = (51, 253)
+BSX_SCREWS = ((21, 87), (283, 87), (20, 277), (284, 277))
+BSX_WINDOW = (71, 213, 233, BSX_H + 4)
+BSX_TAB = (126, 217, 180, 268)
+BSX_SHELL = (0x84, 0x86, 0x8b)
+
+
+def bsx_recess(c, grow=0.0):
+    """Where the pack's head seats: its outline when it stands at the top, a little over."""
+    sx, sy = PACK_SIZE[0] / PACK_W, PACK_SIZE[1] / PACK_H
+    x0 = (SNES_W - PACK_SIZE[0]) / 2
+    tx, _, tr = PACK_TONGUE
+    m = c.layer()
+    c.rrect(m, x0 - grow, -6, x0 + PACK_SIZE[0] + grow, (PACK_HEAD + 6) * sy + grow, 5)
+    c.ellipse(m, x0 + (tx - tr - 6) * sx - grow, (PACK_HEAD - 4) * sy,
+              x0 + (tx + tr + 6) * sx + grow, (PACK_HEAD + 12) * sy + grow)
+    return f(m)
+
+
+def overlay(base, colour):
+    """Photoshop's Overlay, as slot-ui tints a neutral shell: 128 grey leaves the colour."""
+    b = base[..., None] / 255.0
+    c = np.asarray(colour, np.float32)[None, None, :] / 255.0
+    out = np.where(b < 0.5, 2 * b * c, 1 - 2 * (1 - b) * (1 - c))
+    return out * 255.0
+
+
+def bsx_adapter():
+    w, h = BSX_W, BSX_H
+    c = Canvas(w, h)
+    body = f(c.rrect(c.layer(), BSX_X0, 0, BSX_X1, h, 6))
+    recess = bsx_recess(c, 1.0) * body
+    lx0, ly0, lx1, ly1 = BSX_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, 4))
+    # The slot the pack goes down into, at the back of the recess.
+    px0 = (SNES_W - PACK_SIZE[0]) / 2
+    bx0, bx1 = px0 + PACK_BODY[0] * PACK_SIZE[0] / PACK_W, px0 + PACK_BODY[1] * PACK_SIZE[0] / PACK_W
+    slot = c.layer()
+    c.rrect(slot, bx0 + 2, 30, bx1 - 2, 46, 5)
+    c.ellipse(slot, bx0 + 2, 30, bx1 - 2, 58)  # its foot curves, as the pack's does
+    slot = f(slot) * recess
+    seams = c.layer()
+    for x in BSX_SEAMS:
+        c.rrect(seams, x - 0.7, 0, x + 0.7, ly0 - 2, 0.3)
+        c.rrect(seams, x - 0.7, ly1 + 2, x + 0.7, h, 0.3)
+    c.rrect(seams, BSX_SEAMS[0], ly1 + 8, BSX_SEAMS[1], ly1 + 9.2, 0.3)  # the ledge
+    steps = c.layer()
+    for x0, x1 in ((BSX_SEAMS[0], px0 - 1), (px0 + PACK_SIZE[0] + 1, BSX_SEAMS[1])):
+        c.rrect(steps, x0, -2, x1, 2.5, 0.5)
+    ribs = c.layer()
+    grooves = c.layer()
+    for k in range(7):
+        y = 18 + k * 7.0
+        for x0, x1 in ((BSX_X0 + 2, BSX_X0 + 11), (BSX_X1 - 11, BSX_X1 - 2)):
+            c.rrect(ribs, x0, y, x1, y + 3.6, 1.2)
+            c.rrect(grooves, x0, y + 3.6, x1, y + 5.2, 0.5)
+    wx0, wy0, wx1, wy1 = BSX_WINDOW
+    window = f(c.rrect(c.layer(), wx0, wy0, wx1, wy1, 4))
+    tx0, ty0, tx1, ty1 = BSX_TAB
+    tab = f(c.rrect(c.layer(), tx0, ty0, tx1, ty1, 3))
+    screws = c.layer()
+    heads = c.layer()
+    for (sx, sy) in BSX_SCREWS:
+        c.ellipse(screws, sx - 4.5, sy - 4.5, sx + 4.5, sy + 4.5)
+        c.ellipse(heads, sx - 2.8, sy - 2.8, sx + 2.8, sy + 2.8)
+    ys = np.mgrid[0:c.H, 0:c.W][0] / S
+
+    height = bevel(body, 4.0) * 2.4
+    height -= soft(recess, 0.8) * 3.0
+    height -= soft(f(seams), 0.25) * 1.0
+    height -= soft(f(steps), 0.4) * 0.8
+    height += soft(f(ribs), 0.4) * 1.4
+    height -= soft(f(grooves), 0.3) * 1.2
+    height -= soft(window, 0.6) * 1.6
+    height += soft(tab, 0.6) * 1.2 * window
+    height -= soft(f(screws), 0.4) * 1.4
+    height += soft(f(heads), 0.4) * 1.0
+    height -= soft(well, 0.7) * 0.9
+    # The recess's back wall in shadow, deepest at the top; the slot near black.
+    occl = soft(recess, 1.5) * (26 - np.clip(ys, 0, 60) * 0.2) + soft(slot, 0.8) * 70
+    occl += soft(well, 2.0) * 4 + soft(window, 1.2) * 10 * (1 - tab) + soft(f(grooves), 0.5) * 8
+    occl += soft(f(screws), 0.8) * 30 - soft(f(heads), 0.4) * 8
+    smooth = np.clip(recess, 0, 1)
+    neutral = shade(height, body, well, seed=151, occlusion=occl, smooth=smooth)
+
+    rgb = overlay(neutral, BSX_SHELL)
+    label = Image.open(os.path.join(ASSETS, "bsx_label.png")).convert("RGBA")
+    lw, lh = lx1 - lx0, ly1 - ly0
+    big = np.asarray(label.resize((lw * S, lh * S), Image.LANCZOS), np.float32)
+    lab = np.zeros((c.H, c.W, 4), np.float32)
+    lab[ly0 * S:ly1 * S, lx0 * S:lx1 * S] = big
+    a = (lab[..., 3] / 255.0) * well
+    rgb = rgb * (1 - a[..., None]) + lab[..., :3] * a[..., None]
+    rgba_colour(rgb, body).save(os.path.join(ASSETS, "bsx_adapter.png"))
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -2346,6 +2458,7 @@ MOULDS = {
     "sfc": super_famicom_cart,
     "pack": memory_pack,
     "pack_board": pack_board,
+    "bsx": bsx_adapter,
 }
 
 if __name__ == "__main__":

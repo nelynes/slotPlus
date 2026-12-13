@@ -99,6 +99,9 @@ const EJECT_HOLD_S: f32 = 0.35;
 /// How long a cart that goes in upside down takes to turn over, before it
 /// goes in and after it comes out.
 pub const TURN_S: f32 = 0.3;
+/// slotPlus (GKD): how long a Satellaview memory pack takes to dock in its adapter cart
+/// before the two go in, and to come out of it after they come out.
+pub const DOCK_S: f32 = 1.3;
 const DS_INSERT_FLY_S: f32 = 1.8;
 const DS_PART_S: f32 = 0.3;
 const DS_EJECT_FLY_S: f32 = 1.8;
@@ -985,6 +988,8 @@ pub struct App {
     /// slotPlus (GKD): the Disk System drive's strips (inside, face, plugged), and its
     /// movement: whether it is wanted up, since when, and how far up it was then.
     drive_slot: Option<[TexId; 3]>,
+    /// slotPlus (GKD): the Satellaview adapter cart a memory pack docks in to go in.
+    bsx_adapter: Option<TexId>,
     /// slotPlus: the game being played has screen settings of its own: `state` holds them
     /// while it plays, and this the shelf's, to go back in when it stops (and to the card).
     game_screen: Option<GameScreen>,
@@ -1790,6 +1795,7 @@ impl App {
             slot_faces: None,
             bespoke_slots: Vec::new(),
             drive_slot: None,
+            bsx_adapter: None,
             game_screen: None,
             turbo_pick: None,
             turbo_bits: 0,
@@ -5917,6 +5923,39 @@ impl App {
     }
 
     /// slotPlus (GKD): the Disk System drive that rises over the NES slot for a disk card.
+    pub fn set_bsx_adapter(&mut self, tex: TexId) {
+        self.bsx_adapter = Some(tex);
+    }
+
+    /// slotPlus (GKD): whether a cart is a Satellaview memory pack, which docks in the
+    /// adapter cart to go in.
+    fn docks(cart: &Cart) -> bool {
+        slot_ui::mould_of(cart) == slot_ui::Mould::Pack
+    }
+
+    /// slotPlus (GKD): how far the seated memory pack has docked in its adapter: 0 on the
+    /// shelf, 1 from just before it goes in until just after it comes out.
+    pub fn dock(&self) -> f32 {
+        if !self.seated_cart().is_some_and(Self::docks) {
+            return 0.0;
+        }
+        match &self.phase {
+            Phase::Shelf => 0.0,
+            Phase::Inserting { resumed: true, .. } => 1.0,
+            Phase::Inserting { t, .. } => ((t + DOCK_S) / DOCK_S).clamp(0.0, 1.0),
+            Phase::Ejecting { t, .. } => 1.0 - ((t - EJECT_S) / DOCK_S).clamp(0.0, 1.0),
+            _ => 1.0,
+        }
+    }
+
+    /// The adapter and how far the pack has docked in it, for a memory pack.
+    fn dock_for(&self, cart: &Cart, dock: f32) -> Option<(f32, TexId)> {
+        match Self::docks(cart) {
+            true => self.bsx_adapter.map(|tex| (dock, tex)),
+            false => None,
+        }
+    }
+
     pub fn set_drive_slot(&mut self, back: TexId, front: TexId, plugged: TexId) {
         self.drive_slot = Some([back, front, plugged]);
     }
@@ -10745,6 +10784,12 @@ impl App {
             true => TURN_S,
             false => 0.0,
         };
+        // slotPlus (GKD): a memory pack comes back out of its adapter before it is on the
+        // shelf again.
+        let turn_back = match self.seated_cart().is_some_and(Self::docks) && self.bsx_adapter.is_some() {
+            true => DOCK_S,
+            false => turn_back,
+        };
         let fly = self.ds_fly_rates();
         let clicks = self.cart_clicks();
         let next = match &mut self.phase {
@@ -12380,6 +12425,7 @@ impl App {
             behind: self.shelf().behind(stem),
             slot: self.slots_for(cart).0,
             under: self.slots_for(cart).1,
+            dock: self.dock_for(cart, 1.0),
             canvas: self.canvas(),
         }
         .draw(out);
@@ -13969,6 +14015,7 @@ impl App {
             behind: self.shelf().behind(stem),
             slot: self.slots_for(cart).0,
             under: self.slots_for(cart).1,
+            dock: self.dock_for(cart, self.dock()),
             canvas: self.canvas(),
         }
         .draw(out);
@@ -14913,9 +14960,10 @@ impl App {
         }
         self.settle_saves();
         let at = self.shelf().index;
-        let Some((cart, platform, turned)) = self.shelf_mut().carts.get_mut(at).map(|c| {
+        let has_adapter = self.bsx_adapter.is_some();
+        let Some((cart, platform, turned, docks)) = self.shelf_mut().carts.get_mut(at).map(|c| {
             c.read_header();
-            (c.stem.clone(), c.platform, slot_ui::inserts_turned(c))
+            (c.stem.clone(), c.platform, slot_ui::inserts_turned(c), Self::docks(c) && has_adapter)
         }) else {
             return;
         };
@@ -14936,9 +14984,11 @@ impl App {
             self.playing_since = None;
         }
         // A cart that goes in upside down turns over first.
-        let t = match turned {
-            true => -TURN_S,
-            false => 0.0,
+        let t = match (turned, docks) {
+            (true, _) => -TURN_S,
+            // slotPlus (GKD): a memory pack docks in its adapter cart first.
+            (false, true) => -DOCK_S,
+            (false, false) => 0.0,
         };
         self.phase = Phase::Inserting {
             cart,
@@ -19473,6 +19523,7 @@ impl App {
                 behind: [None, None],
                 slot: self.slot_faces,
                 under: None,
+                dock: None,
                 canvas,
             }
             .draw(out);

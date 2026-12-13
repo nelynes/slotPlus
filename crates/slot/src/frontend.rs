@@ -891,6 +891,11 @@ impl Frontend {
                 );
             }
         }
+        // slotPlus (GKD): the Satellaview adapter cart, where the SNES shelf is offered.
+        if slot_store::Platform::Snes.offered() {
+            let tex = compositor.create_texture(slot_ui::BSX_W, slot_ui::BSX_H, slot_ui::bsx_adapter());
+            self.session.app_mut().set_bsx_adapter(tex);
+        }
         // slotPlus (GKD): the Disk System drive, where the NES shelf is offered.
         if slot_store::Platform::Nes.offered() {
             let [back, front, plugged] = slot_ui::disk_drive_slot()

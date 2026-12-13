@@ -299,6 +299,26 @@ const TG16_BACK_PNG: &[u8] = include_bytes!("../../../assets/tg16_back.png");
 /// slotPlus: the label on a disk card's B side (assets/src/disk_side_b.py).
 const DISK_SIDE_B_PNG: &[u8] = include_bytes!("../../../assets/disk_side_b.png");
 
+/// slotPlus (GKD): the memory pack's own label, written on by slot (assets/src/
+/// satellaview_labels.py).
+const PACK_LABEL_PNG: &[u8] = include_bytes!("../../../assets/pack_label.png");
+
+pub fn pack_label() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(PACK_LABEL_PNG, crate::cart::PACK_LABEL_W, crate::cart::PACK_LABEL_H, &P)
+}
+
+/// slotPlus (GKD): the Satellaview adapter cart, whole: shell, colour and label
+/// (`bsx_adapter.png`, assets/src/carts.py bsx). Only ever drawn docking a memory pack.
+const BSX_ADAPTER_PNG: &[u8] = include_bytes!("../../../assets/bsx_adapter.png");
+pub const BSX_W: u32 = 304;
+pub const BSX_H: u32 = 294;
+
+pub fn bsx_adapter() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(BSX_ADAPTER_PNG, BSX_W, BSX_H, &P)
+}
+
 /// slotPlus: a disk card's B-side label, at the card's label size.
 pub fn disk_side_b() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();

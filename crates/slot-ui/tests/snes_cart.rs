@@ -84,15 +84,66 @@ fn a_satellaview_game_wears_the_memory_pack_standing_in_the_foot_of_the_snes_can
     let (w, h) = Mould::Pack.size();
     assert!(PACK_LABEL_Y >= h - PACK_H && PACK_LABEL_X + PACK_LABEL_W <= w);
     assert!(PACK_LABEL_Y + PACK_LABEL_H < h);
-    assert!(slot_ui::seated_lift(&c) > 0.15);
+    // It goes in docked in the adapter cart, which fills the box's foot.
+    assert_eq!(slot_ui::seated_lift(&c), 0.0);
     let back = slot_ui::board_face(&c);
     let play = slot_ui::shelf_life::sticker_at(&c, &back).unwrap();
     let gold = slot_ui::shelf_life::gold_sticker_at(&c, &back).unwrap();
     assert!(play.0 + 76 <= gold.0);
     // Its sockets sit inside the pack.
     let seats = slot_ui::seats_for_cart(&c, None);
-    let (pack_x0, pack_x1) = ((w - 168) / 2, (w + 168) / 2);
+    let (pack_x0, pack_x1) = ((w - 154) / 2, (w + 154) / 2);
     assert!(seats.socket_u[0] as u32 >= pack_x0);
     assert!(seats.socket_u[1] as u32 + slot_ui::SOCKET_W <= pack_x1);
     assert_ne!(slot_ui::shell_for(&c), slot_ui::shell_for(&cart("Hoshi no Kirby - Super Deluxe (Japan).sfc")));
+}
+
+#[test]
+fn a_memory_pack_docks_down_into_the_adapter_cart_which_flies_in_to_its_place() {
+    use slot_gfx::{Canvas, Draw, TexId};
+    const PACK: TexId = TexId::from_raw(1);
+    const ADAPTER: TexId = TexId::from_raw(2);
+    let canvas = Canvas { w: 800.0, h: 720.0 };
+    let bx = [300.0, 400.0, 304.0, 192.0];
+    let draws = |dock: f32| {
+        let mut out = Vec::new();
+        slot_ui::draw_docked(canvas, bx, PACK, ADAPTER, dock, 1.0, &mut out);
+        out
+    };
+    let ys = |out: &[Draw]| -> Vec<(TexId, f32, f32)> {
+        out.iter()
+            .filter_map(|d| match d {
+                Draw::Part { y, tex, x, .. } | Draw::Tex { y, tex, x, .. } => Some((*tex, *x, *y)),
+                _ => None,
+            })
+            .collect()
+    };
+    // On the shelf: only the pack, in two parts, where it stands.
+    let start = ys(&draws(0.0));
+    assert!(start.iter().all(|(t, x, _)| *t == PACK && *x == 300.0));
+    // Docked: the adapter's foot is the box's foot, and the pack's top is the adapter's top.
+    let end = draws(1.0);
+    let (adapter_y, adapter_h) = end
+        .iter()
+        .find_map(|d| match d {
+            Draw::Tex { tex, y, h, x, .. } if *tex == ADAPTER => {
+                assert_eq!(*x, 300.0);
+                Some((*y, *h))
+            }
+            _ => None,
+        })
+        .unwrap();
+    assert!((adapter_y + adapter_h - 592.0).abs() < 0.01);
+    let head = end
+        .iter()
+        .rev()
+        .find_map(|d| match d {
+            Draw::Part { tex, y, .. } if *tex == PACK => Some(*y),
+            _ => None,
+        })
+        .unwrap();
+    assert!((head + 45.0 - adapter_y).abs() < 0.01);
+    // Half way, the adapter is still coming in from the right.
+    let mid = ys(&draws(0.4));
+    assert!(mid.iter().any(|(t, x, _)| *t == ADAPTER && *x > 300.0));
 }
