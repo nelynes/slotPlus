@@ -107,10 +107,15 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
             let Ok(entry) = entry else {
                 continue;
             };
-            let rom = entry.path();
-            if is_hidden(&rom) || !platform.accepts(&rom) || !is_file(&entry) {
+            let path = entry.path();
+            if is_hidden(&path) {
                 continue;
             }
+            let rom = match folder_game(platform, &entry) {
+                Some(main) => main,
+                None if platform.accepts(&path) && is_file(&entry) => path,
+                None => continue,
+            };
             let Some(stem) = rom.file_stem().and_then(|s| s.to_str()) else {
                 continue;
             };
@@ -131,6 +136,14 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
             });
         }
     }
+    // slotPlus 3.3.3: a game in its own folder gives way to a cart loose on the shelf by the
+    // same name, as the two would share saves and states.
+    let loose: Vec<(Platform, String)> = carts
+        .iter()
+        .filter(|c| !in_own_folder(c))
+        .map(|c| (c.platform, c.stem.to_lowercase()))
+        .collect();
+    carts.retain(|c| !in_own_folder(c) || !loose.contains(&(c.platform, c.stem.to_lowercase())));
     // slotPlus: the music cart, on the Game Boy Advance shelf whenever there's music.
     if platforms.contains(&Platform::Gba) && crate::music::has_music(root) {
         carts.push(crate::music::music_cart(root));
@@ -188,6 +201,35 @@ pub fn listing(dir: &Path) -> HashMap<String, String> {
         .filter(|name| !name.starts_with('.'))
         .map(|name| (name.to_lowercase(), name))
         .collect()
+}
+
+/// slotPlus 3.3.3: a PICO-8 game kept in a folder of its own in `Games/PICO8`, as games made of
+/// many carts are (Another World's `aw/` holds `aw.p8` and its 80-odd banks). The game is the
+/// cart named after the folder, `<folder>.p8` or `<folder>.p8.png`; the other carts are its
+/// data, read by the game, and stay off the shelf. None for anything else, a folder with no
+/// such cart included.
+pub fn folder_game(platform: Platform, entry: &std::fs::DirEntry) -> Option<PathBuf> {
+    if platform != Platform::Pico8 || !entry.path().is_dir() {
+        return None;
+    }
+    let folder = entry.file_name().into_string().ok()?;
+    let carts = listing(&entry.path());
+    [".p8", ".p8.png"]
+        .iter()
+        .find_map(|ext| carts.get(&format!("{folder}{ext}").to_lowercase()))
+        .map(|name| entry.path().join(name))
+        .filter(|main| main.is_file())
+}
+
+/// slotPlus 3.3.3: whether a cart is a PICO-8 game kept in a folder of its own (see
+/// `folder_game`), not one loose on the shelf.
+pub fn in_own_folder(cart: &Cart) -> bool {
+    cart.platform == Platform::Pico8
+        && cart
+            .rom
+            .parent()
+            .and_then(|p| p.file_name())
+            .is_some_and(|n| n != std::ffi::OsStr::new(cart.platform.dir_name()))
 }
 
 fn is_file(entry: &std::fs::DirEntry) -> bool {

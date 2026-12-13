@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.16.0-plus3.3.3](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.3)
+
+PICO-8 games made of many carts, and a new look for the update cart.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **PICO-8 games in their own folder.** A game made of many carts can keep them all in one folder in `Games/PICO8`, such as `Games/PICO8/aw/` for Another World. The shelf shows one cart for it, the one named after the folder (`aw.p8` or `aw.p8.png`), and the game finds its other carts beside it. Deleting the cart deletes the whole folder.
+- **The update cart** in Check for Updates is now a clear cyan cart labelled slotPlus.
+
 ## [1.16.0-plus3.3.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.2)
 
 PICO-8 games can be sent from RomM.

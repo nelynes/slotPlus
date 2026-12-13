@@ -67,6 +67,7 @@ pub use scan::{
     clean_label, initial, is_hidden, label_tags, listing, scan, scan_platform, scan_shelf,
     sort_key, Cart, StoreError,
 };
+pub use scan::{folder_game, in_own_folder};
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};
 pub use slot_state::{
     bezel_for_scale, bezel_scale, legacy_turbo_off, read_slot_state, write_slot_state, Appearance,

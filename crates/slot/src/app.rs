@@ -662,8 +662,9 @@ fn read_seen_new(root: &Path) -> Vec<QuickRow> {
         .collect()
 }
 
+/// slotPlus 3.3.3: clear cyan, labelled slotPlus (`assets/update_cart.png`); slot's was purple.
 pub fn update_cart() -> Cart {
-    shelled([0x7b, 0x3f, 0xe4], slot_store::ShellFinish::Clear)
+    shelled([0x3f, 0xc9, 0xe4], slot_store::ShellFinish::Clear)
 }
 
 pub fn baseos_cart() -> Cart {
