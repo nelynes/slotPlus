@@ -1114,6 +1114,18 @@ impl Frontend {
             .collect();
         let descriptions = faces.descriptions.map(&mut up);
         let help = faces.help.into_iter().map(&mut up).collect();
+        // slotPlus: the in-game Screen page's note, for the whole shelf and for this game only.
+        let scope = [
+            slot_ui::quick_description_face(&[
+                "Changes affect all games on this shelf.",
+                "Hold SELECT to change this game only.",
+            ]),
+            slot_ui::quick_description_face(&[
+                "Changes affect only this game.",
+                "Hold SELECT to change the whole shelf.",
+            ]),
+        ]
+        .map(&mut up);
         let mut pack_legend = |faces: [UndoFace; 8]| {
             faces.map(|f| {
                 let (tex, w, _) = up(f);
@@ -1178,6 +1190,7 @@ impl Frontend {
             descriptions,
             help,
         });
+        app.set_scope_faces(scope);
         app.set_core_part_faces(sockets, chips, blank, shadow);
         app.set_core_gb_part_faces(gb_sockets, gb_chips, gb_blank);
         app.set_core_legend_faces(core_legend, core_legend_light);

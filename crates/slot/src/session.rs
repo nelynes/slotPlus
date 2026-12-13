@@ -376,6 +376,12 @@ impl Session {
                     continue;
                 }
             }
+            // slotPlus: the in-game Screen page counts a 3-second hold of SELECT itself.
+            match ev {
+                RawEvent::Down(Btn::Select) => self.app.select_raw(true),
+                RawEvent::Up(Btn::Select) => self.app.select_raw(false),
+                _ => {}
+            }
             if self.lid_takes(ev) {
                 self.gestures.observe(ev);
                 continue;
@@ -1045,6 +1051,7 @@ impl Session {
         launch(&format!("opening {stem} on {}", core.as_str()));
         self.app.set_core(core);
         self.app.set_platform(platform);
+        self.app.enter_game_screen(platform, stem);
         self.app
             .set_video_mode(crate::video_mode::video_mode_for(&self.root, stem));
         self.app
