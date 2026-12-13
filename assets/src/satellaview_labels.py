@@ -7,7 +7,7 @@
   this), and a small code at the foot.
 - `bsx_label.png`, 246x87: the adapter cart's label (`BSX_LABEL` in carts.py). White
   above, a yellow skyline below, two emblems on the left, スロットプラス and
-  衛星放送専用カセット, a slotPlus+ box, SP-X in sunset letters with its tag line, and
+  衛星放送専用カセット, a slotPlus+ box, SP-X in sunset letters with SATELLAVIEW under it, and
   St.PLUS where the broadcaster's mark was.
 
 No maker's name or logo. Needs the Inter fonts (Debian: fonts-inter) and Noto Sans CJK
@@ -152,7 +152,7 @@ def bsx_label():
         py = bbox[1] + (bbox[3] - bbox[1]) * fy
         r = 1.5 * K
         d.ellipse((px - r, py - r, px + r, py + r), fill=c + (255,))
-    d.text((124 * K, 72.5 * K), "ーそれはスロットに眠る街の物語ー", font=cjk(5.6), fill=INK, anchor="mm")
+    d.text((124 * K, 72.5 * K), "SATELLAVIEW", font=inter("Inter-Black.otf", 7.0), fill=INK, anchor="mm")
     # The broadcaster's place: our own.
     d.text((222 * K, 52 * K), "St.PLUS", font=inter("Inter-BlackItalic.otf", 8.6), fill=INK, anchor="mm")
     d.text((222 * K, 66 * K), "© 2026 slotPlus+", font=inter("Inter-Bold.otf", 4.4), fill=INK, anchor="mm")
