@@ -31,6 +31,8 @@ pub const DIRS: &[&str] = &[
     "Games/PokeMini",
     "Games/PokeDaisy",
     "Games/NDS",
+    // slotPlus 3.3.2: an empty folder shows no shelf, and RomM and Gamebit need it there.
+    "Games/PICO8",
     "Guides",
     "Guides/GBA",
     "Guides/GBAV",

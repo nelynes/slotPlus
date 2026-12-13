@@ -43,8 +43,10 @@ pub fn target_dir(slug: &str) -> Option<Platform> {
         "neo-geo-pocket" | "neo-geo-pocket-color" => Some(Platform::Ngp),
         "tg16" => Some(Platform::Tg16),
         "pokemon-mini" => Some(Platform::Pm),
-        // slotPlus 3.3.
-        "pico-8" => Some(Platform::Pico8),
+        // slotPlus 3.3. RomM's slug for PICO-8 is `pico` (kept by rommapp/romm#5653, which
+        // weighed `pico-8`); its `pico8` folder maps to it. A Sega Pico game under `pico`
+        // still can't land: the PICO-8 shelf takes only `.p8` and `.p8.png` (3.3.2).
+        "pico" | "pico-8" | "pico8" => Some(Platform::Pico8),
         "nds" => Some(Platform::Nds),
         _ => None,
     }
@@ -209,6 +211,10 @@ pub fn install(
     }
     if cancel.is_set() {
         return Err(Stopped::Cancelled);
+    }
+    // slotPlus 3.3.2: a shelf the card has no folder for yet (PICO-8 before 3.3.2).
+    if std::fs::create_dir_all(&games).is_err() {
+        return failed(SAVE_FAILED);
     }
     let size = std::fs::metadata(&source).map(|m| m.len()).unwrap_or(0);
     let same_device = match (std::fs::metadata(&source), std::fs::metadata(&games)) {

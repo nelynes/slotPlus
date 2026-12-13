@@ -141,6 +141,9 @@ fn target_dir_maps_the_slugs_of_every_system_slotplus_plays() {
     assert_eq!(target_dir("tg16"), Some(Platform::Tg16));
     assert_eq!(target_dir("pokemon-mini"), Some(Platform::Pm));
     assert_eq!(target_dir("nds"), Some(Platform::Nds));
+    // slotPlus 3.3.2: RomM calls PICO-8 `pico`.
+    assert_eq!(target_dir("pico"), Some(Platform::Pico8));
+    assert_eq!(target_dir("pico-8"), Some(Platform::Pico8));
     assert_eq!(target_dir("gbav"), None);
     assert_eq!(target_dir("supergrafx"), None);
     assert_eq!(target_dir("nintendo-dsi"), None);
@@ -159,6 +162,8 @@ fn games_for_slotplus_systems_land_in_their_folders() {
         ("tg16", "Bonk's Adventure.pce", "TG16"),
         ("pokemon-mini", "Pokemon Party mini.min", "PokeMini"),
         ("nds", "Picross DS.nds", "NDS"),
+        ("pico", "15 Hearts.p8.png", "PICO8"),
+        ("pico", "Celeste Classic.p8", "PICO8"),
     ] {
         let d = tempdir().unwrap();
         let api = Fake::new(slug, file, b"rom".to_vec());
@@ -412,4 +417,15 @@ fn full_card_fails() {
 fn free_space_reads_the_real_card() {
     let d = tempdir().unwrap();
     assert!(free_space(d.path()) > 0);
+}
+
+/// slotPlus 3.3.2: a Sega Pico game under RomM's `pico` slug isn't a PICO-8 cart, and
+/// doesn't land on the PICO-8 shelf.
+#[test]
+fn a_sega_pico_game_under_pico_is_turned_away() {
+    let d = tempdir().unwrap();
+    let api = Fake::new("pico", "Sonic Gameworld.md", b"rom".to_vec());
+    let done = run(d.path(), &api).unwrap();
+    assert!(matches!(done.outcome, slot::romm::Outcome::Failed(_)), "{:?}", done.outcome);
+    assert!(!d.path().join("Games/PICO8/Sonic Gameworld.md").exists());
 }
