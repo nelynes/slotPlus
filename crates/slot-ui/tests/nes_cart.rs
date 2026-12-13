@@ -348,3 +348,36 @@ fn a_price_tag_keeps_to_the_cart_it_is_on() {
         [194, 228]
     );
 }
+
+// slotPlus: a disk card's B side is the same card with slotPlus's own label, and the
+// player's name written on it.
+#[test]
+fn a_disk_cards_b_side_is_the_same_card_with_the_owners_label() {
+    let cart = pak("Metroid (Japan).fds");
+    let front = slot_ui::cart_face(&cart);
+    let blank = slot_ui::disk_back_face(&cart, "");
+    let named = slot_ui::disk_back_face(&cart, "Nelson");
+    assert_eq!((blank.w, blank.h), (front.w, front.h));
+    let (lx, ly, lw, lh) = (
+        slot_ui::DISK_LABEL_X,
+        slot_ui::DISK_LABEL_Y,
+        slot_ui::DISK_LABEL_W,
+        slot_ui::DISK_LABEL_H,
+    );
+    let in_label = |x: u32, y: u32| x >= lx && x < lx + lw && y >= ly && y < ly + lh;
+    let (mut outside, mut written) = (0, 0);
+    for y in 0..front.h {
+        for x in 0..front.w {
+            let i = ((y * front.w + x) * 4) as usize;
+            if !in_label(x, y) && front.rgba[i..i + 4] != blank.rgba[i..i + 4] {
+                outside += 1;
+            }
+            if blank.rgba[i..i + 4] != named.rgba[i..i + 4] {
+                assert!(in_label(x, y), "the name stays on the label: {x},{y}");
+                written += 1;
+            }
+        }
+    }
+    assert_eq!(outside, 0, "the plastic is the front's");
+    assert!(written > 40, "the name is written: {written}");
+}

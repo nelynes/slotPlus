@@ -64,6 +64,12 @@ impl FaceBuilder {
                         Platform::Tg16 => {
                             hucard_back_face(cart, &slot_store::read_slot_state(&root).nickname)
                         }
+                        // slotPlus: a disk card turns over to its B side, with the Nickname
+                        // on its label.
+                        _ if slot_ui::mould_of(cart) == slot_ui::Mould::Disk => slot_ui::disk_back_face(
+                            cart,
+                            &slot_store::read_slot_state(&root).nickname,
+                        ),
                         _ => board_face(cart),
                     };
                     if let Some(secs) = ask.played {

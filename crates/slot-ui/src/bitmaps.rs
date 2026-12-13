@@ -260,6 +260,15 @@ const LYNX_DECAL_PNG: &[u8] = include_bytes!("../../../assets/lynx_decal.png");
 /// slotPlus: what is printed on the back of a HuCard (assets/src/hucard_back.py).
 const TG16_BACK_PNG: &[u8] = include_bytes!("../../../assets/tg16_back.png");
 
+/// slotPlus: the label on a disk card's B side (assets/src/disk_side_b.py).
+const DISK_SIDE_B_PNG: &[u8] = include_bytes!("../../../assets/disk_side_b.png");
+
+/// slotPlus: a disk card's B-side label, at the card's label size.
+pub fn disk_side_b() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(DISK_SIDE_B_PNG, crate::cart::DISK_LABEL_W, crate::cart::DISK_LABEL_H, &P)
+}
+
 /// slotPlus: the print on the back of a HuCard, on transparency, at the card's size.
 pub fn hucard_back_print() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();

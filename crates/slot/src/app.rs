@@ -11914,6 +11914,12 @@ impl App {
                     let lift = lift_of(picker.openness(self.now()));
                     slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, lift, out);
                 }
+                // slotPlus (GKD): a card turned over in place has its legends along the foot,
+                // as the core picker's are, so the footer is cleared for them the same way.
+                if let Some(picker) = self.hold_picker_shown().filter(|_| slot_ui::opens_in_place()) {
+                    let open = ease(picker.openness(self.now()));
+                    slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, open, out);
+                }
             }
             Phase::About => {
                 slot_ui::draw_menu_ground(self.canvas(), self.menu_ground(), out);
@@ -14201,11 +14207,21 @@ impl App {
             w: cw * scale,
             h: ch * scale,
         };
-        let to = Placed {
-            x: self.canvas().centred(cw),
-            y: ((HOLD_CART_FOOT - ch) / 2.0).round(),
-            w: cw,
-            h: ch,
+        // slotPlus (GKD): where carts open in place, a card turns over where it stands, at
+        // its shelf size, as the screen is too tall for the RG SP's spot and size.
+        let in_place = slot_ui::opens_in_place();
+        let to = match in_place {
+            true => from,
+            false => Placed {
+                x: self.canvas().centred(cw),
+                y: ((HOLD_CART_FOOT - ch) / 2.0).round(),
+                w: cw,
+                h: ch,
+            },
+        };
+        let legend_y = match in_place {
+            true => self.legend_y(),
+            false => LINK_LEGEND_Y,
         };
         let at = Placed {
             x: from.x + (to.x - from.x) * progress,
@@ -14268,10 +14284,10 @@ impl App {
             self.core_legend_faces[self.light() as usize].as_slice()
         {
             match turn_only {
-                true => self.draw_spread_legends(&[*cancel], LINK_LEGEND_Y, progress, out),
+                true => self.draw_spread_legends(&[*cancel], legend_y, progress, out),
                 false => self.draw_spread_legends(
                     &[*cancel, *swap, *choose],
-                    LINK_LEGEND_Y,
+                    legend_y,
                     progress,
                     out,
                 ),
@@ -15298,7 +15314,9 @@ impl App {
         };
         // A Lynx card turns over to the sockets for how it is held; slotPlus: a HuCard
         // has nothing inside, so it turns over just to show its back.
-        if matches!(cart.platform, Platform::Lynx | Platform::Tg16) {
+        // slotPlus: so does a disk card, to its B side.
+        let disk = slot_ui::mould_of(cart) == slot_ui::Mould::Disk;
+        if matches!(cart.platform, Platform::Lynx | Platform::Tg16) || disk {
             let seat = match cart.platform {
                 Platform::Lynx => hold_picker::hold_for(&root, &cart.stem, &cart.rom),
                 _ => Hold::Upright,

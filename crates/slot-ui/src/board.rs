@@ -934,18 +934,51 @@ pub fn hucard_back_face(cart: &Cart, name: &str) -> CartFace {
             0,
         );
     }
-    write_hucard_name(&mut face, name.trim());
+    write_owner(
+        &mut face,
+        name.trim(),
+        HUCARD_NAME_X,
+        HUCARD_NAME_END,
+        HUCARD_NAME_LINE_Y,
+        false,
+    );
     face
 }
 
-fn write_hucard_name(face: &mut CartFace, name: &str) {
+/// slotPlus: where the player's name is written on a disk card's B-side label, as
+/// disk_side_b.py leaves room for it: between these, sitting on the rule at this height.
+const DISK_OWNER_X: u32 = 38;
+const DISK_OWNER_END: u32 = 142;
+const DISK_OWNER_LINE_Y: u32 = 43;
+
+/// slotPlus: the back of a disk card, its B side. The plastic is the same on both sides,
+/// so START turns it over to the same card with slotPlus's own label in place of the
+/// game's: SIDE B, and "This disk belongs to" with `name` written under it by hand. An
+/// empty name leaves the rule blank.
+pub fn disk_back_face(cart: &Cart, name: &str) -> CartFace {
+    let (w, h) = (crate::cart::DISK_LABEL_W, crate::cart::DISK_LABEL_H);
+    let mut label = bitmap_face(bitmaps::disk_side_b(), w, h);
+    write_owner(
+        &mut label,
+        name.trim(),
+        DISK_OWNER_X,
+        DISK_OWNER_END,
+        DISK_OWNER_LINE_Y,
+        true,
+    );
+    crate::cart::cart_face_with(cart, Some(label.rgba))
+}
+
+/// A name written by hand on a printed line: from `x` to `end`, sitting on the line at
+/// `line_y`; `centred` puts it in the middle of that room, not at its start.
+fn write_owner(face: &mut CartFace, name: &str, x: u32, end: u32, line_y: u32, centred: bool) {
     let Some(hand) = crate::hand::hand_font() else {
         return;
     };
     if name.is_empty() {
         return;
     }
-    let room = (HUCARD_NAME_END - HUCARD_NAME_X) as f32;
+    let room = (end - x) as f32;
     let mut px = 17.0;
     while px > 11.0 && hand.line_width(name, px) > room {
         px -= 1.0;
@@ -958,7 +991,11 @@ fn write_hucard_name(face: &mut CartFace, name: &str) {
     let name = name.trim_end();
     let bw = (hand.line_width(name, px).ceil() as u32 + 4).min(room as u32);
     let bh = 22;
-    let top = HUCARD_NAME_LINE_Y + 3 - bh;
+    let top = line_y + 3 - bh;
+    let x = match centred {
+        true => x + (room as u32 - bw) / 2,
+        false => x,
+    };
     let cover = hand.coverage(bw, bh, &[name.to_string()], px);
     let mut band = CartFace {
         rgba: vec![0; (bw * bh * 4) as usize],
@@ -969,7 +1006,7 @@ fn write_hucard_name(face: &mut CartFace, name: &str) {
         band.rgba[i * 4..i * 4 + 3].copy_from_slice(&HUCARD_PEN);
         band.rgba[i * 4 + 3] = a;
     }
-    over(face, &band, HUCARD_NAME_X, top);
+    over(face, &band, x, top);
 }
 
 /// The shell's own colour, from the plain plastic near the top of the face.
