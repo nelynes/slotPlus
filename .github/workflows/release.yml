@@ -120,11 +120,39 @@ jobs:
             test -f "$out/System/licenses/mgba-$(basename "$p")"
           done
 
+      # The cores' source ships beside the zips, as slot-sources.tar on the same
+      # release, not inside them (3.3.1): a card on 3.2.2 or older refuses an update
+      # over 64 MiB, and 3.3's sources alone were 62 MB. Licence texts, patches and
+      # each source's .meta stay in System/licenses/, with SOURCE.txt saying where
+      # the source is.
       - name: Package
         run: |
           set -eu
           out="slot-${GITHUB_REF_NAME}${{ matrix.suffix }}"
+          mkdir -p sources
+          for f in "$out"/System/licenses/*.tar.gz; do
+            [ -e "$f" ] || continue
+            mv "$f" sources/
+          done
+          cat > "$out/System/licenses/SOURCE.txt" <<SRC
+          The source code of every emulator core and library in this download,
+          at the exact versions built, is in slot-sources.tar on the same release:
+
+            https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}
+
+          Each core's .meta file here names its source archive and commit, and
+          slotPlus's own patches to it are beside it in this folder.
+          SRC
           zip -qry "${{ matrix.zip }}" "$out"
+          # Cards on slotPlus 3.2.2 and older give up on a download over 64 MiB, so a
+          # bigger zip could never reach them over Wi-Fi.
+          size="$(stat -c %s "${{ matrix.zip }}")"
+          limit=$((64 * 1024 * 1024))
+          echo "${{ matrix.zip }}: $size bytes (limit $limit)"
+          if [ "$size" -gt "$limit" ]; then
+            echo "::error::${{ matrix.zip }} is $size bytes, over the 64 MiB older cards can download"
+            exit 1
+          fi
           git config --global --add safe.directory "$PWD"
           git rev-parse --short HEAD > "${{ matrix.edition }}-commit.txt"
 
@@ -134,6 +162,7 @@ jobs:
           path: |
             ${{ matrix.zip }}
             ${{ matrix.edition }}-commit.txt
+            sources/
           if-no-files-found: error
 
   publish:
@@ -166,6 +195,9 @@ jobs:
           for f in CHANGELOG.md slot-plusultra.zip slot-core.zip; do
             test -s "$f" || { echo "::error::$f is missing or empty"; exit 1; }
           done
+          # Both editions' sources, merged (the same archives under the same names).
+          ls sources/*.tar.gz > /dev/null
+          tar -cf slot-sources.tar sources
           # The release's own notes are its entry in the changelog, from its
           # heading to the next one, followed by how to install.
           python3 - "${tag#v}" <<'PY'
@@ -193,11 +225,11 @@ jobs:
           **Fresh install:** download \`slot-plusultra.zip\` (slotPlus Ultra, every option) or \`slot-core.zip\` (slotPlus Core, set up for you), unzip, and move all contents into the Slot card.
           **Upgrade install:** download the same edition, unzip, and replace the 'System' folder in your card with the new one from the release, or use Settings → Online → Check for Updates.
 
-          All emulator licences, patches and source are in \`System/licenses/\` in each download.
+          All emulator licences and patches are in \`System/licenses/\` in each download, and their source is in \`slot-sources.tar\` on this release.
 
           Atari Lynx games need \`lynxboot.img\`, which is not included. Put your own copy in \`BIOS/\`.
           NOTES
-          gh release create "$tag" slot-plusultra.zip slot-core.zip --repo "$GITHUB_REPOSITORY" \
+          gh release create "$tag" slot-plusultra.zip slot-core.zip slot-sources.tar --repo "$GITHUB_REPOSITORY" \
             --title "$tag" --notes-file notes.md
 
       # Republish the site so versions.json offers this release to cards over Wi-Fi.

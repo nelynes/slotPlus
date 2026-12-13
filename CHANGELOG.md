@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.16.0-plus3.3.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.1)
+
+Check for Updates works again. 3.3's download was too big for the updater on 3.2.2 and older, which stopped part way. slotPlus Core can update over Wi-Fi again too.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **Smaller downloads.** The source code of the cores now comes as its own file, `slot-sources.tar`, on the release page, so both zips are about a third of 3.3's size.
+- **Room for bigger updates.** From 3.3.1 the updater takes larger downloads and gives slow Wi-Fi more time.
+
 ## [1.16.0-plus3.3](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3)
 
 slotPlus 3.3, "More to Play". Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
