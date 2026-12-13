@@ -166,6 +166,9 @@ const SLOT_FDS_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_fds_plu
 const SLOT_NES_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_nes_back.png");
 const SLOT_NES_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_nes_front.png");
 const SLOT_NES_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_nes_plugged.png");
+const SLOT_SNES_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_snes_back.png");
+const SLOT_SNES_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_snes_front.png");
+const SLOT_SNES_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_snes_plugged.png");
 const SLOT_GG_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_gg_back.png");
 const SLOT_GG_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_gg_front.png");
 const SLOT_GG_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_gg_plugged.png");
@@ -570,6 +573,18 @@ pub fn bespoke_slot(platform: slot_store::Platform) -> Option<[&'static [u8]; 3]
                 load(SLOT_NES_PLUGGED_PNG, SLOT_W, SLOT_H, &P),
             ])
         }
+        // slotPlus (GKD): the US SNES from above: its slot, POWER, RESET and EJECT, and the
+        // power light that comes on in the plugged strip.
+        Platform::Snes => {
+            static B: OnceLock<Vec<u8>> = OnceLock::new();
+            static F: OnceLock<Vec<u8>> = OnceLock::new();
+            static P: OnceLock<Vec<u8>> = OnceLock::new();
+            Some([
+                load(SLOT_SNES_BACK_PNG, SLOT_W, SLOT_H, &B),
+                load(SLOT_SNES_FRONT_PNG, SLOT_W, SLOT_H, &F),
+                load(SLOT_SNES_PLUGGED_PNG, SLOT_W, SLOT_H, &P),
+            ])
+        }
         // The grey Game Gear.
         Platform::Gg => {
             static B: OnceLock<Vec<u8>> = OnceLock::new();
@@ -683,7 +698,10 @@ pub fn disk_drive_slot() -> [&'static [u8]; 3] {
 pub fn bespoke_slot_light(platform: slot_store::Platform) -> bool {
     matches!(
         platform,
-        slot_store::Platform::Ws | slot_store::Platform::Nds | slot_store::Platform::Nes
+        slot_store::Platform::Ws
+            | slot_store::Platform::Nds
+            | slot_store::Platform::Nes
+            | slot_store::Platform::Snes
     )
 }
 

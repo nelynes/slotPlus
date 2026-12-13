@@ -13980,12 +13980,14 @@ impl App {
         }
     }
 
-    /// slotPlus (GKD): whether the slot drawn now is the NES's own.
+    /// slotPlus (GKD): whether the slot drawn now is one with a power light: the NES's or
+    /// the SNES's own (the light sits in the same place on both).
     fn nes_slot_shown(&self) -> bool {
+        let lit = |p: Option<Platform>| matches!(p, Some(Platform::Nes | Platform::Snes));
         self.bespoke_now().is_some()
             && self.seated_cart().map_or_else(
-                || self.shelves[self.shelf_at].0.platform() == Some(Platform::Nes),
-                |c| c.platform == Platform::Nes,
+                || lit(self.shelves[self.shelf_at].0.platform()),
+                |c| lit(Some(c.platform)),
             )
     }
 
