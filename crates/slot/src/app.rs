@@ -14324,6 +14324,20 @@ impl App {
         });
     }
 
+    /// Where the opened cart's lid is, and how far it has turned.
+    fn lid_of(&self, shell: Option<GbShell>, shelf: Placed, progress: f32) -> (Placed, f32) {
+        if slot_ui::opens_in_place() {
+            // A Famicom cassette or disk card fills only the foot of the pak's canvas.
+            let filled = self.selected_cart().map_or(1.0, |c| match slot_ui::mould_of(c) {
+                slot_ui::Mould::Fc => slot_ui::FC_CASSETTE_H as f32 / self.selected_box().1 as f32,
+                slot_ui::Mould::Disk => slot_ui::DISK_CARD_H as f32 / self.selected_box().1 as f32,
+                _ => 1.0,
+            });
+            return slot_ui::lid_lifted(shelf, filled, progress);
+        }
+        lid_from_shaped(self.canvas(), shell, self.selected_box(), shelf, progress)
+    }
+
     fn draw_lid_shadow(
         &self,
         shell: Option<GbShell>,
@@ -14334,8 +14348,12 @@ impl App {
         let Some(tex) = self.core_chip_shadow_face else {
             return;
         };
+        // A cart opened in place has its lid just above it, with no room for a shadow between.
+        if slot_ui::opens_in_place() {
+            return;
+        }
         let lift = lift_of(progress);
-        let (lid, _) = lid_from_shaped(self.canvas(), shell, self.selected_box(), shelf, progress);
+        let (lid, _) = self.lid_of(shell, shelf, progress);
         let k = lid.w / lid_at(self.canvas(), 1.0).0.w;
         let (w, h) = (LID_SHADOW_W * k, LID_SHADOW_H * k);
         out.push(Draw::Tex {
@@ -14512,7 +14530,7 @@ impl App {
         if ready {
             if let Some(tex) = self.core_lid_face {
                 let (lid, turn) =
-                    lid_from_shaped(self.canvas(), shell, self.selected_box(), shelf, progress);
+                    self.lid_of(shell, shelf, progress);
                 let at = grown(lid, TURN_PAD as f32 * lid.w / CART_W as f32);
                 out.push(Draw::Turned {
                     x: at.x,
@@ -14529,7 +14547,7 @@ impl App {
             .and_then(|stem| self.shelf().find(stem))
         {
             let (lid, turn) =
-                lid_from_shaped(self.canvas(), shell, self.selected_box(), shelf, progress);
+                self.lid_of(shell, shelf, progress);
             out.push(Draw::Turned {
                 x: lid.x,
                 y: lid.y,

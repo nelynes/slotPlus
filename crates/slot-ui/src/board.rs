@@ -519,6 +519,9 @@ pub fn board_from_shaped(
     shelf: Placed,
     progress: f32,
 ) -> Placed {
+    if opens_in_place() {
+        return board_in(shelf);
+    }
     if shell.is_none() {
         if !opens_wide(size) {
             // As a Game Boy cart's: as tall as its board rests, no wider than a GBA's.
@@ -543,6 +546,34 @@ pub fn board_from_shaped(
         h: GB_BOARD_REST_H,
     };
     lerp(board_in(shelf), rest, lift_of(progress))
+}
+
+/// slotPlus (GKD): a cart opens where it stands, at the size the shelf shows it. On the tall
+/// screen the old opening shrank the board to the RG SP's size, too small to read the chips
+/// and stickers; only the lid moves now.
+pub fn opens_in_place() -> bool {
+    crate::shelf::shelf_zoom() > 1.0
+}
+
+/// How far the lid of a cart opened in place turns as it comes off.
+pub const LID_OFF_TURN: f32 = -12.0 * std::f32::consts::PI / 180.0;
+/// The gap left between a cart opened in place and its lid.
+pub const LID_OFF_GAP: f32 = 18.0;
+
+/// slotPlus (GKD): the lid of a cart opened in place: it keeps its size, and slides and
+/// turns straight up until it is clear of the cart, with a small gap. It may pass the top of
+/// the screen. `filled` is how much of its box's height the cart fills, standing on its foot
+/// (a Famicom cassette or disk card is drawn on the pak's canvas).
+pub fn lid_lifted(shelf: Placed, filled: f32, progress: f32) -> (Placed, f32) {
+    // Turned, the lid's corners dip below where its flat foot would be.
+    let dip = shelf.w / 2.0 * LID_OFF_TURN.abs().sin();
+    let travel = shelf.h * filled + dip + LID_OFF_GAP;
+    let k = ease(progress.clamp(0.0, 1.0));
+    let lid = Placed {
+        y: shelf.y - travel * k,
+        ..shelf
+    };
+    (lid, LID_OFF_TURN * k)
 }
 
 pub fn lid_from_shaped(
@@ -1114,4 +1145,26 @@ fn word_layout(word: &str, max_w: f32) -> Option<text::Layout> {
         px,
         tracking: tracking(px),
     })
+}
+
+#[cfg(test)]
+mod lid_lifted_tests {
+    use super::*;
+
+    #[test]
+    fn a_lid_lifted_off_keeps_its_size_and_clears_the_cart() {
+        let shelf = Placed { x: 210.0, y: 200.0, w: 380.0, h: 422.0 };
+        let (shut, turn) = lid_lifted(shelf, 1.0, 0.0);
+        assert_eq!((shut, turn), (shelf, 0.0));
+        let (off, turn) = lid_lifted(shelf, 1.0, 1.0);
+        assert_eq!((off.w, off.h, off.x), (shelf.w, shelf.h, shelf.x));
+        assert_eq!(turn, LID_OFF_TURN);
+        // Its lowest corner, turned, is still a gap above the cart's top.
+        let low = off.y + off.h / 2.0
+            + (off.h * turn.cos() + off.w * turn.abs().sin()) / 2.0;
+        assert!(low <= shelf.y - LID_OFF_GAP + 1.0, "{low}");
+        // A cassette that fills half its box travels half as far, less the fixed part.
+        let (half, _) = lid_lifted(shelf, 0.5, 1.0);
+        assert!(half.y > off.y);
+    }
 }
