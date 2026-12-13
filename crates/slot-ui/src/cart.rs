@@ -76,7 +76,7 @@ pub const DISK_LABEL_H: u32 = 60;
 pub const DISK_CARD_H: u32 = 228;
 /// slotPlus (GKD): the US SNES cart's wide label, as `SNES_LABEL` in carts.py.
 pub const SNES_LABEL_X: u32 = 50;
-pub const SNES_LABEL_Y: u32 = 4;
+pub const SNES_LABEL_Y: u32 = 0;
 pub const SNES_LABEL_W: u32 = 204;
 pub const SNES_LABEL_H: u32 = 87;
 pub const FC_CASSETTE_H: u32 = 172;

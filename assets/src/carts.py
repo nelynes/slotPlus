@@ -1960,7 +1960,7 @@ def disk_board(c=None):
 SNES_W, SNES_H = 304, 192
 # The label, as slot-ui's SNES_LABEL_*: x0, y0, x1, y1. 204 by 87, the shape of the art
 # set's US scans (600x257, 17 of a sample of 18).
-SNES_LABEL = (50, 4, 254, 91)
+SNES_LABEL = (50, 0, 254, 87)
 SNES_LABEL_R = 4
 SNES_PLATE = (44, 260)  # the raised middle's left and right
 SNES_GRIPS = 6
