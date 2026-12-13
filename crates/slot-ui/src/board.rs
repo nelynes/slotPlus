@@ -98,6 +98,12 @@ pub const SNES_ROM_X: u32 = 128;
 pub const SNES_ROM_Y: u32 = 66;
 pub const SNES_ROM_W: u32 = 126;
 pub const SNES_ROM_H: u32 = 26;
+/// slotPlus (GKD): the memory pack's flash chip marking (`PACK_FLASH` in carts.py, on the
+/// canvas).
+pub const PACK_ROM_X: u32 = 104;
+pub const PACK_ROM_Y: u32 = 74;
+pub const PACK_ROM_W: u32 = 96;
+pub const PACK_ROM_H: u32 = 22;
 pub const PICO8_ROM_X: u32 = 40;
 pub const PICO8_ROM_Y: u32 = 44;
 pub const PICO8_ROM_W: u32 = 110;
@@ -207,6 +213,10 @@ pub fn board_face(cart: &Cart) -> CartFace {
             bitmaps::Mould::Nes,
             (NES_ROM_X, NES_ROM_Y, NES_ROM_W, NES_ROM_H),
         )),
+        slot_store::Platform::Snes if crate::cart::mould_of(cart) == bitmaps::Mould::Pack => Some((
+            bitmaps::Mould::Pack,
+            (PACK_ROM_X, PACK_ROM_Y, PACK_ROM_W, PACK_ROM_H),
+        )),
         slot_store::Platform::Snes => Some((
             crate::cart::mould_of(cart),
             (SNES_ROM_X, SNES_ROM_Y, SNES_ROM_W, SNES_ROM_H),
@@ -237,6 +247,7 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::Disk
                 | bitmaps::Mould::Snes
                 | bitmaps::Mould::Sfc
+                | bitmaps::Mould::Pack
         ) {
             let board = std::mem::replace(
                 &mut face.rgba,
@@ -728,6 +739,31 @@ pub const SNES_SEATS: Seats = Seats {
     units_h: bitmaps::SNES_CART_H as f32,
     bitmap_w: bitmaps::SNES_CART_W as f32,
 };
+
+/// slotPlus (GKD): the memory pack's two sockets, under its flash chip (`PACK_SOCKETS` in
+/// assets/src/carts.py), on the SNES cart's canvas.
+const PACK_SOCKET_U: [f32; 2] = [84.0, 158.0];
+const PACK_SOCKET_V: f32 = 110.0;
+
+pub const PACK_SEATS: Seats = Seats {
+    socket_u: PACK_SOCKET_U,
+    socket_v: PACK_SOCKET_V,
+    chip_u: [
+        PACK_SOCKET_U[0] + PICO8_IN_SOCKET.0,
+        PACK_SOCKET_U[1] + PICO8_IN_SOCKET.0,
+    ],
+    chip_v: PACK_SOCKET_V + PICO8_IN_SOCKET.1,
+    ..SNES_SEATS
+};
+
+/// slotPlus (GKD): the sockets of the board a cart opens onto: a memory pack's own, or its
+/// platform's.
+pub fn seats_for_cart(cart: &slot_store::Cart, shell: Option<GbShell>) -> Seats {
+    match crate::cart::mould_of(cart) {
+        bitmaps::Mould::Pack => PACK_SEATS,
+        _ => seats_for(cart.platform, shell),
+    }
+}
 
 /// slotPlus 3.3: the sockets of an opened cart's board: the PICO-8 board's own, a Game
 /// Boy's along its foot, or the GBA's.

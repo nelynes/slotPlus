@@ -14495,6 +14495,7 @@ impl App {
             let filled = self.selected_cart().map_or(1.0, |c| match slot_ui::mould_of(c) {
                 slot_ui::Mould::Fc => slot_ui::FC_CASSETTE_H as f32 / self.selected_box().1 as f32,
                 slot_ui::Mould::Disk => slot_ui::DISK_CARD_H as f32 / self.selected_box().1 as f32,
+                slot_ui::Mould::Pack => slot_ui::PACK_H as f32 / self.selected_box().1 as f32,
                 _ => 1.0,
             });
             return slot_ui::lid_lifted(shelf, filled, progress);
@@ -14658,8 +14659,11 @@ impl App {
             };
             if !picker.alone() {
                 // slotPlus 3.3: the Splore cart's sockets sit on the PICO-8 board.
-                let platform = self.selected_cart().map_or(Platform::Gba, |c| c.platform);
-                let seats = slot_ui::seats_for(platform, shell);
+                // slotPlus (GKD): a memory pack's sit under its flash chip.
+                let seats = match self.selected_cart() {
+                    Some(c) => slot_ui::seats_for_cart(c, shell),
+                    None => slot_ui::seats_for(Platform::Gba, shell),
+                };
                 let chip = picker.chip(now);
                 self.draw_board_chip(
                     board,

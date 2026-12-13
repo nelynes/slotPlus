@@ -141,6 +141,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Nes => nes_shell_for(&cart.rom),
         Platform::Snes => match slot_store::snes::media_of(&cart.rom) {
             slot_store::snes::Media::Snes => SNES_SHELL,
+            slot_store::snes::Media::Pack => PACK_SHELL,
             _ => SFC_SHELL,
         },
         Platform::Nds => NDS_SHELL,
@@ -159,6 +160,8 @@ pub fn shell_for(cart: &Cart) -> Shell {
 pub const SNES_SHELL: Shell = shell([0x96, 0x92, 0xa8], Finish::Solid);
 /// slotPlus (GKD): the Super Famicom cart's light grey, as the user's photographs.
 pub const SFC_SHELL: Shell = shell([0xc6, 0xc6, 0xca], Finish::Solid);
+/// slotPlus (GKD): the Satellaview memory pack's darker grey.
+pub const PACK_SHELL: Shell = shell([0x8c, 0x8e, 0x94], Finish::Solid);
 pub const NES_SHELL: Shell = shell([0x8c, 0x8c, 0x8e], Finish::Solid);
 pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
 pub const FAMICOM_SHELL: Shell = shell([0xf2, 0xa9, 0x1c], Finish::Solid);

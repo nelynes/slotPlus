@@ -2210,6 +2210,118 @@ def super_famicom_cart():
     board, balpha = snes_pcb(c)
     rgba_colour(board, balpha * body).save(os.path.join(ASSETS, "sfc_board.png"))
 
+
+# --------------------------------------------------------------------------
+# Satellaview memory pack (slotPlus, GKD), after the user's reference photographs
+# (2026-12-13): a small grey pack, at its true size on the SNES cart's canvas, standing in
+# its foot. A wide head with the label across it, a raised half-round tongue under the
+# label with three dimples, and a narrower body below with a screw each side and the
+# connector's slit along its foot. No makers' names or marks.
+
+PACK_W, PACK_H = 168, 160
+PACK_AT = ((SNES_W - PACK_W) // 2, SNES_H - PACK_H)
+PACK_HEAD = 58  # where the head's sides end and the body begins
+PACK_BODY = (10, 158)  # the body's left and right
+# The label, in the pack's own coordinates. slot-ui's PACK_LABEL_* are these plus PACK_AT.
+PACK_LABEL = (19, 7, 149, 37)
+PACK_LABEL_R = 3
+PACK_TONGUE = (84, 44, 27)  # the arch under the label: centre x, top y, half width
+PACK_SCREWS = ((22, 112), (146, 112))
+PACK_BOARD = (14, 30, 154, 158)
+# The flash chip, pack coordinates. slot-ui's PACK_ROM_* is its marking, on the canvas.
+PACK_FLASH = (30, 38, 138, 68)
+# The core picker's sockets' top left corners, on the canvas, as slot-ui's PACK_SOCKET_*.
+PACK_SOCKETS = ((84, 110), (158, 110))
+
+
+def pack_save(img, name):
+    canvas = Image.new("RGBA", (SNES_W, SNES_H), (0, 0, 0, 0))
+    canvas.paste(img, PACK_AT)
+    canvas.save(os.path.join(ASSETS, name))
+
+
+def pack_head(c):
+    """The wide head, its lower edge bowing down a little under the half-round."""
+    tx, _, tr = PACK_TONGUE
+    head = c.rrect(c.layer(), 0, 0, PACK_W, PACK_HEAD + 6, 6)
+    c.ellipse(head, tx - tr - 6, PACK_HEAD - 4, tx + tr + 6, PACK_HEAD + 6 + 6)
+    return f(head)
+
+
+def pack_body(c):
+    bx0, bx1 = PACK_BODY
+    body = c.rrect(c.layer(), bx0, PACK_HEAD - 6, bx1, PACK_H, 3)
+    return np.clip(pack_head(c) + f(body), 0, 1)
+
+
+def memory_pack():
+    w, h = PACK_W, PACK_H
+    c = Canvas(w, h)
+    body = pack_body(c)
+    head = pack_head(c)
+    lx0, ly0, lx1, ly1 = PACK_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, PACK_LABEL_R))
+    # The half-round: a shallow arch standing on the head's lower edge, three dimples in it.
+    tx, ty, tr = PACK_TONGUE
+    base = PACK_HEAD + 8
+    arch = f(c.ellipse(c.layer(), tx - tr, ty, tx + tr, base + (base - ty)))
+    arch *= f(c.rrect(c.layer(), tx - tr - 2, ty - 2, tx + tr + 2, base, 0))
+    rim_in = f(c.ellipse(c.layer(), tx - tr + 2.5, ty + 2.5, tx + tr - 2.5, base + (base - ty) - 2.5))
+    dimples = c.layer()
+    for dx in (-7, 0, 7):
+        y = ty + 11 + abs(dx) * 0.12
+        c.ellipse(dimples, tx + dx - 1.4, y - 1.4, tx + dx + 1.4, y + 1.4)
+    bx0, bx1 = PACK_BODY
+    slit = f(c.rrect(c.layer(), bx0 + 6, h - 5, bx1 - 6, h - 1.5, 0.6))
+    screws = c.layer()
+    heads = c.layer()
+    for (sx, sy) in PACK_SCREWS:
+        c.ellipse(screws, sx - 5, sy - 5, sx + 5, sy + 5)
+        c.ellipse(heads, sx - 3.2, sy - 3.2, sx + 3.2, sy + 3.2)
+    # The head stands proud of the body; its lower edge throws a shadow down it.
+    below = np.clip(f(c.rrect(c.layer(), bx0, PACK_HEAD - 6, bx1, h, 3)) - head, 0, 1)
+    ys = np.mgrid[0:c.H, 0:c.W][0] / S
+    under = below * np.clip(1 - (ys - PACK_HEAD - 4) / 10, 0, 1)
+
+    height = bevel(body, 3.0) * 2.0 + bevel(head, 3.5) * 2.0
+    height -= soft(arch, 0.6) * 0.9
+    height += soft(rim_in, 0.6) * 0.3 * arch
+    height -= soft(f(dimples), 0.3) * 1.0
+    height -= soft(well, 0.6) * 0.8
+    height -= soft(f(screws), 0.4) * 1.4
+    height += soft(f(heads), 0.4) * 1.0
+    height -= soft(slit, 0.3) * 2.0
+    occl = soft(well, 2.0) * 4 + soft(under, 1.0) * 34 + soft(f(screws), 0.8) * 10
+    occl += soft(slit, 0.4) * 60 + soft(f(dimples), 0.4) * 10 + soft(arch, 1.2) * 4
+    smooth = np.clip(slit, 0, 1)
+
+    neutral = shade(height, body, well, seed=141, occlusion=occl, smooth=smooth)
+    pack_save(rgba(neutral, body), "pack_neutral.png")
+    pack_save(rgba(clear_from(neutral, body, 142), body), "pack_clear.png")
+    pack_save(rgba(np.full_like(body, 255.0) * body, body), "pack_cart.png")
+    pack_save(interior(c, body, 143, [(22, 112, 6), (146, 112, 6), (26, 26, 4), (w - 26, 26, 4)]),
+              "pack_interior.png")
+    pack_board(c)
+
+
+def pack_board(c=None):
+    """What a clear pack shows: a small green board, the flash chip across its top (where
+    slot-ui writes the game's name), room under it for the core picker's two sockets
+    (`PACK_SOCKETS`), and the connector's gold fingers along its foot."""
+    c = c or Canvas(PACK_W, PACK_H)
+    body = pack_body(c)
+    x0, y0, x1, y1 = PACK_BOARD
+    region = f(c.rrect(c.layer(), x0, y0, x1, y1, 2)) * body
+    rgb = np.ones((c.H, c.W, 3), np.float32) * GREEN
+    rgb += grain((c.H, c.W), 144, 2.0)[..., None]
+    alpha = region.copy()
+    cx0, cy0, cx1, cy1 = PACK_FLASH
+    rgb = chip_with_legs(c, rgb, cx0, cy0, cx1, cy1, "lr", 4.0, seed=145)
+    rgb, alpha = fingers(c, x0 + 6, x1 - 6, y1 - 12, y1 - 1, 31, rgb, alpha)
+    rgb = vias(c, rgb, [(28, 130), (48, 134), (84, 130), (120, 134), (140, 130)])
+    pack_save(rgba_colour(rgb * alpha[..., None], alpha), "pack_board.png")
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -2232,6 +2344,8 @@ MOULDS = {
     "snes": snes_cart,
     "snes_board": snes_board,
     "sfc": super_famicom_cart,
+    "pack": memory_pack,
+    "pack_board": pack_board,
 }
 
 if __name__ == "__main__":

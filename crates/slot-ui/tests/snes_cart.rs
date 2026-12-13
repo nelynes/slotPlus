@@ -61,7 +61,6 @@ fn japan_and_europe_wear_the_rounded_super_famicom_cart_with_its_wider_label() {
     for name in [
         "Hoshi no Kirby - Super Deluxe (Japan).sfc",
         "International Superstar Soccer (Europe).sfc",
-        "BS Zelda no Densetsu (Japan).bs",
     ] {
         assert_eq!(mould_of(&cart(name)), Mould::Sfc, "{name}");
     }
@@ -73,4 +72,27 @@ fn japan_and_europe_wear_the_rounded_super_famicom_cart_with_its_wider_label() {
     let back = slot_ui::board_face(&c);
     assert!(slot_ui::shelf_life::sticker_at(&c, &back).is_some());
     assert_ne!(slot_ui::shell_for(&c), slot_ui::shell_for(&cart("Chrono Trigger (USA).sfc")));
+}
+
+#[test]
+fn a_satellaview_game_wears_the_memory_pack_standing_in_the_foot_of_the_snes_canvas() {
+    use slot_ui::{PACK_H, PACK_LABEL_H, PACK_LABEL_W, PACK_LABEL_X, PACK_LABEL_Y};
+    let c = cart("BS Zelda no Densetsu (Japan).bs");
+    assert_eq!(mould_of(&c), Mould::Pack);
+    assert_eq!(Mould::Pack.size(), Mould::Snes.size());
+    // The label is inside the pack, which stands 160 tall in the foot of the 192 canvas.
+    let (w, h) = Mould::Pack.size();
+    assert!(PACK_LABEL_Y >= h - PACK_H && PACK_LABEL_X + PACK_LABEL_W <= w);
+    assert!(PACK_LABEL_Y + PACK_LABEL_H < h);
+    assert!(slot_ui::seated_lift(&c) > 0.15);
+    let back = slot_ui::board_face(&c);
+    let play = slot_ui::shelf_life::sticker_at(&c, &back).unwrap();
+    let gold = slot_ui::shelf_life::gold_sticker_at(&c, &back).unwrap();
+    assert!(play.0 + 76 <= gold.0);
+    // Its sockets sit inside the pack.
+    let seats = slot_ui::seats_for_cart(&c, None);
+    let (pack_x0, pack_x1) = ((w - 168) / 2, (w + 168) / 2);
+    assert!(seats.socket_u[0] as u32 >= pack_x0);
+    assert!(seats.socket_u[1] as u32 + slot_ui::SOCKET_W <= pack_x1);
+    assert_ne!(slot_ui::shell_for(&c), slot_ui::shell_for(&cart("Hoshi no Kirby - Super Deluxe (Japan).sfc")));
 }
