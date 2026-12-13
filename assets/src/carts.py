@@ -2190,14 +2190,15 @@ def super_famicom_cart():
     height -= soft(f(seams), 0.25) * 1.0
     height += soft(f(ribs), 0.4) * 1.6
     height -= soft(f(grooves), 0.3) * 1.4
-    height -= soft(groove, 0.6) * 2.6
+    height -= soft(groove, 0.6) * 3.2
     height += soft(f(lines), 0.25) * 0.5 * groove
     height -= soft(f(splits), 0.25) * 0.6
     height -= soft(f(screws), 0.4) * 1.4
     height += soft(f(heads), 0.4) * 1.0
     height -= soft(well, 0.7) * 0.9
-    occl = soft(well, 2.0) * 4 + soft(groove, 1.0) * 22 * (1 - 0.5 * f(lines))
+    occl = soft(well, 2.0) * 4 + soft(groove, 1.0) * 40 * (1 - 0.35 * f(lines))
     occl += soft(f(grooves), 0.5) * 8 + soft(f(screws), 0.8) * 10
+    occl += np.clip(groove, 0, 1) * 28  # the recess floor sits in shadow, as in the photograph
     smooth = np.clip(groove, 0, 1)
 
     neutral = shade(height, body, well, seed=131, occlusion=occl, smooth=smooth)
