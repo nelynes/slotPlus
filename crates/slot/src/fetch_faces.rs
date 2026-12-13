@@ -3,7 +3,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 
 use slot_store::{Cart, Platform};
 use slot_ui::{
-    bare_face, cart_backing, cart_face, cart_face_with, cart_interior, cover_bytes, gb_shell_of,
+    bare_face, cart_face, cart_face_with, cart_interior, cover_bytes,
     label_size, shows_interior, writes_by_hand, CartFace,
 };
 
@@ -37,7 +37,7 @@ pub fn faces_for(cart: &Cart) -> FaceSet {
         title: cart_face_with(&untitled, None),
         bare: bare_face(cart),
         done: cart_face(cart),
-        under: shows_interior(cart).then(|| [cart_interior(cart), cart_backing(gb_shell_of(cart))]),
+        under: shows_interior(cart).then(|| [cart_interior(cart), slot_ui::mould_backing(slot_ui::mould_of(cart))]),
         inked: writes_by_hand(&untitled),
     }
 }
