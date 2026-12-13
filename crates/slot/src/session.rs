@@ -379,6 +379,12 @@ impl Session {
                     continue;
                 }
             }
+            // slotPlus: the in-game Screen page counts a 3-second hold of SELECT itself.
+            match ev {
+                RawEvent::Down(Btn::Select) => self.app.select_raw(true),
+                RawEvent::Up(Btn::Select) => self.app.select_raw(false),
+                _ => {}
+            }
             // slotPlus: L3 takes a development screenshot, anywhere; nothing else uses it.
             if let RawEvent::Down(Btn::L3) | RawEvent::Up(Btn::L3) = ev {
                 if ev == RawEvent::Down(Btn::L3) {
@@ -1075,6 +1081,7 @@ impl Session {
         launch(&format!("opening {stem} on {}", core.as_str()));
         self.app.set_core(core);
         self.app.set_platform(platform);
+        self.app.enter_game_screen(platform, stem);
         self.app
             .set_video_mode(crate::video_mode::video_mode_for(&self.root, stem));
         self.app

@@ -964,6 +964,79 @@ fn write_list(root: &Path, name: &str, list: &[Recent]) -> std::io::Result<()> {
 }
 
 pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
+    atomic_write(&state_path(root), state_text(s).as_bytes())?;
+    write_list(root, RECENTS_FILE, &s.recents)?;
+    write_list(root, FAVORITES_FILE, &s.favorites)
+}
+
+/// slotPlus: the settings that shape one system's picture, by their keys in the state file:
+/// what a game's own screen settings hold (Settings → Screen in a game, hold SELECT).
+/// Brightness, blue light, saturation and contrast are the handheld's, never a game's.
+pub fn screen_keys(platform: Platform) -> Vec<String> {
+    let system = match platform.hardware() {
+        Platform::Gba | Platform::Gbav => "gba",
+        Platform::Gb => "gb",
+        Platform::Gbc => "gbc",
+        Platform::Ws => "ws",
+        Platform::Lynx => "lynx",
+        Platform::Gg => "gg",
+        Platform::Ngp => "ngp",
+        Platform::Tg16 => "tg16",
+        Platform::Nds => "nds",
+        Platform::Pm => "pm",
+        Platform::Pico8 => "pico8",
+        Platform::Nes => "nes",
+        _ => return Vec::new(),
+    };
+    let mut keys: Vec<String> = [
+        "shader", "scale", "stretch", "bezel", "overlay", "blending", "colour_correction",
+    ]
+    .iter()
+    .map(|k| format!("{k}_{system}"))
+    .collect();
+    keys.extend(
+        match system {
+            "gb" => &["gb_palette", "gb_palettes"][..],
+            "pm" => &["pm_full_screen"],
+            "nes" => &["nes_tv_aspect"],
+            _ => &[],
+        }
+        .iter()
+        .map(|k| k.to_string()),
+    );
+    keys
+}
+
+/// slotPlus: the lines of a state that `keys` name, as the state file writes them.
+pub fn state_lines(s: &SlotState, keys: &[String]) -> Vec<(String, String)> {
+    state_text(s)
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .filter(|(k, _)| keys.iter().any(|want| want == k))
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+/// slotPlus: a state with some of its lines replaced. A key the state file doesn't have, or
+/// a value it can't read, leaves the state's own.
+pub fn with_state_lines(s: &SlotState, lines: &[(String, String)]) -> SlotState {
+    let text: String = state_text(s)
+        .lines()
+        .map(|line| {
+            let key = line.split_once('=').map_or(line, |(k, _)| k);
+            match lines.iter().find(|(k, _)| k == key) {
+                Some((k, v)) => format!("{k}={v}\n"),
+                None => format!("{line}\n"),
+            }
+        })
+        .collect();
+    let mut out = parse(&text).unwrap_or_else(|| s.clone());
+    out.recents = s.recents.clone();
+    out.favorites = s.favorites.clone();
+    out
+}
+
+fn state_text(s: &SlotState) -> String {
     let mut text = format!(
         "cart={}\ncart_platform={}\nbrightness={}\nblue_light={}\nvolume={}\nvolume_hp={}\nmuted={}\nmuted_hp={}\nclock_set={}\nzone={}\nclock_24h={}\nnetwork_time={}\nrumble={}\nff_speed={}\nff_sound={}\ncolour_correction_gba={}\ncolour_correction_gb={}\nshader_gba={}\nshader_gb={}\nrewind={}\ngb_palettes={}\ngb_palette={}\nappearance={}\nwallpaper={}\n",
         s.cart.as_deref().unwrap_or(""),
@@ -1105,9 +1178,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
         s.collection.as_deref().unwrap_or("")
     ));
     text.push_str(&format!("gba_video={}\n", s.gba_video as u8));
-    atomic_write(&state_path(root), text.as_bytes())?;
-    write_list(root, RECENTS_FILE, &s.recents)?;
-    write_list(root, FAVORITES_FILE, &s.favorites)
+    text
 }
 
 fn auto_load_value(value: &str) -> Option<(bool, bool)> {

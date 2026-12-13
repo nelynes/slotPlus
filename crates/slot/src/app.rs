@@ -985,6 +985,13 @@ pub struct App {
     /// slotPlus (GKD): the Disk System drive's strips (inside, face, plugged), and its
     /// movement: whether it is wanted up, since when, and how far up it was then.
     drive_slot: Option<[TexId; 3]>,
+    /// slotPlus: the game being played has screen settings of its own: `state` holds them
+    /// while it plays, and this the shelf's, to go back in when it stops (and to the card).
+    game_screen: Option<GameScreen>,
+    /// When SELECT went down, while it is still held (the in-game Screen page's 3-second hold).
+    select_held: Option<Millis>,
+    /// The two notes at the top of the in-game Screen page: whole shelf, this game only.
+    scope_faces: Option<[(TexId, u32, u32); 2]>,
     drive_move: (bool, Millis, f32),
     /// The charging bolt in the dark and the light theme's ink, for a slot of
     /// a system's own that keeps neither theme.
@@ -1242,6 +1249,17 @@ pub enum HandOff {
 
 /// slotPlus Core: the rows it leaves out, each set for you (`App::pin_core`) or left unused.
 /// See the project's "SlotPlus Core definition".
+/// slotPlus: how long SELECT is held on the in-game Screen page to switch between the whole
+/// shelf and this game only.
+const SCOPE_HOLD_MS: f32 = 3000.0;
+
+/// slotPlus: the game being played, and the shelf's screen settings it stands in for.
+struct GameScreen {
+    platform: Platform,
+    stem: String,
+    shelf: Vec<(String, String)>,
+}
+
 /// slotPlus (GKD): how long the Disk System drive takes to slide up or down.
 const DRIVE_SLIDE_MS: f32 = 260.0;
 
@@ -1758,6 +1776,9 @@ impl App {
             slot_faces: None,
             bespoke_slots: Vec::new(),
             drive_slot: None,
+            game_screen: None,
+            select_held: None,
+            scope_faces: None,
             drive_move: (false, 0, 0.0),
             bolts: None,
             shelf_platform: slot_ui::Printed::default(),
@@ -4517,7 +4538,7 @@ impl App {
             other => other.clone(),
         };
         self.state.wallpapers_given = true;
-        if let Err(e) = write_slot_state(root, &self.state) {
+        if let Err(e) = write_slot_state(root, &self.disk_state()) {
             eprintln!("slot: slot.state: {e}");
         }
     }
@@ -5202,7 +5223,7 @@ impl App {
         }
         self.pin_core();
         if self.state != before.0 {
-            let _ = write_slot_state(root, &self.state);
+            let _ = write_slot_state(root, &self.disk_state());
         }
         if self.controls != before.1 {
             let _ = write_controls(root, &self.controls);
@@ -5641,6 +5662,169 @@ impl App {
         self.bespoke_slots.retain(|(p, ..)| *p != platform);
         self.bespoke_slots
             .push((platform, [back, front, plugged], light));
+    }
+
+    // ---- slotPlus: a game's own screen settings ----
+
+    pub fn set_scope_faces(&mut self, faces: [(TexId, u32, u32); 2]) {
+        self.scope_faces = Some(faces);
+    }
+
+    /// Whether the game being played has screen settings of its own.
+    pub fn game_screen_on(&self) -> bool {
+        self.game_screen.is_some()
+    }
+
+    /// The state as the card keeps it: the shelf's screen settings, never a game's.
+    fn disk_state(&self) -> SlotState {
+        match &self.game_screen {
+            Some(own) => slot_store::with_state_lines(&self.state, &own.shelf),
+            None => self.state.clone(),
+        }
+    }
+
+    /// A game is starting: if it has screen settings of its own they go into `state`, and
+    /// the shelf's are set aside.
+    pub fn enter_game_screen(&mut self, platform: Platform, stem: &str) {
+        self.leave_game_screen();
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        let Some(lines) = slot_store::game_screen::read(&root, platform, stem) else {
+            return;
+        };
+        let keys = slot_store::screen_keys(platform);
+        let lines: Vec<_> = lines.into_iter().filter(|(k, _)| keys.contains(k)).collect();
+        self.game_screen = Some(GameScreen {
+            platform,
+            stem: stem.to_string(),
+            shelf: slot_store::state_lines(&self.state, &keys),
+        });
+        self.state = slot_store::with_state_lines(&self.state, &lines);
+    }
+
+    /// The game has stopped: the shelf's screen settings go back.
+    fn leave_game_screen(&mut self) {
+        if let Some(own) = self.game_screen.take() {
+            self.state = slot_store::with_state_lines(&self.state, &own.shelf);
+        }
+    }
+
+    /// Keep the game's own screen settings on the card, as they stand.
+    fn save_game_screen(&self) {
+        let (Some(own), Some(root)) = (&self.game_screen, &self.root) else {
+            return;
+        };
+        let lines = slot_store::state_lines(&self.state, &slot_store::screen_keys(own.platform));
+        if let Err(e) = slot_store::game_screen::write(root, own.platform, &own.stem, &lines) {
+            eprintln!("slot: game screen: not saved: {e}");
+        }
+    }
+
+    /// The 3-second hold of SELECT on the in-game Screen page: from the whole shelf to this
+    /// game only, starting from the shelf's values; or back, dropping the game's own.
+    pub fn toggle_game_screen(&mut self) {
+        let Some((platform, stem)) = self.seated_cart().map(|c| (c.platform, c.stem.clone())) else {
+            return;
+        };
+        match self.game_screen.take() {
+            Some(own) => {
+                self.state = slot_store::with_state_lines(&self.state, &own.shelf);
+                if let Some(root) = &self.root {
+                    slot_store::game_screen::forget(root, own.platform, &own.stem);
+                }
+                // What the core itself draws follows the shelf again at once.
+                self.colour_pending = Some(self.colour_correction());
+                if matches!(platform.hardware(), Platform::Gb) {
+                    self.palette_pending = Some(self.shown_gb_colors());
+                }
+            }
+            None => {
+                let keys = slot_store::screen_keys(platform);
+                if keys.is_empty() {
+                    return;
+                }
+                self.game_screen = Some(GameScreen {
+                    platform,
+                    stem,
+                    shelf: slot_store::state_lines(&self.state, &keys),
+                });
+                self.save_game_screen();
+            }
+        }
+        self.persist();
+    }
+
+    /// SELECT went down or came up, as the buttons themselves report it.
+    pub fn select_raw(&mut self, down: bool) {
+        self.select_held = down.then(|| self.now());
+    }
+
+    fn on_play_screen_page(&self) -> bool {
+        matches!(self.phase, Phase::Playing { .. })
+            && self
+                .in_game_menu_shown()
+                .is_some_and(|r| r.page() == &QuickRow::PLAY_SCREEN[..])
+    }
+
+    /// How much of the 3-second hold is done, 0 to 1, on the in-game Screen page.
+    fn scope_hold(&self) -> f32 {
+        match self.select_held {
+            Some(at) if self.on_play_screen_page() => {
+                (self.now().saturating_sub(at) as f32 / SCOPE_HOLD_MS).min(1.0)
+            }
+            _ => 0.0,
+        }
+    }
+
+    fn game_screen_tick(&mut self) {
+        // A game's own settings leave `state` with the game.
+        let seated = self.seated_cart().map(|c| (c.platform, c.stem.clone()));
+        if let Some(own) = &self.game_screen {
+            if seated.as_ref() != Some(&(own.platform, own.stem.clone())) {
+                self.leave_game_screen();
+            }
+        }
+        if self.scope_hold() >= 1.0 {
+            self.select_held = None;
+            self.toggle_game_screen();
+        }
+    }
+
+    /// The note along the top of the in-game Screen page: which games a change reaches, and
+    /// how to switch; under it a bar fills as SELECT is held.
+    fn draw_scope_note(&self, out: &mut Vec<Draw>) {
+        let Some(faces) = self.scope_faces else {
+            return;
+        };
+        let (tex, w, h) = faces[usize::from(self.game_screen.is_some())];
+        let canvas = self.canvas();
+        let (w, h) = (w as f32, h as f32);
+        out.push(Draw::Rect {
+            x: 0.0,
+            y: 0.0,
+            w: canvas.w,
+            h: h + 14.0,
+            colour: [0.0, 0.0, 0.0, 0.72],
+        });
+        out.push(Draw::Tex {
+            x: canvas.centred(w).round(),
+            y: 6.0,
+            w,
+            h,
+            tex,
+            alpha: 1.0,
+        });
+        let held = self.scope_hold();
+        if held > 0.0 {
+            out.push(Draw::Rect {
+                x: 0.0,
+                y: h + 11.0,
+                w: canvas.w * held,
+                h: 3.0,
+                colour: [0.18, 0.55, 1.0, 1.0],
+            });
+        }
     }
 
     /// slotPlus (GKD): the Disk System drive that rises over the NES slot for a disk card.
@@ -7208,7 +7392,7 @@ impl App {
             eprintln!("slot: turbo off: controls: {e}");
             return;
         }
-        let written = write_slot_state(root, &self.state);
+        let written = write_slot_state(root, &self.disk_state());
         self.card_writes.wrote("state", &written);
         match written {
             Ok(()) => eprintln!("slot: turbo off moved to unbound Turbo A and Turbo B"),
@@ -10741,6 +10925,7 @@ impl App {
 
     fn timers(&mut self) {
         self.drive_tick();
+        self.game_screen_tick();
         self.new_hover_tick();
         self.step_ra_scan();
         self.step_server();
@@ -10995,11 +11180,12 @@ impl App {
     }
 
     fn persist(&self) {
+        self.save_game_screen();
         let Some(root) = self.root.as_ref().filter(|_| self.server.is_none()) else {
             return;
         };
         self.state_writer.flush();
-        let written = write_slot_state(root, &self.state);
+        let written = write_slot_state(root, &self.disk_state());
         if let Err(e) = &written {
             eprintln!("slot: slot.state: {e}");
         }
@@ -11880,6 +12066,9 @@ impl App {
                 canvas: self.canvas(),
             }
             .draw(out);
+            if row.page() == QuickRow::PLAY_SCREEN && !self.two_panels {
+                self.draw_scope_note(out);
+            }
             if row.page() != QuickRow::PLAY_SCREEN && !self.two_panels {
                 slot_ui::draw_corners(
                     self.canvas(),
