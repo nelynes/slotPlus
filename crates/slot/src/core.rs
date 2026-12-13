@@ -193,6 +193,7 @@ fn open_named(
                     Core::Cygne => Some(Platform::Ws),
                     Core::Pce => Some(Platform::Tg16),
                     Core::Fceumm => Some(Platform::Nes),
+                    Core::Snes9x | Core::Snes9x2010 => Some(Platform::Snes),
                     Core::Dsperate => Some(Platform::Nds),
                     _ => None,
                 };
@@ -311,6 +312,8 @@ pub fn colour_option(
         | Core::Ngp
         | Core::Pce
         | Core::Fceumm
+        | Core::Snes9x
+        | Core::Snes9x2010
         | Core::Dsperate
         | Core::Pokemini
         | Core::Fake08

@@ -77,8 +77,11 @@ pub enum QuickRow {
     /// slotPlus 3.3: PICO-8's page under Screen, its Shader alone.
     ScreenPico8,
     ScreenNes,
+    /// slotPlus (GKD): the SNES shelf's page under Screen.
+    ScreenSnes,
     Pico8Shader,
     NesShader,
+    SnesShader,
     General,
     ShelfPrev,
     ShelfNext,
@@ -151,6 +154,9 @@ pub enum QuickRow {
     NesScale,
     /// slotPlus (GKD): the NES picture's shape, Uncorrected or 4:3; `Aspect` is its in-game row.
     NesAspect,
+    SnesScale,
+    /// slotPlus (GKD): the SNES picture's shape, as the NES's.
+    SnesAspect,
     Aspect,
     Tg16Scale,
     Scale,
@@ -232,7 +238,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 201 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 205 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -300,8 +306,10 @@ impl QuickRow {
         QuickRow::PmFullScreen,
         QuickRow::ScreenPico8,
         QuickRow::ScreenNes,
+        QuickRow::ScreenSnes,
         QuickRow::Pico8Shader,
         QuickRow::NesShader,
+        QuickRow::SnesShader,
         QuickRow::General,
         QuickRow::ShelfPrev,
         QuickRow::ShelfNext,
@@ -372,6 +380,8 @@ impl QuickRow {
         QuickRow::NgpScale,
         QuickRow::NesScale,
         QuickRow::NesAspect,
+        QuickRow::SnesScale,
+        QuickRow::SnesAspect,
         QuickRow::Aspect,
         QuickRow::Tg16Scale,
         QuickRow::Scale,
@@ -607,7 +617,7 @@ impl QuickRow {
         QuickRow::ScSunlightUp,
     ];
 
-    pub const SCREEN: [QuickRow; 13] = [
+    pub const SCREEN: [QuickRow; 14] = [
         QuickRow::ScreenGeneral,
         QuickRow::ScreenGba,
         QuickRow::ScreenGbc,
@@ -621,6 +631,7 @@ impl QuickRow {
         QuickRow::ScreenPm,
         QuickRow::ScreenPico8,
         QuickRow::ScreenNes,
+        QuickRow::ScreenSnes,
     ];
 
     pub const SCREEN_GENERAL: [QuickRow; 4] = [
@@ -665,6 +676,9 @@ impl QuickRow {
     /// slotPlus (GKD): the NES shelf's page.
     pub const SCREEN_NES: [QuickRow; 3] =
         [QuickRow::NesShader, QuickRow::NesScale, QuickRow::NesAspect];
+    /// slotPlus (GKD): the SNES shelf's page.
+    pub const SCREEN_SNES: [QuickRow; 3] =
+        [QuickRow::SnesShader, QuickRow::SnesScale, QuickRow::SnesAspect];
 
     pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
@@ -782,7 +796,7 @@ impl QuickRow {
             | QuickRow::ScreenNds
             | QuickRow::ScreenPm
             | QuickRow::ScreenPico8 => &QuickRow::SCREEN,
-            QuickRow::ScreenNes => &QuickRow::SCREEN,
+            QuickRow::ScreenNes | QuickRow::ScreenSnes => &QuickRow::SCREEN,
             QuickRow::Brightness
             | QuickRow::BlueLight
             | QuickRow::Saturation
@@ -804,6 +818,9 @@ impl QuickRow {
             QuickRow::PmShader | QuickRow::PmBezel | QuickRow::PmFullScreen => &QuickRow::SCREEN_PM,
             QuickRow::Pico8Shader => &QuickRow::SCREEN_PICO8,
             QuickRow::NesShader | QuickRow::NesScale | QuickRow::NesAspect => &QuickRow::SCREEN_NES,
+            QuickRow::SnesShader | QuickRow::SnesScale | QuickRow::SnesAspect => {
+                &QuickRow::SCREEN_SNES
+            }
             QuickRow::GbaShader
             | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
@@ -938,6 +955,7 @@ impl QuickRow {
             QuickRow::PmShader => Some(QuickRow::ScreenPm),
             QuickRow::Pico8Shader => Some(QuickRow::ScreenPico8),
             QuickRow::NesShader => Some(QuickRow::ScreenNes),
+            QuickRow::SnesShader => Some(QuickRow::ScreenSnes),
             QuickRow::FastForward => Some(QuickRow::Game),
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
@@ -1019,6 +1037,7 @@ impl QuickRow {
             QuickRow::ScreenPm => Some(QuickRow::SCREEN_PM[0]),
             QuickRow::ScreenPico8 => Some(QuickRow::SCREEN_PICO8[0]),
             QuickRow::ScreenNes => Some(QuickRow::SCREEN_NES[0]),
+            QuickRow::ScreenSnes => Some(QuickRow::SCREEN_SNES[0]),
             _ => None,
         }
     }
@@ -1027,13 +1046,14 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 6] = [
+    pub const NEW: [QuickRow; 7] = [
         // 3.3: Default Cores (Ultra), the in-game Achievements list (Ultra), the PICO-8
         // page's Shader (with PICO-8 games), and the Palette rows' Super Game Boy.
         QuickRow::DefaultCores,
         QuickRow::AchievementList,
         QuickRow::Pico8Shader,
         QuickRow::NesShader,
+        QuickRow::SnesShader,
         QuickRow::GbPalette,
         QuickRow::Palette,
     ];
@@ -1224,9 +1244,10 @@ impl QuickRow {
             | QuickRow::LynxScale
             | QuickRow::NgpScale
             | QuickRow::NesScale
+            | QuickRow::SnesScale
             | QuickRow::Tg16Scale
             | QuickRow::Scale => "Scale",
-            QuickRow::NesAspect | QuickRow::Aspect => "Aspect",
+            QuickRow::NesAspect | QuickRow::SnesAspect | QuickRow::Aspect => "Aspect",
             QuickRow::GbStretch | QuickRow::GbcStretch | QuickRow::Stretch => "Stretch",
             QuickRow::GbaBlending
             | QuickRow::GbcBlending
@@ -1258,8 +1279,9 @@ impl QuickRow {
             QuickRow::PmFullScreen => "Full Screen",
             QuickRow::ScreenPico8 => "PICO-8",
             QuickRow::ScreenNes => "NES",
+            QuickRow::ScreenSnes => "SNES",
             QuickRow::Pico8Shader => "Shader",
-            QuickRow::NesShader => "Shader",
+            QuickRow::NesShader | QuickRow::SnesShader => "Shader",
             QuickRow::GbaOverlay
             | QuickRow::GbOverlay
             | QuickRow::GbcOverlay
@@ -1316,6 +1338,7 @@ impl QuickRow {
                 | QuickRow::ScreenPm
                 | QuickRow::ScreenPico8
                 | QuickRow::ScreenNes
+                | QuickRow::ScreenSnes
                 | QuickRow::ScreenGeneral
                 | QuickRow::Network
                 | QuickRow::Wifi

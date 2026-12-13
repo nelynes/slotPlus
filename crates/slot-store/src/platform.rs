@@ -46,10 +46,13 @@ pub enum Platform {
     /// slotPlus (GKD): the NES shelf, `Games/NES/`: NES and Famicom carts (`.nes`) and Famicom
     /// Disk System disks (`.fds`), run by FCEUmm.
     Nes,
+    /// slotPlus (GKD): the SNES shelf, `Games/SNES/`: SNES and Super Famicom carts (`.sfc`,
+    /// `.smc`) and Satellaview memory packs (`.bs`), run by snes9x or snes9x2010.
+    Snes,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 16] = [
+    pub const ALL: [Platform; 17] = [
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
@@ -60,6 +63,7 @@ impl Platform {
         Platform::Ngp,
         Platform::Tg16,
         Platform::Nes,
+        Platform::Snes,
         Platform::Nds,
         Platform::Pm,
         Platform::PdGba,
@@ -81,7 +85,7 @@ impl Platform {
     /// slotPlus (GKD): whether this handheld offers the platform at all: a home console only
     /// where `set_home_consoles` turned them on.
     pub fn offered(self) -> bool {
-        self != Platform::Nes || HOME_CONSOLES.load(Ordering::Relaxed)
+        !matches!(self, Platform::Nes | Platform::Snes) || HOME_CONSOLES.load(Ordering::Relaxed)
     }
 
     pub fn name(self) -> &'static str {
@@ -95,6 +99,7 @@ impl Platform {
             Platform::Ngp => "NeoGeo Pocket",
             Platform::Tg16 => "TurboGrafx-16",
             Platform::Nes => "NES",
+            Platform::Snes => "SNES",
             Platform::Nds => "Nintendo DS",
             Platform::Gbav => "Game Boy Advance Video",
             Platform::Pm => "Pokémon mini",
@@ -116,6 +121,7 @@ impl Platform {
             Platform::Ngp => "NGP",
             Platform::Tg16 => "TG16",
             Platform::Nes => "NES",
+            Platform::Snes => "SNES",
             Platform::Nds => "NDS",
             Platform::Gbav => "GBAV",
             Platform::Pm => "PokeMini",
@@ -188,6 +194,8 @@ impl Platform {
             Platform::Tg16 => &["pce"],
             // NES and Famicom carts, and Famicom Disk System disks.
             Platform::Nes => &["nes", "fds", "unf", "unif"],
+            // SNES and Super Famicom carts, and Satellaview memory packs.
+            Platform::Snes => &["sfc", "smc", "bs"],
             Platform::Pm => &["min"],
             // A `.p8.png` reads as `png`: `accepts` asks for the `.p8` before it.
             Platform::Pico8 => &["p8", "png"],
@@ -205,6 +213,9 @@ impl Platform {
             // wide, and the frame's own size is used when it does.
             Platform::Tg16 => (256, 240),
             Platform::Nes => (256, 240),
+            // 256x224 most of the time; 239 lines with overscan, and 512 wide (448 or 478 lines
+            // interlaced) in high resolution, when the frame's own size is used.
+            Platform::Snes => (256, 224),
             // Both screens, stacked, as DSperate draws them.
             Platform::Nds => (256, 384),
             Platform::Ws => (224, 144),
@@ -222,7 +233,7 @@ impl Platform {
         match self {
             Platform::Lynx => (180, 120),
             // The canvas at 2x: a 256 to 352 wide picture lands at 2x.
-            Platform::Tg16 | Platform::Nes => (360, 240),
+            Platform::Tg16 | Platform::Nes | Platform::Snes => (360, 240),
             // 96x64 lands at 6x (576x384) in a 120x80 window.
             Platform::Pm => (120, 80),
             _ => (240, 160),
@@ -264,6 +275,8 @@ impl Platform {
             // Room for a 512-wide high resolution picture, and 240 lines.
             Platform::Tg16 => (720, 240),
             Platform::Nes => (360, 240),
+            // Room for snes9x's largest frame: 512 wide, 478 lines interlaced.
+            Platform::Snes => (512, 480),
             // The canvas at 1x: the two screens, 256x384 stacked, sit in the
             // middle, and each view of them is a window onto this buffer.
             Platform::Nds => (720, 480),

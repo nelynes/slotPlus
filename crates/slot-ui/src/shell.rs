@@ -139,6 +139,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Ngp => NGP_SHELL,
         Platform::Tg16 => TG16_SHELL,
         Platform::Nes => nes_shell_for(&cart.rom),
+        Platform::Snes => SNES_SHELL,
         Platform::Nds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
         Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,
@@ -151,6 +152,8 @@ pub fn shell_for(cart: &Cart) -> Shell {
 /// on the original black one.
 /// slotPlus (GKD): the NES Game Pak's grey, the gold of the two Zeldas, a Famicom cassette's
 /// yellow (Super Mario Bros. 3's, the default the user chose, 2026-12-12) and a disk card's.
+/// slotPlus (GKD): the SNES cart's grey, for the stand-in until the real carts are drawn.
+pub const SNES_SHELL: Shell = shell([0x9a, 0x9a, 0xa0], Finish::Solid);
 pub const NES_SHELL: Shell = shell([0x8c, 0x8c, 0x8e], Finish::Solid);
 pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
 pub const FAMICOM_SHELL: Shell = shell([0xf2, 0xa9, 0x1c], Finish::Solid);

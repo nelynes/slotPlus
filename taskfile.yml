@@ -34,14 +34,14 @@ vars:
   EXFATPROGS_VERSION: 1.4.3
   EXFATPROGS_SHA256: 4b5052cba6ff9f6dcb1c63eeeac328620472c5b0b3caf3d38e4ada50e75469d3
   SLOT_IN_PROCESS: >-
-    --test bios --test core --test core_options --test e2e --test emu --test gb_palette_recolour --test gg_core --test gpsp --test ngp_core --test pce_core --test fceumm_core --test gambatte_save
+    --test bios --test core --test core_options --test e2e --test emu --test gb_palette_recolour --test gg_core --test gpsp --test ngp_core --test pce_core --test fceumm_core --test snes_core --test gambatte_save
     --test link_ui --test mgba_gb_link --test mgba_link --test render_colour_correction
     --test render_gb_palette --test render_picture_modes --test render
     --test render_in_game_menu --test render_power_wake --test render_quick_menu
     --test render_shelf --test render_shelves --test render_screenshot --test render_gallery_stress --test render_clock
   IN_PROCESS: >-
     (package(slot) & (binary(bios) | binary(core) | binary(core_options) | binary(e2e) | binary(emu)
-    | binary(gb_palette_recolour) | binary(gg_core) | binary(gpsp) | binary(gambatte_save) | binary(ngp_core) | binary(pce_core) | binary(fceumm_core) | binary(link_ui) | binary(mgba_gb_link)
+    | binary(gb_palette_recolour) | binary(gg_core) | binary(gpsp) | binary(gambatte_save) | binary(ngp_core) | binary(pce_core) | binary(fceumm_core) | binary(snes_core) | binary(link_ui) | binary(mgba_gb_link)
     | binary(mgba_link) | binary(render_colour_correction) | binary(render_gb_palette)
     | binary(render_picture_modes) | binary(render) | binary(render_in_game_menu)
     | binary(render_power_wake) | binary(render_quick_menu) | binary(render_shelf)
@@ -52,6 +52,8 @@ vars:
   PCE_COMMIT: 3f946f277aef3aa99a95551618bbcd1dd2bda0d9
   # plorpOS's pin (mk/flip-cores/cores.lock), which it runs on the GKD.
   FCEUMM_COMMIT: e0f3086a8104f8fbbe49a2615b10401504a9533f
+  SNES9X_COMMIT: f79edacc82d318420d463403b02bd7f4c2582566
+  SNES9X2010_COMMIT: 82904a95e9bab2c3e63395e4b9ece8fdca8b785d
   # Nintendo DS: DSperate's libretro wrapper, and DSperate itself (v3.4.1; the wrapper pins v3.3.0).
   # v4.x is slower on the RG SP (Mario Kart DS's races ~52 fps, even with 3.4.1's DS_FAST
   # constants), so stay on v3.4.1 until a newer one is measured on the handheld.
@@ -769,6 +771,64 @@ tasks:
       - cp vendor/fceumm_libretro.so.meta vendor/fceumm-src.meta
       - 'echo "built vendor/fceumm_libretro.so from vendor/fceumm-src.tar.gz @ {{.FCEUMM_COMMIT}}"'
 
+  core:snes9x:
+    desc: >-
+        Build the aarch64 linux snes9x (SNES, Satellaview) core from its pinned source archive,
+        which ships beside it as its source, as its licence asks
+    status:
+      - test -f vendor/snes9x_libretro.so
+      - test -f vendor/snes9x-src.tar.gz
+      - test "$(cat vendor/snes9x-src.sha 2>/dev/null)" = "{{.SNES9X_COMMIT}}"
+      - test "$(cat vendor/snes9x_libretro.so.meta 2>/dev/null)" = "$(sh cores/snes9x/build.sh stamp {{.SNES9X_COMMIT}})"
+      - test "$(cat vendor/snes9x-src.meta 2>/dev/null)" = "$(sh cores/snes9x/build.sh stamp {{.SNES9X_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        rm -f vendor/snes9x_libretro.so vendor/snes9x_libretro.so.meta \
+              vendor/snes9x-src.tar.gz vendor/snes9x-src.sha vendor/snes9x-src.meta
+        curl -fsSL -o vendor/snes9x-src.tar.gz \
+          "https://github.com/libretro/snes9x/archive/{{.SNES9X_COMMIT}}.tar.gz"
+        tar -tzf vendor/snes9x-src.tar.gz | grep "^snes9x-{{.SNES9X_COMMIT}}/libretro/Makefile$" > /dev/null
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/snes9x/build.sh build {{.SNES9X_COMMIT}} vendor/snes9x-src.tar.gz
+            target-device/snes9x vendor/snes9x_libretro.so
+      - file vendor/snes9x_libretro.so | grep -q aarch64
+      - echo "{{.SNES9X_COMMIT}}" > vendor/snes9x-src.sha
+      - cp vendor/snes9x_libretro.so.meta vendor/snes9x-src.meta
+      - 'echo "built vendor/snes9x_libretro.so from vendor/snes9x-src.tar.gz @ {{.SNES9X_COMMIT}}"'
+
+  core:snes9x2010:
+    desc: >-
+        Build the aarch64 linux snes9x2010 (SNES, Satellaview) core from its pinned source archive,
+        which ships beside it as its source, as its licence asks
+    status:
+      - test -f vendor/snes9x2010_libretro.so
+      - test -f vendor/snes9x2010-src.tar.gz
+      - test "$(cat vendor/snes9x2010-src.sha 2>/dev/null)" = "{{.SNES9X2010_COMMIT}}"
+      - test "$(cat vendor/snes9x2010_libretro.so.meta 2>/dev/null)" = "$(sh cores/snes9x2010/build.sh stamp {{.SNES9X2010_COMMIT}})"
+      - test "$(cat vendor/snes9x2010-src.meta 2>/dev/null)" = "$(sh cores/snes9x2010/build.sh stamp {{.SNES9X2010_COMMIT}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        rm -f vendor/snes9x2010_libretro.so vendor/snes9x2010_libretro.so.meta \
+              vendor/snes9x2010-src.tar.gz vendor/snes9x2010-src.sha vendor/snes9x2010-src.meta
+        curl -fsSL -o vendor/snes9x2010-src.tar.gz \
+          "https://github.com/libretro/snes9x2010/archive/{{.SNES9X2010_COMMIT}}.tar.gz"
+        tar -tzf vendor/snes9x2010-src.tar.gz | grep "^snes9x2010-{{.SNES9X2010_COMMIT}}/Makefile.libretro$" > /dev/null
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/snes9x2010/build.sh build {{.SNES9X2010_COMMIT}} vendor/snes9x2010-src.tar.gz
+            target-device/snes9x2010 vendor/snes9x2010_libretro.so
+      - file vendor/snes9x2010_libretro.so | grep -q aarch64
+      - echo "{{.SNES9X2010_COMMIT}}" > vendor/snes9x2010-src.sha
+      - cp vendor/snes9x2010_libretro.so.meta vendor/snes9x2010-src.meta
+      - 'echo "built vendor/snes9x2010_libretro.so from vendor/snes9x2010-src.tar.gz @ {{.SNES9X2010_COMMIT}}"'
+
   core:dsperate:
     desc: >-
         Build the aarch64 linux DSperate (Nintendo DS) libretro core from its two pinned source
@@ -1006,6 +1066,8 @@ tasks:
       - core:ngp
       - core:pce
       - core:fceumm
+      - core:snes9x
+      - core:snes9x2010
       - core:pokemini
       - core:pokedaisy
       - core:fake08
@@ -1042,6 +1104,8 @@ tasks:
       - file vendor/ngp_libretro.so | grep -q aarch64
       - file vendor/pce_libretro.so | grep -q aarch64
       - file vendor/fceumm_libretro.so | grep -q aarch64
+      - file vendor/snes9x_libretro.so | grep -q aarch64
+      - file vendor/snes9x2010_libretro.so | grep -q aarch64
       - file vendor/dsperate_libretro.so | grep -q aarch64
       - file vendor/dsperate_next_libretro.so | grep -q aarch64
       - file vendor/pokemini_libretro.so | grep -q aarch64
@@ -1058,6 +1122,8 @@ tasks:
       - cp vendor/ngp_libretro.so {{.OUT}}/System/
       - cp vendor/pce_libretro.so {{.OUT}}/System/
       - cp vendor/fceumm_libretro.so {{.OUT}}/System/
+      - cp vendor/snes9x_libretro.so {{.OUT}}/System/
+      - cp vendor/snes9x2010_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_next_libretro.so {{.OUT}}/System/
       - cp vendor/pokemini_libretro.so {{.OUT}}/System/
@@ -1134,6 +1200,11 @@ tasks:
         sha="$(cat vendor/fceumm-src.sha)"
         cp vendor/fceumm-src.tar.gz "{{.OUT}}/System/licenses/fceumm-${sha}.tar.gz"
         cp vendor/fceumm-src.meta "{{.OUT}}/System/licenses/fceumm-${sha}.meta"
+        for name in snes9x snes9x2010; do
+          sha="$(cat vendor/${name}-src.sha)"
+          cp vendor/${name}-src.tar.gz "{{.OUT}}/System/licenses/${name}-${sha}.tar.gz"
+          cp vendor/${name}-src.meta "{{.OUT}}/System/licenses/${name}-${sha}.meta"
+        done
       - |
         set -euo pipefail
         for name in dsperate dsperatecore dsperatenext dsperatenextcore; do
@@ -1227,14 +1298,14 @@ tasks:
 
   deploy:device:
     desc: Build and push onto a device over adb, then restart it. SD defaults to /mnt/sdcard
-    deps: [core:device, core:gpsp, core:gambatte, core:cygne, core:lynx, core:gearsystem, core:ngp, core:pce, core:fceumm, core:pokemini, core:pokedaisy, fsck:exfat, build:device]
+    deps: [core:device, core:gpsp, core:gambatte, core:cygne, core:lynx, core:gearsystem, core:ngp, core:pce, core:fceumm, core:snes9x, core:snes9x2010, core:pokemini, core:pokedaisy, fsck:exfat, build:device]
     cmds:
       - task: deploy:push
         vars: { SD: '{{.SD}}' }
 
   deploy:all:
     desc: Build and push onto every attached adb device, then restart each. SD defaults to /mnt/sdcard
-    deps: [core:device, core:gpsp, core:gambatte, core:cygne, core:lynx, core:gearsystem, core:ngp, core:pce, core:fceumm, core:pokemini, core:pokedaisy, fsck:exfat, build:device]
+    deps: [core:device, core:gpsp, core:gambatte, core:cygne, core:lynx, core:gearsystem, core:ngp, core:pce, core:fceumm, core:snes9x, core:snes9x2010, core:pokemini, core:pokedaisy, fsck:exfat, build:device]
     vars:
       SERIALS:
         sh: adb devices | awk 'NR > 1 && $2 == "device" {print $1}'
@@ -1261,6 +1332,8 @@ tasks:
       - file vendor/ngp_libretro.so | grep -q aarch64
       - file vendor/pce_libretro.so | grep -q aarch64
       - file vendor/fceumm_libretro.so | grep -q aarch64
+      - file vendor/snes9x_libretro.so | grep -q aarch64
+      - file vendor/snes9x2010_libretro.so | grep -q aarch64
       - file vendor/pokemini_libretro.so | grep -q aarch64
       - file vendor/gambatte_libretro.so | grep -q aarch64
       - "{{.ADB}} push target-device/device/slot '{{.SD}}/System/slot'"
@@ -1273,6 +1346,8 @@ tasks:
       - "{{.ADB}} push vendor/ngp_libretro.so '{{.SD}}/System/ngp_libretro.so'"
       - "{{.ADB}} push vendor/pce_libretro.so '{{.SD}}/System/pce_libretro.so'"
       - "{{.ADB}} push vendor/fceumm_libretro.so '{{.SD}}/System/fceumm_libretro.so'"
+      - "{{.ADB}} push vendor/snes9x_libretro.so '{{.SD}}/System/snes9x_libretro.so'"
+      - "{{.ADB}} push vendor/snes9x2010_libretro.so '{{.SD}}/System/snes9x2010_libretro.so'"
       - "{{.ADB}} push vendor/pokemini_libretro.so '{{.SD}}/System/pokemini_libretro.so'"
       - "{{.ADB}} push vendor/pokedaisy_gba_libretro.so '{{.SD}}/System/pokedaisy_gba_libretro.so'"
       - "{{.ADB}} push vendor/pokedaisy_gbc_libretro.so '{{.SD}}/System/pokedaisy_gbc_libretro.so'"
@@ -1331,6 +1406,11 @@ tasks:
         sha="$(cat vendor/fceumm-src.sha)"
         {{.ADB}} push vendor/fceumm-src.tar.gz "{{.SD}}/System/licenses/fceumm-${sha}.tar.gz"
         {{.ADB}} push vendor/fceumm-src.meta "{{.SD}}/System/licenses/fceumm-${sha}.meta"
+        for name in snes9x snes9x2010; do
+          sha="$(cat vendor/${name}-src.sha)"
+          {{.ADB}} push vendor/${name}-src.tar.gz "{{.SD}}/System/licenses/${name}-${sha}.tar.gz"
+          {{.ADB}} push vendor/${name}-src.meta "{{.SD}}/System/licenses/${name}-${sha}.meta"
+        done
         sha="$(cat vendor/pokemini-src.sha)"
         {{.ADB}} push vendor/pokemini-src.tar.gz "{{.SD}}/System/licenses/pokemini-${sha}.tar.gz"
         {{.ADB}} push vendor/pokemini-src.meta "{{.SD}}/System/licenses/pokemini-${sha}.meta"

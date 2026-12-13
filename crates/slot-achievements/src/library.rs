@@ -197,6 +197,8 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         // A Disk System disk is console 81 to RetroAchievements; it is found by its hash all
         // the same, and its memory is read the NES's way (`slot_retro`'s `nes_layout`).
         Platform::Nes => 7,
+        // slotPlus (GKD): not tracked yet: no SYSTEMS entry until its memory map is wired.
+        Platform::Snes => 3,
         Platform::Tg16 => 8,
         Platform::Lynx => 13,
         Platform::Ngp => 14,

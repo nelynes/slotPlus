@@ -313,6 +313,9 @@ pub fn mould_for(platform: Platform) -> Mould {
         Platform::Tg16 => Mould::Tg16,
         // slotPlus (GKD): the NES Game Pak; the Famicom cassette and disk card are to come.
         Platform::Nes => Mould::Nes,
+        // slotPlus (GKD): a stand-in in the GBA cart's shape (its board takes the two cores'
+        // sockets) until the SNES, Super Famicom and Satellaview carts are drawn.
+        Platform::Snes => Mould::Gba,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
@@ -386,6 +389,7 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
         | Platform::Ngp
         | Platform::Tg16
         | Platform::Nes
+        | Platform::Snes
         | Platform::Nds
         | Platform::Pm
         | Platform::Pico8

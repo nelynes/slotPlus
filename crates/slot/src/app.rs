@@ -1263,7 +1263,7 @@ struct GameScreen {
 /// slotPlus (GKD): how long the Disk System drive takes to slide up or down.
 const DRIVE_SLIDE_MS: f32 = 260.0;
 
-const CORE_HIDDEN: [QuickRow; 75] = [
+const CORE_HIDDEN: [QuickRow; 79] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
     // Look: only the one Shelf Life switch.
@@ -1321,6 +1321,8 @@ const CORE_HIDDEN: [QuickRow; 75] = [
     QuickRow::NgpScale,
     QuickRow::NesScale,
     QuickRow::NesAspect,
+    QuickRow::SnesScale,
+    QuickRow::SnesAspect,
     QuickRow::Aspect,
     QuickRow::Tg16Scale,
     QuickRow::Scale,
@@ -1331,8 +1333,10 @@ const CORE_HIDDEN: [QuickRow; 75] = [
     // slotPlus 3.3: PICO-8's Shader has no Retro look; Core keeps it Shimmerless.
     QuickRow::ScreenPico8,
     QuickRow::ScreenNes,
+    QuickRow::ScreenSnes,
     QuickRow::Pico8Shader,
     QuickRow::NesShader,
+    QuickRow::SnesShader,
     QuickRow::GbColourCorrection,
     // Controls: only the game's own buttons.
     QuickRow::ControlsShelf,
@@ -3326,8 +3330,8 @@ impl App {
         if self.scale_choices(self.playing_platform()).len() < 2 {
             hidden.push(QuickRow::Scale);
         }
-        // slotPlus (GKD): Aspect is the NES's alone.
-        if !video_mode::gkd_whole(platform) || platform != Platform::Nes {
+        // slotPlus (GKD): Aspect is the NES's and SNES's alone.
+        if !video_mode::gkd_whole(platform) || !matches!(platform, Platform::Nes | Platform::Snes) {
             hidden.push(QuickRow::Aspect);
         }
         if platform != Platform::Pm && self.stretch_choices(self.playing_platform()).len() < 2 {
@@ -3371,7 +3375,7 @@ impl App {
         }
         // slotPlus (GKD): an NES game has its Shader and Scale; no overlay, bezel, palette,
         // colour correction or blending, and no Stretch on the GKD.
-        if platform == Platform::Nes {
+        if matches!(platform, Platform::Nes | Platform::Snes) {
             hidden.extend([
                 QuickRow::Stretch,
                 QuickRow::Overlay,
@@ -3588,6 +3592,7 @@ impl App {
             (QuickRow::Shader, Platform::Pm) => QuickRow::PmShader,
             (QuickRow::Shader, Platform::Pico8) => QuickRow::Pico8Shader,
             (QuickRow::Shader, Platform::Nes) => QuickRow::NesShader,
+            (QuickRow::Shader, Platform::Snes) => QuickRow::SnesShader,
             (QuickRow::Bezel, Platform::Pm) => QuickRow::PmBezel,
             (QuickRow::Stretch, Platform::Pm) => QuickRow::PmFullScreen,
             (QuickRow::Scale, Platform::Gba) => QuickRow::GbaScale,
@@ -3598,6 +3603,8 @@ impl App {
             (QuickRow::Scale, Platform::Ngp) => QuickRow::NgpScale,
             (QuickRow::Scale, Platform::Nes) => QuickRow::NesScale,
             (QuickRow::Aspect, Platform::Nes) => QuickRow::NesAspect,
+            (QuickRow::Scale, Platform::Snes) => QuickRow::SnesScale,
+            (QuickRow::Aspect, Platform::Snes) => QuickRow::SnesAspect,
             (QuickRow::Scale, Platform::Tg16) => QuickRow::Tg16Scale,
             (QuickRow::Stretch, Platform::Gb) => QuickRow::GbStretch,
             (QuickRow::Stretch, Platform::Gbc) => QuickRow::GbcStretch,
@@ -3645,6 +3652,11 @@ impl App {
                 true => QuickValue::FourByThree,
                 false => QuickValue::Uncorrected,
             }),
+            QuickRow::SnesScale => Some(scale_value(self.resolved_scale(Platform::Snes))),
+            QuickRow::SnesAspect => Some(match self.state.snes_tv_aspect {
+                true => QuickValue::FourByThree,
+                false => QuickValue::Uncorrected,
+            }),
             QuickRow::Tg16Scale => Some(scale_value(self.resolved_scale(Platform::Tg16))),
             QuickRow::GbStretch => Some(stretch_value(self.resolved_stretch(Platform::Gb))),
             QuickRow::GbcStretch => Some(stretch_value(self.resolved_stretch(Platform::Gbc))),
@@ -3689,6 +3701,7 @@ impl App {
             QuickRow::PmShader => Some(shader_value(self.state.shader_pm)),
             QuickRow::Pico8Shader => Some(shader_value(self.state.shader_pico8)),
             QuickRow::NesShader => Some(shader_value(self.state.shader_nes)),
+            QuickRow::SnesShader => Some(shader_value(self.state.shader_snes)),
             QuickRow::PmFullScreen => Some(QuickValue::flag(self.state.pm_full_screen)),
             QuickRow::Rumble => Some(QuickValue::flag(self.state.rumble)),
             QuickRow::LeftStick => Some(QuickValue::flag(self.state.left_stick_dpad)),
@@ -3851,6 +3864,7 @@ impl App {
             | QuickRow::ScreenPm
             | QuickRow::ScreenPico8
             | QuickRow::ScreenNes
+            | QuickRow::ScreenSnes
             | QuickRow::Bezel
             | QuickRow::General
             | QuickRow::System
@@ -4294,7 +4308,7 @@ impl App {
             Platform::Pm => &mut self.state.bezel_pm,
             // slotPlus 3.3: PICO-8 has no Bezel row (`in_game_hidden`) and no bezel
             // (`resolved_bezel`); this is never reached for it. Nor for the NES.
-            Platform::Pico8 | Platform::Nes => &mut self.state.bezel_pm,
+            Platform::Pico8 | Platform::Nes | Platform::Snes => &mut self.state.bezel_pm,
         }
     }
 
@@ -4302,7 +4316,7 @@ impl App {
         let pick = match platform {
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => return BezelPick::None,
             // slotPlus 3.3: no PICO-8 bezels yet.
-            Platform::Pico8 | Platform::Nes => return BezelPick::None,
+            Platform::Pico8 | Platform::Nes | Platform::Snes => return BezelPick::None,
             Platform::Gba | Platform::Gbav => &self.state.bezel_gba,
             #[cfg(feature = "nds")]
             Platform::Nds => &self.state.bezel_gba,
@@ -4379,6 +4393,7 @@ impl App {
             | Platform::Nds
             | Platform::Pm
             | Platform::Nes
+            | Platform::Snes
             | Platform::Pico8 => &mut self.state.overlay_gbc,
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => &mut self.state.overlay_gbc,
         }
@@ -4399,6 +4414,7 @@ impl App {
             | Platform::Nds
             | Platform::Pm
             | Platform::Nes
+            | Platform::Snes
             | Platform::Pico8 => return None,
             Platform::PdGba | Platform::PdGb | Platform::PdGbc => return None,
         };
@@ -4818,6 +4834,7 @@ impl App {
             (QuickRow::LynxScale, Platform::Lynx),
             (QuickRow::NgpScale, Platform::Ngp),
             (QuickRow::NesScale, Platform::Nes),
+            (QuickRow::SnesScale, Platform::Snes),
             (QuickRow::Tg16Scale, Platform::Tg16),
         ] {
             if self.scale_choices(platform).len() < 2 {
@@ -4826,6 +4843,9 @@ impl App {
         }
         if !video_mode::gkd_whole(Platform::Nes) {
             hidden.push(QuickRow::NesAspect);
+        }
+        if !video_mode::gkd_whole(Platform::Snes) {
+            hidden.push(QuickRow::SnesAspect);
         }
         for (row, platform) in [
             (QuickRow::GbStretch, Platform::Gb),
@@ -4867,6 +4887,7 @@ impl App {
             (QuickRow::ScreenNds, Platform::Nds),
             (QuickRow::ScreenPico8, Platform::Pico8),
             (QuickRow::ScreenNes, Platform::Nes),
+            (QuickRow::ScreenSnes, Platform::Snes),
         ] {
             if !self.has_games_for(system) {
                 hidden.push(row);
@@ -5080,6 +5101,7 @@ impl App {
         s.pm_full_screen = true;
         s.shader_pico8 = Shader::Shimmerless;
         s.shader_nes = Shader::Shimmerless;
+        s.shader_snes = Shader::Shimmerless;
         s.colour_correction_gb = false;
         s.lid_off_min = Some(1);
         s.battery_display = BatteryDisplay::Icon;
@@ -6751,6 +6773,7 @@ impl App {
             Platform::Lynx => self.state.scale_lynx,
             Platform::Ngp => self.state.scale_ngp,
             Platform::Nes => self.state.scale_nes,
+            Platform::Snes => self.state.scale_snes,
             Platform::Tg16 => self.state.scale_tg16,
             Platform::Gg => Scale::Integer,
             _ => Scale::default(),
@@ -6796,9 +6819,21 @@ impl App {
             false => platform.picture(),
         };
         // slotPlus (GKD): an NES picture in a TV's 4:3 where Aspect asks for it.
-        let shape = (platform == Platform::Nes
-            && self.state.nes_tv_aspect
-            && video_mode::gkd_whole(platform))
+        // slotPlus (GKD): an SNES game's high resolution frames (512 wide, 448 or 478 lines
+        // interlaced) have half-width or half-height pixels: sized as the picture they show.
+        let picture = match platform {
+            Platform::Snes => (
+                if picture.0 >= 512 { picture.0 / 2 } else { picture.0 },
+                if picture.1 >= 400 { picture.1 / 2 } else { picture.1 },
+            ),
+            _ => picture,
+        };
+        let tv = match platform {
+            Platform::Nes => self.state.nes_tv_aspect,
+            Platform::Snes => self.state.snes_tv_aspect,
+            _ => false,
+        };
+        let shape = (tv && video_mode::gkd_whole(platform))
         .then_some((4, 3));
         slot_gfx::game_layout_shaped(self.panel, picture, sizing, shape)
     }
@@ -6835,7 +6870,12 @@ impl App {
             Platform::Gb | Platform::Gbc if video_mode::gba_scales_square() => GKD_GB_SCALES,
             // The Game Gear fills the GKD exactly at 10x: no other size (the user, 2026-12-11).
             Platform::Gg if video_mode::gba_scales_square() => &[Scale::Integer],
-            Platform::Ws | Platform::Lynx | Platform::Ngp | Platform::Tg16 | Platform::Nes
+            Platform::Ws
+            | Platform::Lynx
+            | Platform::Ngp
+            | Platform::Tg16
+            | Platform::Nes
+            | Platform::Snes
                 if video_mode::gba_scales_square() =>
             {
                 GKD_GBA_SCALES
@@ -6940,6 +6980,7 @@ impl App {
             Platform::Lynx => self.state.scale_lynx = to,
             Platform::Ngp => self.state.scale_ngp = to,
             Platform::Nes => self.state.scale_nes = to,
+            Platform::Snes => self.state.scale_snes = to,
             Platform::Tg16 => self.state.scale_tg16 = to,
             _ => {}
         }
@@ -7652,6 +7693,7 @@ impl App {
             // slotPlus 3.3: PICO-8 has no LCD to look like: Off or Shimmerless.
             Platform::Pico8 => self.state.shader_pico8,
             Platform::Nes => self.state.shader_nes,
+            Platform::Snes => self.state.shader_snes,
         }
     }
 
@@ -7712,6 +7754,7 @@ impl App {
             | Platform::Nds
             | Platform::Pm
             | Platform::Nes
+            | Platform::Snes
             | Platform::Pico8 => false,
             // slotPlus 3.3: PokeDaisy's Game Boy games follow the Game Boy's and the Color's.
             Platform::PdGb => self.state.colour_correction_gb,
@@ -9515,6 +9558,7 @@ impl App {
             | QuickRow::ScreenPm
             | QuickRow::ScreenPico8
             | QuickRow::ScreenNes
+            | QuickRow::ScreenSnes
             | QuickRow::ScreenGb
             | QuickRow::Shortcuts
             | QuickRow::General
@@ -9563,6 +9607,7 @@ impl App {
             | QuickRow::PmShader
             | QuickRow::Pico8Shader
             | QuickRow::NesShader
+            | QuickRow::SnesShader
             | QuickRow::GbPalette
             | QuickRow::Rumble
             | QuickRow::LeftStick
@@ -9628,6 +9673,8 @@ impl App {
             | QuickRow::NgpScale
             | QuickRow::NesScale
             | QuickRow::NesAspect
+            | QuickRow::SnesScale
+            | QuickRow::SnesAspect
             | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch
@@ -9776,6 +9823,7 @@ impl App {
         | QuickRow::LynxScale
         | QuickRow::NgpScale
         | QuickRow::NesScale
+        | QuickRow::SnesScale
         | QuickRow::Tg16Scale = row
         {
             let platform = match row {
@@ -9785,6 +9833,7 @@ impl App {
                 QuickRow::LynxScale => Platform::Lynx,
                 QuickRow::NgpScale => Platform::Ngp,
                 QuickRow::NesScale => Platform::Nes,
+                QuickRow::SnesScale => Platform::Snes,
                 QuickRow::Tg16Scale => Platform::Tg16,
                 _ => Platform::Gbc,
             };
@@ -9794,6 +9843,11 @@ impl App {
         }
         if row == QuickRow::NesAspect {
             self.state.nes_tv_aspect = !self.state.nes_tv_aspect;
+            self.persist();
+            return;
+        }
+        if row == QuickRow::SnesAspect {
+            self.state.snes_tv_aspect = !self.state.snes_tv_aspect;
             self.persist();
             return;
         }
@@ -10001,6 +10055,7 @@ impl App {
             }
             QuickRow::Pico8Shader => s.shader_pico8 = s.shader_pico8.step(&Shader::PICO8, right),
             QuickRow::NesShader => s.shader_nes = s.shader_nes.step(&Shader::NES, right),
+            QuickRow::SnesShader => s.shader_snes = s.shader_snes.step(&Shader::NES, right),
             QuickRow::Rumble => s.rumble = !s.rumble,
             QuickRow::LeftStick => s.left_stick_dpad = !s.left_stick_dpad,
             QuickRow::ResumeInsert => {
@@ -10119,6 +10174,7 @@ impl App {
             | QuickRow::ScreenPm
             | QuickRow::ScreenPico8
             | QuickRow::ScreenNes
+            | QuickRow::ScreenSnes
             | QuickRow::GbaScale
             | QuickRow::GbScale
             | QuickRow::GbcScale
@@ -10127,6 +10183,8 @@ impl App {
             | QuickRow::NgpScale
             | QuickRow::NesScale
             | QuickRow::NesAspect
+            | QuickRow::SnesScale
+            | QuickRow::SnesAspect
             | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch
@@ -10248,6 +10306,7 @@ impl App {
             Platform::Pm => (&mut self.state.shader_pm, &Shader::PM[..]),
             Platform::Pico8 => (&mut self.state.shader_pico8, &Shader::PICO8[..]),
             Platform::Nes => (&mut self.state.shader_nes, &Shader::NES[..]),
+            Platform::Snes => (&mut self.state.shader_snes, &Shader::NES[..]),
         };
         *shader = shader.step(choices, right);
         let said = match *shader {
@@ -10308,6 +10367,7 @@ impl App {
                 | Platform::Nds
                 | Platform::Pm
                 | Platform::Nes
+                | Platform::Snes
                 | Platform::Pico8 => return true,
             };
             self.change_setting(row, true);
@@ -20974,6 +21034,7 @@ pub fn overlay_slot(platform: Platform) -> usize {
         | Platform::Nds
         | Platform::Pm
         | Platform::Nes
+        | Platform::Snes
         | Platform::Pico8 => 3,
         Platform::PdGba | Platform::PdGb | Platform::PdGbc => 3,
     }
@@ -20994,7 +21055,7 @@ fn bezel_slot(platform: Platform) -> usize {
         Platform::Nds => 8,
         Platform::Pm => 5,
         // No PICO-8 or NES bezels yet; never asked for.
-        Platform::Pico8 | Platform::Nes => 5,
+        Platform::Pico8 | Platform::Nes | Platform::Snes => 5,
         Platform::PdGba => 0,
         Platform::PdGb => 1,
         Platform::PdGbc => 2,

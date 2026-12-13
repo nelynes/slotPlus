@@ -89,8 +89,9 @@ impl QuickRow {
             QuickRow::ScreenPm => "How Pokémon mini games look.",
             QuickRow::ScreenPico8 => "How PICO-8 games look.",
             QuickRow::ScreenNes => "How NES, Famicom and Disk System games look.",
+            QuickRow::ScreenSnes => "How SNES, Super Famicom and Satellaview games look.",
             QuickRow::Pico8Shader => "Shimmerless keeps pixels even when L1 fills the screen.",
-            QuickRow::NesShader => "Shimmerless keeps pixels even at any size.",
+            QuickRow::NesShader | QuickRow::SnesShader => "Shimmerless keeps pixels even at any size.",
             QuickRow::Shader
             | QuickRow::GbaShader
             | QuickRow::GbcShader
@@ -128,8 +129,9 @@ impl QuickRow {
             | QuickRow::LynxScale
             | QuickRow::NgpScale
             | QuickRow::NesScale
+            | QuickRow::SnesScale
             | QuickRow::Tg16Scale => "Integer keeps pixels sharp; Fit fills more of the screen.",
-            QuickRow::NesAspect | QuickRow::Aspect => {
+            QuickRow::NesAspect | QuickRow::SnesAspect | QuickRow::Aspect => {
                 "Uncorrected keeps pixels square; 4:3 is a TV's shape."
             }
             QuickRow::Stretch | QuickRow::GbcStretch | QuickRow::GbStretch => {
@@ -260,6 +262,7 @@ impl QuickRow {
             | QuickRow::PmShader
             | QuickRow::Pico8Shader
             | QuickRow::NesShader
+            | QuickRow::SnesShader
             | QuickRow::Shader => "Clean for sharp pixels, Retro for the old screen's look.",
             QuickRow::CheckUpdates => "Looks for a newer slotPlus, or switches to Ultra.",
             row => row.help(),

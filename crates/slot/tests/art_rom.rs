@@ -128,3 +128,19 @@ fn a_disk_is_checksummed_without_its_fwnes_header() {
         crc32fast::hash(&headered)
     );
 }
+
+/// slotPlus (GKD): an SNES cart is checksummed without a copier's 512-byte header, as
+/// No-Intro (and so the art set) lists it.
+#[test]
+fn an_snes_cart_is_checksummed_without_a_copier_header() {
+    let d = tempfile::tempdir().unwrap();
+    let body = vec![0x5au8; 64 * 1024];
+    let mut headered = vec![0u8; 512];
+    headered.extend_from_slice(&body);
+    std::fs::write(d.path().join("Headered.smc"), &headered).unwrap();
+    std::fs::write(d.path().join("Bare.sfc"), &body).unwrap();
+    let want = crc32fast::hash(&body);
+    for name in ["Headered.smc", "Bare.sfc"] {
+        assert_eq!(slot::art::rom::rom_crc(&d.path().join(name)).unwrap(), want, "{name}");
+    }
+}

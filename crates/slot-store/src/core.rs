@@ -35,10 +35,15 @@ pub enum Core {
     Pico8,
     /// slotPlus (GKD): FCEUmm, for the NES shelf's NES, Famicom and Disk System games.
     Fceumm,
+    /// slotPlus (GKD): snes9x, the SNES shelf's default where there is speed to spare.
+    Snes9x,
+    /// slotPlus: snes9x2010, lighter, the SNES board's second socket (and the default on
+    /// slower handhelds, if the shelf comes to them).
+    Snes9x2010,
 }
 
 impl Core {
-    pub const ALL: [Core; 16] = [
+    pub const ALL: [Core; 18] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Armgba,
@@ -49,6 +54,8 @@ impl Core {
         Core::Ngp,
         Core::Pce,
         Core::Fceumm,
+        Core::Snes9x,
+        Core::Snes9x2010,
         Core::Dsperate,
         Core::Pokemini,
         Core::PokedaisyGba,
@@ -60,7 +67,7 @@ impl Core {
     /// slotPlus 3.3: every core in the order of its number (`index`), for lists looked up
     /// by it. `ALL` is in the picker's order, which no longer matches since armGBA came in
     /// last with a number of its own and sits beside gpSP.
-    pub const BY_INDEX: [Core; 17] = [
+    pub const BY_INDEX: [Core; 19] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
@@ -78,6 +85,8 @@ impl Core {
         Core::Fake08,
         Core::Pico8,
         Core::Fceumm,
+        Core::Snes9x,
+        Core::Snes9x2010,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -99,6 +108,8 @@ impl Core {
             Core::Fake08 => "fake08",
             Core::Pico8 => "pico8",
             Core::Fceumm => "fceumm",
+            Core::Snes9x => "snes9x",
+            Core::Snes9x2010 => "snes9x2010",
         }
     }
 
@@ -124,6 +135,8 @@ impl Core {
             Core::Fake08 => "fake-08",
             Core::Pico8 => "PICO-8",
             Core::Fceumm => "FCEUmm",
+            Core::Snes9x => "Snes9x",
+            Core::Snes9x2010 => "Snes9x 2010",
         }
     }
 
@@ -146,6 +159,8 @@ impl Core {
             "fake08" => Some(Core::Fake08),
             "pico8" => Some(Core::Pico8),
             "fceumm" => Some(Core::Fceumm),
+            "snes9x" => Some(Core::Snes9x),
+            "snes9x2010" => Some(Core::Snes9x2010),
             _ => None,
         }
     }
@@ -171,6 +186,7 @@ impl Core {
             Core::Ngp => platform == Platform::Ngp,
             Core::Pce => platform == Platform::Tg16,
             Core::Fceumm => platform == Platform::Nes,
+            Core::Snes9x | Core::Snes9x2010 => platform == Platform::Snes,
             Core::Dsperate => platform == Platform::Nds,
             Core::Pokemini => platform == Platform::Pm,
             Core::PokedaisyGba => platform == Platform::PdGba,
@@ -192,6 +208,8 @@ impl Core {
             Platform::Gb | Platform::Gbc => [Core::Mgba, Core::Gambatte],
             // slotPlus 3.3: fake-08, or the player's own PICO-8 when it's on the card.
             Platform::Pico8 => [Core::Fake08, Core::Pico8],
+            // slotPlus (GKD): snes9x and the lighter snes9x2010.
+            Platform::Snes => [Core::Snes9x, Core::Snes9x2010],
             // slotPlus: one core, so both sockets hold it.
             other => [Core::default_for(other); 2],
         }
@@ -225,6 +243,7 @@ impl Core {
             Platform::Ngp => Core::Ngp,
             Platform::Tg16 => Core::Pce,
             Platform::Nes => Core::Fceumm,
+            Platform::Snes => Core::Snes9x,
             Platform::Pm => Core::Pokemini,
             Platform::PdGba => Core::PokedaisyGba,
             Platform::PdGb | Platform::PdGbc => Core::PokedaisyGbc,

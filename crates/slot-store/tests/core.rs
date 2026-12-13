@@ -303,13 +303,19 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 }
 
 #[test]
-fn the_core_list_has_sixteen_entries() {
+fn the_core_list_has_eighteen_entries() {
     // slotPlus: Slot's three and armGBA (3.3), then slotPlus's six, then the experiment, then
-    // PokeDaisy's two, then fake-08 and the player's own PICO-8 (3.3), and FCEUmm (GKD).
-    assert_eq!(Core::ALL.len(), 16);
+    // PokeDaisy's two, then fake-08 and the player's own PICO-8 (3.3), FCEUmm (GKD), and
+    // snes9x and snes9x2010 (GKD).
+    assert_eq!(Core::ALL.len(), 18);
     assert_eq!(Core::choices(Platform::Nes), vec![Core::Fceumm]);
     assert_eq!(Core::parse("fceumm"), Some(Core::Fceumm));
     assert_eq!(Core::BY_INDEX[Core::Fceumm.index()], Core::Fceumm);
+    assert_eq!(Core::choices(Platform::Snes), vec![Core::Snes9x, Core::Snes9x2010]);
+    for core in [Core::Snes9x, Core::Snes9x2010] {
+        assert_eq!(Core::parse(core.as_str()), Some(core));
+        assert_eq!(Core::BY_INDEX[core.index()], core);
+    }
 }
 
 #[test]

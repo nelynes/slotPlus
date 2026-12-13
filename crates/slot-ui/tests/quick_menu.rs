@@ -148,7 +148,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Nintendo DS",
             "Pokémon mini",
             "PICO-8",
-            "NES"
+            "NES",
+            "SNES"
         ]
     );
     assert_eq!(QuickRow::SCREEN_PICO8.map(QuickRow::label), ["Shader"]);

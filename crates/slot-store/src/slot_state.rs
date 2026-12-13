@@ -544,6 +544,8 @@ pub struct SlotState {
     /// slotPlus 3.3: PICO-8's, Off or Shimmerless.
     pub shader_pico8: Shader,
     pub shader_nes: Shader,
+    /// slotPlus (GKD): the SNES shelf's shader, from `Shader::NES`'s list.
+    pub shader_snes: Shader,
     /// A Pokémon mini game fills the screen (7.5x) instead of sitting at 6x.
     pub pm_full_screen: bool,
     pub resume_insert: bool,
@@ -615,6 +617,9 @@ pub struct SlotState {
     /// slotPlus (GKD): NES games shown in a TV's 4:3 (Aspect: 4:3) and not as their pixels
     /// fall (Uncorrected, 8:7).
     pub nes_tv_aspect: bool,
+    /// slotPlus (GKD): the SNES shelf's Scale and Aspect, as the NES's.
+    pub scale_snes: Scale,
+    pub snes_tv_aspect: bool,
     pub scale_tg16: Scale,
     pub stretch_gb: Stretch,
     pub stretch_gbc: Stretch,
@@ -834,6 +839,7 @@ impl Default for SlotState {
             shader_pm: Shader::Grid,
             shader_pico8: Shader::Shimmerless,
             shader_nes: Shader::Shimmerless,
+            shader_snes: Shader::Shimmerless,
             pm_full_screen: false,
             resume_insert: true,
             resume_power_on: true,
@@ -887,6 +893,8 @@ impl Default for SlotState {
             scale_ngp: Scale::Integer,
             scale_nes: Scale::Integer,
             nes_tv_aspect: false,
+            scale_snes: Scale::Integer,
+            snes_tv_aspect: false,
             scale_tg16: Scale::Integer,
             stretch_gb: Stretch::Classic,
             stretch_gbc: Stretch::Classic,
@@ -986,6 +994,7 @@ pub fn screen_keys(platform: Platform) -> Vec<String> {
         Platform::Pm => "pm",
         Platform::Pico8 => "pico8",
         Platform::Nes => "nes",
+        Platform::Snes => "snes",
         _ => return Vec::new(),
     };
     let mut keys: Vec<String> = [
@@ -999,6 +1008,7 @@ pub fn screen_keys(platform: Platform) -> Vec<String> {
             "gb" => &["gb_palette", "gb_palettes"][..],
             "pm" => &["pm_full_screen"],
             "nes" => &["nes_tv_aspect"],
+            "snes" => &["snes_tv_aspect"],
             _ => &[],
         }
         .iter()
@@ -1079,6 +1089,7 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("shader_pm={}\n", s.shader_pm.name()));
     text.push_str(&format!("shader_pico8={}\n", s.shader_pico8.name()));
     text.push_str(&format!("shader_nes={}\n", s.shader_nes.name()));
+    text.push_str(&format!("shader_snes={}\n", s.shader_snes.name()));
     text.push_str(&format!("pm_full_screen={}\n", u8::from(s.pm_full_screen)));
     if s.gb_sgb {
         text.push_str("gb_sgb=1\n");
@@ -1152,6 +1163,8 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("scale_ngp={}\n", s.scale_ngp.name()));
     text.push_str(&format!("scale_nes={}\n", s.scale_nes.name()));
     text.push_str(&format!("nes_tv_aspect={}\n", u8::from(s.nes_tv_aspect)));
+    text.push_str(&format!("scale_snes={}\n", s.scale_snes.name()));
+    text.push_str(&format!("snes_tv_aspect={}\n", u8::from(s.snes_tv_aspect)));
     text.push_str(&format!("scale_tg16={}\n", s.scale_tg16.name()));
     text.push_str(&format!("stretch_gb={}\n", s.stretch_gb.name()));
     text.push_str(&format!("stretch_gbc={}\n", s.stretch_gbc.name()));
@@ -1226,6 +1239,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shader_pm = None;
     let mut shader_pico8 = None;
     let mut shader_nes = None;
+    let mut shader_snes = None;
     let mut pm_full_screen = None;
     let mut gb_sgb = None;
     let mut auto_load = None;
@@ -1279,6 +1293,8 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut scale_ngp = None;
     let mut scale_nes = None;
     let mut nes_tv_aspect = None;
+    let mut scale_snes = None;
+    let mut snes_tv_aspect = None;
     let mut scale_tg16 = None;
     let mut stretch_gb = None;
     let mut stretch_gbc = None;
@@ -1375,6 +1391,8 @@ fn parse(text: &str) -> Option<SlotState> {
             "scale_ngp" => scale_ngp = Scale::parse(value),
             "scale_nes" => scale_nes = Scale::parse(value),
             "nes_tv_aspect" => nes_tv_aspect = flag(value),
+            "scale_snes" => scale_snes = Scale::parse(value),
+            "snes_tv_aspect" => snes_tv_aspect = flag(value),
             "scale_tg16" => scale_tg16 = Scale::parse(value),
             "stretch_gb" => stretch_gb = Stretch::parse(value),
             "stretch_gbc" => stretch_gbc = Stretch::parse(value),
@@ -1405,6 +1423,9 @@ fn parse(text: &str) -> Option<SlotState> {
                 shader_pico8 = Shader::parse(value).filter(|s| Shader::PICO8.contains(s))
             }
             "shader_nes" => shader_nes = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
+            "shader_snes" => {
+                shader_snes = Shader::parse(value).filter(|s| Shader::NES.contains(s))
+            }
             "pm_full_screen" => pm_full_screen = flag(value),
             "gb_sgb" => gb_sgb = flag(value),
             "shader_lynx" => {
@@ -1467,6 +1488,7 @@ fn parse(text: &str) -> Option<SlotState> {
         shader_pm: shader_pm.unwrap_or(fallback.shader_pm),
         shader_pico8: shader_pico8.unwrap_or(fallback.shader_pico8),
         shader_nes: shader_nes.unwrap_or(fallback.shader_nes),
+        shader_snes: shader_snes.unwrap_or(fallback.shader_snes),
         pm_full_screen: pm_full_screen.unwrap_or(fallback.pm_full_screen),
         resume_insert: resume_insert
             .or(auto_load.map(|(insert, _)| insert))
@@ -1523,6 +1545,8 @@ fn parse(text: &str) -> Option<SlotState> {
         scale_ngp: scale_ngp.unwrap_or(fallback.scale_ngp),
         scale_nes: scale_nes.unwrap_or(fallback.scale_nes),
         nes_tv_aspect: nes_tv_aspect.unwrap_or(fallback.nes_tv_aspect),
+        scale_snes: scale_snes.unwrap_or(fallback.scale_snes),
+        snes_tv_aspect: snes_tv_aspect.unwrap_or(fallback.snes_tv_aspect),
         scale_tg16: scale_tg16.unwrap_or(fallback.scale_tg16),
         stretch_gb: stretch_gb.unwrap_or(fallback.stretch_gb),
         stretch_gbc: stretch_gbc.unwrap_or(fallback.stretch_gbc),

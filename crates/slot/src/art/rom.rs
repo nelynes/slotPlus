@@ -20,6 +20,16 @@ pub fn rom_crc(path: &Path) -> std::io::Result<u32> {
             hasher.update(&head[..n]);
         }
     }
+    // slotPlus (GKD): No-Intro lists SNES carts without the 512-byte header copiers added,
+    // which a file carries when its size is 512 past a whole kilobyte.
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("smc") || e.eq_ignore_ascii_case("sfc"))
+        && file.metadata()?.len() % 1024 == 512
+    {
+        let mut head = [0u8; 512];
+        read_up_to(&mut file, &mut head)?;
+    }
     loop {
         let n = file.read(&mut buf)?;
         if n == 0 {

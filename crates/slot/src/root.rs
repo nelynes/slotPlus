@@ -100,6 +100,12 @@ pub fn ensure(root: &Path) {
             let _ = std::fs::create_dir_all(root.join(sub));
         }
     }
+    // slotPlus (GKD): and the SNES shelf's.
+    if slot_store::Platform::Snes.offered() {
+        for sub in ["Games/SNES", "Labels/SNES", "Saves/SNES", "States/SNES"] {
+            let _ = std::fs::create_dir_all(root.join(sub));
+        }
+    }
     move_label_cache(root);
     crate::romm::install::sweep(root);
     if let Err(e) = slot_store::move_config(root) {
