@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1948,6 +1948,189 @@ def disk_board(c=None):
     disk_save(rgba_colour(rgb * alpha[..., None], alpha), "disk_board.png")
 
 
+# --------------------------------------------------------------------------
+# SNES cart (slotPlus, GKD), after the user's reference photographs
+# (2026-12-13): the US grey cart. A raised middle plate with the label across its
+# top, six grip blocks stacked down each side (a groove between each), and below
+# the label a sunk window with a raised tab in its middle where a finger pushes.
+# A screw at the foot of each grip column. Drawn at the NES pak's scale (120 mm
+# wide). The contacts are inside the foot, so there is no decal. No makers'
+# names or marks.
+
+SNES_W, SNES_H = 304, 192
+# The label, as slot-ui's SNES_LABEL_*: x0, y0, x1, y1. 204 by 87, the shape of the art
+# set's US scans (600x257, 17 of a sample of 18).
+SNES_LABEL = (50, 4, 254, 91)
+SNES_LABEL_R = 4
+SNES_PLATE = (44, 260)  # the raised middle's left and right
+SNES_GRIPS = 6
+SNES_WINDOW = (79, 112, 225, 188)
+SNES_TAB = (128, 116, 176, 168)
+SNES_SCREWS = ((23, 177), (281, 177))
+
+
+def snes_body(c):
+    w, h = SNES_W, SNES_H
+    px0, px1 = SNES_PLATE
+    plate = c.rrect(c.layer(), px0, 0, px1, h, 3)
+    grips = c.rrect(c.layer(), 0, 3, w, h - 1, 3)
+    return np.maximum(f(plate), f(grips))
+
+
+def snes_cart():
+    w, h = SNES_W, SNES_H
+    c = Canvas(w, h)
+    body = snes_body(c)
+    px0, px1 = SNES_PLATE
+    lx0, ly0, lx1, ly1 = SNES_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, SNES_LABEL_R)) * body
+
+    # The plate stands a little proud of the grips; its edges are lit and shaded.
+    plate = f(c.rrect(c.layer(), px0, 0, px1, h, 3))
+    # The grip blocks, a groove under each.
+    grooves = c.layer()
+    pitch = (h - 3) / SNES_GRIPS
+    for k in range(1, SNES_GRIPS):
+        y = 3 + pitch * k
+        c.rrect(grooves, 0, y - 1.2, px0 - 1, y + 1.2, 0.6)
+        c.rrect(grooves, px1 + 1, y - 1.2, w, y + 1.2, 0.6)
+    # The sunk window below the label, and the raised tab in it.
+    wx0, wy0, wx1, wy1 = SNES_WINDOW
+    window = f(c.rrect(c.layer(), wx0, wy0, wx1, wy1, 4))
+    tx0, ty0, tx1, ty1 = SNES_TAB
+    tab = f(c.poly(c.layer(), [(tx0, ty0), (tx1, ty0), (tx1 - 4, ty1), (tx0 + 4, ty1)]))
+    # The window's two seams either side of the tab, as on the reference.
+    seams = c.layer()
+    for x in (tx0 - 1, tx1 + 1):
+        c.rrect(seams, x - 0.6, wy0 + 2, x + 0.6, wy1 - 2, 0.3)
+    screws = c.layer()
+    heads = c.layer()
+    for (sx, sy) in SNES_SCREWS:
+        c.ellipse(screws, sx - 5, sy - 5, sx + 5, sy + 5)
+        c.ellipse(heads, sx - 3, sy - 3, sx + 3, sy + 3)
+
+    height = bevel(body, 3.0) * 2.2
+    height += soft(plate, 0.8) * 1.6
+    height -= soft(f(grooves), 0.35) * 1.8
+    height -= soft(window, 0.6) * 1.8
+    height += soft(tab, 0.6) * 1.6 * window
+    height -= soft(f(seams), 0.25) * 0.8
+    height -= soft(f(screws), 0.4) * 1.6
+    height += soft(f(heads), 0.4) * 1.2
+    height -= soft(well, 0.7) * 1.0
+    occl = soft(well, 2.0) * 4 + soft(window, 1.5) * 8 * (1 - tab)
+    occl += soft(f(grooves), 0.6) * 6 + soft(f(screws), 0.8) * 10
+    smooth = np.clip(window, 0, 1)
+
+    neutral = shade(height, body, well, seed=121, occlusion=occl, smooth=smooth)
+    # The screws are steel, not the shell's colour: dark in the shell art, so tinting keeps
+    # them dark.
+    rgba(neutral, body).save(os.path.join(ASSETS, "snes_neutral.png"))
+    rgba(clear_from(neutral, body, 122), body).save(os.path.join(ASSETS, "snes_clear.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "snes_cart.png"))
+    # The back half's inside: the two screw posts at the foot, and clip posts by the top.
+    interior(c, body, 123, [(23, 177, 7), (281, 177, 7), (30, 22, 5), (w - 30, 22, 5),
+                            (w * 0.5, 30, 5)]).save(os.path.join(ASSETS, "snes_interior.png"))
+    snes_board(c)
+
+
+def snes_board(c=None):
+    """Only the board (see snes_pcb)."""
+    board, balpha = snes_pcb(c or Canvas(SNES_W, SNES_H))
+    rgba_colour(board, balpha).save(os.path.join(ASSETS, "snes_board.png"))
+
+
+# --------------------------------------------------------------------------
+# The SNES board, after the user's photographs of one opened: a green board in the
+# lower part of the shell, wide at its top and stepping in at its shoulders to the
+# contacts' tab, which reaches the foot. A wide program ROM along the top right with
+# its legs above and below (the game's name goes on it), a small chip and the
+# lockout chip down the left, a capacitor, and, where the save RAM would sit, room
+# for slotPlus's two core sockets (snes9x and snes9x2010) side by side
+# (`SNES_SEATS` in slot-ui). Two rows of contacts' worth on one face: 46 shown.
+
+SNES_BOARD = (40, 58, 264, 191)
+SNES_FINGER = (70, 234)  # the contacts' tab, its left and right
+SNES_SHOULDER_Y = 166
+SNES_ROM = (128, 66, 254, 92)
+# The two sockets' top left corners, in the board's own pixels, as SNES_SOCKET_* in slot-ui.
+SNES_SOCKETS = ((108, 102), (186, 102))
+SNES_SOCKET = (64, 46)
+
+
+def snes_pcb(c):
+    rng = np.random.default_rng(124)
+    x0, y0, x1, y1 = SNES_BOARD
+    fx0, fx1 = SNES_FINGER
+    outline = c.layer()
+    c.rrect(outline, x0, y0, x1, SNES_SHOULDER_Y + 6, 3)
+    c.rrect(outline, fx0, SNES_SHOULDER_Y - 4, fx1, y1, 2)
+    region = f(outline)
+
+    rgb = np.ones((c.H, c.W, 3), np.float32) * NES_GREEN
+    blotch = ndimage.gaussian_filter(rng.normal(0, 1, (c.H // 8 + 1, c.W // 8 + 1)), 2.4)
+    blotch = np.kron(blotch / max(blotch.std(), 1e-6), np.ones((8, 8)))[: c.H, : c.W]
+    rgb += (blotch * 5.0)[..., None].astype(np.float32)
+    rgb += grain((c.H, c.W), 125, 3.5)[..., None]
+
+    count = 46
+    pitch = (fx1 - fx0 - 12) / count
+    finger_x = [fx0 + 6 + pitch * (k + 0.5) for k in range(count)]
+    gy0, gy1 = 174, 189
+
+    traces = c.layer()
+    d = ImageDraw.Draw(traces)
+    legs = 18
+    rx0, ry0, rx1, ry1 = SNES_ROM
+    lp = (rx1 - rx0) / legs
+    stubs = []
+    for i in range(legs):
+        lx = rx0 + lp * (i + 0.7)
+        # Down from the ROM's lower legs, past the sockets' right, to the contacts.
+        k = int(np.clip(count - 1 - (legs - 1 - i) * 2 - 1, 0, count - 1))
+        route(d, [(lx, ry1 + 3), (lx, ry1 + 7), (finger_x[k], 160), (finger_x[k], gy0)], 0.9)
+        vy = ry0 - 6 - (i % 3) * 3
+        route(d, [(lx, ry0 - 3), (lx, vy)], 0.9)
+        stubs.append((lx, vy - 2))
+    # The left chips' lines down to the first contacts.
+    for n, ly in enumerate((74, 80, 86, 114, 120, 126, 132)):
+        route(d, [(64, ly), (56, ly), (56, 150 + n), (finger_x[1 + n * 2], 162), (finger_x[1 + n * 2], gy0)], 0.9)
+    # The bus under the sockets.
+    route(d, [(104, 154), (250, 154)], 1.2)
+    route(d, [(104, 154), (finger_x[16], 166), (finger_x[16], gy0)], 1.1)
+    rgb = paint(rgb, soft(f(traces), 0.2), NES_TRACE, 0.85)
+
+    pads = c.layer()
+    for x in finger_x:
+        c.rrect(pads, x - pitch * 0.3, gy0, x + pitch * 0.3, gy1, 0.8)
+    g = f(pads)
+    shine = np.linspace(1.06, 0.88, c.H)[:, None]
+    rgb = rgb * (1 - g[..., None]) + (np.array(NES_GOLD, np.float32) * shine[..., None]) * g[..., None]
+
+    rgb = chip_with_legs(c, rgb, *SNES_ROM, "tb", lp, leg=3.5, seed=126)
+    # A small chip and the lockout chip down the left, legs to the sides.
+    rgb = chip_with_legs(c, rgb, 66, 70, 102, 90, "tb", 5.0, leg=3.0, seed=127)
+    rgb = chip_with_legs(c, rgb, 66, 110, 102, 130, "tb", 5.0, leg=3.0, seed=128)
+    # The capacitor, standing on its legs: a blue can seen from above.
+    cap = f(c.ellipse(c.layer(), 64, 140, 78, 154))
+    rgb = paint(rgb, cap, [36, 54, 120])
+    rgb = paint(rgb, f(c.ellipse(c.layer(), 67, 143, 75, 151)), [70, 92, 170], 0.7)
+    rgb = passive(c, rgb, 112, 74, True)
+    rgb = passive(c, rgb, 112, 96, False)
+
+    rgb = silk_text(c, rgb, rx0 + 14, ry0 - 13, "U1", 6)
+    rgb = silk_text(c, rgb, 84, 64, "U3", 6)
+    rgb = silk_text(c, rgb, 84, 104, "U4 CIC", 6)
+    rgb = silk_text(c, rgb, 72, 160, "C1", 6)
+    rgb = silk_text(c, rgb, 182, 98, "CORE", 6)
+    rgb = silk_mark(c, rgb, 258, 166, year_px=8, name_px=10)
+    rgb = vias(c, rgb, stubs[::2] + [(92, 150), (100, 140), (260, 132)], r=1.5)
+
+    dist = ndimage.distance_transform_edt(region > 0.5) / S
+    rgb = rgb * (1 - 0.35 * np.clip(1.6 - dist, 0, 1))[..., None]
+    return rgb * region[..., None], region
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -1967,6 +2150,8 @@ MOULDS = {
     "fc_board": fc_board,
     "disk": disk_card,
     "disk_board": disk_board,
+    "snes": snes_cart,
+    "snes_board": snes_board,
 }
 
 if __name__ == "__main__":

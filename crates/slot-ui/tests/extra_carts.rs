@@ -104,9 +104,11 @@ fn each_cart_has_its_own_mould() {
             Mould::Pico8,
             Mould::Nes,
             Mould::Fc,
-            Mould::Disk
+            Mould::Disk,
+            Mould::Snes
         ]
     );
+    assert_eq!(mould_for(Platform::Snes), Mould::Snes);
     assert_eq!(mould_for(Platform::Pico8), Mould::Pico8);
     assert_eq!(mould_for(Platform::Nes), Mould::Nes);
     for (i, m) in Mould::ALL.iter().enumerate() {

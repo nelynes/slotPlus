@@ -96,6 +96,8 @@ pub use board::{FC_ROM_H, FC_ROM_W, FC_ROM_X, FC_ROM_Y, NES_ROM_H, NES_ROM_W, NE
 pub use cart::{seated_lift, DISK_CARD_H, FC_CASSETTE_H, DISK_LABEL_H, DISK_LABEL_W, DISK_LABEL_X, DISK_LABEL_Y};
 pub use cart::{FC_LABEL_H, FC_LABEL_W, FC_LABEL_X, FC_LABEL_Y};
 pub use cart::{NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y};
+pub use cart::{SNES_LABEL_H, SNES_LABEL_W, SNES_LABEL_X, SNES_LABEL_Y};
+pub use board::{SNES_ROM_H, SNES_ROM_W, SNES_ROM_X, SNES_ROM_Y, SNES_SEATS};
 pub use cart::{
     gg_label_panel, inserts_turned, label_art, label_on_card, GG_CART_H, GG_CART_W, GG_LABEL_H, GG_LABEL_W, GG_LABEL_X, GG_LABEL_Y,
 };

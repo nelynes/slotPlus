@@ -93,6 +93,11 @@ pub const FC_ROM_X: u32 = 41;
 pub const FC_ROM_Y: u32 = 226;
 pub const FC_ROM_W: u32 = 94;
 pub const FC_ROM_H: u32 = 38;
+/// slotPlus (GKD): the program ROM on the SNES board, as `SNES_ROM` in carts.py.
+pub const SNES_ROM_X: u32 = 128;
+pub const SNES_ROM_Y: u32 = 66;
+pub const SNES_ROM_W: u32 = 126;
+pub const SNES_ROM_H: u32 = 26;
 pub const PICO8_ROM_X: u32 = 40;
 pub const PICO8_ROM_Y: u32 = 44;
 pub const PICO8_ROM_W: u32 = 110;
@@ -202,6 +207,10 @@ pub fn board_face(cart: &Cart) -> CartFace {
             bitmaps::Mould::Nes,
             (NES_ROM_X, NES_ROM_Y, NES_ROM_W, NES_ROM_H),
         )),
+        slot_store::Platform::Snes => Some((
+            bitmaps::Mould::Snes,
+            (SNES_ROM_X, SNES_ROM_Y, SNES_ROM_W, SNES_ROM_H),
+        )),
         slot_store::Platform::Nds => Some((
             bitmaps::Mould::Nds,
             (NDS_ROM_X, NDS_ROM_Y, NDS_ROM_W, NDS_ROM_H),
@@ -223,7 +232,7 @@ pub fn board_face(cart: &Cart) -> CartFace {
         // shows above it.
         if matches!(
             mould,
-            bitmaps::Mould::Nes | bitmaps::Mould::Fc | bitmaps::Mould::Disk
+            bitmaps::Mould::Nes | bitmaps::Mould::Fc | bitmaps::Mould::Disk | bitmaps::Mould::Snes
         ) {
             let board = std::mem::replace(
                 &mut face.rgba,
@@ -693,11 +702,35 @@ pub const PICO8_SEATS: Seats = Seats {
     bitmap_w: bitmaps::PICO8_CART_W as f32,
 };
 
+/// slotPlus (GKD): the SNES board's two sockets, snes9x and snes9x2010, side by side where
+/// the save RAM would be (`SNES_SOCKETS` in assets/src/carts.py). The board's own pixels are
+/// its units; the chip sits in the middle of its socket.
+const SNES_SOCKET_U: [f32; 2] = [108.0, 186.0];
+const SNES_SOCKET_V: f32 = 102.0;
+
+pub const SNES_SEATS: Seats = Seats {
+    tri: None,
+    socket_u: SNES_SOCKET_U,
+    socket_v: SNES_SOCKET_V,
+    chip_u: [
+        SNES_SOCKET_U[0] + PICO8_IN_SOCKET.0,
+        SNES_SOCKET_U[1] + PICO8_IN_SOCKET.0,
+    ],
+    chip_v: SNES_SOCKET_V + PICO8_IN_SOCKET.1,
+    socket_size: (SOCKET_W as f32, SOCKET_H as f32),
+    chip_size: (CHIP_W as f32, CHIP_H as f32),
+    shadow_uv: (CHIP_W as f32 / 2.0, CHIP_H as f32 + 3.0),
+    units_w: bitmaps::SNES_CART_W as f32,
+    units_h: bitmaps::SNES_CART_H as f32,
+    bitmap_w: bitmaps::SNES_CART_W as f32,
+};
+
 /// slotPlus 3.3: the sockets of an opened cart's board: the PICO-8 board's own, a Game
 /// Boy's along its foot, or the GBA's.
 pub fn seats_for(platform: slot_store::Platform, shell: Option<GbShell>) -> Seats {
     match platform {
         slot_store::Platform::Pico8 => PICO8_SEATS,
+        slot_store::Platform::Snes => SNES_SEATS,
         _ => seats(shell),
     }
 }

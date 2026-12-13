@@ -1,5 +1,6 @@
 //! slotPlus (GKD): with NES_LABELS=<scans dir> and NES_PREVIEW=<out dir>, make the labels
-//! the art set's scans give and lay each on its cart, to look at. Does nothing otherwise.
+//! the art set's scans give and lay each on its cart (NES and SNES), to look at. Does nothing
+//! otherwise; scans not in the directory are passed over.
 
 use slot_store::{Cart, Platform};
 
@@ -13,18 +14,26 @@ fn preview_real_labels_on_the_nes_shelfs_carts() {
         ("80E08660.png", "Mega Man 2 (USA).nes"),
         ("316CFF69.png", "Legend of Zelda, The (USA).nes"),
         ("EE7F1751.png", "Rockman 2 - Dr. Wily no Nazo (Japan).nes"),
+        // slotPlus (GKD): and the SNES shelf's, where the scans are there.
+        ("us_supermarioworld.png", "Super Mario World (USA).sfc"),
+        ("us_mightymorphinpowerrangersthefightingedition.png", "Power Rangers (USA).sfc"),
     ] {
+        let path = std::path::Path::new(&scans).join(scan);
+        if !path.exists() {
+            continue;
+        }
+        let snes = rom.ends_with(".sfc");
         let cart = Cart {
-            platform: Platform::Nes,
+            platform: if snes { Platform::Snes } else { Platform::Nes },
             stem: rom.rsplit_once('.').unwrap().0.into(),
-            rom: format!("Games/NES/{rom}").into(),
+            rom: format!("Games/{}/{rom}", if snes { "SNES" } else { "NES" }).into(),
             label: None,
             title: String::new(),
             code: String::new(),
             shell: None,
             tags: Vec::new(),
         };
-        let bytes = std::fs::read(std::path::Path::new(&scans).join(scan)).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
         let png = slot::art::make::real_label(&bytes, &cart).expect(scan);
         let label = d.path().join(scan);
         std::fs::write(&label, &png).unwrap();

@@ -1522,6 +1522,9 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         // Along the foot of a disk card's back, under its name.
         Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => (70, 303),
         Platform::Nes => (36, 48),
+        // slotPlus (GKD): on the SNES cart's back plastic above the board, left of the
+        // middle post.
+        Platform::Snes => (56, 24),
         _ => return None,
     };
     (spot.0 + sw <= back.w && spot.1 + sh <= back.h).then_some(spot)
@@ -1559,6 +1562,7 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => (182, 273),
         Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => (158, 303),
         Platform::Nes => (124, 48),
+        Platform::Snes => (172, 24),
         _ => return None,
     };
     (spot.0 + sw <= back.w && spot.1 + sh <= back.h).then_some(spot)
