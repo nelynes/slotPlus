@@ -15913,6 +15913,16 @@ impl App {
         });
     }
 
+    /// How far down the label printer and its slips are drawn: with the 480 band, but on a
+    /// canvas whose band rests on the footer (the GKD) the printer hangs from the top of
+    /// the screen, not from the middle of it.
+    fn sheet_shift(&self) -> f32 {
+        match slot_gfx::low_band() {
+            true => 0.0,
+            false => self.canvas().inset_y(),
+        }
+    }
+
     fn draw_studio(&self, out: &mut Vec<Draw>) {
         use crate::studio_view::{view, Item};
         let Some(studio) = &self.studio else {
@@ -15980,8 +15990,10 @@ impl App {
                     }
                 }
             }
-            if !matches!(item, Item::Cart) {
-                shift_down(&mut out[start..], canvas.inset_y());
+            match item {
+                Item::Cart => {}
+                Item::Sheet => shift_down(&mut out[start..], self.sheet_shift()),
+                _ => shift_down(&mut out[start..], canvas.inset_y()),
             }
         }
         if shown.closed_bar {
@@ -16246,7 +16258,7 @@ impl App {
         let t = tray(self.canvas().w, &studio.cart);
         let spot = [
             t.x + SLIP_PAD,
-            TRAY_TOP + self.canvas().inset_y() + scene.used_y + SLIP_PAD,
+            TRAY_TOP + self.sheet_shift() + scene.used_y + SLIP_PAD,
         ];
         let centre = [x + w / 2.0, y + h / 2.0];
         let tilt = crate::studio_view::CART_TILT;
@@ -16718,7 +16730,10 @@ impl App {
             h: 7.0,
             colour,
         });
+        // The marker lies by the footer: it keeps to the band wherever the printer hangs.
+        let start = out.len();
         self.draw_marker(out);
+        shift_down(&mut out[start..], self.canvas().inset_y() - self.sheet_shift());
     }
 
     fn set_cart_label(&mut self, platform: Platform, stem: &str, label: Option<PathBuf>) {

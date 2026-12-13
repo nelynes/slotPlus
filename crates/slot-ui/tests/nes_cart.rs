@@ -55,7 +55,8 @@ fn the_pak_is_taller_than_wide_with_a_tall_label_and_steps_in_at_the_foot() {
     let (w, h) = cart_box(Platform::Nes);
     assert!(w * 100 >= h * 86 && w * 100 <= h * 94, "{w}x{h}");
     // Real labels are about two thirds as wide as tall, and reach the top edge.
-    assert!(NES_LABEL_W * 100 >= NES_LABEL_H * 60 && NES_LABEL_W * 100 <= NES_LABEL_H * 70);
+    // The art set's scans are 365x600; the well is that shape, so a label shows whole.
+    assert_eq!(NES_LABEL_W * 600 / NES_LABEL_H, 365);
     assert!(NES_LABEL_Y <= 4);
     assert!(
         NES_LABEL_X > w * 3 / 8,

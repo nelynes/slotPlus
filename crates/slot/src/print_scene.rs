@@ -555,7 +555,11 @@ fn scene_draws(f: &PrintFrame, tex: &PrintTextures, canvas: Canvas, out: &mut Ve
         tex,
         alpha: 1.0,
     };
-    out.push(layer(tex.wood, 0.0));
+    // On a canvas taller than the scene the wood already covers the screen (`print_draws`);
+    // a second sheet of it in the band showed as a block with its own grain and stickers.
+    if canvas.h <= OUT_H as f32 {
+        out.push(layer(tex.wood, 0.0));
+    }
     if f.slide > 0.0 {
         return;
     }

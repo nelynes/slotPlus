@@ -127,8 +127,10 @@ impl Shelf {
                     Some(GbShell::Rounded) => Mould::Rounded,
                 }
             }
-            // slotPlus's systems: one mould each.
-            other => crate::cart::mould_for(other),
+            // slotPlus's systems: one mould each, but for the NES shelf's three (GKD), where
+            // the cart's own file says which. (The pak's shadow under a fading cassette or
+            // disk card showed as a dark block at the screen's edge.)
+            _ => crate::cart::mould_of(cart),
         }
     }
 
@@ -557,6 +559,14 @@ impl Shelf {
         draw_empty_slot(canvas, slot, out);
     }
 
+    /// The outline drawn for a small cart in a big box while its picture is made.
+    fn outline_stands_in(&self, i: usize) -> Option<TexId> {
+        match self.mould(i) {
+            mould @ (Mould::Fc | Mould::Disk) => self.shadows[mould.index()],
+            _ => None,
+        }
+    }
+
     fn layers(&self, i: usize, rect: [f32; 4], alpha: f32, out: &mut Vec<Draw>) {
         let [x, y, w, h] = rect;
         if self.clear(i) && self.face(i).is_some() {
@@ -604,6 +614,17 @@ impl Shelf {
                 h,
                 tex,
                 alpha,
+            },
+            // slotPlus (GKD): a Famicom cassette or a disk card is much smaller than its box,
+            // so a block the size of the box stands out while its picture is made. Its
+            // outline, faint, stands in for it.
+            None if self.outline_stands_in(i).is_some() => Draw::Tex {
+                x,
+                y,
+                w,
+                h,
+                tex: self.outline_stands_in(i).expect("checked"),
+                alpha: alpha * 0.3,
             },
             None => {
                 let c = label_colour(&label_text(&self.carts[i]));

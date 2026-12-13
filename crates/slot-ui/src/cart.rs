@@ -63,10 +63,10 @@ const PM_LABEL_BOTTOM_R: u32 = 26;
 // slotPlus 3.3: PICO-8, one tall well for the label (the cart's picture in a dark window, its
 // name and author on a strip below), as assets/src/carts.py pico8 draws it.
 /// slotPlus (GKD): the NES Game Pak's tall label, as `NES_LABEL` in assets/src/carts.py.
-pub const NES_LABEL_X: u32 = 123;
+pub const NES_LABEL_X: u32 = 125;
 pub const NES_LABEL_Y: u32 = 3;
-pub const NES_LABEL_W: u32 = 144;
-pub const NES_LABEL_H: u32 = 219;
+pub const NES_LABEL_W: u32 = 140;
+pub const NES_LABEL_H: u32 = 230;
 /// slotPlus (GKD): the disk card's label, `DISK_LABEL` in carts.py moved by `DISK_AT`, and
 /// the card's own height on the pak's canvas.
 pub const DISK_LABEL_X: u32 = 77;

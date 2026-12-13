@@ -1496,8 +1496,9 @@ def pico8_board(c=None):
 # so there is no decal. No makers' names or marks.
 
 NES_W, NES_H = 304, 338
-# The label, as slot-ui's NES_LABEL_*: x0, y0, x1, y1. About 0.66:1, as the labels are.
-NES_LABEL = (123, 3, 267, 222)
+# The label, as slot-ui's NES_LABEL_*: x0, y0, x1, y1. 140 by 230: the shape of nearly every
+# scan in the art set (365x600, 59 of a sample of 73), so a label shows whole.
+NES_LABEL = (125, 3, 265, 233)
 NES_LABEL_R = 5
 NES_STEP_Y, NES_STEP_IN = 262, 17
 NES_GRIP = (48, 113)  # the ribbed column's left and right
@@ -1546,7 +1547,7 @@ def nintendo_pak():
     c.rrect(ridge, gx1 + 1, -2, lx0 - 2, ly1 + 6, 1.5)
     c.rrect(ridge, lx1 + 2, -2, lx1 + 8, ly1 + 6, 1.5)
     seam = f(c.rrect(c.layer(), gx0 - 3, -2, gx0 - 1, NES_STEP_Y - 2, 0.6))
-    arrow = f(c.poly(c.layer(), [(147, 236), (169, 236), (158, 253)]))
+    arrow = f(c.poly(c.layer(), [(148, 242), (168, 242), (158, 257)]))
 
     height = bevel(body, 3.5) * 2.6
     height -= soft(channel, 0.5) * 1.5 * (1 - scoop_any)
