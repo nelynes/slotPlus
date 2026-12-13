@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -2131,6 +2131,86 @@ def snes_pcb(c):
     return rgb * region[..., None], region
 
 
+# --------------------------------------------------------------------------
+# Super Famicom cart (slotPlus, GKD), after the user's reference photographs
+# (2026-12-13): Japan's cart, which Europe's SNES shared. The US cart's footprint
+# but rounded: deep round top corners and softly rounded sides, light grey. A
+# side column down each edge with five short vents near its top and a screw at
+# its foot; a raised middle plate between them; a seam across the top band; a
+# wide label across both columns; under it, a long rounded groove with ribs in
+# it where a finger pulls. No makers' names or marks.
+
+SFC_LABEL = (26, 13, 278, 101)  # 252 by 88: Japan's and Europe's scans are 600x209
+SFC_LABEL_R = 6
+SFC_COLUMNS = (42, 262)
+SFC_GROOVE = (90, 128, 214, 142)
+
+
+def sfc_body(c):
+    w, h = SNES_W, SNES_H
+    top = c.rrect(c.layer(), 0, 0, w, h * 0.6, 18)
+    low = c.rrect(c.layer(), 0, 20, w, h, 6)
+    return np.maximum(f(top), f(low))
+
+
+def super_famicom_cart():
+    w, h = SNES_W, SNES_H
+    c = Canvas(w, h)
+    body = sfc_body(c)
+    lx0, ly0, lx1, ly1 = SFC_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, SFC_LABEL_R)) * body
+    cx0, cx1 = SFC_COLUMNS
+    plate = f(c.rrect(c.layer(), cx0, 0, cx1, h, 2))
+    seams = c.layer()
+    for x in (cx0, cx1):
+        c.rrect(seams, x - 0.7, ly1 + 2, x + 0.7, h - 1, 0.3)
+    c.rrect(seams, cx0, 7.4, cx1, 8.6, 0.3)
+    vents = c.layer()
+    for k in range(5):
+        y = 28 + k * 9
+        c.rrect(vents, 5, y, 19, y + 3.4, 1.6)
+        c.rrect(vents, w - 19, y, w - 5, y + 3.4, 1.6)
+    gx0, gy0, gx1, gy1 = SFC_GROOVE
+    groove = f(c.rrect(c.layer(), gx0, gy0, gx1, gy1, 7))
+    ribs = c.layer()
+    for k in range(4):
+        y = gy0 + 3 + k * 2.6
+        c.rrect(ribs, gx0 + 6, y, gx1 - 6, y + 1.0, 0.4)
+    splits = c.layer()
+    for x in (gx0 + (gx1 - gx0) / 3, gx0 + 2 * (gx1 - gx0) / 3):
+        c.rrect(splits, x - 0.6, gy0 + 1, x + 0.6, gy1 - 1, 0.3)
+    screws = c.layer()
+    heads = c.layer()
+    for (sx, sy) in SNES_SCREWS:
+        c.ellipse(screws, sx - 4.5, sy - 4.5, sx + 4.5, sy + 4.5)
+        c.ellipse(heads, sx - 2.8, sy - 2.8, sx + 2.8, sy + 2.8)
+
+    # The rounded sides: a wide soft bevel all round.
+    height = bevel(body, 7.0) * 3.0
+    height += soft(plate, 0.6) * 0.8
+    height -= soft(f(seams), 0.25) * 1.0
+    height -= soft(f(vents), 0.35) * 2.0
+    height -= soft(groove, 0.6) * 2.0
+    height += soft(f(ribs), 0.25) * 0.8 * groove
+    height -= soft(f(splits), 0.25) * 0.6
+    height -= soft(f(screws), 0.4) * 1.4
+    height += soft(f(heads), 0.4) * 1.0
+    height -= soft(well, 0.7) * 0.9
+    occl = soft(well, 2.0) * 4 + soft(groove, 1.2) * 9 * (1 - f(ribs))
+    occl += soft(f(vents), 0.6) * 10 + soft(f(screws), 0.8) * 10
+    smooth = np.clip(groove, 0, 1)
+
+    neutral = shade(height, body, well, seed=131, occlusion=occl, smooth=smooth)
+    rgba(neutral, body).save(os.path.join(ASSETS, "sfc_neutral.png"))
+    rgba(clear_from(neutral, body, 132), body).save(os.path.join(ASSETS, "sfc_clear.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "sfc_cart.png"))
+    interior(c, body, 133, [(23, 177, 7), (281, 177, 7), (34, 26, 5), (w - 34, 26, 5),
+                            (w * 0.5, 30, 5)]).save(os.path.join(ASSETS, "sfc_interior.png"))
+    # The same board as the US cart's: Japan's and America's boards were one design.
+    board, balpha = snes_pcb(c)
+    rgba_colour(board, balpha * body).save(os.path.join(ASSETS, "sfc_board.png"))
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -2152,6 +2232,7 @@ MOULDS = {
     "disk_board": disk_board,
     "snes": snes_cart,
     "snes_board": snes_board,
+    "sfc": super_famicom_cart,
 }
 
 if __name__ == "__main__":

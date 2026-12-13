@@ -32,7 +32,7 @@ pub fn size(platform: Platform) -> (u32, u32) {
 /// each with its own label: a tall Game Pak's, a wide Famicom cassette's, a disk card's.
 pub fn size_for(cart: &slot_store::Cart) -> (u32, u32) {
     match cart.platform {
-        Platform::Nes => well_of(crate::cart::mould_of(cart)),
+        Platform::Nes | Platform::Snes => well_of(crate::cart::mould_of(cart)),
         other => size(other),
     }
 }

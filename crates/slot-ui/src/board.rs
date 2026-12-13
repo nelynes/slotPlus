@@ -208,7 +208,7 @@ pub fn board_face(cart: &Cart) -> CartFace {
             (NES_ROM_X, NES_ROM_Y, NES_ROM_W, NES_ROM_H),
         )),
         slot_store::Platform::Snes => Some((
-            bitmaps::Mould::Snes,
+            crate::cart::mould_of(cart),
             (SNES_ROM_X, SNES_ROM_Y, SNES_ROM_W, SNES_ROM_H),
         )),
         slot_store::Platform::Nds => Some((
@@ -232,7 +232,11 @@ pub fn board_face(cart: &Cart) -> CartFace {
         // shows above it.
         if matches!(
             mould,
-            bitmaps::Mould::Nes | bitmaps::Mould::Fc | bitmaps::Mould::Disk | bitmaps::Mould::Snes
+            bitmaps::Mould::Nes
+                | bitmaps::Mould::Fc
+                | bitmaps::Mould::Disk
+                | bitmaps::Mould::Snes
+                | bitmaps::Mould::Sfc
         ) {
             let board = std::mem::replace(
                 &mut face.rgba,

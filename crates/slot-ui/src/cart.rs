@@ -79,6 +79,12 @@ pub const SNES_LABEL_X: u32 = 50;
 pub const SNES_LABEL_Y: u32 = 0;
 pub const SNES_LABEL_W: u32 = 204;
 pub const SNES_LABEL_H: u32 = 87;
+/// slotPlus (GKD): the Super Famicom cart's label, `SFC_LABEL` in carts.py: across both
+/// side columns, the shape of Japan's and Europe's scans (600x209).
+pub const SFC_LABEL_X: u32 = 26;
+pub const SFC_LABEL_Y: u32 = 13;
+pub const SFC_LABEL_W: u32 = 252;
+pub const SFC_LABEL_H: u32 = 88;
 pub const FC_CASSETTE_H: u32 = 172;
 /// slotPlus (GKD): the Famicom cassette's wide label, `FC_LABEL` in carts.py moved by `FC_AT`.
 pub const FC_LABEL_X: u32 = 35;
@@ -278,8 +284,12 @@ pub fn mould_of(cart: &Cart) -> Mould {
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
-        // slotPlus (GKD): the US SNES cart.
-        Platform::Snes => Mould::Snes,
+        // slotPlus (GKD): the US SNES cart, or the rounded Super Famicom cart. A Satellaview
+        // memory pack wears the Super Famicom cart until it is drawn.
+        Platform::Snes => match slot_store::snes::media_of(&cart.rom) {
+            slot_store::snes::Media::Snes => Mould::Snes,
+            slot_store::snes::Media::SuperFamicom | slot_store::snes::Media::Pack => Mould::Sfc,
+        },
         _ => match gb_shell_of(cart) {
             None => Mould::Gba,
             Some(GbShell::Notched) => Mould::Notched,
@@ -496,6 +506,7 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Fc => (FC_LABEL_X, FC_LABEL_Y, FC_LABEL_W, FC_LABEL_H),
                     Mould::Disk => (DISK_LABEL_X, DISK_LABEL_Y, DISK_LABEL_W, DISK_LABEL_H),
                     Mould::Snes => (SNES_LABEL_X, SNES_LABEL_Y, SNES_LABEL_W, SNES_LABEL_H),
+                    Mould::Sfc => (SFC_LABEL_X, SFC_LABEL_Y, SFC_LABEL_W, SFC_LABEL_H),
                     _ => (LYNX_LABEL_X, LYNX_LABEL_Y, LYNX_LABEL_W, LYNX_LABEL_H),
                 },
                 mask: extra_mask(mould),
@@ -1079,7 +1090,8 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::Nes
         | Mould::Fc
         | Mould::Disk
-        | Mould::Snes => return,
+        | Mould::Snes
+        | Mould::Sfc => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
     };
@@ -1265,7 +1277,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Nes
             | Mould::Fc
             | Mould::Disk
-            | Mould::Snes => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
+            | Mould::Snes
+            | Mould::Sfc => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
             Mould::Notched | Mould::Rounded => {
                 let room = (lh - 2 * PAD) as f32;
                 (room / MAX_LINES as f32, room)
@@ -1348,6 +1361,7 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Nes | Mould::Fc => 4.0,
         Mould::Disk => 3.0,
         Mould::Snes => 4.0,
+        Mould::Sfc => 6.0,
         _ => 0.0,
     }
 }

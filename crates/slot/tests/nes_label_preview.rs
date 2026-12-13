@@ -17,6 +17,8 @@ fn preview_real_labels_on_the_nes_shelfs_carts() {
         // slotPlus (GKD): and the SNES shelf's, where the scans are there.
         ("us_supermarioworld.png", "Super Mario World (USA).sfc"),
         ("us_mightymorphinpowerrangersthefightingedition.png", "Power Rangers (USA).sfc"),
+        ("jp_nbalive95.png", "NBA Live 95 (Japan).sfc"),
+        ("jp_taiketsubrassnumbers.png", "Taiketsu Brass Numbers (Japan).sfc"),
     ] {
         let path = std::path::Path::new(&scans).join(scan);
         if !path.exists() {

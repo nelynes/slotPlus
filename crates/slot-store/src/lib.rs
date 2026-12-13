@@ -22,6 +22,7 @@ pub mod music;
 mod nds_header;
 pub mod game_screen;
 pub mod nes;
+pub mod snes;
 pub mod overlay;
 pub mod pico8;
 mod platform;
