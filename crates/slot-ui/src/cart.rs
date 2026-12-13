@@ -79,12 +79,12 @@ pub const SNES_LABEL_X: u32 = 50;
 pub const SNES_LABEL_Y: u32 = 0;
 pub const SNES_LABEL_W: u32 = 204;
 pub const SNES_LABEL_H: u32 = 87;
-/// slotPlus (GKD): the Super Famicom cart's label, `SFC_LABEL` in carts.py: across both
-/// side columns, the shape of Japan's and Europe's scans (600x209).
-pub const SFC_LABEL_X: u32 = 26;
-pub const SFC_LABEL_Y: u32 = 13;
-pub const SFC_LABEL_W: u32 = 252;
-pub const SFC_LABEL_H: u32 = 88;
+/// slotPlus (GKD): the Super Famicom cart's label, `SFC_LABEL` in carts.py: wide and high,
+/// the shape of Japan's and Europe's scans (600x209).
+pub const SFC_LABEL_X: u32 = 29;
+pub const SFC_LABEL_Y: u32 = 10;
+pub const SFC_LABEL_W: u32 = 247;
+pub const SFC_LABEL_H: u32 = 86;
 pub const FC_CASSETTE_H: u32 = 172;
 /// slotPlus (GKD): the Famicom cassette's wide label, `FC_LABEL` in carts.py moved by `FC_AT`.
 pub const FC_LABEL_X: u32 = 35;
@@ -1361,7 +1361,7 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Nes | Mould::Fc => 4.0,
         Mould::Disk => 3.0,
         Mould::Snes => 4.0,
-        Mould::Sfc => 6.0,
+        Mould::Sfc => 5.0,
         _ => 0.0,
     }
 }

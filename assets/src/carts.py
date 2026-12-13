@@ -2133,24 +2133,23 @@ def snes_pcb(c):
 
 # --------------------------------------------------------------------------
 # Super Famicom cart (slotPlus, GKD), after the user's reference photographs
-# (2026-12-13): Japan's cart, which Europe's SNES shared. The US cart's footprint
-# but rounded: deep round top corners and softly rounded sides, light grey. A
-# side column down each edge with five short vents near its top and a screw at
-# its foot; a raised middle plate between them; a seam across the top band; a
-# wide label across both columns; under it, a long rounded groove with ribs in
-# it where a finger pulls. No makers' names or marks.
+# (2026-12-13): Japan's cart, which Europe's SNES shared. A little narrower than
+# the US cart, light grey, its top only a little rounded seen from the front. A
+# wide label high across it; beside the label, the ribs moulded round the cart's
+# sides show as short notches at its very edges. A seam either side runs from the label's ends to the foot, a
+# long ribbed groove sits under the label, and a screw at each foot corner.
+# Drawn standing in the middle of the US cart's canvas. No makers' names or marks.
 
-SFC_LABEL = (26, 13, 278, 101)  # 252 by 88: Japan's and Europe's scans are 600x209
-SFC_LABEL_R = 6
-SFC_COLUMNS = (42, 262)
-SFC_GROOVE = (90, 128, 214, 142)
+SFC_X0, SFC_X1 = 5, 299  # 294 wide on the 304 canvas: 1.53:1, as a straight-on photograph
+SFC_LABEL = (29, 10, 276, 96)  # 247 by 86: Japan's and Europe's scans are 600x209
+SFC_LABEL_R = 5
+SFC_GROOVE = (73, 121, 234, 133)
+SFC_SEAMS = (55, 252)
+SFC_SCREWS = ((26, 177), (280, 177))
 
 
 def sfc_body(c):
-    w, h = SNES_W, SNES_H
-    top = c.rrect(c.layer(), 0, 0, w, h * 0.6, 18)
-    low = c.rrect(c.layer(), 0, 20, w, h, 6)
-    return np.maximum(f(top), f(low))
+    return f(c.rrect(c.layer(), SFC_X0, 0, SFC_X1, SNES_H, 6))
 
 
 def super_famicom_cart():
@@ -2159,57 +2158,57 @@ def super_famicom_cart():
     body = sfc_body(c)
     lx0, ly0, lx1, ly1 = SFC_LABEL
     well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, SFC_LABEL_R)) * body
-    cx0, cx1 = SFC_COLUMNS
-    plate = f(c.rrect(c.layer(), cx0, 0, cx1, h, 2))
     seams = c.layer()
-    for x in (cx0, cx1):
+    for x in SFC_SEAMS:
         c.rrect(seams, x - 0.7, ly1 + 2, x + 0.7, h - 1, 0.3)
-    c.rrect(seams, cx0, 7.4, cx1, 8.6, 0.3)
-    vents = c.layer()
-    for k in range(5):
-        y = 28 + k * 9
-        c.rrect(vents, 5, y, 19, y + 3.4, 1.6)
-        c.rrect(vents, w - 19, y, w - 5, y + 3.4, 1.6)
-    gx0, gy0, gx1, gy1 = SFC_GROOVE
-    groove = f(c.rrect(c.layer(), gx0, gy0, gx1, gy1, 7))
+        c.rrect(seams, x - 0.7, 0, x + 0.7, 6, 0.3)
+    c.rrect(seams, SFC_SEAMS[0], 5.4, SFC_SEAMS[1], 6.4, 0.3)
+    # The side ribs, seen edge on down each strip beside the label.
     ribs = c.layer()
+    grooves = c.layer()
+    for k in range(6):
+        y = 14 + k * 8.4
+        for x0, x1 in ((SFC_X0 + 2, SFC_X0 + 12), (SFC_X1 - 12, SFC_X1 - 2)):
+            c.rrect(ribs, x0, y, x1, y + 4.2, 1.4)
+            c.rrect(grooves, x0, y + 4.2, x1, y + 6.0, 0.6)
+    gx0, gy0, gx1, gy1 = SFC_GROOVE
+    groove = f(c.rrect(c.layer(), gx0, gy0, gx1, gy1, 6))
+    lines = c.layer()
     for k in range(4):
-        y = gy0 + 3 + k * 2.6
-        c.rrect(ribs, gx0 + 6, y, gx1 - 6, y + 1.0, 0.4)
+        y = gy0 + 2.6 + k * 2.4
+        c.rrect(lines, gx0 + 6, y, gx1 - 6, y + 0.9, 0.4)
     splits = c.layer()
     for x in (gx0 + (gx1 - gx0) / 3, gx0 + 2 * (gx1 - gx0) / 3):
         c.rrect(splits, x - 0.6, gy0 + 1, x + 0.6, gy1 - 1, 0.3)
     screws = c.layer()
     heads = c.layer()
-    for (sx, sy) in SNES_SCREWS:
+    for (sx, sy) in SFC_SCREWS:
         c.ellipse(screws, sx - 4.5, sy - 4.5, sx + 4.5, sy + 4.5)
         c.ellipse(heads, sx - 2.8, sy - 2.8, sx + 2.8, sy + 2.8)
 
-    # The rounded sides: a wide soft bevel all round.
-    height = bevel(body, 7.0) * 3.0
-    height += soft(plate, 0.6) * 0.8
+    height = bevel(body, 4.0) * 2.4
     height -= soft(f(seams), 0.25) * 1.0
-    height -= soft(f(vents), 0.35) * 2.0
-    height -= soft(groove, 0.6) * 2.0
-    height += soft(f(ribs), 0.25) * 0.8 * groove
+    height += soft(f(ribs), 0.4) * 1.6
+    height -= soft(f(grooves), 0.3) * 1.4
+    height -= soft(groove, 0.6) * 2.6
+    height += soft(f(lines), 0.25) * 0.5 * groove
     height -= soft(f(splits), 0.25) * 0.6
     height -= soft(f(screws), 0.4) * 1.4
     height += soft(f(heads), 0.4) * 1.0
     height -= soft(well, 0.7) * 0.9
-    occl = soft(well, 2.0) * 4 + soft(groove, 1.2) * 9 * (1 - f(ribs))
-    occl += soft(f(vents), 0.6) * 10 + soft(f(screws), 0.8) * 10
+    occl = soft(well, 2.0) * 4 + soft(groove, 1.0) * 22 * (1 - 0.5 * f(lines))
+    occl += soft(f(grooves), 0.5) * 8 + soft(f(screws), 0.8) * 10
     smooth = np.clip(groove, 0, 1)
 
     neutral = shade(height, body, well, seed=131, occlusion=occl, smooth=smooth)
     rgba(neutral, body).save(os.path.join(ASSETS, "sfc_neutral.png"))
     rgba(clear_from(neutral, body, 132), body).save(os.path.join(ASSETS, "sfc_clear.png"))
     rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "sfc_cart.png"))
-    interior(c, body, 133, [(23, 177, 7), (281, 177, 7), (34, 26, 5), (w - 34, 26, 5),
+    interior(c, body, 133, [(26, 177, 7), (280, 177, 7), (40, 24, 5), (w - 40, 24, 5),
                             (w * 0.5, 30, 5)]).save(os.path.join(ASSETS, "sfc_interior.png"))
     # The same board as the US cart's: Japan's and America's boards were one design.
     board, balpha = snes_pcb(c)
     rgba_colour(board, balpha * body).save(os.path.join(ASSETS, "sfc_board.png"))
-
 
 MOULDS = {
     "ws": wonderswan,

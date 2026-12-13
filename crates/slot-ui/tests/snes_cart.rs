@@ -67,9 +67,9 @@ fn japan_and_europe_wear_the_rounded_super_famicom_cart_with_its_wider_label() {
     }
     assert_eq!(mould_of(&cart("Super Metroid (Japan, USA) (En).sfc")), Mould::Snes);
     // Japan's and Europe's scans are 600x209.
-    assert_eq!(SFC_LABEL_W * 209 / SFC_LABEL_H, 598);
+    assert_eq!(SFC_LABEL_W * 209 / SFC_LABEL_H, 600);
     let c = cart("Hoshi no Kirby - Super Deluxe (Japan).sfc");
-    assert_eq!(slot_ui::house_label::size_for(&c).0 * 100 / slot_ui::house_label::size_for(&c).1, 286);
+    assert_eq!(slot_ui::house_label::size_for(&c).0 * 100 / slot_ui::house_label::size_for(&c).1, 287);
     let back = slot_ui::board_face(&c);
     assert!(slot_ui::shelf_life::sticker_at(&c, &back).is_some());
     assert_ne!(slot_ui::shell_for(&c), slot_ui::shell_for(&cart("Chrono Trigger (USA).sfc")));
