@@ -963,6 +963,7 @@ impl Session {
             emu.set_speed(speed);
             emu.set_rewinding(self.actually_rewinding());
             emu.set_face_xy(self.app.core() == Core::Dsperate);
+            emu.set_turbo(self.app.turbo_bits());
             emu.set_skip_slow(self.app.core() == Core::Dsperate);
             emu.set_pointer(self.app.pointer());
             emu.set_rewind_recording(self.app.records_rewind());

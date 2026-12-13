@@ -42,6 +42,8 @@ pub enum Action {
     SunlightDown,
     Reset,
     Guide,
+    /// slotPlus: the Turbo shortcut: the next button pressed has its turbo turned on or off.
+    TurboPick,
     VolumeUp,
     VolumeDown,
     QuickMenu,

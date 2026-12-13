@@ -179,6 +179,7 @@ impl QuickRow {
             QuickRow::ScFastForwardToggle => "Turns fast forward on or off with one press.",
             QuickRow::ScScreenshot => "Takes a screenshot of the game.",
             QuickRow::ScGuide => "Opens this game's guide.",
+            QuickRow::ScTurbo => "Then press A, B, X, Y, L or R to turn its turbo on or off.",
             QuickRow::ScBrightDown => "Turns the brightness down while you play.",
             QuickRow::ScBrightUp => "Turns the brightness up while you play.",
             QuickRow::ScBlueDown => "Turns the blue light filter down while you play.",

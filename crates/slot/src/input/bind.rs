@@ -61,5 +61,6 @@ pub(super) fn shortcut_action(s: Shortcut) -> Action {
         Shortcut::SunlightDown => Action::SunlightDown,
         Shortcut::Reset => Action::Reset,
         Shortcut::Guide => Action::Guide,
+        Shortcut::Turbo => Action::TurboPick,
     }
 }

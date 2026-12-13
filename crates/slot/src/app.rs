@@ -988,6 +988,13 @@ pub struct App {
     /// slotPlus: the game being played has screen settings of its own: `state` holds them
     /// while it plays, and this the shelf's, to go back in when it stops (and to the card).
     game_screen: Option<GameScreen>,
+    /// slotPlus: the Turbo shortcut was pressed at this time and waits for a button.
+    turbo_pick: Option<Millis>,
+    /// slotPlus: the core's buttons whose turbo is on (`ButtonMask` bits), for this game.
+    turbo_bits: u16,
+    /// The game they are on for, and the button whose press picked one, kept from the game.
+    turbo_game: Option<String>,
+    turbo_swallow: Option<Btn>,
     /// When SELECT went down, while it is still held (the in-game Screen page's 3-second hold).
     select_held: Option<Millis>,
     /// The two notes at the top of the in-game Screen page: whole shelf, this game only.
@@ -1252,6 +1259,9 @@ pub enum HandOff {
 /// slotPlus: how long SELECT is held on the in-game Screen page to switch between the whole
 /// shelf and this game only.
 const SCOPE_HOLD_MS: f32 = 3000.0;
+
+/// slotPlus: how long the Turbo shortcut waits for its button.
+const TURBO_PICK_MS: Millis = 3000;
 
 /// slotPlus: the game being played, and the shelf's screen settings it stands in for.
 struct GameScreen {
@@ -1781,6 +1791,10 @@ impl App {
             bespoke_slots: Vec::new(),
             drive_slot: None,
             game_screen: None,
+            turbo_pick: None,
+            turbo_bits: 0,
+            turbo_game: None,
+            turbo_swallow: None,
             select_held: None,
             scope_faces: None,
             drive_move: (false, 0, 0.0),
@@ -3909,6 +3923,7 @@ impl App {
             | QuickRow::ScSunlightDown
             | QuickRow::ScReset
             | QuickRow::ScGuide
+            | QuickRow::ScTurbo
             | QuickRow::Controls
             | QuickRow::ControlsShelf
             | QuickRow::ControlsCollections
@@ -5686,6 +5701,58 @@ impl App {
             .push((platform, [back, front, plugged], light));
     }
 
+    // ---- slotPlus: turbo, a button at a time ----
+
+    /// The core's buttons whose turbo is on, as `ButtonMask` bits.
+    pub fn turbo_bits(&self) -> u16 {
+        self.turbo_bits
+    }
+
+    fn turbo_waiting(&self) -> bool {
+        self.turbo_pick
+            .is_some_and(|at| self.now().saturating_sub(at) < TURBO_PICK_MS)
+            && self.in_game_menu().is_none()
+    }
+
+    /// The button pressed after the Turbo shortcut: the game button it is set to, if that is
+    /// A, B, X, Y, L or R, has its turbo turned on or off.
+    fn pick_turbo(&mut self, btn: Btn) {
+        use slot_retro::ButtonMask;
+        self.turbo_pick = None;
+        let platform = self.playing_platform();
+        let bound = GameButton::of(platform).iter().copied().find(|g| {
+            self.controls
+                .game(*g)
+                .is_some_and(|x| x.modifier.is_none() && crate::input::device_btn(x.button) == btn)
+        });
+        let picked = match bound {
+            Some(GameButton::A) => Some((0, ButtonMask::A)),
+            Some(GameButton::B) => Some((1, ButtonMask::B)),
+            Some(GameButton::TurboA) => Some((2, ButtonMask::X)),
+            Some(GameButton::TurboB) => Some((3, ButtonMask::Y)),
+            Some(GameButton::L) => Some((4, ButtonMask::L)),
+            Some(GameButton::R) => Some((5, ButtonMask::R)),
+            _ => None,
+        };
+        let Some((at, bit)) = picked else {
+            return self.refuse();
+        };
+        self.turbo_swallow = Some(btn);
+        self.turbo_bits ^= bit;
+        self.turbo_game = self.seated_cart().map(|c| c.stem.clone());
+        let on = self.turbo_bits & bit != 0;
+        self.hud.toast(Toast::Turbo(at * 2 + u8::from(on)), self.now());
+    }
+
+    /// Turbo is the game's while it plays: another game starts with none.
+    fn turbo_tick(&mut self) {
+        let seated = self.seated_cart().map(|c| c.stem.clone());
+        if self.turbo_bits != 0 && seated != self.turbo_game {
+            self.turbo_bits = 0;
+            self.turbo_game = None;
+        }
+    }
+
     // ---- slotPlus: a game's own screen settings ----
 
     pub fn set_scope_faces(&mut self, faces: [(TexId, u32, u32); 2]) {
@@ -7343,6 +7410,8 @@ impl App {
 
     pub fn takes_from_the_game(&self, action: Action) -> bool {
         match action {
+            // slotPlus: the press that picked a button's turbo is the shortcut's, not the game's.
+            Action::GbaDown(btn) if self.turbo_swallow == Some(btn) => true,
             Action::GbaDown(btn) | Action::GbaUp(btn) => self.taken_buttons().contains(&btn),
             _ => false,
         }
@@ -9227,6 +9296,12 @@ impl App {
                 Action::LoadState => self.load_newest(),
                 Action::Reset => self.reset_game(),
                 Action::Guide => self.open_guide(),
+                Action::TurboPick => {
+                    self.turbo_pick = Some(self.now());
+                    self.hud.toast(Toast::TurboPick, self.now());
+                }
+                Action::GbaDown(btn) if self.turbo_waiting() => self.pick_turbo(btn),
+                Action::GbaUp(btn) if self.turbo_swallow == Some(btn) => self.turbo_swallow = None,
                 Action::RewindStart if !self.may_rewind() => self.refuse(),
                 Action::FfStart if !self.may_fast_forward() => self.refuse(),
                 _ => {}
@@ -9729,6 +9804,7 @@ impl App {
             | QuickRow::ScSunlightDown
             | QuickRow::ScReset
             | QuickRow::ScGuide
+            | QuickRow::ScTurbo
             | QuickRow::LidOff => {}
         }
     }
@@ -10241,6 +10317,7 @@ impl App {
             | QuickRow::ScSunlightDown
             | QuickRow::ScReset
             | QuickRow::ScGuide
+            | QuickRow::ScTurbo
             | QuickRow::Controls
             | QuickRow::ControlsShelf
             | QuickRow::ControlsCollections
@@ -10991,6 +11068,7 @@ impl App {
     fn timers(&mut self) {
         self.drive_tick();
         self.game_screen_tick();
+        self.turbo_tick();
         self.new_hover_tick();
         self.step_ra_scan();
         self.step_server();

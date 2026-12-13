@@ -57,7 +57,27 @@ pub enum Toast {
     Duplicate(QuickRow),
     /// A DS game's new layout, by its place in `DS_LAYOUTS`.
     DsLayout(u8),
+    /// slotPlus: the Turbo shortcut is waiting for the button to change.
+    TurboPick,
+    /// slotPlus: a button's turbo turned on or off: its place in `TURBO_BUTTONS` times two,
+    /// plus one when on.
+    Turbo(u8),
 }
+
+const TURBO_TEXTS: [&str; 12] = [
+    "Turbo Off: A",
+    "Turbo On: A",
+    "Turbo Off: B",
+    "Turbo On: B",
+    "Turbo Off: X",
+    "Turbo On: X",
+    "Turbo Off: Y",
+    "Turbo On: Y",
+    "Turbo Off: L",
+    "Turbo On: L",
+    "Turbo Off: R",
+    "Turbo On: R",
+];
 
 /// The names of a DS game's layouts, in the order SELECT + L2 steps them.
 pub const DS_LAYOUTS: [&str; 5] = [
@@ -69,7 +89,7 @@ pub const DS_LAYOUTS: [&str; 5] = [
 ];
 
 impl Toast {
-    const FIXED: [Toast; 40] = [
+    const FIXED: [Toast; 41] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -110,6 +130,7 @@ impl Toast {
         Toast::PadConnected,
         Toast::PadUnplugged,
         Toast::PaletteNextStart,
+        Toast::TurboPick,
     ];
 
     pub fn all() -> Vec<Toast> {
@@ -118,6 +139,7 @@ impl Toast {
             .chain(GbColors::all().map(Toast::Palette))
             .chain(bound_rows().map(Toast::Duplicate))
             .chain((0..DS_LAYOUTS.len() as u8).map(Toast::DsLayout))
+            .chain((0..TURBO_TEXTS.len() as u8).map(Toast::Turbo))
             .collect()
     }
 
@@ -134,6 +156,13 @@ impl Toast {
                     + GbColors::all().count()
                     + bound_rows().count()
                     + usize::from(i).min(DS_LAYOUTS.len() - 1)
+            }
+            Toast::Turbo(i) => {
+                Self::FIXED.len()
+                    + GbColors::all().count()
+                    + bound_rows().count()
+                    + DS_LAYOUTS.len()
+                    + usize::from(i).min(TURBO_TEXTS.len() - 1)
             }
             fixed => Self::FIXED.iter().position(|t| *t == fixed).unwrap_or(0),
         }
@@ -228,6 +257,8 @@ impl Toast {
             Toast::Palette(p) => p.label(),
             Toast::Duplicate(_) => "",
             Toast::DsLayout(i) => DS_LAYOUTS[usize::from(i).min(DS_LAYOUTS.len() - 1)],
+            Toast::TurboPick => "Turbo: Press a Button",
+            Toast::Turbo(i) => TURBO_TEXTS[usize::from(i).min(TURBO_TEXTS.len() - 1)],
         }
     }
 }

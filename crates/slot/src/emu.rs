@@ -248,6 +248,9 @@ struct Shared {
     /// The core takes X and Y as buttons of its own (the DS), so turbo leaves
     /// them be.
     face_xy: AtomicBool,
+    /// slotPlus: the core's buttons whose turbo is on (`ButtonMask` bits): held, they press
+    /// and let go every three frames.
+    turbo: std::sync::atomic::AtomicU16,
     /// The core skips drawing the frame after one that ran slow (the DS):
     /// slot runs a frame a present, so a slow one only makes the present
     /// late, and the core is never otherwise told it is behind.
@@ -360,6 +363,7 @@ impl EmuHandle {
             rewind: AtomicBool::new(false),
             rewind_fill: AtomicU8::new(0),
             face_xy: AtomicBool::new(false),
+            turbo: std::sync::atomic::AtomicU16::new(0),
             skip_slow: AtomicBool::new(false),
             pointer: AtomicU64::new(0),
             recording: AtomicBool::new(true),
@@ -585,6 +589,11 @@ impl EmuHandle {
 
     pub fn set_rewinding(&self, on: bool) {
         self.shared.rewind.store(on, Ordering::Relaxed);
+    }
+
+    /// slotPlus: the buttons whose turbo is on, as `ButtonMask` bits.
+    pub fn set_turbo(&self, bits: u16) {
+        self.shared.turbo.store(bits, Ordering::Relaxed);
     }
 
     pub fn set_face_xy(&self, on: bool) {
@@ -998,7 +1007,11 @@ impl Worker {
                     let last = ran >= ceiling
                         || (speed == Speed::Fast && cost.last(began.elapsed(), budget));
                     let face_xy = self.shared.face_xy.load(Ordering::Relaxed);
-                    let input = mask_for(face_xy || core.takes_xy(), input, turbo_frame);
+                    let mut input = mask_for(face_xy || core.takes_xy(), input, turbo_frame);
+                    // slotPlus: a button with its turbo on is let go every other three frames.
+                    if !(turbo_frame / 3).is_multiple_of(2) {
+                        input.0 &= !self.shared.turbo.load(Ordering::Relaxed);
+                    }
                     turbo_frame = turbo_frame.wrapping_add(1);
                     let ask = !last
                         || (speed == Speed::Normal

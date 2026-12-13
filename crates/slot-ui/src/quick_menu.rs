@@ -169,6 +169,7 @@ pub enum QuickRow {
     /// slotPlus 3.3: the game's achievement set, as the printout, from the in-game menu.
     AchievementList,
     ScGuide,
+    ScTurbo,
     Network,
     Wifi,
     WifiPower,
@@ -238,7 +239,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 205 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 206 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -393,6 +394,7 @@ impl QuickRow {
         QuickRow::Guide,
         QuickRow::AchievementList,
         QuickRow::ScGuide,
+        QuickRow::ScTurbo,
         QuickRow::Network,
         QuickRow::Wifi,
         QuickRow::WifiPower,
@@ -595,7 +597,7 @@ impl QuickRow {
         QuickRow::GameTurboB,
     ];
 
-    pub const SHORTCUTS: [QuickRow; 19] = [
+    pub const SHORTCUTS: [QuickRow; 20] = [
         QuickRow::ScSave,
         QuickRow::ScLoad,
         QuickRow::ScReset,
@@ -604,6 +606,7 @@ impl QuickRow {
         QuickRow::ScFastForwardToggle,
         QuickRow::ScScreenshot,
         QuickRow::ScGuide,
+        QuickRow::ScTurbo,
         QuickRow::ScBrightDown,
         QuickRow::ScBrightUp,
         QuickRow::ScBlueDown,
@@ -1046,7 +1049,7 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 7] = [
+    pub const NEW: [QuickRow; 8] = [
         // 3.3: Default Cores (Ultra), the in-game Achievements list (Ultra), the PICO-8
         // page's Shader (with PICO-8 games), and the Palette rows' Super Game Boy.
         QuickRow::DefaultCores,
@@ -1054,6 +1057,7 @@ impl QuickRow {
         QuickRow::Pico8Shader,
         QuickRow::NesShader,
         QuickRow::SnesShader,
+        QuickRow::ScTurbo,
         QuickRow::GbPalette,
         QuickRow::Palette,
     ];
@@ -1220,7 +1224,8 @@ impl QuickRow {
             | QuickRow::ScSunlightUp
             | QuickRow::ScSunlightDown
             | QuickRow::ScReset
-            | QuickRow::ScGuide => self.shortcut().map_or("", Shortcut::label),
+            | QuickRow::ScGuide
+            | QuickRow::ScTurbo => self.shortcut().map_or("", Shortcut::label),
             QuickRow::ShelfPrev
             | QuickRow::ShelfNext
             | QuickRow::ShelfFavorite
@@ -1397,6 +1402,7 @@ impl QuickRow {
             QuickRow::ScSunlightDown => Shortcut::SunlightDown,
             QuickRow::ScReset => Shortcut::Reset,
             QuickRow::ScGuide => Shortcut::Guide,
+            QuickRow::ScTurbo => Shortcut::Turbo,
             _ => return None,
         })
     }
