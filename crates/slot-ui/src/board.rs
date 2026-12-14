@@ -93,6 +93,11 @@ pub const FC_ROM_X: u32 = 41;
 pub const FC_ROM_Y: u32 = 226;
 pub const FC_ROM_W: u32 = 94;
 pub const FC_ROM_H: u32 = 38;
+/// slotPlus (GKD): the program ROM on the N64 board, as `N64_ROM` in carts.py.
+pub const N64_ROM_X: u32 = 116;
+pub const N64_ROM_Y: u32 = 118;
+pub const N64_ROM_W: u32 = 132;
+pub const N64_ROM_H: u32 = 28;
 /// slotPlus (GKD): the program ROM on the SNES board, as `SNES_ROM` in carts.py.
 pub const SNES_ROM_X: u32 = 128;
 pub const SNES_ROM_Y: u32 = 66;
@@ -224,10 +229,9 @@ pub fn board_face(cart: &Cart) -> CartFace {
             crate::cart::mould_of(cart),
             (SNES_ROM_X, SNES_ROM_Y, SNES_ROM_W, SNES_ROM_H),
         )),
-        // slotPlus (GKD): the N64's stand-in, the US SNES cart's board, until its own is drawn.
         slot_store::Platform::N64 => Some((
-            bitmaps::Mould::Snes,
-            (SNES_ROM_X, SNES_ROM_Y, SNES_ROM_W, SNES_ROM_H),
+            bitmaps::Mould::N64,
+            (N64_ROM_X, N64_ROM_Y, N64_ROM_W, N64_ROM_H),
         )),
         slot_store::Platform::Nds => Some((
             bitmaps::Mould::Nds,
@@ -256,6 +260,7 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::Snes
                 | bitmaps::Mould::Sfc
                 | bitmaps::Mould::Pack
+                | bitmaps::Mould::N64
         ) {
             let board = std::mem::replace(&mut face.rgba, bitmaps::extra_interior(mould).to_vec());
             let board = CartFace {

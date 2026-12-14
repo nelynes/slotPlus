@@ -150,7 +150,7 @@ pub fn default_shell(cart: &Cart) -> Shell {
             crate::bitmaps::Mould::Pack => PACK_SHELL,
             _ => SFC_SHELL,
         },
-        Platform::N64 => N64_SHELL,
+        Platform::N64 => n64_shell_for(&cart.rom),
         Platform::Nds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
         Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,
@@ -169,8 +169,27 @@ pub const SNES_SHELL: Shell = shell([0x96, 0x92, 0xa8], Finish::Solid);
 pub const SFC_SHELL: Shell = shell([0xc6, 0xc6, 0xca], Finish::Solid);
 /// slotPlus (GKD): the Satellaview memory pack's darker grey.
 pub const PACK_SHELL: Shell = shell([0x8c, 0x8e, 0x94], Finish::Solid);
-/// slotPlus (GKD): the N64 cart's charcoal grey.
-pub const N64_SHELL: Shell = shell([0x4c, 0x4c, 0x52], Finish::Solid);
+/// slotPlus (GKD): the N64 Game Pak's cool grey, as the user's photographs.
+pub const N64_SHELL: Shell = shell([0x9a, 0x9c, 0xa2], Finish::Solid);
+pub const N64_BLACK_SHELL: Shell = shell([0x2a, 0x2a, 0x2e], Finish::Solid);
+
+/// Most N64 games came on grey carts. Some came in their own colours, by the game's name
+/// (the English names; Japan's carts were grey): the two Zeldas' gold carts, and Turok 2's
+/// black one.
+const N64_SHELLS: &[(&str, Shell)] = &[
+    ("legend of zelda, the - ocarina of time", NES_GOLD_SHELL),
+    ("legend of zelda, the - majora's mask", NES_GOLD_SHELL),
+    ("turok 2 - seeds of evil", N64_BLACK_SHELL),
+];
+
+fn n64_shell_for(rom: &Path) -> Shell {
+    let stem = rom.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    let name = stem.to_ascii_lowercase();
+    N64_SHELLS
+        .iter()
+        .find(|(start, _)| name.starts_with(start))
+        .map_or(N64_SHELL, |&(_, shell)| shell)
+}
 pub const NES_SHELL: Shell = shell([0x8c, 0x8c, 0x8e], Finish::Solid);
 pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
 pub const FAMICOM_SHELL: Shell = shell([0xf2, 0xa9, 0x1c], Finish::Solid);

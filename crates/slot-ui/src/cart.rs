@@ -85,6 +85,12 @@ pub const SFC_LABEL_X: u32 = 29;
 pub const SFC_LABEL_Y: u32 = 10;
 pub const SFC_LABEL_W: u32 = 247;
 pub const SFC_LABEL_H: u32 = 86;
+/// slotPlus (GKD): the N64 Game Pak's tall label on its raised middle, `N64_LABEL` in
+/// carts.py: 140 by 161, the shape of the label scans (522x600).
+pub const N64_LABEL_X: u32 = 82;
+pub const N64_LABEL_Y: u32 = 18;
+pub const N64_LABEL_W: u32 = 140;
+pub const N64_LABEL_H: u32 = 161;
 pub const FC_CASSETTE_H: u32 = 172;
 /// slotPlus (GKD): the Satellaview memory pack's label, `PACK_LABEL` in carts.py scaled to
 /// the pack's true size and moved to where it stands on the SNES cart's canvas (`PACK_AT`,
@@ -355,6 +361,8 @@ pub fn mould_of(cart: &Cart) -> Mould {
             (slot_store::snes::Media::Snes, _) => Mould::Snes,
             (slot_store::snes::Media::SuperFamicom, _) => Mould::Sfc,
         },
+        // slotPlus (GKD): the N64 Game Pak, the same in every region.
+        Platform::N64 => Mould::N64,
         _ => match gb_shell_of(cart) {
             None => Mould::Gba,
             Some(GbShell::Notched) => Mould::Notched,
@@ -398,9 +406,8 @@ pub fn mould_for(platform: Platform) -> Mould {
         // slotPlus (GKD): the US SNES cart; the Super Famicom cart and the Satellaview's memory
         // pack are to come.
         Platform::Snes => Mould::Snes,
-        // slotPlus (GKD): the N64 wears the US SNES cart's shape in its own charcoal until its
-        // cart is drawn.
-        Platform::N64 => Mould::Snes,
+        // slotPlus (GKD): the N64 Game Pak, the same in every region.
+        Platform::N64 => Mould::N64,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
@@ -577,6 +584,7 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Snes => (SNES_LABEL_X, SNES_LABEL_Y, SNES_LABEL_W, SNES_LABEL_H),
                     Mould::Sfc => (SFC_LABEL_X, SFC_LABEL_Y, SFC_LABEL_W, SFC_LABEL_H),
                     Mould::Pack => (PACK_LABEL_X, PACK_LABEL_Y, PACK_LABEL_W, PACK_LABEL_H),
+                    Mould::N64 => (N64_LABEL_X, N64_LABEL_Y, N64_LABEL_W, N64_LABEL_H),
                     _ => (LYNX_LABEL_X, LYNX_LABEL_Y, LYNX_LABEL_W, LYNX_LABEL_H),
                 },
                 mask: extra_mask(mould),
@@ -1170,7 +1178,8 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::Disk
         | Mould::Snes
         | Mould::Sfc
-        | Mould::Pack => return,
+        | Mould::Pack
+        | Mould::N64 => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
     };
@@ -1358,7 +1367,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Disk
             | Mould::Snes
             | Mould::Sfc
-            | Mould::Pack => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
+            | Mould::Pack
+            | Mould::N64 => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
             Mould::Notched | Mould::Rounded => {
                 let room = (lh - 2 * PAD) as f32;
                 (room / MAX_LINES as f32, room)
@@ -1443,6 +1453,9 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Snes => 4.0,
         Mould::Sfc => 5.0,
         Mould::Pack => 3.0,
+        // A scan's own corners are rounded, about 7 on this label, with the cart's grey
+        // outside them: rounder still, so none of that grey shows.
+        Mould::N64 => 9.0,
         _ => 0.0,
     }
 }

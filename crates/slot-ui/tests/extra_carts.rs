@@ -107,10 +107,12 @@ fn each_cart_has_its_own_mould() {
             Mould::Disk,
             Mould::Snes,
             Mould::Sfc,
-            Mould::Pack
+            Mould::Pack,
+            Mould::N64
         ]
     );
     assert_eq!(mould_for(Platform::Snes), Mould::Snes);
+    assert_eq!(mould_for(Platform::N64), Mould::N64);
     assert_eq!(mould_for(Platform::Pico8), Mould::Pico8);
     assert_eq!(mould_for(Platform::Nes), Mould::Nes);
     for (i, m) in Mould::ALL.iter().enumerate() {

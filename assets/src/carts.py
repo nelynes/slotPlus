@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -2434,6 +2434,196 @@ def bsx_adapter():
     rgb = rgb * (1 - a[..., None]) + lab[..., :3] * a[..., None]
     rgba_colour(rgb, body).save(os.path.join(ASSETS, "bsx_adapter.png"))
 
+# --------------------------------------------------------------------------
+# N64 Game Pak (slotPlus, GKD), after the user's reference photographs (2026-12-14):
+# one cart for Japan, America and Europe. Seen from the front: an arched top, a raised
+# middle plate with a tall label in a rounded well, a wing either side behind a seam, and
+# at each wing's foot a stepped-in corner with its recess. Grey, with some games in their
+# own colours. No makers' names or marks.
+
+N64_W, N64_H = 304, 196  # 116 x 75 mm at the NES pak's scale; the cart is 298 wide on it
+N64_X0, N64_X1 = 3, 301
+N64_SAG = 13  # how far the arch drops from the middle to the outer corners
+N64_WING_DROP = 3  # the wings' top stands this far below the plate's
+N64_PLATE = (70, 234)  # the raised middle's left and right, the seams
+# The label, as slot-ui's N64_LABEL_*: 140 by 161, the shape of the label scans (522x600).
+# Its corners are rounded more than a scan's, so the grey a scan shows outside its own
+# rounded corners is cut away.
+N64_LABEL = (82, 18, 222, 179)
+N64_LABEL_R = 9
+N64_FOOT = 152  # where each wing's foot steps in
+N64_STEP = 3
+
+
+def n64_arch(x):
+    t = (x - N64_W / 2) / ((N64_X1 - N64_X0) / 2)
+    return N64_SAG * t * t
+
+
+def n64_outline(c, x0, x1, drop=0.0, inset_foot=True):
+    """The silhouette between x0 and x1: the arch along the top, square sides with the foot
+    stepped in, a flat bottom."""
+    top = [(x, n64_arch(x) + drop) for x in np.linspace(x0, x1, 80)]
+    pts = list(top)
+    h = N64_H
+    if inset_foot and x1 >= N64_X1:
+        pts += [(x1, N64_FOOT - 2), (x1 - N64_STEP, N64_FOOT + 2), (x1 - N64_STEP, h)]
+    else:
+        pts += [(x1, h)]
+    if inset_foot and x0 <= N64_X0:
+        pts += [(x0 + N64_STEP, h), (x0 + N64_STEP, N64_FOOT + 2), (x0, N64_FOOT - 2)]
+    else:
+        pts += [(x0, h)]
+    return f(c.poly(c.layer(), pts))
+
+
+def n64_body(c):
+    wings = n64_outline(c, N64_X0, N64_X1, drop=N64_WING_DROP)
+    plate = n64_outline(c, N64_PLATE[0], N64_PLATE[1])
+    body = np.maximum(wings, plate)
+    # The outer corners are well rounded, top and foot; the plate's and the steps' are not.
+    round_ = (ndimage.gaussian_filter(body, 3.2 * S) > 0.5).astype(np.float32)
+    xs = np.arange(c.W)[None, :] / S
+    outer = (xs < N64_X0 + 22) | (xs > N64_X1 - 22)
+    return np.where(outer, np.minimum(body, round_), body)
+
+
+def n64_cart():
+    w, h = N64_W, N64_H
+    c = Canvas(w, h)
+    body = n64_body(c)
+    px0, px1 = N64_PLATE
+    plate = n64_outline(c, px0, px1)
+    lx0, ly0, lx1, ly1 = N64_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, N64_LABEL_R)) * body
+
+    # The seams between the plate and the wings, top to bottom.
+    seams = c.layer()
+    for x in (px0, px1):
+        c.rrect(seams, x - 0.8, 0, x + 0.8, h, 0.4)
+    # Each wing's foot: a recess in the outer corner, bounded by a groove that rises from the
+    # bottom and turns out to the step.
+    recess = c.layer()
+    grooves = c.layer()
+    for side in (0, 1):
+        if side == 0:
+            x_out, x_in = N64_X0, N64_X0 + 20
+        else:
+            x_out, x_in = N64_X1 - 20, N64_X1
+        c.rrect(recess, x_out, N64_FOOT - 4, x_in, h + 6, 6,
+                corners=(side == 0 and (False, True, False, False)) or (True, False, False, False))
+        gx = N64_X0 + 20 if side == 0 else N64_X1 - 20
+        c.rrect(grooves, gx - 0.7, N64_FOOT - 2, gx + 0.7, h - 2, 0.3)
+    # The wings' faces lean back a little toward their outer edges.
+    xs = np.linspace(0, w, c.W)[None, :]
+    lean = np.clip(np.where(xs < px0, (px0 - xs) / (px0 - N64_X0), (xs - px1) / (N64_X1 - px1)), 0, 1)
+    lean = np.where((xs > px0) & (xs < px1), 0, lean)
+
+    height = bevel(body, 3.5) * 2.4
+    height += soft(plate, 0.8) * 1.8
+    height -= lean * 1.6 * body
+    height -= soft(f(seams), 0.3) * 1.6
+    height -= soft(f(recess), 0.6) * 1.6 * body
+    height -= soft(f(grooves), 0.3) * 0.8
+    height -= soft(well, 0.8) * 1.1
+    occl = soft(well, 2.0) * 4 + soft(f(seams), 0.8) * 8 + soft(f(recess), 1.2) * 6 * body
+
+    neutral = shade(height, body, well, seed=141, occlusion=occl)
+    rgba(neutral, body).save(os.path.join(ASSETS, "n64_neutral.png"))
+    rgba(clear_from(neutral, body, 142), body).save(os.path.join(ASSETS, "n64_clear.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "n64_cart.png"))
+    # The back half's inside: two screw posts under the arch, clip posts by the sides.
+    interior(c, body, 143, [(100, 34, 7), (204, 34, 7), (22, 60, 5), (w - 22, 60, 5),
+                            (w * 0.5, 24, 5)]).save(os.path.join(ASSETS, "n64_interior.png"))
+    n64_board(c)
+
+
+def n64_board(c=None):
+    """Only the board (see n64_pcb)."""
+    c = c or Canvas(N64_W, N64_H)
+    board, balpha = n64_pcb(c)
+    rgba_colour(board, balpha * n64_body(c)).save(os.path.join(ASSETS, "n64_board.png"))
+
+
+# The N64 board, after the user's photograph of one opened: a green board across the lower
+# part of the shell, its contacts along the foot on a narrower tab; the program ROM, wide,
+# across the middle (the game's name goes on it), the lockout chip at the top left, a
+# capacitor and a few resistors. One core, so no sockets.
+N64_BOARD = (26, 72, 278, 196)
+N64_FINGER = (58, 246)
+N64_SHOULDER_Y = 172
+N64_ROM = (116, 118, 248, 146)
+N64_CIC = (52, 82, 96, 100)
+
+
+def n64_pcb(c):
+    rng = np.random.default_rng(144)
+    x0, y0, x1, y1 = N64_BOARD
+    fx0, fx1 = N64_FINGER
+    outline = c.layer()
+    c.rrect(outline, x0, y0, x1, N64_SHOULDER_Y + 6, 3)
+    c.rrect(outline, fx0, N64_SHOULDER_Y - 4, fx1, y1, 2)
+    region = f(outline)
+
+    rgb = np.ones((c.H, c.W, 3), np.float32) * NES_GREEN
+    blotch = ndimage.gaussian_filter(rng.normal(0, 1, (c.H // 8 + 1, c.W // 8 + 1)), 2.4)
+    blotch = np.kron(blotch / max(blotch.std(), 1e-6), np.ones((8, 8)))[: c.H, : c.W]
+    rgb += (blotch * 5.0)[..., None].astype(np.float32)
+    rgb += grain((c.H, c.W), 145, 3.5)[..., None]
+
+    count = 50
+    pitch = (fx1 - fx0 - 12) / count
+    finger_x = [fx0 + 6 + pitch * (k + 0.5) for k in range(count)]
+    gy0, gy1 = 178, 194
+
+    traces = c.layer()
+    d = ImageDraw.Draw(traces)
+    legs = 18
+    rx0, ry0, rx1, ry1 = N64_ROM
+    lp = (rx1 - rx0) / legs
+    stubs = []
+    for i in range(legs):
+        lx = rx0 + lp * (i + 0.7)
+        k = int(np.clip(count - 2 - (legs - 1 - i) * 2, 0, count - 1))
+        route(d, [(lx, ry1 + 3), (lx, ry1 + 8), (finger_x[k], 166), (finger_x[k], gy0)], 0.9)
+        vy = ry0 - 6 - (i % 3) * 3
+        route(d, [(lx, ry0 - 3), (lx, vy)], 0.9)
+        stubs.append((lx, vy - 2))
+    cx0, cy0, cx1, cy1 = N64_CIC
+    for n in range(6):
+        ly = cy1 + 3
+        lx = cx0 + 4 + n * 7
+        route(d, [(lx, ly), (lx, 112 + n * 2), (finger_x[2 + n * 2], 160), (finger_x[2 + n * 2], gy0)], 0.9)
+    route(d, [(40, 160), (270, 160)], 1.2)
+    rgb = paint(rgb, soft(f(traces), 0.2), NES_TRACE, 0.85)
+
+    pads = c.layer()
+    for x in finger_x:
+        c.rrect(pads, x - pitch * 0.3, gy0, x + pitch * 0.3, gy1, 0.8)
+    g = f(pads)
+    shine = np.linspace(1.06, 0.88, c.H)[:, None]
+    rgb = rgb * (1 - g[..., None]) + (np.array(NES_GOLD, np.float32) * shine[..., None]) * g[..., None]
+
+    rgb = chip_with_legs(c, rgb, *N64_ROM, "tb", lp, leg=3.5, seed=146)
+    rgb = chip_with_legs(c, rgb, *N64_CIC, "tb", 5.0, leg=3.0, seed=147)
+    cap = f(c.ellipse(c.layer(), 64, 122, 80, 138))
+    rgb = paint(rgb, cap, [28, 28, 34])
+    rgb = paint(rgb, f(c.ellipse(c.layer(), 67, 125, 77, 135)), [70, 72, 84], 0.7)
+    rgb = passive(c, rgb, 104, 96, False)
+    rgb = passive(c, rgb, 90, 150, False)
+    rgb = passive(c, rgb, 252, 104, True)
+
+    rgb = silk_text(c, rgb, rx0 + 14, ry0 - 13, "U1", 6)
+    rgb = silk_text(c, rgb, cx0 + 8, cy0 - 7, "U2 CIC", 6)
+    rgb = silk_text(c, rgb, 72, 146, "C5", 6)
+    rgb = silk_mark(c, rgb, 270, 84, year_px=8, name_px=10)
+    rgb = vias(c, rgb, stubs[::2] + [(44, 150), (108, 110), (262, 150)], r=1.5)
+
+    dist = ndimage.distance_transform_edt(region > 0.5) / S
+    rgb = rgb * (1 - 0.35 * np.clip(1.6 - dist, 0, 1))[..., None]
+    return rgb * region[..., None], region
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -2459,6 +2649,8 @@ MOULDS = {
     "pack": memory_pack,
     "pack_board": pack_board,
     "bsx": bsx_adapter,
+    "n64": n64_cart,
+    "n64_board": n64_board,
 }
 
 if __name__ == "__main__":
