@@ -1421,8 +1421,13 @@ fn ultras_systems_are_scanned_after_the_lynx_and_known_by_their_consoles() {
     for console in [8, 14, 15] {
         assert!(Game { console, ..game() }.supported_console(), "{console}");
     }
-    // The DS isn't tracked yet.
-    assert!(!Game { console: 18, ..game() }.supported_console());
+    // slotPlus 3.4: every system that is scanned keeps its sets, the DS's too (its sets were
+    // thrown away as "no set" when it was first tracked).
+    for platform in library::SYSTEMS {
+        let console = library::console_of(platform);
+        assert!(Game { console, ..game() }.supported_console(), "{platform:?}");
+    }
+    assert!(!Game { console: 24, ..game() }.supported_console());
 }
 
 #[test]
