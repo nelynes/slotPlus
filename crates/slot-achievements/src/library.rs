@@ -173,7 +173,7 @@ pub(crate) fn indexed(dir: &Path) -> Vec<(PathBuf, String)> {
 
 /// The systems slot tracks achievements for, in the order a scan visits them. slotPlus: the
 /// PokeDaisy shelf counts as one, its three systems' games together (`PdGba` is its shelf).
-pub(crate) const SYSTEMS: [Platform; 10] = [
+pub(crate) const SYSTEMS: [Platform; 11] = [
     Platform::Gb,
     Platform::Gbc,
     Platform::Gba,
@@ -185,6 +185,8 @@ pub(crate) const SYSTEMS: [Platform; 10] = [
     Platform::PdGba,
     // slotPlus (GKD): the NES shelf, where it is offered: carts and Disk System disks.
     Platform::Nes,
+    // slotPlus (GKD): the SNES shelf, where it is offered: carts and Satellaview packs.
+    Platform::Snes,
 ];
 
 /// slotPlus: a system's RetroAchievements console ID (rcheevos rc_consoles.h). The
@@ -197,7 +199,7 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         // A Disk System disk is console 81 to RetroAchievements; it is found by its hash all
         // the same, and its memory is read the NES's way (`slot_retro`'s `nes_layout`).
         Platform::Nes => 7,
-        // slotPlus (GKD): not tracked yet: no SYSTEMS entry until its memory map is wired.
+        // slotPlus (GKD): a Satellaview game is a SNES game to RetroAchievements too.
         Platform::Snes => 3,
         Platform::Tg16 => 8,
         Platform::Lynx => 13,
@@ -360,6 +362,17 @@ fn pce_header(path: &Path, size: u64) -> bool {
             .is_some_and(|e| e.eq_ignore_ascii_case("pce"))
 }
 
+/// slotPlus (GKD): a SNES dump 512 bytes past a multiple of 8 KB carries a copier's header,
+/// which rcheevos rc_hash_snes leaves out.
+fn snes_header(path: &Path, size: u64) -> bool {
+    size % 0x2000 == 512
+        && path.extension().is_some_and(|e| {
+            ["sfc", "smc", "bs", "swc", "fig"]
+                .iter()
+                .any(|x| e.eq_ignore_ascii_case(x))
+        })
+}
+
 pub(crate) fn content_hash(path: &Path) -> Result<String, String> {
     let size = path
         .metadata()
@@ -380,7 +393,7 @@ pub(crate) fn content_hash(path: &Path) -> Result<String, String> {
     let nes = read == 64 && (head.starts_with(b"NES\x1a") || head.starts_with(b"FDS\x1a"));
     if nes {
         md5.consume(&head[16..]);
-    } else if pce_header(path, size) {
+    } else if pce_header(path, size) || snes_header(path, size) {
         // A HuCard dump 512 bytes past a multiple of 8 KB carries a copier's header, which
         // rcheevos rc_hash_pce leaves out (as the core does).
         file.seek(std::io::SeekFrom::Start(512)).map_err(|_| "Cannot read ROM")?;

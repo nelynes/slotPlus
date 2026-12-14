@@ -15849,7 +15849,8 @@ impl App {
     }
 
     fn fetch_studio_art(&mut self) {
-        let Some(cart) = self.studio.as_ref().map(|s| s.cart.clone()) else {
+        // slotPlus (GKD): for the shape the player has chosen, so a made label fits it.
+        let Some(cart) = self.studio.as_ref().map(|s| s.shaped()) else {
             return;
         };
         self.studio_fetched = true;
@@ -17313,7 +17314,22 @@ impl App {
             _ => 0.0,
         };
         let from = studio.screen;
+        let outline = studio.current_shell().outline;
         let effect = studio.press(btn);
+        // slotPlus (GKD): a new NES or SNES cart shape wants labels made for it: fetch them
+        // again when the printer next opens.
+        let reshaped = studio.current_shell().outline != outline
+            && slot_ui::shape_choices(&studio.cart).is_some();
+        if reshaped {
+            studio.reshaped();
+            if self.studio_fetched {
+                if self.studio_art.is_none() {
+                    self.studio_stale += 1;
+                }
+                self.studio_fetched = false;
+                self.studio_art = None;
+            }
+        }
         if let (crate::studio::Screen::Sheet { at: a }, crate::studio::Screen::Sheet { at: b }) =
             (from, studio.screen)
         {
@@ -18021,7 +18037,14 @@ impl App {
                 (_, ArtEvent::StudioArt(art)) => {
                     if let Some(studio) = &mut self.studio {
                         if studio.cart.stem == art.stem {
-                            studio.art_arrived(art.real.is_some(), art.logo.is_some());
+                            // slotPlus (GKD): a real label made for the other cart shape
+                            // is not offered for the one chosen.
+                            let shaped = studio.shaped();
+                            let real = art.real.as_deref().is_some_and(|p| {
+                                slot_ui::png_size(p)
+                                    .is_none_or(|(w, h)| slot_ui::label_fits(&shaped, w, h))
+                            });
+                            studio.art_arrived(real, art.logo.is_some());
                             studio.art_failed = art.failed.is_some();
                             studio.duplicates = art.duplicates;
                             if let Some(ground) = art.logo_worn {

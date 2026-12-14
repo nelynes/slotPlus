@@ -220,6 +220,10 @@ fn row_choice(s: &Studio, row: Row) -> Option<(&'static str, usize)> {
             Outline::Auto => ("Automatic", 0),
             Outline::Notched => ("Notched", 1),
             Outline::Rounded => ("Rounded", 2),
+            Outline::Nes => ("NES", 1),
+            Outline::Famicom => ("Famicom", 2),
+            Outline::Snes => ("SNES", 1),
+            Outline::SuperFamicom => ("Super Famicom", 2),
         }),
         Row::Label | Row::LabelColor | Row::Color => None,
     }

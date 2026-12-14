@@ -277,6 +277,53 @@ impl Shape {
 
 /// The mould a cart is drawn from: the GBA cart, the Game Boy pak notched or
 /// rounded, or one of the shapes slotPlus adds.
+fn outline_of(cart: &Cart) -> Option<Outline> {
+    cart.shell.map(|c| c.outline)
+}
+
+/// slotPlus (GKD): the cart shapes a game can be given in Cart Studio, its region's first
+/// (after Automatic): an NES game's Game Pak and Famicom cassette, a SNES game's US cart and
+/// Super Famicom cart. None for a disk card or a memory pack, which are their own things,
+/// nor for systems with one shape (the Game Boy's two paks are offered on their own).
+pub fn shape_choices(cart: &Cart) -> Option<[Outline; 2]> {
+    match (cart.platform, cart_media_fixed(cart)) {
+        (_, true) => None,
+        (Platform::Nes, false) => Some([Outline::Nes, Outline::Famicom]),
+        (Platform::Snes, false) => Some([Outline::Snes, Outline::SuperFamicom]),
+        _ => None,
+    }
+}
+
+fn cart_media_fixed(cart: &Cart) -> bool {
+    match cart.platform {
+        Platform::Nes => slot_store::nes::media_of(&cart.rom) == slot_store::nes::Media::Disk,
+        Platform::Snes => slot_store::snes::media_of(&cart.rom) == slot_store::snes::Media::Pack,
+        _ => false,
+    }
+}
+
+/// slotPlus (GKD): whether a label fits a cart the player gave a shape in Cart Studio. A
+/// Game Pak label is tall, a cassette's wide, and a US SNES label squarer than a Super
+/// Famicom one, so a label made for the other shape is left off (the cart wears its
+/// title instead) until one made for this shape is chosen. A cart left on Automatic wears
+/// whatever label it has, as before.
+pub fn label_fits(cart: &Cart, sw: u32, sh: u32) -> bool {
+    let chosen = matches!(
+        outline_of(cart),
+        Some(Outline::Nes | Outline::Famicom | Outline::Snes | Outline::SuperFamicom)
+    );
+    if !chosen || sw == 0 || sh == 0 {
+        return true;
+    }
+    let (lw, lh) = label_size(cart);
+    let off = ((sw as f32 / sh as f32) / (lw as f32 / lh as f32)).ln().abs();
+    let room = match cart.platform {
+        Platform::Nes => 0.6,
+        _ => 0.15,
+    };
+    off < room
+}
+
 pub fn mould_of(cart: &Cart) -> Mould {
     match cart.platform {
         Platform::Ws => Mould::Ws,
@@ -285,20 +332,26 @@ pub fn mould_of(cart: &Cart) -> Mould {
         Platform::Ngp => Mould::Ngp,
         Platform::Tg16 => Mould::Tg16,
         // slotPlus (GKD): the Game Pak, the Famicom cassette or the disk card.
-        Platform::Nes => match slot_store::nes::media_of(&cart.rom) {
-            slot_store::nes::Media::Nes => Mould::Nes,
-            slot_store::nes::Media::Famicom => Mould::Fc,
-            slot_store::nes::Media::Disk => Mould::Disk,
+        // The player can choose the Game Pak or the cassette in Cart Studio.
+        Platform::Nes => match (slot_store::nes::media_of(&cart.rom), outline_of(cart)) {
+            (slot_store::nes::Media::Disk, _) => Mould::Disk,
+            (_, Some(Outline::Nes)) => Mould::Nes,
+            (_, Some(Outline::Famicom)) => Mould::Fc,
+            (slot_store::nes::Media::Nes, _) => Mould::Nes,
+            (slot_store::nes::Media::Famicom, _) => Mould::Fc,
         },
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
         // slotPlus (GKD): the US SNES cart, the rounded Super Famicom cart, or a
         // Satellaview memory pack.
-        Platform::Snes => match slot_store::snes::media_of(&cart.rom) {
-            slot_store::snes::Media::Snes => Mould::Snes,
-            slot_store::snes::Media::SuperFamicom => Mould::Sfc,
-            slot_store::snes::Media::Pack => Mould::Pack,
+        // The player can choose the US cart or the Super Famicom cart in Cart Studio.
+        Platform::Snes => match (slot_store::snes::media_of(&cart.rom), outline_of(cart)) {
+            (slot_store::snes::Media::Pack, _) => Mould::Pack,
+            (_, Some(Outline::Snes)) => Mould::Snes,
+            (_, Some(Outline::SuperFamicom)) => Mould::Sfc,
+            (slot_store::snes::Media::Snes, _) => Mould::Snes,
+            (slot_store::snes::Media::SuperFamicom, _) => Mould::Sfc,
         },
         _ => match gb_shell_of(cart) {
             None => Mould::Gba,
@@ -625,6 +678,11 @@ pub fn cart_face(cart: &Cart) -> CartFace {
 /// sits on the box's foot, and leaves the card showing above it.
 pub fn label_art(cart: &Cart, path: &std::path::Path) -> Option<Vec<u8>> {
     let (lw, lh) = label_size(cart);
+    if let Some((sw, sh)) = art::png_size(path) {
+        if !label_fits(cart, sw, sh) {
+            return None;
+        }
+    }
     match label_on_card(mould_of(cart)) {
         true => art::fit_bottom(path, lw, lh),
         false => art::cover(path, lw, lh),

@@ -179,7 +179,10 @@ impl Studio {
             rows.push(Row::LabelColor);
         }
         rows.extend([Row::Color, Row::Finish]);
-        if matches!(self.cart.platform, Platform::Gb | Platform::Gbc) {
+        // slotPlus (GKD): NES and SNES games choose between their two cart shapes too.
+        if matches!(self.cart.platform, Platform::Gb | Platform::Gbc)
+            || slot_ui::shape_choices(&self.cart).is_some()
+        {
             rows.push(Row::Shape);
         }
         rows
@@ -295,6 +298,20 @@ impl Studio {
             LabelKind::Logo
         } else {
             self.wearing
+        }
+    }
+
+    /// slotPlus (GKD): the player chose another cart shape; labels fetched for the last one
+    /// are fetched again for this one.
+    pub fn reshaped(&mut self) {
+        self.art_ready = false;
+        if self.wifi {
+            for kind in [LabelKind::Real, LabelKind::Logo] {
+                if !self.sheet.contains(&kind) {
+                    let at = self.sheet.iter().position(|k| *k == LabelKind::Hand);
+                    self.sheet.insert(at.unwrap_or(self.sheet.len()), kind);
+                }
+            }
         }
     }
 
@@ -419,17 +436,48 @@ impl Studio {
     }
 
     fn step_shape(&mut self, forward: bool) {
-        const ORDER: [Outline; 3] = [Outline::Auto, Outline::Notched, Outline::Rounded];
+        let order = match slot_ui::shape_choices(&self.cart) {
+            Some([a, b]) => [Outline::Auto, a, b],
+            None => [Outline::Auto, Outline::Notched, Outline::Rounded],
+        };
         let current = self.current_shell();
-        let at = ORDER
+        let at = order
             .iter()
             .position(|o| *o == current.outline)
             .unwrap_or(0);
         let next = if forward { at + 1 } else { at + 2 } % 3;
-        self.shell = Some(ShellChoice {
-            outline: ORDER[next],
-            ..current
-        });
+        let outline = order[next];
+        // slotPlus (GKD): an NES or SNES cart still in its own colours takes the new shape's
+        // (a Famicom cassette's, the US cart's grey), and Automatic puts it back as it was.
+        if slot_ui::shape_choices(&self.cart).is_some() && self.own_colours(current) {
+            self.shell = match outline {
+                Outline::Auto => None,
+                _ => Some(self.own_shell(outline)),
+            };
+            return;
+        }
+        self.shell = Some(ShellChoice { outline, ..current });
+    }
+
+    /// The shell an NES or SNES cart wears in `outline`'s shape, in that shape's colours.
+    fn own_shell(&self, outline: Outline) -> ShellChoice {
+        let mut cart = self.cart.clone();
+        cart.shell = Some(ShellChoice { outline, ..self.auto });
+        let shell = slot_ui::default_shell(&cart);
+        ShellChoice {
+            outline,
+            colour: shell.colour,
+            finish: finish_of(shell),
+            back: shell.back,
+        }
+    }
+
+    fn own_colours(&self, current: ShellChoice) -> bool {
+        let own = match current.outline {
+            Outline::Auto => self.auto,
+            outline => self.own_shell(outline),
+        };
+        (current.colour, current.finish, current.back) == (own.colour, own.finish, own.back)
     }
 
     pub fn nudge(&mut self, delta: i32) {

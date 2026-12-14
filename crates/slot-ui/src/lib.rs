@@ -94,6 +94,8 @@ pub use cart::{
 // slotPlus 3.3.
 pub use cart::{pico8_label, PICO8_LABEL_H, PICO8_LABEL_W, PICO8_LABEL_X, PICO8_LABEL_Y};
 pub use board::{FC_ROM_H, FC_ROM_W, FC_ROM_X, FC_ROM_Y, NES_ROM_H, NES_ROM_W, NES_ROM_X, NES_ROM_Y};
+pub use art::png_size;
+pub use cart::{label_fits, shape_choices};
 pub use cart::{seated_lift, DISK_CARD_H, FC_CASSETTE_H, DISK_LABEL_H, DISK_LABEL_W, DISK_LABEL_X, DISK_LABEL_Y};
 pub use cart::{FC_LABEL_H, FC_LABEL_W, FC_LABEL_X, FC_LABEL_Y};
 pub use cart::{NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y};
@@ -195,7 +197,7 @@ pub use shelf::{
 };
 pub use shell::{
     gb_plastics, gb_table_shells, gba_plastics, gba_shell_for,
-    indexed_shell, lookup_order_is_exact_then_family_then_default, shell_for, shell_presets, table_keys, Finish,
+    default_shell, indexed_shell, lookup_order_is_exact_then_family_then_default, shell_for, shell_presets, table_keys, Finish,
     Shell, DEFAULT_SHELL, DMG_SHELL, DUAL_MODE_SHELL, FAMICOM_MINI_SHELL, GB_CLEAR_SHELL, GG_SHELL,
     LYNX_SHELL, NGP_SHELL, TG16_SHELL, WS_SHELL,
 };

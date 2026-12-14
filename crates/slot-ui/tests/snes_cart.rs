@@ -147,3 +147,47 @@ fn a_memory_pack_docks_down_into_the_adapter_cart_which_flies_in_to_its_place() 
     let mid = ys(&draws(0.4));
     assert!(mid.iter().any(|(t, x, _)| *t == ADAPTER && *x > 300.0));
 }
+
+#[test]
+fn a_shape_chosen_in_cart_studio_wins_and_leaves_off_a_label_made_for_the_other_shape() {
+    use slot_store::{Outline, ShellChoice, ShellFinish};
+    let dir = std::env::temp_dir().join(format!("slot-shape-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let us = dir.join("us.png");
+    image_png(&us, 600, 257);
+    let mut c = cart("Super Mario World (USA).sfc");
+    c.label = Some(us.clone());
+    assert_eq!(slot_ui::shape_choices(&c), Some([Outline::Snes, Outline::SuperFamicom]));
+    // Automatic: the US cart, wearing its US label.
+    assert!(slot_ui::label_art(&c, &us).is_some());
+    let shaped = |outline| ShellChoice {
+        outline,
+        colour: [0x80, 0x80, 0x80],
+        finish: ShellFinish::Solid,
+        back: None,
+    };
+    // Chosen Super Famicom: that cart, its own grey, and no US label on it.
+    c.shell = Some(shaped(Outline::SuperFamicom));
+    assert_eq!(mould_of(&c), Mould::Sfc);
+    assert!(slot_ui::label_art(&c, &us).is_none());
+    let mut plain = c.clone();
+    plain.shell = Some(shaped(Outline::SuperFamicom));
+    assert_eq!(slot_ui::default_shell(&plain), slot_ui::default_shell(&cart("Hoshi no Kirby - Super Deluxe (Japan).sfc")));
+    // Chosen US cart again: the label fits.
+    c.shell = Some(shaped(Outline::Snes));
+    assert!(slot_ui::label_art(&c, &us).is_some());
+    // A memory pack has no choice.
+    assert_eq!(slot_ui::shape_choices(&cart("BS Zelda no Densetsu (Japan).bs")), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn image_png(path: &std::path::Path, w: u32, h: u32) {
+    let file = std::fs::File::create(path).unwrap();
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w, h);
+    enc.set_color(png::ColorType::Rgb);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header()
+        .unwrap()
+        .write_image_data(&vec![200u8; (w * h * 3) as usize])
+        .unwrap();
+}

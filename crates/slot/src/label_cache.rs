@@ -104,7 +104,9 @@ pub fn label_art(root: &Path, cart: &Cart) -> Option<Vec<u8>> {
     if let Some(dir) = cached.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let (cw, ch) = if art.is_some() { (w, h) } else { (0, 0) };
+    // A miss is kept for its size: a label that does not fit one cart shape may fit another
+    // (slot_ui::label_fits).
+    let (cw, ch) = (w, h);
     let body = art.as_deref().map(|rgba| {
         let rgb: Vec<u8> = rgba
             .chunks_exact(4)
@@ -288,7 +290,7 @@ fn parse(bytes: &[u8], stamp: Stamp, w: u32, h: u32) -> Option<Option<Vec<u8>>> 
     if body.len() != len {
         return None;
     }
-    if (cw, ch) == (0, 0) {
+    if (cw, ch) == (0, 0) || len == 0 {
         return Some(None);
     }
     let rgb = lz4_flex::block::decompress(body, (w * h * 3) as usize).ok()?;
@@ -312,6 +314,7 @@ fn body_len(head: &[u8], stamp: Stamp, w: u32, h: u32) -> Option<((u32, u32), us
     let len = half(28) as usize;
     match size {
         (0, 0) if len == 0 => Some((size, 0)),
+        size if size == (w, h) && len == 0 => Some((size, 0)),
         size if size == (w, h) => Some((size, len)),
         _ => None,
     }

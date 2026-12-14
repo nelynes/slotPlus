@@ -1218,6 +1218,9 @@ fn plain_spans(console: u32) -> Option<Spans> {
         14 => [(0, 0x4000), (0, 0)],
         // PC Engine: the 8 KB of RAM (0x1f0000 on the console). HuCards save nothing it reads.
         8 => [(0, 0x2000), (0, 0)],
+        // slotPlus (GKD): SNES: the 128 KB of work RAM (0x7e0000 on the console), then the
+        // cart's save RAM from 0x20000 (rcheevos consoleinfo.c), as snes9x hands them over.
+        3 => [(0, 0x20000), (0x20000, 0x20000)],
         _ => return None,
     })
 }
@@ -1317,6 +1320,8 @@ mod tests {
         assert_eq!(spans(14, 0x4000, 0), [(0, 0x4000)]);
         // PC Engine: the 8 KB of RAM; the 2 KB of CD backup RAM is left out.
         assert_eq!(spans(8, 0x2000, 0x800), [(0, 0x2000)]);
+        // SNES: 128 KB of work RAM, then the cart's save RAM at 0x20000.
+        assert_eq!(spans(3, 0x20000, 0x2000), [(0, 0x20000), (0x20000, 0x2000)]);
         assert!(super::plain_spans(4).is_none());
     }
 

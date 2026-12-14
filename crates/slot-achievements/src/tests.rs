@@ -1368,6 +1368,24 @@ fn nes_and_disk_system_games_are_hashed_without_their_headers() {
     assert!(Game { console: 81, ..game() }.supported_console());
 }
 
+/// slotPlus (GKD): a SNES dump with a copier's 512-byte header is hashed without it, as
+/// rcheevos rc_hash_snes does; SNES games are tracked as console 3.
+#[test]
+fn a_headered_snes_dump_is_hashed_without_its_header() {
+    let d = tempfile::tempdir().unwrap();
+    let body = vec![7u8; 0x8000];
+    let mut headered = vec![0u8; 512];
+    headered.extend_from_slice(&body);
+    std::fs::write(d.path().join("Copied.smc"), &headered).unwrap();
+    std::fs::write(d.path().join("Clean.sfc"), &body).unwrap();
+    let want = format!("{:x}", md5::compute(&body));
+    for name in ["Copied.smc", "Clean.sfc"] {
+        assert_eq!(library::content_hash(&d.path().join(name)).unwrap(), want, "{name}");
+    }
+    assert_eq!(library::console_of(slot_store::Platform::Snes), 3);
+    assert!(Game { console: 3, ..game() }.supported_console());
+}
+
 #[test]
 fn a_headered_hucard_is_hashed_without_its_header_as_retroachievements_does() {
     let d = tempfile::tempdir().unwrap();

@@ -1152,7 +1152,7 @@ impl Session {
         let resume = self.app.card_read("resume", loaded.resume);
         let (sav_unread, resume_unread) = (sav.is_none(), resume.is_none());
         // Tracked for the Game Boy family, the WonderSwan, the Lynx, the Game Gear, the
-        // NeoGeo Pocket, the TurboGrafx-16 and (GKD) the NES, never over a link cable.
+        // NeoGeo Pocket, the TurboGrafx-16 and (GKD) the NES and SNES, never over a link cable.
         // slotPlus: and the PokeDaisy shelf, paused while its Flight Area is Anywhere.
         let tracked = crate::achievements_on()
             && (matches!(
@@ -1166,6 +1166,7 @@ impl Session {
                     | Platform::Ngp
                     | Platform::Tg16
                     | Platform::Nes
+                    | Platform::Snes
             ) || loaded.platform.is_pokedaisy())
             && loaded.player.is_none()
             // slotPlus: the music cart has no achievements.

@@ -10,6 +10,13 @@ pub enum Outline {
     Auto,
     Notched,
     Rounded,
+    /// slotPlus (GKD): an NES game in the Game Pak or the Famicom cassette, whatever its
+    /// region; and a SNES game in the US cart or the Super Famicom cart. Never a disk card's
+    /// or a memory pack's, which keep their own.
+    Nes,
+    Famicom,
+    Snes,
+    SuperFamicom,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -43,6 +50,10 @@ impl ShellChoice {
             "auto" => Outline::Auto,
             "notched" => Outline::Notched,
             "rounded" => Outline::Rounded,
+            "nes" => Outline::Nes,
+            "famicom" => Outline::Famicom,
+            "snes" => Outline::Snes,
+            "sfc" => Outline::SuperFamicom,
             _ => return None,
         };
         let colour = hex_colour(words.next()?)?;
@@ -69,6 +80,10 @@ impl ShellChoice {
             Outline::Auto => "auto",
             Outline::Notched => "notched",
             Outline::Rounded => "rounded",
+            Outline::Nes => "nes",
+            Outline::Famicom => "famicom",
+            Outline::Snes => "snes",
+            Outline::SuperFamicom => "sfc",
         };
         let finish = match self.finish {
             ShellFinish::Solid => "solid",

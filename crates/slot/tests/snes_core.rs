@@ -101,3 +101,22 @@ fn an_snes_core_takes_x_and_y_as_its_own() {
         assert!(opened.takes_xy(), "{core:?}");
     }
 }
+
+/// Achievements read the SNES's 128 KB of work RAM from address 0, as RetroAchievements
+/// numbers it (console 3), on both cores.
+#[test]
+fn an_snes_cores_work_ram_is_where_achievements_look() {
+    let _g = common::core_lock();
+    for core in [Core::Snes9x, Core::Snes9x2010] {
+        let d = tempfile::tempdir().unwrap();
+        let Some(mut opened) = opened(core, d.path()) else {
+            continue;
+        };
+        opened.load(&spinning_rom(d.path())).unwrap();
+        opened.run_frame(ButtonMask::default());
+        let mut ram = vec![0u8; slot_retro::ACHIEVEMENT_RAM_SIZE];
+        let valid = opened.achievement_memory(3, &mut ram);
+        let spans: Vec<_> = valid.regions().iter().map(|r| (r.start, r.len)).collect();
+        assert_eq!(spans.first(), Some(&(0, 0x20000)), "{core:?}: {spans:?}");
+    }
+}

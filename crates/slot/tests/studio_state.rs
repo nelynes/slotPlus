@@ -40,6 +40,33 @@ fn shape_only_on_game_boy() {
 }
 
 #[test]
+fn nes_and_snes_games_choose_their_cart_shape_but_disks_and_packs_do_not() {
+    let mut c = cart(Platform::Snes, false);
+    c.rom = "Games/SNES/Probe (USA).sfc".into();
+    let mut s = Studio::new(c.clone(), false);
+    assert_eq!(s.rows(), vec![Row::Label, Row::Color, Row::Finish, Row::Shape]);
+    to_row(&mut s, Row::Shape);
+    s.press(Btn::Right);
+    assert_eq!(s.current_shell().outline, Outline::Snes);
+    s.press(Btn::Right);
+    assert_eq!(s.current_shell().outline, Outline::SuperFamicom);
+    // Still in the cart's own colours, so the Super Famicom cart's.
+    assert_eq!(s.current_shell().colour, [0xc6, 0xc6, 0xca]);
+    s.press(Btn::Right);
+    assert_eq!(s.shell, None);
+    c.rom = "Games/SNES/Probe (Japan).bs".into();
+    assert_eq!(Studio::new(c, false).rows(), vec![Row::Label, Row::Color, Row::Finish]);
+    let mut n = cart(Platform::Nes, false);
+    n.rom = "Games/NES/Probe (Japan).nes".into();
+    let mut s = Studio::new(n.clone(), false);
+    to_row(&mut s, Row::Shape);
+    s.press(Btn::Left);
+    assert_eq!(s.current_shell().outline, Outline::Famicom);
+    n.rom = "Games/NES/Probe (Japan).fds".into();
+    assert_eq!(Studio::new(n, false).rows(), vec![Row::Label, Row::Color, Row::Finish]);
+}
+
+#[test]
 fn a_handwritten_cart_offers_no_marker() {
     let s = Studio::new(cart(Platform::Gba, false), true);
     assert_eq!(s.sheet, vec![LabelKind::Real, LabelKind::Logo]);

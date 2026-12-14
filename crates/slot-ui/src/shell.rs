@@ -131,6 +131,12 @@ pub fn shell_for(cart: &Cart) -> Shell {
     if let Some(shell) = chosen_shell(cart) {
         return shell;
     }
+    default_shell(cart)
+}
+
+/// A cart's own shell, whatever colour the player chose: for an NES or SNES game, the one
+/// of the cart shape it is drawn in (`mould_of`), which the player may have chosen.
+pub fn default_shell(cart: &Cart) -> Shell {
     match cart.platform {
         Platform::Gba | Platform::Gbav | Platform::PdGba => gba_shell_for(&gba_code(cart)),
         Platform::Ws => ws_shell_for(&cart.rom),
@@ -138,10 +144,10 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Gg => GG_SHELL,
         Platform::Ngp => NGP_SHELL,
         Platform::Tg16 => TG16_SHELL,
-        Platform::Nes => nes_shell_for(&cart.rom),
-        Platform::Snes => match slot_store::snes::media_of(&cart.rom) {
-            slot_store::snes::Media::Snes => SNES_SHELL,
-            slot_store::snes::Media::Pack => PACK_SHELL,
+        Platform::Nes => nes_shell_for(&cart.rom, crate::cart::mould_of(cart)),
+        Platform::Snes => match crate::cart::mould_of(cart) {
+            crate::bitmaps::Mould::Snes => SNES_SHELL,
+            crate::bitmaps::Mould::Pack => PACK_SHELL,
             _ => SFC_SHELL,
         },
         Platform::Nds => NDS_SHELL,
@@ -206,13 +212,13 @@ fn disk_shell_for(rom: &Path) -> Shell {
     }
 }
 
-fn nes_shell_for(rom: &Path) -> Shell {
-    use slot_store::nes::Media;
-    match slot_store::nes::media_of(rom) {
-        Media::Nes if slot_store::nes::gold_pak(rom) => NES_GOLD_SHELL,
-        Media::Nes => NES_SHELL,
-        Media::Famicom => famicom_shell_for(rom),
-        Media::Disk => disk_shell_for(rom),
+fn nes_shell_for(rom: &Path, mould: crate::bitmaps::Mould) -> Shell {
+    use crate::bitmaps::Mould;
+    match mould {
+        Mould::Nes if slot_store::nes::gold_pak(rom) => NES_GOLD_SHELL,
+        Mould::Nes => NES_SHELL,
+        Mould::Disk => disk_shell_for(rom),
+        _ => famicom_shell_for(rom),
     }
 }
 
