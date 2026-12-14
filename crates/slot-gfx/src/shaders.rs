@@ -149,7 +149,8 @@ void main() {
         vec2 n = (uv - u_pic.xy) / size;
         vec2 w = n * 2.0 - 1.0;
         w *= vec2(1.0 + w.y * w.y * 0.0276, 1.0 + w.x * w.x * 0.0414);
-        vec2 xy = mix(n, w * 0.5 + 0.5, 1.7);
+        // Gentler than Cannoli's 1.7 (the user's choice).
+        vec2 xy = mix(n, w * 0.5 + 0.5, 1.0);
         vec2 corn = min(xy, 1.0 - xy);
         if (any(lessThan(xy, vec2(0.0))) || any(greaterThan(xy, vec2(1.0)))
             || corn.x < 0.0001 || corn.y <= 0.0001 / corn.x) {

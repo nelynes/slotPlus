@@ -26,6 +26,7 @@ bilinear taps.
 
 Curved CRT: after the CRT Lite shader of Cannoli (https://github.com/CannoliHQ/cannoli,
 crt-composite-lite.glsl). GNU General Public License version 3.
-Changes: its default settings fixed in; the sweep's clock is slot's.
+Changes: its default settings fixed in, but the curvature 1.0 in place of 1.7; the sweep's
+clock is slot's.
 
 slot itself is GNU General Public License version 3 or later, which these licenses permit.
