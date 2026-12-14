@@ -99,3 +99,32 @@ fn the_overclock_choices_are_ones_arqn64_declares() {
         );
     }
 }
+
+/// RetroAchievements reads an N64 game's RDRAM from 0, as arqN64 hands it over: 4 MB, or 8
+/// with the Expansion Pak.
+#[test]
+fn an_n64_games_ram_reaches_the_achievements_snapshot() {
+    let _g = common::core_lock();
+    let (path, Some(rom)) = (core_path(), test_rom()) else {
+        return;
+    };
+    if !path.exists() {
+        return;
+    }
+    let d = tempfile::tempdir().unwrap();
+    let mut opened = LibretroCore::open_with(&path, d.path(), d.path()).expect("open the core");
+    slot::core::apply_core_options(&mut opened, Core::ArqN64, Platform::N64, "", false, false, None);
+    let (w, h) = Platform::N64.source_size();
+    opened.set_video_size(w, h);
+    opened.load(&rom).expect("the cart loads");
+    for _ in 0..30 {
+        opened.run_frame(ButtonMask::default());
+    }
+    let mut ram = vec![0u8; slot_retro::achievement_ram_size(slot_retro::N64_CONSOLE)];
+    let valid = opened.achievement_memory(slot_retro::N64_CONSOLE, &mut ram);
+    let regions = valid.regions();
+    assert_eq!(regions.len(), 1, "{regions:?}");
+    assert_eq!(regions[0].start, 0);
+    assert!(matches!(regions[0].len, 0x400000 | 0x800000), "{:#x}", regions[0].len);
+    assert!(ram[..regions[0].len].iter().any(|b| *b != 0), "RDRAM came over empty");
+}

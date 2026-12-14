@@ -25,6 +25,7 @@ pub use settings::{save, Change, Settings};
 use slot_retro::{AchievementMemory, RetroCore};
 use storage::{Config, Store, Unlock};
 
+#[cfg(test)]
 const RAM_SIZE: usize = slot_retro::ACHIEVEMENT_RAM_SIZE;
 const QUEUE_SIZE: usize = 8;
 

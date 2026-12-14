@@ -1386,6 +1386,39 @@ fn a_headered_snes_dump_is_hashed_without_its_header() {
     assert!(Game { console: 3, ..game() }.supported_console());
 }
 
+/// slotPlus (GKD): an N64 dump is hashed in the console's own byte order (.z64), whatever the
+/// file's, as rcheevos rc_hash_n64 does; N64 games are tracked as console 2, with 8 MB snapshots.
+#[test]
+fn an_n64_dump_is_hashed_in_z64_order_whatever_its_own() {
+    let d = tempfile::tempdir().unwrap();
+    let mut z64 = vec![0x80u8, 0x37, 0x12, 0x40];
+    z64.extend((0..(150 * 1024) as u32).map(|i| (i * 13 + i / 97) as u8));
+    let v64: Vec<u8> = z64.chunks(2).flat_map(|p| [p[1], p[0]]).collect();
+    let n64: Vec<u8> = z64.chunks(4).flat_map(|w| [w[3], w[2], w[1], w[0]]).collect();
+    let want = format!("{:x}", md5::compute(&z64));
+    for (name, bytes) in [("A.z64", &z64), ("A.v64", &v64), ("A.n64", &n64), ("Misnamed.z64", &v64)] {
+        std::fs::write(d.path().join(name), bytes).unwrap();
+        assert_eq!(library::content_hash(&d.path().join(name)).unwrap(), want, "{name}");
+    }
+    assert_eq!(library::console_of(slot_store::Platform::N64), 2);
+    assert!(Game { console: 2, ..game() }.supported_console());
+    assert_eq!(slot_retro::achievement_ram_size(2), 0x800000);
+    assert_eq!(slot_retro::achievement_ram_size(3), RAM_SIZE);
+}
+
+/// slotPlus (GKD): an N64 achievement reads RDRAM high in its 8 MB, past the other consoles'
+/// snapshots.
+#[test]
+fn an_n64_achievement_reads_high_in_its_eight_megabytes() {
+    let mut runtime = runtime::Runtime::new().unwrap();
+    assert!(runtime.activate(1, "0xH7ffff0=5"));
+    let mut ram = vec![0u8; 0x800000];
+    let valid = AchievementMemory::new([0..0x800000]);
+    assert!(runtime.frame(&ram, &valid).is_empty());
+    ram[0x7ffff0] = 5;
+    assert_eq!(runtime.frame(&ram, &valid), [1]);
+}
+
 #[test]
 fn a_headered_hucard_is_hashed_without_its_header_as_retroachievements_does() {
     let d = tempfile::tempdir().unwrap();

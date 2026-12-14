@@ -906,7 +906,7 @@ impl Drop for LibretroCore {
 impl RetroCore for LibretroCore {
     fn achievement_memory(&self, console: u32, ram: &mut [u8]) -> AchievementMemory {
         let mut valid = AchievementMemory::default();
-        if !self.loaded || ram.len() < ACHIEVEMENT_RAM_SIZE {
+        if !self.loaded || ram.len() < crate::achievement_ram_size(console) {
             return valid;
         }
         // slotPlus: the other systems' cores hand over their RAM whole, laid out as
@@ -1235,6 +1235,9 @@ fn plain_spans(console: u32) -> Option<Spans> {
         // slotPlus (GKD): SNES: the 128 KB of work RAM (0x7e0000 on the console), then the
         // cart's save RAM from 0x20000 (rcheevos consoleinfo.c), as snes9x hands them over.
         3 => [(0, 0x20000), (0x20000, 0x20000)],
+        // slotPlus (GKD): N64: RDRAM from 0, 4 MB or (with the Expansion Pak) 8, as arqN64
+        // hands it over: laid out as mupen64plus-next's, which the N64 sets are written for.
+        crate::N64_CONSOLE => [(0, crate::N64_ACHIEVEMENT_RAM_SIZE), (0, 0)],
         _ => return None,
     })
 }

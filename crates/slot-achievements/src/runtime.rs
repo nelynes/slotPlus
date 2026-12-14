@@ -1,4 +1,4 @@
-use slot_retro::{AchievementMemory, AchievementRegion, ACHIEVEMENT_RAM_SIZE};
+use slot_retro::{AchievementMemory, AchievementRegion};
 use std::ffi::{c_char, c_int, c_void, CString};
 use std::ptr::NonNull;
 
@@ -121,7 +121,8 @@ impl Runtime {
     }
 
     pub fn frame(&mut self, ram: &[u8], valid: &AchievementMemory) -> &[u32] {
-        assert!(ram.len() >= ACHIEVEMENT_RAM_SIZE);
+        // Every region rcheevos may read is inside the snapshot.
+        assert!(valid.regions().iter().all(|r| r.start + r.len <= ram.len()));
         let count = unsafe {
             slot_ra_frame(
                 self.ptr.as_ptr(),

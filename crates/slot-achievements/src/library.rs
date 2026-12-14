@@ -173,7 +173,7 @@ pub(crate) fn indexed(dir: &Path) -> Vec<(PathBuf, String)> {
 
 /// The systems slot tracks achievements for, in the order a scan visits them. slotPlus: the
 /// PokeDaisy shelf counts as one, its three systems' games together (`PdGba` is its shelf).
-pub(crate) const SYSTEMS: [Platform; 11] = [
+pub(crate) const SYSTEMS: [Platform; 12] = [
     Platform::Gb,
     Platform::Gbc,
     Platform::Gba,
@@ -187,6 +187,8 @@ pub(crate) const SYSTEMS: [Platform; 11] = [
     Platform::Nes,
     // slotPlus (GKD): the SNES shelf, where it is offered: carts and Satellaview packs.
     Platform::Snes,
+    // slotPlus (GKD): the N64 shelf, where it is offered.
+    Platform::N64,
 ];
 
 /// slotPlus: a system's RetroAchievements console ID (rcheevos rc_consoles.h). The
@@ -201,8 +203,7 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         Platform::Nes => 7,
         // slotPlus (GKD): a Satellaview game is a SNES game to RetroAchievements too.
         Platform::Snes => 3,
-        // slotPlus (GKD): not tracked yet (no SYSTEMS entry): the probe build comes first.
-        Platform::N64 => 2,
+        Platform::N64 => slot_retro::N64_CONSOLE,
         Platform::Tg16 => 8,
         Platform::Lynx => 13,
         Platform::Ngp => 14,
@@ -375,6 +376,48 @@ fn snes_header(path: &Path, size: u64) -> bool {
         })
 }
 
+/// slotPlus (GKD): an N64 dump's byte order, from its first word: the console's own (.z64,
+/// `80 37 12 40`), each pair of bytes swapped (.v64) or each word reversed (.n64).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum N64Order {
+    Z64,
+    V64,
+    N64,
+}
+
+fn n64_order(head: &[u8]) -> N64Order {
+    match head.get(..4) {
+        Some([0x37, 0x80, 0x40, 0x12]) => N64Order::V64,
+        Some([0x40, 0x12, 0x37, 0x80]) => N64Order::N64,
+        _ => N64Order::Z64,
+    }
+}
+
+fn to_z64(order: N64Order, bytes: &mut [u8]) {
+    match order {
+        N64Order::Z64 => {}
+        N64Order::V64 => bytes.chunks_exact_mut(2).for_each(|p| p.swap(0, 1)),
+        N64Order::N64 => bytes.chunks_exact_mut(4).for_each(|w| w.reverse()),
+    }
+}
+
+fn is_n64_rom(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| ["z64", "n64", "v64"].iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+fn read_up_to(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
+    let mut got = 0;
+    while got < buf.len() {
+        match file.read(&mut buf[got..])? {
+            0 => break,
+            n => got += n,
+        }
+    }
+    Ok(got)
+}
+
 pub(crate) fn content_hash(path: &Path) -> Result<String, String> {
     let size = path
         .metadata()
@@ -386,6 +429,21 @@ pub(crate) fn content_hash(path: &Path) -> Result<String, String> {
     let mut file = std::fs::File::open(path).map_err(|_| "Cannot open ROM")?;
     let mut buffer = [0; 64 * 1024];
     let mut md5 = md5::Context::new();
+    // slotPlus (GKD): an N64 dump is hashed in the console's own byte order (.z64), whatever
+    // the file's, as rcheevos rc_hash_n64 does: told by the first word.
+    if is_n64_rom(path) {
+        let mut order = None;
+        loop {
+            let n = read_up_to(&mut file, &mut buffer).map_err(|_| "Cannot read ROM")?;
+            if n == 0 {
+                break;
+            }
+            let order = *order.get_or_insert_with(|| n64_order(&buffer[..n]));
+            to_z64(order, &mut buffer[..n - n % 4]);
+            md5.consume(&buffer[..n]);
+        }
+        return Ok(format!("{:x}", md5.compute()));
+    }
     // slotPlus: RetroAchievements hashes a Lynx game without its 64-byte "LYNX" header
     // (rcheevos rc_hash), which .lnx files carry and .lyx ones don't.
     let mut head = [0; 64];

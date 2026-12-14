@@ -4,7 +4,7 @@ use std::sync::{mpsc, Arc};
 
 use slot_retro::{AchievementMemory, AvInfo, ButtonMask, CoreError, Link, RetroCore, Rumble};
 
-use crate::{network, Control, Frame, Service, Status, QUEUE_SIZE, RAM_SIZE};
+use crate::{network, Control, Frame, Service, Status, QUEUE_SIZE};
 
 static NEXT_GAME: AtomicU64 = AtomicU64::new(1);
 
@@ -86,7 +86,8 @@ impl Tracked {
             Ok(ram) => ram,
             Err(_) if self.allocated < QUEUE_SIZE + 1 => {
                 self.allocated += 1;
-                vec![0; RAM_SIZE]
+                // slotPlus (GKD): as big as this console's memory: 8 MB for an N64 game.
+                vec![0; slot_retro::achievement_ram_size(self.console)]
             }
             Err(_) => return,
         };
