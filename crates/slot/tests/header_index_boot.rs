@@ -1,8 +1,16 @@
 use slot::app::App;
 use slot_store::Platform;
 
+/// slotPlus 3.4: the header index is the whole test process's, and every boot loads it, so
+/// the tests here take turns.
+fn index_lock() -> std::sync::MutexGuard<'static, ()> {
+    static INDEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    INDEX.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[test]
 fn boot_takes_game_boy_shapes_from_the_saved_index() {
+    let _index = index_lock();
     let d = tempfile::tempdir().unwrap();
     let rom = d.path().join("Games/GBC/Pak.gbc");
     std::fs::create_dir_all(rom.parent().unwrap()).unwrap();
@@ -26,6 +34,7 @@ fn boot_takes_game_boy_shapes_from_the_saved_index() {
 
 #[test]
 fn boot_drops_index_entries_for_games_no_longer_on_the_card() {
+    let _index = index_lock();
     let d = tempfile::tempdir().unwrap();
     let rom = d.path().join("Games/GB/Here.gb");
     std::fs::create_dir_all(rom.parent().unwrap()).unwrap();
