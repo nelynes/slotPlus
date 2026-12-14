@@ -144,3 +144,54 @@ fn an_snes_cart_is_checksummed_without_a_copier_header() {
         assert_eq!(slot::art::rom::rom_crc(&d.path().join(name)).unwrap(), want, "{name}");
     }
 }
+
+/// slotPlus (GKD): the art set files an N64 cart under its checksum in `.z64` order, as
+/// No-Intro lists it; a `.v64` or `.n64` dump of the same cart finds the same art.
+#[test]
+fn an_n64_dump_is_checksummed_in_z64_order_whatever_its_own() {
+    let d = tempfile::tempdir().unwrap();
+    // Longer than one read, and not a whole number of reads.
+    let mut z64 = vec![0x80, 0x37, 0x12, 0x40];
+    z64.extend((0..(200 * 1024 + 4) as u32).map(|i| (i * 7 + i / 251) as u8));
+    let v64: Vec<u8> = z64.chunks(2).flat_map(|p| [p[1], p[0]]).collect();
+    let n64: Vec<u8> = z64.chunks(4).flat_map(|w| [w[3], w[2], w[1], w[0]]).collect();
+    let want = crc32fast::hash(&z64);
+    for (name, bytes) in [("A.z64", &z64), ("A.v64", &v64), ("A.n64", &n64)] {
+        let p = d.path().join(name);
+        std::fs::write(&p, bytes).unwrap();
+        assert_eq!(rom_crc(&p).unwrap(), want, "{name}");
+    }
+    // A .z64 named file that is in fact byte-swapped is put right by its first word.
+    let p = d.path().join("B.z64");
+    std::fs::write(&p, &v64).unwrap();
+    assert_eq!(rom_crc(&p).unwrap(), want);
+}
+
+/// A remembered checksum of an N64 dump from before the byte-order fix is worked out again.
+#[test]
+fn an_n64_checksum_remembered_from_before_is_worked_out_again() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("Games/N64")).unwrap();
+    std::fs::create_dir_all(d.path().join("Cache/art")).unwrap();
+    let z64: Vec<u8> = [0x80u8, 0x37, 0x12, 0x40].into_iter().chain(0..=255).collect();
+    let n64: Vec<u8> = z64.chunks(4).flat_map(|w| [w[3], w[2], w[1], w[0]]).collect();
+    let rom = d.path().join("Games/N64/Kart.n64");
+    std::fs::write(&rom, &n64).unwrap();
+    let meta = std::fs::metadata(&rom).unwrap();
+    let secs = meta
+        .modified()
+        .unwrap()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let stale = crc32fast::hash(&n64);
+    std::fs::write(
+        d.path().join("Cache/art/crc.txt"),
+        format!("Games/N64/Kart.n64\t{}\t{secs}\t{stale:08x}\n", meta.len()),
+    )
+    .unwrap();
+    assert_eq!(cached_crc(d.path(), &rom).unwrap(), crc32fast::hash(&z64));
+    // And the new one is kept, marked.
+    let cache = std::fs::read_to_string(d.path().join("Cache/art/crc.txt")).unwrap();
+    assert!(cache.trim_end().ends_with('z'), "{cache}");
+}

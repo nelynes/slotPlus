@@ -3,8 +3,45 @@ use std::path::Path;
 
 use slot_store::Cart;
 
+/// slotPlus (GKD): an N64 dump's byte order, from its first word. No-Intro lists every cart
+/// in `.z64` order (the console's own, big-endian, `80 37 12 40`), and the art set files it
+/// so; a `.v64` dump has each pair of bytes swapped and a `.n64` dump each word reversed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum N64Order {
+    Z64,
+    V64,
+    N64,
+}
+
+pub fn n64_order(head: &[u8]) -> Option<N64Order> {
+    match head.get(..4)? {
+        [0x80, 0x37, 0x12, 0x40] => Some(N64Order::Z64),
+        [0x37, 0x80, 0x40, 0x12] => Some(N64Order::V64),
+        [0x40, 0x12, 0x37, 0x80] => Some(N64Order::N64),
+        _ => None,
+    }
+}
+
+/// Puts `bytes` (whole words) into `.z64` order.
+pub fn to_z64(order: N64Order, bytes: &mut [u8]) {
+    match order {
+        N64Order::Z64 => {}
+        N64Order::V64 => bytes.chunks_exact_mut(2).for_each(|p| p.swap(0, 1)),
+        N64Order::N64 => bytes.chunks_exact_mut(4).for_each(|w| w.reverse()),
+    }
+}
+
+fn is_n64_rom(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| ["z64", "n64", "v64"].iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
 pub fn rom_crc(path: &Path) -> std::io::Result<u32> {
     let mut file = std::fs::File::open(path)?;
+    if is_n64_rom(path) {
+        return n64_crc(&mut file);
+    }
     let mut hasher = crc32fast::Hasher::new();
     let mut buf = vec![0u8; 64 * 1024];
     // slotPlus (GKD): No-Intro lists a Disk System disk without the 16-byte fwNES header
@@ -35,6 +72,25 @@ pub fn rom_crc(path: &Path) -> std::io::Result<u32> {
         if n == 0 {
             return Ok(hasher.finalize());
         }
+        hasher.update(&buf[..n]);
+    }
+}
+
+/// The checksum of an N64 dump in `.z64` order, whatever order the file is in.
+fn n64_crc(file: &mut std::fs::File) -> std::io::Result<u32> {
+    let mut hasher = crc32fast::Hasher::new();
+    let mut buf = vec![0u8; 64 * 1024];
+    let mut order = None;
+    loop {
+        let n = read_up_to(file, &mut buf)?;
+        if n == 0 {
+            return Ok(hasher.finalize());
+        }
+        let order = *order.get_or_insert_with(|| n64_order(&buf[..n]).unwrap_or(N64Order::Z64));
+        // Whole words only: a dump is always a multiple of four bytes, but a short last
+        // read of a damaged file is hashed as it stands.
+        let whole = n - n % 4;
+        to_z64(order, &mut buf[..whole]);
         hasher.update(&buf[..n]);
     }
 }
@@ -105,7 +161,8 @@ pub fn cached_crc(root: &Path, rom: &Path) -> std::io::Result<u32> {
         .filter(|l| l.split('\t').next() != Some(key.as_str()) && l.split('\t').count() == 4)
         .map(|l| format!("{l}\n"))
         .collect();
-    out.push_str(&format!("{key}\t{len}\t{secs}\t{crc:08x}\n"));
+    let mark = if is_n64_rom(rom) { "z" } else { "" };
+    out.push_str(&format!("{key}\t{len}\t{secs}\t{crc:08x}{mark}\n"));
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -127,6 +184,12 @@ fn cached_line(line: &str, key: &str, len: u64, secs: u64) -> Option<u32> {
     if k != key || l.parse::<u64>().ok()? != len || s.parse::<u64>().ok()? != secs {
         return None;
     }
+    // slotPlus (GKD): an N64 dump's checksum is in `.z64` order, marked `z`; a line without
+    // the mark is from before, when a `.n64` or `.v64` dump was hashed as it stood.
+    let c = match is_n64_rom(Path::new(k)) {
+        true => c.strip_suffix('z')?,
+        false => c,
+    };
     u32::from_str_radix(c, 16).ok()
 }
 
