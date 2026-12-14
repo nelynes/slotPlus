@@ -2443,16 +2443,16 @@ def bsx_adapter():
 
 N64_W, N64_H = 304, 196  # 116 x 75 mm at the NES pak's scale; the cart is 298 wide on it
 N64_X0, N64_X1 = 3, 301
-N64_SAG = 13  # how far the arch drops from the middle to the outer corners
-N64_WING_DROP = 3  # the wings' top stands this far below the plate's
+N64_SAG = 20  # how far the one even arch drops from the middle to the outer corners
 N64_PLATE = (70, 234)  # the raised middle's left and right, the seams
 # The label, as slot-ui's N64_LABEL_*: 140 by 161, the shape of the label scans (522x600).
 # Its corners are rounded more than a scan's, so the grey a scan shows outside its own
 # rounded corners is cut away.
 N64_LABEL = (82, 18, 222, 179)
 N64_LABEL_R = 9
-N64_FOOT = 152  # where each wing's foot steps in
-N64_STEP = 3
+# The indent the label sits in: wider than the label, its top arched as the cart's is.
+N64_INDENT = (79, 225, 8, 182)  # left, right, how far under the cart's arch, bottom
+N64_FOOT = 152  # where each wing's foot recess begins
 
 
 def n64_arch(x):
@@ -2460,32 +2460,25 @@ def n64_arch(x):
     return N64_SAG * t * t
 
 
-def n64_outline(c, x0, x1, drop=0.0, inset_foot=True):
-    """The silhouette between x0 and x1: the arch along the top, square sides with the foot
-    stepped in, a flat bottom."""
-    top = [(x, n64_arch(x) + drop) for x in np.linspace(x0, x1, 80)]
-    pts = list(top)
-    h = N64_H
-    if inset_foot and x1 >= N64_X1:
-        pts += [(x1, N64_FOOT - 2), (x1 - N64_STEP, N64_FOOT + 2), (x1 - N64_STEP, h)]
-    else:
-        pts += [(x1, h)]
-    if inset_foot and x0 <= N64_X0:
-        pts += [(x0 + N64_STEP, h), (x0 + N64_STEP, N64_FOOT + 2), (x0, N64_FOOT - 2)]
-    else:
-        pts += [(x0, h)]
+def n64_outline(c, x0, x1, drop=0.0, bottom=None):
+    """The shape between x0 and x1 under the arch: straight sides, a flat bottom."""
+    pts = [(x, n64_arch(x) + drop) for x in np.linspace(x0, x1, 80)]
+    b = N64_H if bottom is None else bottom
+    pts += [(x1, b), (x0, b)]
     return f(c.poly(c.layer(), pts))
 
 
 def n64_body(c):
-    wings = n64_outline(c, N64_X0, N64_X1, drop=N64_WING_DROP)
-    plate = n64_outline(c, N64_PLATE[0], N64_PLATE[1])
-    body = np.maximum(wings, plate)
-    # The outer corners are well rounded, top and foot; the plate's and the steps' are not.
-    round_ = (ndimage.gaussian_filter(body, 3.2 * S) > 0.5).astype(np.float32)
-    xs = np.arange(c.W)[None, :] / S
-    outer = (xs < N64_X0 + 22) | (xs > N64_X1 - 22)
-    return np.where(outer, np.minimum(body, round_), body)
+    body = n64_outline(c, N64_X0, N64_X1)
+    # The outer corners are well rounded, top and foot.
+    round_ = (ndimage.gaussian_filter(body, 3.6 * S) > 0.5).astype(np.float32)
+    return np.minimum(body, round_)
+
+
+def n64_indent(c):
+    ix0, ix1, drop, bottom = N64_INDENT
+    raw = n64_outline(c, ix0, ix1, drop=drop, bottom=bottom)
+    return (ndimage.gaussian_filter(raw, 2.4 * S) > 0.5).astype(np.float32) * raw
 
 
 def n64_cart():
@@ -2493,42 +2486,34 @@ def n64_cart():
     c = Canvas(w, h)
     body = n64_body(c)
     px0, px1 = N64_PLATE
-    plate = n64_outline(c, px0, px1)
+    plate = n64_outline(c, px0, px1) * body
     lx0, ly0, lx1, ly1 = N64_LABEL
     well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, N64_LABEL_R)) * body
+    indent = n64_indent(c) * body
 
     # The seams between the plate and the wings, top to bottom.
     seams = c.layer()
     for x in (px0, px1):
         c.rrect(seams, x - 0.8, 0, x + 0.8, h, 0.4)
-    # Each wing's foot: a recess in the outer corner, bounded by a groove that rises from the
-    # bottom and turns out to the step.
+    # Each wing's foot: a shallow recess in the outer corner, inside the straight side.
     recess = c.layer()
-    grooves = c.layer()
-    for side in (0, 1):
-        if side == 0:
-            x_out, x_in = N64_X0, N64_X0 + 20
-        else:
-            x_out, x_in = N64_X1 - 20, N64_X1
-        c.rrect(recess, x_out, N64_FOOT - 4, x_in, h + 6, 6,
-                corners=(side == 0 and (False, True, False, False)) or (True, False, False, False))
-        gx = N64_X0 + 20 if side == 0 else N64_X1 - 20
-        c.rrect(grooves, gx - 0.7, N64_FOOT - 2, gx + 0.7, h - 2, 0.3)
+    c.rrect(recess, N64_X0 + 3, N64_FOOT, N64_X0 + 20, h + 6, 4)
+    c.rrect(recess, N64_X1 - 20, N64_FOOT, N64_X1 - 3, h + 6, 4)
     # The wings' faces lean back a little toward their outer edges.
     xs = np.linspace(0, w, c.W)[None, :]
     lean = np.clip(np.where(xs < px0, (px0 - xs) / (px0 - N64_X0), (xs - px1) / (N64_X1 - px1)), 0, 1)
     lean = np.where((xs > px0) & (xs < px1), 0, lean)
 
     height = bevel(body, 3.5) * 2.4
-    height += soft(plate, 0.8) * 1.8
+    height += soft(plate, 0.8) * 1.4
     height -= lean * 1.6 * body
     height -= soft(f(seams), 0.3) * 1.6
-    height -= soft(f(recess), 0.6) * 1.6 * body
-    height -= soft(f(grooves), 0.3) * 0.8
-    height -= soft(well, 0.8) * 1.1
-    occl = soft(well, 2.0) * 4 + soft(f(seams), 0.8) * 8 + soft(f(recess), 1.2) * 6 * body
+    height -= soft(f(recess), 0.6) * 1.0 * body
+    height -= soft(indent, 0.7) * 1.5
+    occl = soft(indent, 2.0) * 4 + soft(f(seams), 0.8) * 8 + soft(f(recess), 1.2) * 4 * body
 
-    neutral = shade(height, body, well, seed=141, occlusion=occl)
+    # The whole indent is the flat floor the label lies on.
+    neutral = shade(height, body, indent, seed=141, occlusion=occl)
     rgba(neutral, body).save(os.path.join(ASSETS, "n64_neutral.png"))
     rgba(clear_from(neutral, body, 142), body).save(os.path.join(ASSETS, "n64_clear.png"))
     rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "n64_cart.png"))
