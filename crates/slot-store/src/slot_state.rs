@@ -631,6 +631,9 @@ pub struct SlotState {
     /// slotPlus 3.4: both ears hear the same sound (Settings > System), for one earbud or one
     /// good ear.
     pub mono: bool,
+    /// slotPlus 3.4: a double tap of MENU in a game opens States, as before 3.4, rather than
+    /// the cart switcher.
+    pub double_tap_states: bool,
 }
 
 impl SlotState {
@@ -896,6 +899,7 @@ impl Default for SlotState {
             kid_bedtime: None,
             kid_wake: 7 * 60,
             mono: false,
+            double_tap_states: false,
         }
     }
 }
@@ -1171,6 +1175,7 @@ fn state_text(s: &SlotState) -> String {
     }
     text.push_str(&format!("kid_wake={}\n", s.kid_wake));
     text.push_str(&format!("mono={}\n", s.mono as u8));
+    text.push_str(&format!("double_tap_states={}\n", s.double_tap_states as u8));
     text.push_str(&format!(
         "collection={}\n",
         s.collection.as_deref().unwrap_or("")
@@ -1288,6 +1293,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut kid_bedtime = None;
     let mut kid_wake = None;
     let mut mono = None;
+    let mut double_tap_states = None;
     let mut collection = None;
     let mut gba_video = None;
     for line in text.lines().filter(|l| !l.is_empty()) {
@@ -1387,6 +1393,7 @@ fn parse(text: &str) -> Option<SlotState> {
             }
             "kid_wake" => kid_wake = value.parse::<u16>().ok().filter(|m| *m < 24 * 60),
             "mono" => mono = flag(value),
+            "double_tap_states" => double_tap_states = flag(value),
             "collection" => collection = Some(value.to_string()).filter(|v| !v.is_empty()),
             "gba_video" => gba_video = flag(value),
             "shader_gb" => shader_gb = Shader::parse(value).filter(|s| Shader::GB.contains(s)),
@@ -1533,6 +1540,7 @@ fn parse(text: &str) -> Option<SlotState> {
         kid_bedtime: kid_bedtime.unwrap_or(fallback.kid_bedtime),
         kid_wake: kid_wake.unwrap_or(fallback.kid_wake),
         mono: mono.unwrap_or(fallback.mono),
+        double_tap_states: double_tap_states.unwrap_or(fallback.double_tap_states),
         collection,
         gba_video: gba_video.unwrap_or(false),
     })

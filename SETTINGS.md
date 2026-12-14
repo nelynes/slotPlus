@@ -112,7 +112,7 @@ In a game, SELECT + B / A steps through that system's shaders. The [systems guid
 ### Controls
 
 - **Shelf** and **Collections:** the buttons on the shelf
-- **Shortcuts:** the in-game shortcuts (save and load a state, reset, rewind, fast forward, screenshot, guide, brightness, blue light, colour correction, palette, shader and the sunlight sensor). The palette shortcuts show only with Game Boy games on the card, sunlight only with Game Boy Advance games, and colour correction only with games from the Game Boy family
+- **Shortcuts:** Double-Tap MENU (Cart Switcher or States; new in 3.4, Ultra), and the in-game shortcuts (save and load a state, reset, rewind, fast forward, screenshot, guide, brightness, blue light, colour correction, palette, shader and the sunlight sensor). The palette shortcuts show only with Game Boy games on the card, sunlight only with Game Boy Advance games, and colour correction only with games from the Game Boy family
 - **In-Game:** where each of the game's buttons sits, for every system, including Turbo A and Turbo B
 - **Swap A/B and X/Y:** shown only while a wired controller is plugged in. Turns the controller's face buttons round, for one with A at the bottom; the built-in buttons are never swapped. See [A wired controller](SYSTEMS.md#a-wired-controller)
 
@@ -138,13 +138,15 @@ The handheld itself.
 
 ### In a game (MENU)
 
-Resume, Undo Save, Undo Load, Undo Reset, States, Screenshots, Guide, Achievements (Ultra, for a game with a set: the set's printout), Settings (Screen, Gameplay and Controls for the game you're playing) and Exit Game.
+Resume, Undo Save, Undo Load, Undo Reset, States, Swap Cart (3.4, Ultra), Screenshots, Guide, Achievements (Ultra, for a game with a set: the set's printout), Settings (Screen, Gameplay and Controls for the game you're playing) and Exit Game.
 
 On the in-game Screen page (Ultra), hold SELECT for three seconds to change this game's screen alone: its shader, scale, aspect, bezel, overlay, frame blending, palette and colour correction. A note along the top says whether changes reach the whole shelf or only this game. Hold SELECT again to put the game back on its shelf's settings. Brightness, blue light, saturation and contrast stay the handheld's.
 
+**Swap Cart** (3.4, Ultra), or a double tap of MENU, opens the cart switcher over the paused game: your recent games as carts, six at a time, with the chosen one raised and its name under it. Left and right choose, A swaps (the game you're playing saves and comes out, and the chosen one goes in), and B goes back. It isn't offered during a link, or in a locked Kid Mode, where MENU takes the cart out. Controls → Shortcuts → **Double-Tap MENU** gives the double tap back to States.
+
 ### The blue dots
 
-A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.4 they mark Kid Mode's Volume Limit, Bedtime and Wake-Up, and Mono Sound (System).
+A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.4 they mark Kid Mode's Volume Limit, Bedtime and Wake-Up, Mono Sound (System), Swap Cart in the in-game menu, and Double-Tap MENU (Controls → Shortcuts).
 
 ---
 

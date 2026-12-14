@@ -562,6 +562,9 @@ struct Clocks {
     platform_tex: Option<TexId>,
     title: String,
     title_tex: Option<TexId>,
+    /// slotPlus 3.4: the cart switcher's title, the chosen game's name.
+    swap_title: String,
+    swap_title_tex: Option<TexId>,
     ink: [u8; 3],
 }
 
@@ -829,6 +832,14 @@ impl Frontend {
             })
         });
         self.session.app_mut().set_delete_hint_faces(delete);
+        // slotPlus 3.4: B Back / A Swap under the cart switcher.
+        let swap = [false, true].map(|light| {
+            [("B", "Back"), ("A", "Swap")].map(|(button, label)| {
+                let f = slot_ui::hint_coloured(button, label, footer_ink(light));
+                (compositor.create_texture(f.w, f.h, &f.rgba), f.w)
+            })
+        });
+        self.session.app_mut().set_switcher_legend_faces(swap);
         let heart = slot_ui::heart_face(slot_ui::HEART_SCALE, slot_ui::HEART_INK);
         let id = compositor.create_texture_nearest(heart.w, heart.h, &heart.rgba);
         self.session.app_mut().set_heart_face(id, heart.w, heart.h);
@@ -2300,6 +2311,17 @@ fn sync_clock(app: &mut App, compositor: &mut Compositor, clocks: &mut Clocks) {
             let id = upload(compositor, &mut clocks.title_tex, face);
             app.set_shelf_title_face(id, w);
         }
+    }
+    // slotPlus 3.4: the cart switcher's chosen game, printed under its carts.
+    let swap_shown = app.switcher_title().unwrap_or_default();
+    if swap_shown != clocks.swap_title {
+        clocks.swap_title = swap_shown.clone();
+        let face = (!swap_shown.is_empty()).then(|| {
+            let face = slot_ui::title_line_face(&swap_shown);
+            let (w, h) = (face.w, face.h);
+            (upload(compositor, &mut clocks.swap_title_tex, face), w, h)
+        });
+        app.set_switcher_title_face(face);
     }
     let battery_shown = app
         .battery()

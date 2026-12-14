@@ -752,6 +752,15 @@ pub struct App {
     kid_warned: bool,
     /// slotPlus 3.4: the five-minute bedtime warning has been shown.
     kid_bed_warned: bool,
+    /// slotPlus 3.4: the cart switcher, open over a paused game.
+    switcher: Option<CartSwitcher>,
+    /// slotPlus 3.4: the shelf and seat of the cart the switcher is swapping to, put in as
+    /// soon as the one playing is out.
+    swap_to: Option<(usize, usize)>,
+    /// slotPlus 3.4: the switcher's title (the chosen game's name), and its legends, B Back
+    /// and A Swap, in dark and light ink.
+    switcher_title: Option<(TexId, u32, u32)>,
+    switcher_legends: Option<[[(TexId, u32); 2]; 2]>,
     held_dir: Option<(Btn, Millis, usize)>,
     refusal: Option<Refusal>,
     refused_from: Option<f32>,
@@ -1230,6 +1239,23 @@ pub enum HandOff {
 /// shelf and this game only.
 const SCOPE_HOLD_MS: f32 = 3000.0;
 
+/// slotPlus 3.4: the cart switcher: recent games other than the one playing, the one chosen,
+/// and the first of the six shown.
+struct CartSwitcher {
+    games: Vec<Recent>,
+    at: usize,
+    first: usize,
+}
+
+/// slotPlus 3.4: how many carts the switcher shows at once; more scroll in from the sides.
+const SWITCHER_SHOWN: usize = 6;
+/// How big the carts are drawn, and the chosen one: all at one scale, as on the shelf, so a
+/// Game Boy cart stands taller than a Game Boy Advance one.
+const SWITCHER_SCALE: f32 = 0.26;
+const SWITCHER_SCALE_CHOSEN: f32 = 0.31;
+/// Where the title sits under the row's middle.
+const SWITCHER_TITLE_DY: f32 = 72.0;
+
 /// slotPlus: the game being played, and the shelf's screen settings it stands in for.
 struct GameScreen {
     platform: Platform,
@@ -1237,7 +1263,7 @@ struct GameScreen {
     shelf: Vec<(String, String)>,
 }
 
-const CORE_HIDDEN: [QuickRow; 66] = [
+const CORE_HIDDEN: [QuickRow; 68] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
     // Look: only the one Shelf Life switch.
@@ -1317,6 +1343,9 @@ const CORE_HIDDEN: [QuickRow; 66] = [
     QuickRow::Guide,
     // slotPlus 3.3: no RetroAchievements in Core, so no set to read in a game.
     QuickRow::AchievementList,
+    // slotPlus 3.4: no Recents in Core, so no cart switcher.
+    QuickRow::SwapCart,
+    QuickRow::ScDoubleTap,
 ];
 
 /// slotPlus Core: Retro, a system's original screen: the Game Boy family's unlit pixels
@@ -1559,6 +1588,10 @@ impl App {
             kid_frac: 0.0,
             kid_warned: false,
             kid_bed_warned: false,
+            switcher: None,
+            swap_to: None,
+            switcher_title: None,
+            switcher_legends: None,
             held_dir: None,
             refusal: None,
             refused_from: None,
@@ -3355,6 +3388,12 @@ impl App {
         if !self.has_states || self.link_active() {
             hidden.push(QuickRow::States);
         }
+        // slotPlus 3.4: the switcher needs another recent game, and no link.
+        if self.link_active()
+            || (matches!(self.phase, Phase::Playing { .. }) && self.switcher_games().is_empty())
+        {
+            hidden.push(QuickRow::SwapCart);
+        }
         if !self.has_shots || self.link_active() {
             hidden.push(QuickRow::Screenshots);
         }
@@ -3698,6 +3737,11 @@ impl App {
             ),
             QuickRow::KidWake => QuickValue::clock(self.state.kid_wake, self.state.clock_24h),
             QuickRow::Mono => Some(QuickValue::flag(self.state.mono)),
+            QuickRow::ScDoubleTap => Some(match self.state.double_tap_states {
+                true => QuickValue::TapStates,
+                false => QuickValue::TapSwitcher,
+            }),
+            QuickRow::SwapCart => None,
             QuickRow::Dust => Some(QuickValue::flag(self.state.dust)),
             QuickRow::Wear => Some(QuickValue::flag(self.state.wear)),
             QuickRow::CleanResets => Some(match self.state.clean_resets {
@@ -5598,6 +5642,183 @@ impl App {
             .push((platform, [back, front, plugged], light));
     }
 
+    // ---- slotPlus 3.4: the cart switcher ----
+
+    /// Whether a double tap of MENU in a game opens the switcher: on Ultra, unless Shortcuts
+    /// says States.
+    fn switcher_on_double_tap(&self) -> bool {
+        !crate::edition::is_core() && !self.state.double_tap_states
+    }
+
+    pub fn switcher_open(&self) -> bool {
+        self.switcher.is_some()
+    }
+
+    /// The recent games the switcher can swap to: on the card, and not the one playing.
+    fn switcher_games(&self) -> Vec<Recent> {
+        let playing = self.seated_cart().map(|c| (c.platform, c.stem.clone()));
+        self.state
+            .recents
+            .iter()
+            .filter(|g| playing.as_ref() != Some(&(g.platform, g.stem.clone())))
+            .filter(|g| self.bundle_seat(g).is_some())
+            .cloned()
+            .collect()
+    }
+
+    /// Open the switcher over the game, paused. Refused during a link, on Core, in a locked
+    /// Kid Mode (where MENU takes the cart out), and with no other game to swap to.
+    pub fn open_switcher(&mut self) {
+        if !matches!(self.phase, Phase::Playing { .. })
+            || self.link_active()
+            || crate::edition::is_core()
+            || self.kid_locked()
+        {
+            return self.refuse();
+        }
+        let games = self.switcher_games();
+        if games.is_empty() {
+            return self.refuse();
+        }
+        self.in_game_menu = None;
+        self.switcher = Some(CartSwitcher {
+            games,
+            at: 0,
+            first: 0,
+        });
+    }
+
+    fn close_switcher(&mut self) {
+        self.switcher = None;
+    }
+
+    fn switcher_input(&mut self, action: Action) {
+        let Some(sw) = &mut self.switcher else {
+            return;
+        };
+        let n = sw.games.len();
+        match action {
+            Action::GbaDown(Btn::Left) | Action::ShelfLeft => {
+                sw.at = (sw.at + n - 1) % n;
+            }
+            Action::GbaDown(Btn::Right) | Action::ShelfRight => {
+                sw.at = (sw.at + 1) % n;
+            }
+            Action::GbaDown(Btn::A) => return self.swap_cart(),
+            Action::GbaDown(Btn::B)
+            | Action::QuickMenu
+            | Action::Polaroids
+            | Action::GameMenu => return self.close_switcher(),
+            Action::Eject => {
+                self.close_switcher();
+                return self.eject();
+            }
+            _ => return,
+        }
+        // The six shown follow the one chosen.
+        if sw.at < sw.first {
+            sw.first = sw.at;
+        } else if sw.at >= sw.first + SWITCHER_SHOWN {
+            sw.first = sw.at + 1 - SWITCHER_SHOWN;
+        }
+    }
+
+    /// The chosen game: the one playing saves and comes out, and the chosen one goes in.
+    fn swap_cart(&mut self) {
+        let Some(sw) = self.switcher.take() else {
+            return;
+        };
+        let Some(seat) = sw.games.get(sw.at).and_then(|g| self.bundle_seat(g)) else {
+            return self.refuse();
+        };
+        self.swap_to = Some(seat);
+        self.eject();
+        if !matches!(self.phase, Phase::Ejecting { .. }) {
+            self.swap_to = None;
+        }
+    }
+
+    fn switcher_seats(&self) -> Vec<(usize, usize)> {
+        self.switcher.as_ref().map_or(Vec::new(), |sw| {
+            sw.games
+                .iter()
+                .skip(sw.first.saturating_sub(1))
+                .take(SWITCHER_SHOWN + 2)
+                .filter_map(|g| self.bundle_seat(g))
+                .collect()
+        })
+    }
+
+    /// The chosen game's name, for the frontend to print under the carts.
+    pub fn switcher_title(&self) -> Option<String> {
+        let sw = self.switcher.as_ref()?;
+        let (at, i) = self.bundle_seat(sw.games.get(sw.at)?)?;
+        self.shelves[at].1.carts.get(i).map(slot_ui::label_text)
+    }
+
+    pub fn set_switcher_title_face(&mut self, face: Option<(TexId, u32, u32)>) {
+        self.switcher_title = face;
+    }
+
+    pub fn set_switcher_legend_faces(&mut self, faces: [[(TexId, u32); 2]; 2]) {
+        self.switcher_legends = Some(faces);
+    }
+
+    /// The paused game dimmed, the carts in a row with the chosen one raised, its name under
+    /// them, and B Back and A Swap along the bottom.
+    fn draw_switcher(&self, out: &mut Vec<Draw>) {
+        let Some(sw) = &self.switcher else {
+            return;
+        };
+        let canvas = self.canvas();
+        out.push(Draw::Rect {
+            x: 0.0,
+            y: 0.0,
+            w: canvas.w,
+            h: canvas.h,
+            colour: [0.0, 0.0, 0.0, 0.62],
+        });
+        let shown = sw.games.len().min(SWITCHER_SHOWN);
+        let spread = (canvas.w - 40.0) / (SWITCHER_SHOWN as f32 + 0.5);
+        let mid_x = canvas.w / 2.0;
+        let mid_y = (canvas.h * 0.42).round();
+        for k in 0..shown {
+            let at = sw.first + k;
+            let Some((shelf, i)) = sw.games.get(at).and_then(|g| self.bundle_seat(g)) else {
+                continue;
+            };
+            let chosen = at == sw.at;
+            let (cw, ch) = slot_ui::cart_box(sw.games[at].platform);
+            let scale = match chosen {
+                true => SWITCHER_SCALE_CHOSEN,
+                false => SWITCHER_SCALE,
+            };
+            let (w, h) = (cw as f32 * scale, ch as f32 * scale);
+            let cx = mid_x + (k as f32 - (shown as f32 - 1.0) / 2.0) * spread;
+            let lift = if chosen { 10.0 } else { 0.0 };
+            let rect = [(cx - w / 2.0).round(), (mid_y - h / 2.0 - lift).round(), w, h];
+            let carts = &self.shelves[shelf].1;
+            match chosen {
+                true => carts.draw_cart_at(i, rect, out),
+                false => carts.draw_cart_faded(i, rect, 0.7, out),
+            }
+        }
+        if let Some((tex, w, h)) = self.switcher_title {
+            let (w, h) = (w as f32, h as f32);
+            out.push(Draw::Tex {
+                x: canvas.centred(w).round(),
+                y: (mid_y + SWITCHER_TITLE_DY).round(),
+                w,
+                h,
+                tex,
+                alpha: 1.0,
+            });
+        }
+        if let Some(faces) = self.switcher_legends {
+            self.draw_spread_legends(&faces[0], self.legend_y(), 1.0, out);
+        }
+    }
+
     // ---- slotPlus: a game's own screen settings ----
 
     pub fn set_scope_faces(&mut self, faces: [(TexId, u32, u32); 2]) {
@@ -5990,6 +6211,7 @@ impl App {
                 .map(|i| (self.shelf_at, i)),
         );
         wants.extend(self.bundle_seats());
+        wants.extend(self.switcher_seats());
         wants
             .into_iter()
             .filter(|(at, i)| self.shelves[*at].1.face(*i).is_none())
@@ -8895,6 +9117,9 @@ impl App {
             Action::GbaUp(Btn::Right) => self.shelf_mut().release_right(),
             _ => {}
         }
+        if self.switcher.is_some() && matches!(self.phase, Phase::Playing { .. }) {
+            return self.switcher_input(action);
+        }
         if self.game_menu.is_some() {
             return self.game_menu_input(action);
         }
@@ -9218,6 +9443,10 @@ impl App {
                 self.undo(self.now());
             }
             QuickRow::States => self.open_states(),
+            QuickRow::SwapCart => {
+                self.in_game_menu = None;
+                self.open_switcher();
+            }
             QuickRow::Screenshots => self.open_shots(),
             QuickRow::Guide => self.open_guide(),
             QuickRow::AchievementList => self.view_playing_set(),
@@ -9252,6 +9481,12 @@ impl App {
             if self.now().saturating_sub(at) <= MENU_DOUBLE_TAP_MS {
                 self.in_game_menu = before;
             }
+        }
+        // slotPlus 3.4: a double tap opens the cart switcher (Ultra), unless Shortcuts says
+        // States, as it always did.
+        if self.switcher_on_double_tap() {
+            self.in_game_menu = None;
+            return self.open_switcher();
         }
         match self.in_game_menu {
             Some(_) => self.open_states(),
@@ -9436,6 +9671,7 @@ impl App {
             | QuickRow::KidBedtime
             | QuickRow::KidWake
             | QuickRow::Mono
+            | QuickRow::ScDoubleTap
             | QuickRow::ShrinkWrap
             | QuickRow::ShelfLifeSwitch
             | QuickRow::Dust
@@ -9456,6 +9692,7 @@ impl App {
             | QuickRow::UndoLoad
             | QuickRow::UndoReset
             | QuickRow::States
+            | QuickRow::SwapCart
             | QuickRow::Screenshots
             | QuickRow::Guide
             | QuickRow::AchievementList
@@ -9901,6 +10138,7 @@ impl App {
                 s.kid_wake = step_among(&QuickValue::WAKE_TIMES, s.kid_wake, right);
             }
             QuickRow::Mono => s.mono = !s.mono,
+            QuickRow::ScDoubleTap => s.double_tap_states = !s.double_tap_states,
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
             QuickRow::ScreenGeneral
             | QuickRow::Brightness
@@ -9929,6 +10167,7 @@ impl App {
             | QuickRow::UndoLoad
             | QuickRow::UndoReset
             | QuickRow::States
+            | QuickRow::SwapCart
             | QuickRow::Screenshots
             | QuickRow::Guide
             | QuickRow::AchievementList
@@ -10513,6 +10752,11 @@ impl App {
                     self.sit(seat);
                 }
                 self.land_for_kid();
+                // slotPlus 3.4: the cart switcher's choice goes in once the last one is out.
+                if let Some((shelf, index)) = self.swap_to.take() {
+                    self.sit(crate::editing::Seat { shelf, index });
+                    self.insert(!self.state.resume_insert);
+                }
             }
             let seated = match &self.phase {
                 Phase::Playing { cart } => Some(cart.clone()),
@@ -11933,6 +12177,7 @@ impl App {
             self.draw_hold_picker(&picker, out);
         }
         self.draw_shelf_picker(out);
+        self.draw_switcher(out);
         if let Some(menu) = self.game_menu {
             self.draw_game_menu(menu, out);
         }

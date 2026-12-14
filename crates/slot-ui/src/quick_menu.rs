@@ -224,10 +224,14 @@ pub enum QuickRow {
     KidWake,
     /// slotPlus 3.4: System → Mono Sound.
     Mono,
+    /// slotPlus 3.4: the in-game menu's Swap Cart (the cart switcher), and what a double tap
+    /// of MENU opens in a game (Controls → Shortcuts).
+    SwapCart,
+    ScDoubleTap,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 196 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 198 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -426,6 +430,8 @@ impl QuickRow {
         QuickRow::KidBedtime,
         QuickRow::KidWake,
         QuickRow::Mono,
+        QuickRow::SwapCart,
+        QuickRow::ScDoubleTap,
     ];
 
     /// slotPlus 3.1: grouped by what someone is trying to do. Look is how the shelf looks
@@ -579,7 +585,8 @@ impl QuickRow {
         QuickRow::GameTurboB,
     ];
 
-    pub const SHORTCUTS: [QuickRow; 19] = [
+    pub const SHORTCUTS: [QuickRow; 20] = [
+        QuickRow::ScDoubleTap,
         QuickRow::ScSave,
         QuickRow::ScLoad,
         QuickRow::ScReset,
@@ -710,12 +717,13 @@ impl QuickRow {
         })
     }
 
-    pub const PLAY: [QuickRow; 10] = [
+    pub const PLAY: [QuickRow; 11] = [
         QuickRow::Resume,
         QuickRow::UndoSave,
         QuickRow::UndoLoad,
         QuickRow::UndoReset,
         QuickRow::States,
+        QuickRow::SwapCart,
         QuickRow::Screenshots,
         QuickRow::Guide,
         QuickRow::AchievementList,
@@ -1004,12 +1012,15 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 4] = [
-        // 3.4: Kid Mode's volume limit and bedtime, and mono sound.
+    pub const NEW: [QuickRow; 6] = [
+        // 3.4: Kid Mode's volume limit and bedtime, mono sound, and the cart switcher (in a
+        // game, and its double tap of MENU).
         QuickRow::KidVolumeCap,
         QuickRow::KidBedtime,
         QuickRow::KidWake,
         QuickRow::Mono,
+        QuickRow::SwapCart,
+        QuickRow::ScDoubleTap,
     ];
 
     /// slotPlus: which version `NEW` is the list for. The rows whose dots have been cleared
@@ -1096,6 +1107,8 @@ impl QuickRow {
             QuickRow::KidBedtime => "Bedtime",
             QuickRow::KidWake => "Wake-Up",
             QuickRow::Mono => "Mono Sound",
+            QuickRow::SwapCart => "Swap Cart",
+            QuickRow::ScDoubleTap => "Double-Tap MENU",
             QuickRow::Kid => "Kid Mode",
             QuickRow::Online => "Online",
             QuickRow::ShelfLife | QuickRow::ShelfLifeSwitch => "Shelf Life",
@@ -1469,6 +1482,9 @@ pub enum QuickValue {
     Cap70,
     Cap60,
     Cap50,
+    /// slotPlus 3.4: what a double tap of MENU opens in a game.
+    TapSwitcher,
+    TapStates,
     /// slotPlus 3.4: Kid Mode's bedtime and wake-up, in 15-minute steps, on a 12- and a
     /// 24-hour clock (`QuickValue::clock`).
     Clock12At1800,
@@ -1558,7 +1574,7 @@ pub enum QuickValue {
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 170] = [
+    pub const ALL: [QuickValue; 172] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1645,6 +1661,8 @@ impl QuickValue {
         QuickValue::Cap70,
         QuickValue::Cap60,
         QuickValue::Cap50,
+        QuickValue::TapSwitcher,
+        QuickValue::TapStates,
         QuickValue::Clock12At1800,
         QuickValue::Clock24At1800,
         QuickValue::Clock12At1815,
@@ -1938,6 +1956,8 @@ impl QuickValue {
             QuickValue::Cap70 => "70%",
             QuickValue::Cap60 => "60%",
             QuickValue::Cap50 => "50%",
+            QuickValue::TapSwitcher => "Cart Switcher",
+            QuickValue::TapStates => "States",
             QuickValue::Clock12At1800 => "6:00 PM",
             QuickValue::Clock24At1800 => "18:00",
             QuickValue::Clock12At1815 => "6:15 PM",

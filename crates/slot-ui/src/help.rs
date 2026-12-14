@@ -204,6 +204,8 @@ impl QuickRow {
             QuickRow::KidBedtime => "No play from this time. A game going saves and ejects.",
             QuickRow::KidWake => "When play can start again after bedtime.",
             QuickRow::Mono => "Both ears hear the same sound, for one earbud or one ear.",
+            QuickRow::SwapCart => "Swap to another recent game without going back to the shelf.",
+            QuickRow::ScDoubleTap => "What a double tap of MENU opens in a game.",
             QuickRow::DateTime => "Sets the clock and time zone.",
             QuickRow::Nickname => "Your name, used for link play and the DS.",
             QuickRow::LidOff => "How long the lid can stay shut before power off.",
