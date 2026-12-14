@@ -11,9 +11,10 @@ slot uses them yet.
 The console is boxes in millimetres, each face painted flat and set in perspective with
 nes.py's tools. Measured from the user's straight-down photograph: the low front half with
 the big purple POWER and RESET sliders on the two blocks that stand out at the front,
-the grey eject lever standing in its channel between them; a slope (slotPlus and the
-tag line, where the maker's name was) up to the cartridge slot's block, the slot a thin
-line between two flaps; the shoulders either side of it, lower; the high back. Each
+the grey eject lever standing in its channel between them. The back half rises straight
+up from it, its top sunk in a channel across the middle where the cartridge goes: slotPlus
+and the tag line at the channel's front (where the maker's name was), then the two flaps
+with the slot a thin line between them. Each
 block's front carries a long, low controller socket; the power light is at the left, and
 a ribbed foot runs round the bottom.
 """
@@ -41,11 +42,12 @@ nes.FONTS['italic_caps'] = ['/usr/share/fonts/opentype/inter/Inter-BoldItalic.ot
 # the two blocks under POWER and RESET stand out past it), z up. Measured from the user's
 # straight-down photograph (2026-12-13), 200 mm across.
 WIDE, DEEP = 200.0, 242.0
-LOW, SHOULDER, HIGH = 50.0, 64.0, 72.0
-FRONT_TOP = 103.0        # the low front half's top, front to back
-SLOPE_TOP = 131.0        # where the slope with the name meets the slot's block
-PLATEAU = 179.0          # where the high back begins
-SIDE = (29.0, 171.0)     # the shoulders end and the middle begins
+LOW, HIGH = 50.0, 72.0
+FRONT_TOP = 103.0        # the low front half's top, front to back; the back half rises
+                         # straight up from here
+CHANNEL_BACK = 179.0     # the back of the channel the cartridge goes into
+CHANNEL_DEEP = 4.0       # how far its floor is below the top
+SIDE = (29.0, 171.0)     # the channel, across
 BUMPS = ((29.0, 83.0), (117.0, 171.0))  # the blocks under POWER and RESET, across
 BUMP_OUT = 5.0           # how far they stand out at the front
 EJECT = (83.0, 117.0)    # the eject lever's channel between them
@@ -111,62 +113,50 @@ def bump_top(light):
     return f.image()
 
 
-def slope_middle(light):
-    """The slope between the low front and the slot's block, with slotPlus and the tag line."""
-    h = math.hypot(SLOPE_TOP - FRONT_TOP, HIGH - LOW)
+def channel_floor(light):
+    """The channel's floor: slotPlus and the tag line at its front, then the two flaps with
+    the slot a thin line between them."""
+    d = CHANNEL_BACK - FRONT_TOP
     w = SIDE[1] - SIDE[0]
-    f = Face(w, h, PALE, 12, light, fall=0.08)
-    edges(f, w, h)
-    f.text(7, h * 0.66, 'slotPlus', 'italic', 10.0, INK)
-    f.text(7.6, h * 0.66 + 4.2, TAG_LINE, 'italic_caps', 2.7, INK, spacing=0.6)
-    return f.image()
-
-
-def slope_shoulder(light, seed):
-    h = math.hypot(SLOPE_TOP - FRONT_TOP, SHOULDER - LOW)
-    f = Face(SIDE[0], h, PALE, seed, light, fall=0.08)
-    edges(f, SIDE[0], h)
-    return f.image()
-
-
-def slot_block(light):
-    """The slot's block between the shoulders: two flaps, the slot a thin line between them."""
-    d = PLATEAU - SLOPE_TOP
-    w = SIDE[1] - SIDE[0]
-    f = Face(w, d, PALE, 13, light, fall=-0.04)
-    fy = lambda y: PLATEAU - y
-    f.mul(0, fy(SLOT_LINE), w, d, 0.96)
+    f = Face(w, d, PALE, 13, light * 0.96, fall=-0.04)
+    fy = lambda y: CHANNEL_BACK - y
+    f.text(7, fy(FRONT_TOP + 11), 'slotPlus', 'italic', 10.0, INK)
+    f.text(7.6, fy(FRONT_TOP + 6.6), TAG_LINE, 'italic_caps', 2.7, INK, spacing=0.6)
+    # The front flap's edge, the slot, and the back flap.
+    f.groove(0, fy(FRONT_TOP + 22), w, fy(FRONT_TOP + 22), w=0.5)
+    f.mul(0, fy(SLOT_LINE), w, fy(FRONT_TOP + 22), 1.02)
     f.fill(0, fy(SLOT_LINE) - 0.5, w, fy(SLOT_LINE) + 0.9, (44, 42, 50), grainy=False)
     f.mul(0, fy(SLOT_LINE) + 0.9, w, fy(SLOT_LINE) + 1.4, 1.12)
     for x in FLAP_SEAMS:
-        f.groove(x - SIDE[0], fy(SLOT_LINE) + 1, x - SIDE[0], d, w=0.3)
-    f.mul(0, d - 1.0, w, d, 1.08)
-    f.mul(0, 0, 0.8, d, 0.8)
-    f.mul(w - 0.8, 0, w, d, 1.06)
+        f.groove(x - SIDE[0], fy(SLOT_LINE) + 1, x - SIDE[0], fy(FRONT_TOP + 22), w=0.3)
+    # In shadow under the walls at the back and the left.
+    f.mul(0, 0, w, 2.5, 0.8)
+    f.mul(0, 0, 2.0, d, 0.86)
     return f.image()
 
 
-def shoulder_top(light, seed):
-    d = PLATEAU - SLOPE_TOP
-    f = Face(SIDE[0], d, PALE, seed, light, fall=-0.04)
-    f.mul(0, d - 1.0, SIDE[0], d, 1.06)
+def top_part(light, w, d, seed, back=False):
+    """A piece of the back half's top: rounded at the front edge, shaded at the back."""
+    f = Face(w, d, PALE, seed, light, fall=-0.04)
+    f.mul(0, d - 1.6, w, d, 1.08)
+    if back:
+        f.mul(0, 0, w, 1.4, 0.9)
     return f.image()
 
 
-def plateau(light):
-    d = DEEP - PLATEAU
-    f = Face(WIDE, d, PALE, 14, light, fall=-0.04)
-    f.mul(0, d - 1.4, WIDE, d, 1.07)
-    f.mul(0, 0, WIDE, 1.2, 0.9)
-    f.mul(0, 0, 1.2, d, 0.94)
-    f.mul(WIDE - 1.2, 0, WIDE, d, 0.92)
-    return f.image()
-
-
-def riser(light, w, h, seed):
-    """A small upright face where one level steps up to the next."""
-    f = Face(w, h, PALE, seed, light * 0.9, fall=0.1)
+def wall(light, w, h, seed, lit=1.0):
+    """An upright face: a step's front, or a wall of the channel."""
+    f = Face(w, h, PALE, seed, light * lit, fall=0.12)
     edges(f, w, h)
+    return f.image()
+
+
+def step_front(light, w, seed):
+    """The back half's front, rising straight up from the low half."""
+    h = HIGH - LOW
+    f = Face(w, h, PALE, seed, light, fall=0.12)
+    f.mul(0, 0, w, 1.4, 1.1)
+    f.mul(0, h - 1.4, w, h, 0.72)
     return f.image()
 
 
@@ -204,16 +194,28 @@ def bump_front(light, n):
     f.mul(w - 0.6, 0, w, LOW, 1.08)
 
     def socket(d):
-        x0, x1, y0, y1 = 6.0, w - 6.0, fz(27.5), fz(17.0)
-        d.rounded_rectangle([(x0 - 0.8) * T, (y0 - 0.8) * T, (x1 + 0.8) * T, (y1 + 0.8) * T], radius=2.6 * T,
-                            fill=(120, 118, 130))
-        d.rounded_rectangle([x0 * T, y0 * T, x1 * T, y1 * T], radius=2.2 * T, fill=DARK)
-        d.rounded_rectangle([(x0 + 2.2) * T, (y0 + 2.0) * T, (x1 - 2.2) * T, (y1 - 2.0) * T], radius=1.2 * T,
-                            fill=(20, 20, 24))
-        for k in range(7):
-            x = x0 + 8 + k * (x1 - x0 - 16) / 6
-            d.rectangle([(x - 1.0) * T, (y0 + 3.4) * T, (x + 1.0) * T, (y1 - 3.4) * T], fill=(48, 48, 54))
-            d.rectangle([(x - 0.35) * T, (y0 + 3.8) * T, (x + 0.35) * T, (y1 - 3.8) * T], fill=(170, 160, 120))
+        # The SNES's socket: long and low, square at its left end and round at its right,
+        # a light frame round a dark mouth parted into four pins and three.
+        x0, x1, y0, y1 = 9.0, w - 9.0, fz(25.5), fz(16.5)
+        r = (y1 - y0) / 2
+
+        def stadium(a0, b0, a1, b1, rr, fill):
+            d.rounded_rectangle([a0 * T, b0 * T, a1 * T, b1 * T], radius=rr * T, fill=fill)
+            d.rectangle([a0 * T, b0 * T, (a0 + rr) * T, b1 * T], fill=fill)
+        stadium(x0 - 1.4, y0 - 1.4, x1 + 1.4, y1 + 1.4, r + 1.4, (150, 148, 160))
+        stadium(x0 - 0.5, y0 - 0.5, x1 + 0.5, y1 + 0.5, r + 0.5, (120, 118, 130))
+        stadium(x0, y0, x1, y1, r, (16, 16, 20))
+        split = x0 + (x1 - x0) * 0.56
+        d.rectangle([(split - 0.8) * T, y0 * T, (split + 0.8) * T, y1 * T], fill=(96, 94, 104))
+        for k, x in enumerate(np.linspace(x0 + 3.0, split - 3.0, 4)):
+            d.rounded_rectangle([(x - 1.1) * T, (y0 + 1.6) * T, (x + 1.1) * T, (y1 - 1.6) * T], radius=0.5 * T,
+                                fill=(44, 44, 50))
+            d.rectangle([(x - 0.35) * T, (y0 + 2.2) * T, (x + 0.35) * T, (y1 - 2.2) * T], fill=(190, 176, 120))
+        for x in np.linspace(split + 3.0, x1 - r - 0.6, 3):
+            d.rounded_rectangle([(x - 1.1) * T, (y0 + 1.6) * T, (x + 1.1) * T, (y1 - 1.6) * T], radius=0.5 * T,
+                                fill=(44, 44, 50))
+            d.rectangle([(x - 0.35) * T, (y0 + 2.2) * T, (x + 0.35) * T, (y1 - 2.2) * T], fill=(190, 176, 120))
+        d.line([(x0 * T, y1 * T), ((x1 - r) * T, y1 * T)], fill=(214, 212, 222), width=max(1, T // 3))
     f.shape(socket)
     f.text(w / 2, fz(33), n, 'caps', 2.4, INK, anchor='mm')
     ribs(f, w, LOW)
@@ -254,22 +256,24 @@ def paint(view, lights, drop):
     q = lambda *pts: [view.at(p) for p in pts]
     s0, s1 = SIDE
     right = view.yaw < -1e-3
+    c = HIGH - CHANNEL_DEEP
     if right:
-        # The right side, in four parts along its stepped top.
+        # The right side: low along the front half, then up to the full height.
         warp(img, side_face(ls, FRONT_TOP, LOW, 30), q((WIDE, 0, LOW), (WIDE, FRONT_TOP, LOW), (WIDE, FRONT_TOP, 0), (WIDE, 0, 0)))
-        warp(img, side_face(ls, SLOPE_TOP - FRONT_TOP, LOW, 31), q((WIDE, FRONT_TOP, LOW), (WIDE, SLOPE_TOP, SHOULDER), (WIDE, SLOPE_TOP, 0), (WIDE, FRONT_TOP, 0)))
-        warp(img, side_face(ls, PLATEAU - SLOPE_TOP, SHOULDER, 32), q((WIDE, SLOPE_TOP, SHOULDER), (WIDE, PLATEAU, SHOULDER), (WIDE, PLATEAU, 0), (WIDE, SLOPE_TOP, 0)))
-        warp(img, side_face(ls, DEEP - PLATEAU, HIGH, 33, vents=True), q((WIDE, PLATEAU, HIGH), (WIDE, DEEP, HIGH), (WIDE, DEEP, 0), (WIDE, PLATEAU, 0)))
-    warp(img, plateau(lt), q((0, DEEP, HIGH), (WIDE, DEEP, HIGH), (WIDE, PLATEAU, HIGH), (0, PLATEAU, HIGH)))
-    for x0, x1, seed in ((0, s0, 40), (s1, WIDE, 41)):
-        warp(img, riser(lf, x1 - x0, HIGH - SHOULDER, seed), q((x0, PLATEAU, HIGH), (x1, PLATEAU, HIGH), (x1, PLATEAU, SHOULDER), (x0, PLATEAU, SHOULDER)))
-        warp(img, shoulder_top(lt, seed + 2), q((x0, PLATEAU, SHOULDER), (x1, PLATEAU, SHOULDER), (x1, SLOPE_TOP, SHOULDER), (x0, SLOPE_TOP, SHOULDER)))
-    warp(img, slot_block(lt), q((s0, PLATEAU, HIGH), (s1, PLATEAU, HIGH), (s1, SLOPE_TOP, HIGH), (s0, SLOPE_TOP, HIGH)))
+        warp(img, side_face(ls, DEEP - FRONT_TOP, HIGH, 33, vents=True), q((WIDE, FRONT_TOP, HIGH), (WIDE, DEEP, HIGH), (WIDE, DEEP, 0), (WIDE, FRONT_TOP, 0)))
+    # The channel: its floor, its back wall, and the wall on the side the view sees.
+    warp(img, channel_floor(lt), q((s0, CHANNEL_BACK, c), (s1, CHANNEL_BACK, c), (s1, FRONT_TOP, c), (s0, FRONT_TOP, c)))
+    warp(img, wall(lf, s1 - s0, CHANNEL_DEEP, 40, 0.92), q((s0, CHANNEL_BACK, HIGH), (s1, CHANNEL_BACK, HIGH), (s1, CHANNEL_BACK, c), (s0, CHANNEL_BACK, c)))
     if right:
-        warp(img, riser(ls, PLATEAU - SLOPE_TOP, HIGH - SHOULDER, 44), q((s1, SLOPE_TOP, HIGH), (s1, PLATEAU, HIGH), (s1, PLATEAU, SHOULDER), (s1, SLOPE_TOP, SHOULDER)))
-    for x0, x1, seed in ((0, s0, 45), (s1, WIDE, 46)):
-        warp(img, slope_shoulder(lf, seed), q((x0, SLOPE_TOP, SHOULDER), (x1, SLOPE_TOP, SHOULDER), (x1, FRONT_TOP, LOW), (x0, FRONT_TOP, LOW)))
-    warp(img, slope_middle(lf), q((s0, SLOPE_TOP, HIGH), (s1, SLOPE_TOP, HIGH), (s1, FRONT_TOP, LOW), (s0, FRONT_TOP, LOW)))
+        warp(img, wall(ls, CHANNEL_BACK - FRONT_TOP, CHANNEL_DEEP, 41, 1.1), q((s0, FRONT_TOP, HIGH), (s0, CHANNEL_BACK, HIGH), (s0, CHANNEL_BACK, c), (s0, FRONT_TOP, c)))
+    # The top round the channel, and behind it.
+    for x0, x1, seed in ((0, s0, 42), (s1, WIDE, 43)):
+        warp(img, top_part(lt, x1 - x0, CHANNEL_BACK - FRONT_TOP, seed), q((x0, CHANNEL_BACK, HIGH), (x1, CHANNEL_BACK, HIGH), (x1, FRONT_TOP, HIGH), (x0, FRONT_TOP, HIGH)))
+    warp(img, top_part(lt, WIDE, DEEP - CHANNEL_BACK, 44, back=True), q((0, DEEP, HIGH), (WIDE, DEEP, HIGH), (WIDE, CHANNEL_BACK, HIGH), (0, CHANNEL_BACK, HIGH)))
+    # The back half's front, straight up from the low half: full height either side, up
+    # to the channel's floor in the middle.
+    for x0, x1, top, seed in ((0, s0, HIGH, 45), (s0, s1, c, 46), (s1, WIDE, HIGH, 47)):
+        warp(img, step_front(lf, x1 - x0, seed), q((x0, FRONT_TOP, top), (x1, FRONT_TOP, top), (x1, FRONT_TOP, LOW), (x0, FRONT_TOP, LOW)))
     warp(img, front_top(lt), q((0, FRONT_TOP, LOW), (WIDE, FRONT_TOP, LOW), (WIDE, 0, LOW), (0, 0, LOW)))
     warp(img, main_front(lf), q((0, 0, LOW), (WIDE, 0, LOW), (WIDE, 0, 0), (0, 0, 0)))
     for n, (x0, x1) in enumerate(BUMPS, 1):
