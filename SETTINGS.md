@@ -139,6 +139,8 @@ The handheld itself.
 
 Resume, Undo Save, Undo Load, Undo Reset, States, Screenshots, Guide, Achievements (Ultra, for a game with a set: the set's printout), Settings (Screen, Gameplay and Controls for the game you're playing) and Exit Game.
 
+On the in-game Screen page (Ultra), hold SELECT for three seconds to change this game's screen alone: its shader, scale, aspect, bezel, overlay, frame blending, palette and colour correction. A note along the top says whether changes reach the whole shelf or only this game. Hold SELECT again to put the game back on its shelf's settings. Brightness, blue light, saturation and contrast stay the handheld's.
+
 ### The blue dots
 
 A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.3 they mark Default Cores (Play), the PICO-8 page's Shader (Screen, with PICO-8 games on the card), the Game Boy's Palette (Screen, and in a game) for its Super Game Boy, and Achievements in the in-game menu.
@@ -171,4 +173,4 @@ Core is Ultra with the setting-up done for you. Its menus follow the same Look, 
 
 **Moving to Core** starts every row Core shows where Core starts it. The clock, Wi-Fi, brightness, volume, Nickname, favorites and the game in the slot carry over, and your games, saves, save states and labels are never touched. Moving back to Ultra keeps the settings you had in Core.
 
-**Left out:** RetroAchievements (and with it the Beaten and Mastered stamps), RomM, Gamebit, Recents and Collections, the in-game States, Screenshots, Guide and Undo rows, Wallpaper Tint, Clean All Carts, Blue Light, Saturation, Contrast, Overlays, Frame Blending, Bezels, the GBA's Scale, and the shortcuts for reset, fast-forward toggle, guide, blue light, colour correction, shader and sunlight.
+**Left out:** RetroAchievements (and with it the Beaten and Mastered stamps), RomM, Gamebit, Recents and Collections, the in-game States, Screenshots, Guide and Undo rows, a game's own screen settings, Wallpaper Tint, Clean All Carts, Blue Light, Saturation, Contrast, Overlays, Frame Blending, Bezels, the GBA's Scale, and the shortcuts for reset, fast-forward toggle, guide, blue light, colour correction, shader and sunlight.
