@@ -723,6 +723,16 @@ pub fn apply_core_options(
         // link mode.
         core.set_option("gearsystem_link_enable", "Disabled");
     }
+    if which == Core::Fceumm {
+        // slotPlus (GKD): the picture a TV showed: the top and bottom eight lines cut, as
+        // FCEUmm's own defaults have it (slot answers only the options it sets, so without
+        // these the core drew all 240 lines, with the scrolling's leftovers along the top
+        // that a TV hid). 256x224, as an SNES game's. The sides stay whole.
+        core.set_option("fceumm_overscan_v_top", "8");
+        core.set_option("fceumm_overscan_v_bottom", "8");
+        core.set_option("fceumm_overscan_h_left", "0");
+        core.set_option("fceumm_overscan_h_right", "0");
+    }
     if which == Core::Ngp {
         // Games that speak both languages run in English.
         core.set_option("ngp_language", "english");
