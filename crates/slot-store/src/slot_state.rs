@@ -621,6 +621,16 @@ pub struct SlotState {
     /// played on it in a locked Kid Mode.
     pub kid_day: i64,
     pub kid_used: u32,
+    /// slotPlus 3.4: the loudest a locked Kid Mode lets the volume go, in percent; 0 is no
+    /// limit.
+    pub kid_volume_cap: u8,
+    /// slotPlus 3.4: when a locked Kid Mode stops play, in minutes after midnight; None is no
+    /// bedtime. Play starts again at `kid_wake`.
+    pub kid_bedtime: Option<u16>,
+    pub kid_wake: u16,
+    /// slotPlus 3.4: both ears hear the same sound (Settings > System), for one earbud or one
+    /// good ear.
+    pub mono: bool,
 }
 
 impl SlotState {
@@ -882,6 +892,10 @@ impl Default for SlotState {
             kid_allowance: 0,
             kid_day: 0,
             kid_used: 0,
+            kid_volume_cap: 0,
+            kid_bedtime: None,
+            kid_wake: 7 * 60,
+            mono: false,
         }
     }
 }
@@ -949,6 +963,15 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
 /// slotPlus: the settings that shape one system's picture, by their keys in the state file:
 /// what a game's own screen settings hold (Settings → Screen in a game, hold SELECT).
 /// Brightness, blue light, saturation and contrast are the handheld's, never a game's.
+/// slotPlus 3.4: the loudest Kid Mode lets the volume go when it's on (and locked, which slot
+/// checks): its limit, or all the way when it has none.
+pub fn volume_cap(state: &SlotState) -> u8 {
+    match (state.kid_mode, state.kid_volume_cap) {
+        (KidMode::Off, _) | (_, 0) => VOLUME_MAX,
+        (_, cap) => cap.min(VOLUME_MAX),
+    }
+}
+
 pub fn screen_keys(platform: Platform) -> Vec<String> {
     let system = match platform.hardware() {
         Platform::Gba | Platform::Gbav => "gba",
@@ -1141,6 +1164,13 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("kid_allowance={}\n", s.kid_allowance));
     text.push_str(&format!("kid_day={}\n", s.kid_day));
     text.push_str(&format!("kid_used={}\n", s.kid_used));
+    text.push_str(&format!("kid_volume_cap={}\n", s.kid_volume_cap));
+    match s.kid_bedtime {
+        Some(at) => text.push_str(&format!("kid_bedtime={at}\n")),
+        None => text.push_str("kid_bedtime=off\n"),
+    }
+    text.push_str(&format!("kid_wake={}\n", s.kid_wake));
+    text.push_str(&format!("mono={}\n", s.mono as u8));
     text.push_str(&format!(
         "collection={}\n",
         s.collection.as_deref().unwrap_or("")
@@ -1254,6 +1284,10 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut kid_allowance = None;
     let mut kid_day = None;
     let mut kid_used = None;
+    let mut kid_volume_cap = None;
+    let mut kid_bedtime = None;
+    let mut kid_wake = None;
+    let mut mono = None;
     let mut collection = None;
     let mut gba_video = None;
     for line in text.lines().filter(|l| !l.is_empty()) {
@@ -1344,6 +1378,15 @@ fn parse(text: &str) -> Option<SlotState> {
             "kid_allowance" => kid_allowance = value.parse().ok(),
             "kid_day" => kid_day = value.parse().ok(),
             "kid_used" => kid_used = value.parse().ok(),
+            "kid_volume_cap" => kid_volume_cap = value.parse::<u8>().ok().filter(|v| *v <= 100),
+            "kid_bedtime" => {
+                kid_bedtime = match value {
+                    "off" => Some(None),
+                    v => v.parse::<u16>().ok().filter(|m| *m < 24 * 60).map(Some),
+                }
+            }
+            "kid_wake" => kid_wake = value.parse::<u16>().ok().filter(|m| *m < 24 * 60),
+            "mono" => mono = flag(value),
             "collection" => collection = Some(value.to_string()).filter(|v| !v.is_empty()),
             "gba_video" => gba_video = flag(value),
             "shader_gb" => shader_gb = Shader::parse(value).filter(|s| Shader::GB.contains(s)),
@@ -1486,6 +1529,10 @@ fn parse(text: &str) -> Option<SlotState> {
         kid_allowance: kid_allowance.unwrap_or(fallback.kid_allowance),
         kid_day: kid_day.unwrap_or(fallback.kid_day),
         kid_used: kid_used.unwrap_or(fallback.kid_used),
+        kid_volume_cap: kid_volume_cap.unwrap_or(fallback.kid_volume_cap),
+        kid_bedtime: kid_bedtime.unwrap_or(fallback.kid_bedtime),
+        kid_wake: kid_wake.unwrap_or(fallback.kid_wake),
+        mono: mono.unwrap_or(fallback.mono),
         collection,
         gba_video: gba_video.unwrap_or(false),
     })

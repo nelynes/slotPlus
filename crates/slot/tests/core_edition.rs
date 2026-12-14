@@ -131,6 +131,7 @@ fn core_shows_only_the_rows_it_keeps() {
             QuickRow::Kid,
             QuickRow::DateTime,
             QuickRow::Nickname,
+            QuickRow::Mono,
             QuickRow::About
         ]
     );

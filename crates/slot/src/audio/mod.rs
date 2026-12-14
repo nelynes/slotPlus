@@ -16,6 +16,7 @@ pub use alsa::{AlsaSink, HDMI_ENV};
 pub use host::HostAudio;
 pub use jack::{follows_jack, Jack, RouteWatch};
 pub use pacer::Pacer;
+pub use ring::downmix;
 pub use ring::{ring_capacity, Ring};
 pub use sfx::Sfx;
 pub use silence::Silence;

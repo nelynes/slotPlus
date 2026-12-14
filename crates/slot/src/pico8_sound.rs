@@ -154,7 +154,11 @@ pub fn prepare(root: &std::path::Path) -> i32 {
         true => (state.volume_hp, state.muted_hp),
         false => (state.volume, state.muted),
     };
-    let level = if muted { 0 } else { level };
+    let level = if muted {
+        0
+    } else {
+        level.min(slot_store::volume_cap(&state))
+    };
     match set(level) {
         true => {
             eprintln!("slot: pico8 sound: {PCM} at {level}");

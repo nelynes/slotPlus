@@ -27,6 +27,8 @@ pub struct Ring {
     capacity: AtomicUsize,
     rate: AtomicU32,
     muted: AtomicBool,
+    /// slotPlus 3.4: both channels play their average (System → Mono Sound).
+    mono: AtomicBool,
     idle: AtomicBool,
     overruns: AtomicU64,
     underruns: AtomicU64,
@@ -54,6 +56,7 @@ impl Ring {
             capacity: AtomicUsize::new(capacity_frames),
             rate: AtomicU32::new(0),
             muted: AtomicBool::new(false),
+            mono: AtomicBool::new(false),
             overruns: AtomicU64::new(0),
             underruns: AtomicU64::new(0),
             xruns: AtomicU64::new(0),
@@ -184,7 +187,13 @@ impl Ring {
         }
         if self.muted() {
             out.fill(0);
+        } else if self.mono.load(Ordering::Relaxed) {
+            downmix(out);
         }
+    }
+
+    pub fn set_mono(&self, mono: bool) {
+        self.mono.store(mono, Ordering::Relaxed);
     }
 
     pub fn queued_frames(&self) -> usize {
@@ -244,6 +253,15 @@ impl Ring {
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// slotPlus 3.4: each frame's left and right, both made their average.
+pub fn downmix(samples: &mut [i16]) {
+    for frame in samples.chunks_exact_mut(2) {
+        let mid = ((i32::from(frame[0]) + i32::from(frame[1])) / 2) as i16;
+        frame[0] = mid;
+        frame[1] = mid;
     }
 }
 

@@ -750,6 +750,8 @@ pub struct App {
     /// added, and whether the five-minute warning has been shown today.
     kid_frac: f32,
     kid_warned: bool,
+    /// slotPlus 3.4: the five-minute bedtime warning has been shown.
+    kid_bed_warned: bool,
     held_dir: Option<(Btn, Millis, usize)>,
     refusal: Option<Refusal>,
     refused_from: Option<f32>,
@@ -1556,6 +1558,7 @@ impl App {
             shows_tears: false,
             kid_frac: 0.0,
             kid_warned: false,
+            kid_bed_warned: false,
             held_dir: None,
             refusal: None,
             refused_from: None,
@@ -3681,6 +3684,20 @@ impl App {
                     })
                     .unwrap_or(QuickValue::Off),
             ),
+            QuickRow::KidVolumeCap => Some(
+                QuickValue::VOLUME_CAP
+                    .into_iter()
+                    .find(|v| v.cap().unwrap_or(0) == self.state.kid_volume_cap)
+                    .unwrap_or(QuickValue::Off),
+            ),
+            QuickRow::KidBedtime => Some(
+                self.state
+                    .kid_bedtime
+                    .and_then(|at| QuickValue::clock(at, self.state.clock_24h))
+                    .unwrap_or(QuickValue::Off),
+            ),
+            QuickRow::KidWake => QuickValue::clock(self.state.kid_wake, self.state.clock_24h),
+            QuickRow::Mono => Some(QuickValue::flag(self.state.mono)),
             QuickRow::Dust => Some(QuickValue::flag(self.state.dust)),
             QuickRow::Wear => Some(QuickValue::flag(self.state.wear)),
             QuickRow::CleanResets => Some(match self.state.clean_resets {
@@ -4711,6 +4728,11 @@ impl App {
         }
         if self.state.kid_mode == KidMode::Off {
             hidden.push(QuickRow::KidAllowance);
+            hidden.push(QuickRow::KidVolumeCap);
+            hidden.push(QuickRow::KidBedtime);
+        }
+        if self.state.kid_mode == KidMode::Off || self.state.kid_bedtime.is_none() {
+            hidden.push(QuickRow::KidWake);
         }
         if cfg!(feature = "nds") || self.kid_locked() {
             hidden.push(QuickRow::Nickname);
@@ -5062,6 +5084,8 @@ impl App {
         s.kid_mode = KidMode::Off;
         s.kid_shelf = d.kid_shelf;
         s.kid_allowance = d.kid_allowance;
+        (s.kid_volume_cap, s.kid_bedtime, s.kid_wake) = (d.kid_volume_cap, d.kid_bedtime, d.kid_wake);
+        s.mono = d.mono;
         self.controls = Controls::default();
     }
 
@@ -6152,6 +6176,30 @@ impl App {
         }
     }
 
+    /// slotPlus 3.4: a locked Kid Mode's bedtime has come (and wake-up hasn't). Needs the
+    /// clock set, as a handheld that doesn't know the time can't know it's late.
+    pub fn kid_bedtime_now(&self) -> bool {
+        let Some(bedtime) = self.state.kid_bedtime.filter(|_| self.kid_locked()) else {
+            return false;
+        };
+        if !self.state.clock_set {
+            return false;
+        }
+        let minute = (self.wall_secs().rem_euclid(86_400) / 60) as u16;
+        in_bedtime(minute, bedtime, self.state.kid_wake)
+    }
+
+    /// slotPlus 3.4: whole minutes until a locked Kid Mode's bedtime, if one is set and it
+    /// isn't bedtime already.
+    fn kid_minutes_to_bed(&self) -> Option<u16> {
+        let bedtime = self.state.kid_bedtime.filter(|_| self.kid_locked())?;
+        if !self.state.clock_set || self.kid_bedtime_now() {
+            return None;
+        }
+        let minute = (self.wall_secs().rem_euclid(86_400) / 60) as u16;
+        Some((bedtime + 24 * 60 - minute) % (24 * 60))
+    }
+
     /// The day's allowance is used up.
     pub fn kid_time_up(&mut self) -> bool {
         let Some(limit) = self.kid_limit() else {
@@ -6165,6 +6213,23 @@ impl App {
     /// allowance. A warning five minutes before the end; at the end the game saves and the
     /// cart comes out, as a parent would take the Game Boy away.
     pub fn kid_tick(&mut self, dt: f32) {
+        // slotPlus 3.4: bedtime, as the allowance's end: a warning five minutes before, and
+        // at bedtime the game saves and the cart comes out.
+        if matches!(self.phase, Phase::Playing { .. }) {
+            if self.kid_bedtime_now() {
+                self.hud.toast(Toast::KidBedtime, self.now());
+                self.persist_soon();
+                return self.eject();
+            }
+            match self.kid_minutes_to_bed() {
+                Some(left) if left <= 5 && !self.kid_bed_warned => {
+                    self.kid_bed_warned = true;
+                    self.hud.toast(Toast::KidBedtimeSoon, self.now());
+                }
+                Some(left) if left > 5 => self.kid_bed_warned = false,
+                _ => {}
+            }
+        }
         let Some(limit) = self.kid_limit() else {
             return;
         };
@@ -9367,6 +9432,10 @@ impl App {
             | QuickRow::KidMode
             | QuickRow::KidShelf
             | QuickRow::KidAllowance
+            | QuickRow::KidVolumeCap
+            | QuickRow::KidBedtime
+            | QuickRow::KidWake
+            | QuickRow::Mono
             | QuickRow::ShrinkWrap
             | QuickRow::ShelfLifeSwitch
             | QuickRow::Dust
@@ -9819,6 +9888,19 @@ impl App {
                 };
                 s.kid_allowance = all[to].minutes().map_or(0, u16::from);
             }
+            QuickRow::KidVolumeCap => {
+                let all = QuickValue::VOLUME_CAP.map(|v| v.cap().unwrap_or(0));
+                s.kid_volume_cap = step_among(&all, s.kid_volume_cap, right);
+            }
+            QuickRow::KidBedtime => {
+                let mut all = vec![None];
+                all.extend(QuickValue::BEDTIMES.map(Some));
+                s.kid_bedtime = step_among(&all, s.kid_bedtime, right);
+            }
+            QuickRow::KidWake => {
+                s.kid_wake = step_among(&QuickValue::WAKE_TIMES, s.kid_wake, right);
+            }
+            QuickRow::Mono => s.mono = !s.mono,
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
             QuickRow::ScreenGeneral
             | QuickRow::Brightness
@@ -10090,7 +10172,7 @@ impl App {
         let (kind, value) = match action {
             Action::BlueLightUp => (HudKind::BlueLight, up(s.blue_light, 1, BLUE_LIGHT_MAX)),
             Action::BlueLightDown => (HudKind::BlueLight, s.blue_light.saturating_sub(1)),
-            Action::VolumeUp => (HudKind::Volume, up(self.level(), VOLUME_STEP, VOLUME_MAX)),
+            Action::VolumeUp => (HudKind::Volume, up(self.level(), VOLUME_STEP, self.volume_cap())),
             Action::VolumeDown => (HudKind::Volume, self.level().saturating_sub(VOLUME_STEP)),
             _ => return false,
         };
@@ -10264,8 +10346,21 @@ impl App {
         if self.muted() {
             0
         } else {
-            self.level()
+            self.level().min(self.volume_cap())
         }
+    }
+
+    /// slotPlus 3.4: the loudest the volume goes: a locked Kid Mode's limit, or all the way.
+    fn volume_cap(&self) -> u8 {
+        match self.kid_locked() {
+            true => slot_store::volume_cap(&self.state),
+            false => VOLUME_MAX,
+        }
+    }
+
+    /// slotPlus 3.4: System → Mono Sound.
+    pub fn mono(&self) -> bool {
+        self.state.mono
     }
 
     pub fn hud_icon(&self) -> Icon {
@@ -14441,6 +14536,10 @@ impl App {
     fn insert(&mut self, clean: bool) {
         if !self.on_shelf() {
             return;
+        }
+        if self.kid_bedtime_now() {
+            self.hud.toast(Toast::KidBedtime, self.now());
+            return self.refuse();
         }
         if self.kid_time_up() {
             self.hud.toast(Toast::KidTimeUp, self.now());
@@ -20482,6 +20581,27 @@ fn trusted_sav(snapshot: &dyn Snapshot, verb: &str) -> Option<Vec<u8>> {
 
 fn up(level: u8, step: u8, max: u8) -> u8 {
     level.saturating_add(step).min(max)
+}
+
+/// slotPlus 3.4: the next of a row's values, or the one before, going round; a value not
+/// among them starts from the first.
+fn step_among<T: Copy + PartialEq>(all: &[T], now: T, right: bool) -> T {
+    let at = all.iter().position(|v| *v == now).unwrap_or(0);
+    let to = match right {
+        true => (at + 1) % all.len(),
+        false => (at + all.len() - 1) % all.len(),
+    };
+    all[to]
+}
+
+/// slotPlus 3.4: whether a minute of the day (0 to 1439) falls between bedtime and wake-up,
+/// the night running past midnight when bedtime comes later in the day than wake-up.
+pub fn in_bedtime(minute: u16, bedtime: u16, wake: u16) -> bool {
+    match bedtime.cmp(&wake) {
+        std::cmp::Ordering::Greater => minute >= bedtime || minute < wake,
+        std::cmp::Ordering::Less => minute >= bedtime && minute < wake,
+        std::cmp::Ordering::Equal => false,
+    }
 }
 
 fn blending_value(blending: Blending) -> QuickValue {

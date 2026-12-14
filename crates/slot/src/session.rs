@@ -691,6 +691,7 @@ impl Session {
             self.app.set_achievement_awards(awards);
         }
         self.sink.hold_open(self.app.headphones());
+        self.sink.ring().set_mono(self.app.mono());
         if let Some(emu) = &self.emu {
             emu.set_volume(self.app.output_volume());
         }

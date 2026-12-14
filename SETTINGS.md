@@ -128,10 +128,11 @@ Everything that needs the network.
 
 The handheld itself.
 
-- **Kid Mode:** Mode, Kid Shelf (which shelf Kid Mode shows) and Play Time (a daily limit, from 15 minutes to 2 hours)
+- **Kid Mode:** Mode, Kid Shelf (which shelf Kid Mode shows), Play Time (a daily limit, from 15 minutes to 2 hours), Volume Limit (the loudest the volume goes: 80, 70, 60 or 50%), Bedtime (no play from 6:00 pm to 11:00 pm, in 15-minute steps) and Wake-Up (when play can start again, 5:00 to 10:00 am). At bedtime a game saves and its cart comes out, with a warning five minutes before, as when Play Time runs out. Bedtime needs the clock set. New in 3.4
 - **Date & Time**
 - **Nickname:** your name for link play, the back of a HuCard and the DS
 - **Lid Power Off**
+- **Mono Sound:** both ears hear the same sound, for one earbud or one good ear. New in 3.4
 - **Battery Display**
 - **About**
 
@@ -143,7 +144,7 @@ On the in-game Screen page (Ultra), hold SELECT for three seconds to change this
 
 ### The blue dots
 
-A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.3 they mark Default Cores (Play), the PICO-8 page's Shader (Screen, with PICO-8 games on the card), the Game Boy's Palette (Screen, and in a game) for its Super Game Boy, and Achievements in the in-game menu.
+A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.4 they mark Kid Mode's Volume Limit, Bedtime and Wake-Up, and Mono Sound (System).
 
 ---
 
@@ -169,7 +170,7 @@ Core is Ultra with the setting-up done for you. Its menus follow the same Look, 
 - **Kid Mode** is Off or One Shelf.
 - **Screen** has one Shader row for each system with games on the card: **Clean** (sharp pixels) or **Retro** (the look of the handheld's own screen, with Game Boy and Game Boy Color pixels you can see through), starting on Retro. Color Correction stays an On/Off row for the Game Boy Advance and Game Boy Color, and Palette stays on the Game Boy page.
 
-**Kept as in Ultra:** Rewind, Brightness, Kid Shelf and Play Time, Fetch Missing Art, the In-Game button mapping, the shortcuts to save and load a state, rewind, fast forward, take a screenshot, change the brightness and change a Game Boy's palette, Wi-Fi, Check for Updates, Date & Time, Nickname and About.
+**Kept as in Ultra:** Rewind, Brightness, Kid Shelf, Play Time, Volume Limit and Bedtime, Mono Sound, Fetch Missing Art, the In-Game button mapping, the shortcuts to save and load a state, rewind, fast forward, take a screenshot, change the brightness and change a Game Boy's palette, Wi-Fi, Check for Updates, Date & Time, Nickname and About.
 
 **Moving to Core** starts every row Core shows where Core starts it. The clock, Wi-Fi, brightness, volume, Nickname, favorites and the game in the slot carry over, and your games, saves, save states and labels are never touched. Moving back to Ultra keeps the settings you had in Core.
 

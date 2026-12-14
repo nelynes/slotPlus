@@ -39,6 +39,9 @@ pub enum Toast {
     KidUnlocked,
     KidTimeLow,
     KidTimeUp,
+    /// slotPlus 3.4: Kid Mode's bedtime is near, and here.
+    KidBedtimeSoon,
+    KidBedtime,
     TintOff,
     TintLow,
     TintMedium,
@@ -69,7 +72,7 @@ pub const DS_LAYOUTS: [&str; 5] = [
 ];
 
 impl Toast {
-    const FIXED: [Toast; 40] = [
+    const FIXED: [Toast; 42] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -101,6 +104,8 @@ impl Toast {
         Toast::KidUnlocked,
         Toast::KidTimeLow,
         Toast::KidTimeUp,
+        Toast::KidBedtimeSoon,
+        Toast::KidBedtime,
         Toast::TintOff,
         Toast::TintLow,
         Toast::TintMedium,
@@ -157,9 +162,12 @@ impl Toast {
     pub fn hold_ms(self) -> crate::hud::Millis {
         match self {
             Toast::CardRepaired | Toast::CardRepairFailed => REPAIR_HOLD_MS,
-            Toast::Duplicate(_) | Toast::KidUnlocked | Toast::KidTimeLow | Toast::KidTimeUp => {
-                WARNING_HOLD_MS
-            }
+            Toast::Duplicate(_)
+            | Toast::KidUnlocked
+            | Toast::KidTimeLow
+            | Toast::KidTimeUp
+            | Toast::KidBedtimeSoon
+            | Toast::KidBedtime => WARNING_HOLD_MS,
             Toast::TintOff | Toast::TintLow | Toast::TintMedium | Toast::TintHigh => TINT_HOLD_MS,
             _ => crate::hud::HUD_MS,
         }
@@ -216,6 +224,8 @@ impl Toast {
             Toast::KidUnlocked => "Kid Mode is off until restart",
             Toast::KidTimeLow => "5 minutes of play left",
             Toast::KidTimeUp => "That's all the play for today",
+            Toast::KidBedtimeSoon => "5 minutes to bedtime",
+            Toast::KidBedtime => "It's bedtime: no more play tonight",
             Toast::TintOff => "Wallpaper Tint: Off",
             Toast::TintLow => "Wallpaper Tint: 25%",
             Toast::TintMedium => "Wallpaper Tint: 45%",
