@@ -26,7 +26,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 T = 6      # texture pixels per millimetre
 SS = 2     # supersampling of the finished picture
-TAG_LINE = 'PLUG IN AND PLAY'
+TAG_LINE = 'SLOT IN AND PLAY'
 
 # The case, in millimetres: x across, y front to back, z up.
 WIDE, DEEP, TALL = 256.0, 203.0, 89.0
