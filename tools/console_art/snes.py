@@ -9,10 +9,13 @@ the front right and above), after the user's reference photographs (2026-12-13).
 slot uses them yet.
 
 The console is boxes in millimetres, each face painted flat and set in perspective with
-nes.py's tools. The front half is low, with POWER and RESET in purple either side of the
-grey eject lever's channel; a step rises across the middle to the high back half, which
-holds the cartridge slot's flaps. Where the maker's name was, the step says slotPlus over
-the tag line, and the two controller sockets sit low in the front.
+nes.py's tools. Measured from the user's straight-down photograph: the low front half with
+the big purple POWER and RESET sliders on the two blocks that stand out at the front,
+the grey eject lever standing in its channel between them; a slope (slotPlus and the
+tag line, where the maker's name was) up to the cartridge slot's block, the slot a thin
+line between two flaps; the shoulders either side of it, lower; the high back. Each
+block's front carries a long, low controller socket; the power light is at the left, and
+a ribbed foot runs round the bottom.
 """
 
 import argparse
@@ -29,134 +32,203 @@ nes = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(nes)
 Face, warp, T, SS, ROOT, TAG_LINE = nes.Face, nes.warp, nes.T, nes.SS, nes.ROOT, nes.TAG_LINE
 
-# The case, in millimetres: x across, y front to back, z up.
+nes.FONTS['italic'] = ['/usr/share/fonts/opentype/inter/Inter-BlackItalic.otf',
+                       '/usr/share/fonts/opentype/inter/Inter-ExtraBoldItalic.otf']
+nes.FONTS['italic_caps'] = ['/usr/share/fonts/opentype/inter/Inter-BoldItalic.otf',
+                            '/usr/share/fonts/opentype/inter/Inter-SemiBold.otf']
+
+# The case, in millimetres: x across, y front to back (from the front of the main case;
+# the two blocks under POWER and RESET stand out past it), z up. Measured from the user's
+# straight-down photograph (2026-12-13), 200 mm across.
 WIDE, DEEP = 200.0, 242.0
-LOW, HIGH = 52.0, 70.0   # the front half's top, and the back half's
-STEP = (112.0, 128.0)    # the rise between them, front to back
-TRAY = (44.0, 156.0)     # POWER, the eject channel and RESET, across
-EJECT = (94.0, 106.0)    # the eject lever's channel
-SLOT = (56.0, 144.0)     # the cartridge slot's flaps, across
-SLOT_Y = (150.0, 214.0)  # and front to back
+LOW, SHOULDER, HIGH = 50.0, 64.0, 72.0
+FRONT_TOP = 103.0        # the low front half's top, front to back
+SLOPE_TOP = 131.0        # where the slope with the name meets the slot's block
+PLATEAU = 179.0          # where the high back begins
+SIDE = (29.0, 171.0)     # the shoulders end and the middle begins
+BUMPS = ((29.0, 83.0), (117.0, 171.0))  # the blocks under POWER and RESET, across
+BUMP_OUT = 5.0           # how far they stand out at the front
+EJECT = (83.0, 117.0)    # the eject lever's channel between them
+SLOT_LINE = 152.0        # the cartridge slot, a thin line between its two flaps
+FLAP_SEAMS = (55.0, 145.0)
 
-PALE = (198, 196, 208)
-GREY = (150, 148, 160)
-PURPLE = (102, 84, 172)
-INK = (92, 90, 104)
-DARK = (54, 52, 60)
+PALE = (196, 194, 204)
+LEVER = (150, 146, 158)
+PURPLE = (88, 70, 168)
+INK = (96, 94, 108)
+DARK = (58, 58, 64)
 
 
-def low_top(light):
-    """The front half's top, its front edge at the texture's foot."""
-    y1 = STEP[0]
-    f = Face(WIDE, y1, PALE, 11, light, fall=-0.05)
-    fy = lambda y: y1 - y
-    t0, t1 = TRAY
+def edges(f, w, h):
+    f.mul(0, 0, w, 1.0, 1.07)
+    f.mul(0, h - 1.0, w, h, 0.86)
+
+
+def pill(f, x0, y0, x1, y1, word):
+    """POWER or RESET: a wide purple slider, squared off with softened corners, its top
+    lit along the back and shaded at the front edge."""
+    r = 3.2
+
+    def draw(d):
+        d.rounded_rectangle([(x0 - 1.2) * T, (y0 - 1.0) * T, (x1 + 1.2) * T, (y1 + 1.6) * T], radius=(r + 1) * T,
+                            fill=(70, 66, 80))
+        d.rounded_rectangle([x0 * T, y0 * T, x1 * T, y1 * T], radius=r * T, fill=PURPLE)
+        d.rounded_rectangle([(x0 + 1.5) * T, (y0 + 1.2) * T, (x1 - 1.5) * T, (y0 + 7.5) * T], radius=2.2 * T,
+                            fill=(104, 86, 188))
+        d.rounded_rectangle([(x0 + 3) * T, (y0 + 1.8) * T, (x1 - 3) * T, (y0 + 3.4) * T], radius=1 * T,
+                            fill=(150, 136, 222))
+        d.rounded_rectangle([(x0 + 1) * T, (y1 - 2.4) * T, (x1 - 1) * T, (y1 - 0.4) * T], radius=1.2 * T,
+                            fill=(66, 50, 132))
+    f.shape(draw)
+    f.text((x0 + x1) / 2, (y0 + y1) / 2 + 1.4, word, 'italic_caps', 3.6, (226, 220, 246), anchor='mm')
+
+
+def front_top(light):
+    """The low front half's top, its front edge at the texture's foot."""
+    h = FRONT_TOP
+    f = Face(WIDE, h, PALE, 11, light, fall=-0.05)
+    fy = lambda y: h - y
+    for x in SIDE + (EJECT[0], EJECT[1]):
+        f.groove(x, 0, x, h, w=0.4)
+    # The eject lever's channel, and the lever: grey, standing up out of it.
     e0, e1 = EJECT
-    # The tray between the side ridges, a little low, with its seams.
-    f.mul(t0, 0, t1, y1, 0.97)
-    f.groove(t0, 0, t0, y1)
-    f.groove(t1, 0, t1, y1)
-    # The eject lever's channel from the step to the front, and the lever at its back.
-    f.recess(e0, 0, e1, y1, depth=0.78, rim=0.6)
-    f.fill(e0 + 1, fy(y1 - 2), e1 - 1, fy(y1 - 30), GREY, 1.0)
-    f.raised(e0 + 1, fy(y1 - 2), e1 - 1, fy(y1 - 30), lift=1.0, rim=0.6)
-    f.text((e0 + e1) / 2, fy(8), 'EJECT', 'caps', 2.4, INK, anchor='mm')
-    # POWER and RESET: purple, near the step, each in its slot.
-    for x0, x1, word in ((t0 + 6, e0 - 6, 'POWER'), (e1 + 6, t1 - 6, 'RESET')):
-        f.recess(x0 - 1.2, fy(y1 - 6), x1 + 1.2, fy(y1 - 26), depth=0.7, rim=0.6)
-        f.fill(x0, fy(y1 - 7), x1, fy(y1 - 25), PURPLE, 1.0)
-        f.raised(x0, fy(y1 - 7), x1, fy(y1 - 25), lift=1.02, rim=0.9)
-        f.mul(x0, fy(y1 - 7), x1, fy(y1 - 13), 1.08)
-        f.text((x0 + x1) / 2, fy(y1 - 20), word, 'caps', 3.0, (232, 228, 246), anchor='mm')
-    # Rounded edges: lit to the front, shaded to the sides.
-    f.mul(0, y1 - 1.6, WIDE, y1, 1.07)
-    f.mul(0, 0, 1.2, y1, 0.94)
-    f.mul(WIDE - 1.2, 0, WIDE, y1, 0.92)
+    f.recess(e0, 0, e1, h, depth=0.86, rim=0.7)
+    f.fill(e0 + 1.5, fy(87), e1 - 1.5, fy(26), LEVER, 1.0)
+    f.raised(e0 + 1.5, fy(87), e1 - 1.5, fy(26), lift=1.0, rim=1.0)
+    f.mul(e0 + 1.5, fy(87), e1 - 1.5, fy(80), 1.08)
+    f.text((e0 + e1) / 2, fy(31), 'EJECT', 'italic_caps', 3.6, (214, 210, 226), anchor='mm')
+    # POWER and RESET, big, across the blocks.
+    pill(f, 26, fy(87), 85, fy(64), 'POWER')
+    pill(f, 115, fy(87), 174, fy(64), 'RESET')
+    f.mul(0, 0, WIDE, 1.2, 0.9)
+    f.mul(0, h - 1.4, WIDE, h, 1.07)
     return f.image()
 
 
-def step_face(light):
-    """The rise between the halves, slanted, with slotPlus and the tag line on it."""
-    h = math.hypot(STEP[1] - STEP[0], HIGH - LOW)
-    f = Face(WIDE, h, PALE, 12, light, fall=0.1)
-    e0, e1 = EJECT
-    f.recess(e0, 0, e1, h, depth=0.8, rim=0.5)
-    f.mul(0, 0, WIDE, 0.8, 1.1)
-    f.mul(0, h - 0.8, WIDE, h, 0.8)
-    f.text(TRAY[0] + 2, h * 0.62, 'slotPlus', 'bold', 9.0, INK)
-    f.text(TRAY[0] + 2.4, h * 0.62 + 4.6, TAG_LINE, 'caps', 2.6, INK, spacing=0.55)
+def bump_top(light):
+    f = Face(BUMPS[0][1] - BUMPS[0][0], BUMP_OUT, PALE, 17, light)
+    f.mul(0, BUMP_OUT - 1.2, f.w, BUMP_OUT, 1.08)
     return f.image()
 
 
-def high_top(light):
-    """The back half's top, its front edge at the texture's foot, with the slot's flaps."""
-    d = DEEP - STEP[1]
-    f = Face(WIDE, d, PALE, 13, light, fall=-0.04)
-    fy = lambda y: DEEP - y
-    s0, s1 = SLOT
-    y0, y1 = SLOT_Y
-    f.mul(s0, fy(y1), s1, fy(y0), 0.88)
-    # The slot: a raised frame, the two flaps meeting along its middle, and its lines.
-    f.raised(s0 - 3, fy(y1 + 3), s1 + 3, fy(y0 - 3), lift=1.02, rim=0.8)
-    f.recess(s0, fy(y1), s1, fy(y0), depth=0.93, rim=0.7)
-    mid = (y0 + y1) / 2
-    f.groove(s0, fy(mid), s1, fy(mid), w=0.6)
-    for k in (0.22, 0.78):
-        f.groove(s0 + 2, fy(y0 + (y1 - y0) * k), s1 - 2, fy(y0 + (y1 - y0) * k), w=0.35)
-    for x in (s0 + 20, s1 - 20):
-        f.groove(x, fy(y1), x, fy(y0), w=0.35)
-    # The eject channel runs back to the slot.
-    e0, e1 = EJECT
-    f.recess(e0, fy(y0 - 3), e1, d, depth=0.8, rim=0.5)
-    f.mul(0, d - 1.6, WIDE, d, 1.07)
-    f.mul(0, 0, WIDE, 1.4, 0.9)
+def slope_middle(light):
+    """The slope between the low front and the slot's block, with slotPlus and the tag line."""
+    h = math.hypot(SLOPE_TOP - FRONT_TOP, HIGH - LOW)
+    w = SIDE[1] - SIDE[0]
+    f = Face(w, h, PALE, 12, light, fall=0.08)
+    edges(f, w, h)
+    f.text(7, h * 0.66, 'slotPlus', 'italic', 10.0, INK)
+    f.text(7.6, h * 0.66 + 4.2, TAG_LINE, 'italic_caps', 2.7, INK, spacing=0.6)
+    return f.image()
+
+
+def slope_shoulder(light, seed):
+    h = math.hypot(SLOPE_TOP - FRONT_TOP, SHOULDER - LOW)
+    f = Face(SIDE[0], h, PALE, seed, light, fall=0.08)
+    edges(f, SIDE[0], h)
+    return f.image()
+
+
+def slot_block(light):
+    """The slot's block between the shoulders: two flaps, the slot a thin line between them."""
+    d = PLATEAU - SLOPE_TOP
+    w = SIDE[1] - SIDE[0]
+    f = Face(w, d, PALE, 13, light, fall=-0.04)
+    fy = lambda y: PLATEAU - y
+    f.mul(0, fy(SLOT_LINE), w, d, 0.96)
+    f.fill(0, fy(SLOT_LINE) - 0.5, w, fy(SLOT_LINE) + 0.9, (44, 42, 50), grainy=False)
+    f.mul(0, fy(SLOT_LINE) + 0.9, w, fy(SLOT_LINE) + 1.4, 1.12)
+    for x in FLAP_SEAMS:
+        f.groove(x - SIDE[0], fy(SLOT_LINE) + 1, x - SIDE[0], d, w=0.3)
+    f.mul(0, d - 1.0, w, d, 1.08)
+    f.mul(0, 0, 0.8, d, 0.8)
+    f.mul(w - 0.8, 0, w, d, 1.06)
+    return f.image()
+
+
+def shoulder_top(light, seed):
+    d = PLATEAU - SLOPE_TOP
+    f = Face(SIDE[0], d, PALE, seed, light, fall=-0.04)
+    f.mul(0, d - 1.0, SIDE[0], d, 1.06)
+    return f.image()
+
+
+def plateau(light):
+    d = DEEP - PLATEAU
+    f = Face(WIDE, d, PALE, 14, light, fall=-0.04)
+    f.mul(0, d - 1.4, WIDE, d, 1.07)
+    f.mul(0, 0, WIDE, 1.2, 0.9)
     f.mul(0, 0, 1.2, d, 0.94)
     f.mul(WIDE - 1.2, 0, WIDE, d, 0.92)
     return f.image()
 
 
-def front_face(light):
-    """The front, from the low top down to the floor: the power light and two sockets."""
-    f = Face(WIDE, LOW, PALE, 14, light, fall=0.1)
-    fz = lambda z: LOW - z
-    f.mul(0, 0, WIDE, 1.2, 1.08)
-    # A seam a little above the foot, where the case's halves meet.
-    f.groove(0, fz(16), WIDE, fz(16), w=0.5)
-    f.mul(0, fz(16), WIDE, LOW, 0.94)
-    # The power light.
-    f.recess(18, fz(32), 23, fz(27), depth=0.5, rim=0.4)
-    f.fill(18.6, fz(31.4), 22.4, fz(27.6), (200, 40, 34), grainy=False)
-    f.fill(19.0, fz(31.0), 20.4, fz(29.8), (255, 150, 132), grainy=False)
-    # The controller sockets: flat on top, rounded below, seven pins in a row.
-    for cx, n in ((70.0, '1'), (130.0, '2')):
-        f.text(cx, fz(21), n, 'caps', 2.4, INK, anchor='mm')
-
-        def socket(d, cx=cx):
-            x0, x1, y0, y1 = cx - 11, cx + 11, fz(17), fz(5)
-            d.rounded_rectangle([(x0 - 0.8) * T, (y0 - 0.8) * T, (x1 + 0.8) * T, (y1 + 0.8) * T], radius=4.5 * T,
-                                fill=(128, 126, 138))
-            d.rounded_rectangle([x0 * T, y0 * T, x1 * T, y1 * T], radius=4 * T, fill=DARK)
-            d.rounded_rectangle([(x0 + 1.6) * T, (y0 + 2.2) * T, (x1 - 1.6) * T, (y1 - 2.6) * T], radius=2 * T,
-                                fill=(22, 22, 26))
-            for k in range(7):
-                x = x0 + 4.0 + k * (x1 - x0 - 8) / 6
-                d.rectangle([(x - 0.55) * T, (y0 + 3.4) * T, (x + 0.55) * T, (y1 - 3.8) * T], fill=(150, 142, 110))
-        f.shape(socket)
-    f.mul(0, LOW - 1.0, WIDE, LOW, 0.7)
+def riser(light, w, h, seed):
+    """A small upright face where one level steps up to the next."""
+    f = Face(w, h, PALE, seed, light * 0.9, fall=0.1)
+    edges(f, w, h)
     return f.image()
 
 
-def side_faces(light):
-    """The right side: the low part the whole depth, and the high part over the back."""
-    low = Face(DEEP, LOW, PALE, 15, light)
-    low.mul(0, 0, DEEP, 1.2, 1.07)
-    low.groove(0, LOW - 16, DEEP, LOW - 16, w=0.5)
-    low.mul(0, LOW - 16, DEEP, LOW, 0.94)
-    for y in np.arange(150, 225, 7.0):
-        low.recess(y, 22, y + 3.0, 34, depth=0.55, rim=0.5)
-    high = Face(DEEP - STEP[0], HIGH - LOW, PALE, 16, light)
-    high.mul(0, 0, DEEP, 1.2, 1.07)
-    return low.image(), high.image()
+def ribs(f, w, h):
+    """The ribbed foot along the bottom, under the seam."""
+    f.groove(0, h - 13, w, h - 13, w=0.6)
+    f.mul(0, h - 13, w, h, 0.92)
+    for x in np.arange(1.5, w - 1.0, 3.2):
+        f.mul(x, h - 7.5, x + 1.6, h, 0.78)
+        f.mul(x + 1.6, h - 7.5, x + 2.0, h, 1.08)
+    f.mul(0, h - 8.0, w, h - 7.5, 0.7)
+
+
+def main_front(light):
+    """The case's front, behind the blocks: the power light, and the ribbed foot."""
+    f = Face(WIDE, LOW, PALE, 15, light, fall=0.1)
+    fz = lambda z: LOW - z
+    f.mul(0, 0, WIDE, 1.2, 1.08)
+    f.groove(0, fz(30), WIDE, fz(30), w=0.4)
+    f.recess(13, fz(23.5), 17.5, fz(19), depth=0.5, rim=0.4)
+    f.fill(13.5, fz(23), 17, fz(19.5), (200, 40, 34), grainy=False)
+    f.fill(13.9, fz(22.6), 15.2, fz(21.4), (255, 150, 132), grainy=False)
+    ribs(f, WIDE, LOW)
+    return f.image()
+
+
+def bump_front(light, n):
+    """A block's front: a long, low controller socket across it."""
+    w = BUMPS[0][1] - BUMPS[0][0]
+    f = Face(w, LOW, PALE, 20 + int(n), light, fall=0.1)
+    fz = lambda z: LOW - z
+    f.mul(0, 0, w, 1.2, 1.08)
+    f.groove(0, fz(30), w, fz(30), w=0.4)
+    f.mul(0, 0, 0.6, LOW, 0.85)
+    f.mul(w - 0.6, 0, w, LOW, 1.08)
+
+    def socket(d):
+        x0, x1, y0, y1 = 6.0, w - 6.0, fz(27.5), fz(17.0)
+        d.rounded_rectangle([(x0 - 0.8) * T, (y0 - 0.8) * T, (x1 + 0.8) * T, (y1 + 0.8) * T], radius=2.6 * T,
+                            fill=(120, 118, 130))
+        d.rounded_rectangle([x0 * T, y0 * T, x1 * T, y1 * T], radius=2.2 * T, fill=DARK)
+        d.rounded_rectangle([(x0 + 2.2) * T, (y0 + 2.0) * T, (x1 - 2.2) * T, (y1 - 2.0) * T], radius=1.2 * T,
+                            fill=(20, 20, 24))
+        for k in range(7):
+            x = x0 + 8 + k * (x1 - x0 - 16) / 6
+            d.rectangle([(x - 1.0) * T, (y0 + 3.4) * T, (x + 1.0) * T, (y1 - 3.4) * T], fill=(48, 48, 54))
+            d.rectangle([(x - 0.35) * T, (y0 + 3.8) * T, (x + 0.35) * T, (y1 - 3.8) * T], fill=(170, 160, 120))
+    f.shape(socket)
+    f.text(w / 2, fz(33), n, 'caps', 2.4, INK, anchor='mm')
+    ribs(f, w, LOW)
+    return f.image()
+
+
+def side_face(light, w, h, seed, vents=False):
+    f = Face(w, h, PALE, seed, light)
+    f.mul(0, 0, w, 1.2, 1.07)
+    if h > 20:
+        ribs(f, w, h)
+    if vents:
+        for y in np.arange(4, w - 4, 6.5):
+            f.recess(y, 6, y + 2.6, h - 18, depth=0.55, rim=0.5)
+    return f.image()
 
 
 class View:
@@ -180,15 +252,32 @@ def paint(view, lights, drop):
     w, h = view.size
     img = Image.new('RGBA', (w * SS, h * SS), (0, 0, 0, 0))
     q = lambda *pts: [view.at(p) for p in pts]
-    s0, s1 = STEP
-    if view.yaw < -1e-3:
-        side_low, side_high = side_faces(ls)
-        warp(img, side_low, q((WIDE, 0, LOW), (WIDE, DEEP, LOW), (WIDE, DEEP, 0), (WIDE, 0, 0)))
-        warp(img, side_high, q((WIDE, s1, HIGH), (WIDE, DEEP, HIGH), (WIDE, DEEP, LOW), (WIDE, s0, LOW)))
-    warp(img, front_face(lf), q((0, 0, LOW), (WIDE, 0, LOW), (WIDE, 0, 0), (0, 0, 0)))
-    warp(img, low_top(lt), q((0, s0, LOW), (WIDE, s0, LOW), (WIDE, 0, LOW), (0, 0, LOW)))
-    warp(img, step_face(lf), q((0, s1, HIGH), (WIDE, s1, HIGH), (WIDE, s0, LOW), (0, s0, LOW)))
-    warp(img, high_top(lt), q((0, DEEP, HIGH), (WIDE, DEEP, HIGH), (WIDE, s1, HIGH), (0, s1, HIGH)))
+    s0, s1 = SIDE
+    right = view.yaw < -1e-3
+    if right:
+        # The right side, in four parts along its stepped top.
+        warp(img, side_face(ls, FRONT_TOP, LOW, 30), q((WIDE, 0, LOW), (WIDE, FRONT_TOP, LOW), (WIDE, FRONT_TOP, 0), (WIDE, 0, 0)))
+        warp(img, side_face(ls, SLOPE_TOP - FRONT_TOP, LOW, 31), q((WIDE, FRONT_TOP, LOW), (WIDE, SLOPE_TOP, SHOULDER), (WIDE, SLOPE_TOP, 0), (WIDE, FRONT_TOP, 0)))
+        warp(img, side_face(ls, PLATEAU - SLOPE_TOP, SHOULDER, 32), q((WIDE, SLOPE_TOP, SHOULDER), (WIDE, PLATEAU, SHOULDER), (WIDE, PLATEAU, 0), (WIDE, SLOPE_TOP, 0)))
+        warp(img, side_face(ls, DEEP - PLATEAU, HIGH, 33, vents=True), q((WIDE, PLATEAU, HIGH), (WIDE, DEEP, HIGH), (WIDE, DEEP, 0), (WIDE, PLATEAU, 0)))
+    warp(img, plateau(lt), q((0, DEEP, HIGH), (WIDE, DEEP, HIGH), (WIDE, PLATEAU, HIGH), (0, PLATEAU, HIGH)))
+    for x0, x1, seed in ((0, s0, 40), (s1, WIDE, 41)):
+        warp(img, riser(lf, x1 - x0, HIGH - SHOULDER, seed), q((x0, PLATEAU, HIGH), (x1, PLATEAU, HIGH), (x1, PLATEAU, SHOULDER), (x0, PLATEAU, SHOULDER)))
+        warp(img, shoulder_top(lt, seed + 2), q((x0, PLATEAU, SHOULDER), (x1, PLATEAU, SHOULDER), (x1, SLOPE_TOP, SHOULDER), (x0, SLOPE_TOP, SHOULDER)))
+    warp(img, slot_block(lt), q((s0, PLATEAU, HIGH), (s1, PLATEAU, HIGH), (s1, SLOPE_TOP, HIGH), (s0, SLOPE_TOP, HIGH)))
+    if right:
+        warp(img, riser(ls, PLATEAU - SLOPE_TOP, HIGH - SHOULDER, 44), q((s1, SLOPE_TOP, HIGH), (s1, PLATEAU, HIGH), (s1, PLATEAU, SHOULDER), (s1, SLOPE_TOP, SHOULDER)))
+    for x0, x1, seed in ((0, s0, 45), (s1, WIDE, 46)):
+        warp(img, slope_shoulder(lf, seed), q((x0, SLOPE_TOP, SHOULDER), (x1, SLOPE_TOP, SHOULDER), (x1, FRONT_TOP, LOW), (x0, FRONT_TOP, LOW)))
+    warp(img, slope_middle(lf), q((s0, SLOPE_TOP, HIGH), (s1, SLOPE_TOP, HIGH), (s1, FRONT_TOP, LOW), (s0, FRONT_TOP, LOW)))
+    warp(img, front_top(lt), q((0, FRONT_TOP, LOW), (WIDE, FRONT_TOP, LOW), (WIDE, 0, LOW), (0, 0, LOW)))
+    warp(img, main_front(lf), q((0, 0, LOW), (WIDE, 0, LOW), (WIDE, 0, 0), (0, 0, 0)))
+    for n, (x0, x1) in enumerate(BUMPS, 1):
+        y = -BUMP_OUT
+        if right:
+            warp(img, side_face(ls, BUMP_OUT, LOW, 50 + n), q((x1, y, LOW), (x1, 0, LOW), (x1, 0, 0), (x1, y, 0)))
+        warp(img, bump_front(lf, str(n)), q((x0, y, LOW), (x1, y, LOW), (x1, y, 0), (x0, y, 0)))
+        warp(img, bump_top(lt), q((x0, 0, LOW), (x1, 0, LOW), (x1, y, LOW), (x0, y, LOW)))
     img = img.resize((w, h), Image.Resampling.LANCZOS)
     a = img.split()[3]
     shadow = Image.new('RGBA', img.size, (0, 0, 0, 0))
