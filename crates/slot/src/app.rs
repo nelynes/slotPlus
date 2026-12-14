@@ -5597,6 +5597,10 @@ impl App {
     /// the shelf's are set aside.
     pub fn enter_game_screen(&mut self, platform: Platform, stem: &str) {
         self.leave_game_screen();
+        // slotPlus 3.4: Ultra only; Core plays every game as its shelf is set.
+        if crate::edition::is_core() {
+            return;
+        }
         let Some(root) = self.root.clone() else {
             return;
         };
@@ -5679,6 +5683,9 @@ impl App {
 
     /// How much of the 3-second hold is done, 0 to 1, on the in-game Screen page.
     fn scope_hold(&self) -> f32 {
+        if crate::edition::is_core() {
+            return 0.0;
+        }
         match self.select_held {
             Some(at) if self.on_play_screen_page() => {
                 (self.now().saturating_sub(at) as f32 / SCOPE_HOLD_MS).min(1.0)
@@ -5704,7 +5711,7 @@ impl App {
     /// The note along the top of the in-game Screen page: which games a change reaches, and
     /// how to switch; under it a bar fills as SELECT is held.
     fn draw_scope_note(&self, out: &mut Vec<Draw>) {
-        let Some(faces) = self.scope_faces else {
+        let Some(faces) = self.scope_faces.filter(|_| !crate::edition::is_core()) else {
             return;
         };
         let (tex, w, h) = faces[usize::from(self.game_screen.is_some())];
