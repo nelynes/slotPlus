@@ -19,6 +19,10 @@ pub enum ScreenEffect {
     Shimmerless,
     Transparent,
     LcdGrid,
+    /// slotPlus (GKD): the NES and SNES shelves' TV looks.
+    Scanlines,
+    Crt,
+    CurvedCrt,
 }
 
 impl ScreenEffect {
@@ -60,6 +64,12 @@ mod tests {
         assert_eq!(ScreenEffect::Shimmerless.mode(), 5.0);
         assert_eq!(ScreenEffect::Transparent.mode(), 6.0);
         assert_eq!(ScreenEffect::LcdGrid.mode(), 7.0);
+        assert_eq!(ScreenEffect::Scanlines.mode(), 8.0);
+        assert_eq!(ScreenEffect::Crt.mode(), 9.0);
+        assert_eq!(ScreenEffect::CurvedCrt.mode(), 10.0);
+        assert!(crate::shaders::GAME_FRAG.contains("u_mode > 9.5"));
+        assert!(crate::shaders::GAME_FRAG.contains("u_mode > 8.5"));
+        assert!(crate::shaders::GAME_FRAG.contains("u_mode > 7.5"));
         assert!(crate::shaders::GAME_FRAG.contains("u_mode > 6.5"));
         assert!(crate::shaders::GAME_FRAG.contains("u_mode > 4.5"));
         assert!(crate::shaders::GAME_FRAG.contains("u_mode > 5.5"));

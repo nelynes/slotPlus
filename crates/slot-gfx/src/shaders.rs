@@ -71,6 +71,7 @@ uniform vec4 u_rect;
 uniform vec2 u_fbo;
 uniform vec4 u_pic;
 uniform float u_sharp;
+uniform float u_sweep;
 varying vec2 v_uv;
 // Sharp bilinear: at a scale that is not whole, each texel is drawn flat
 // and only its edge, one output pixel wide, is blended with its neighbour,
@@ -113,6 +114,20 @@ float darkness_at(vec2 at) {
     vec2 hi = u_pic.zw - 0.5 / u_src;
     return 1.0 - dot(texture2D(u_game, clamp(at, lo, hi)).rgb, luma_coeff);
 }
+// slotPlus (GKD): plain bilinear, its taps kept inside the picture: the CRTs read the
+// frame through it as their own shaders read a linear-filtered texture.
+vec3 bilinear(vec2 uv) {
+    vec2 p = uv * u_src - 0.5;
+    vec2 i = floor(p);
+    vec2 t = p - i;
+    vec2 lo = u_pic.xy * u_src + 0.5;
+    vec2 hi = u_pic.zw * u_src - 0.5;
+    vec2 a = clamp(i + 0.5, lo, hi) / u_src;
+    vec2 b = clamp(i + 1.5, lo, hi) / u_src;
+    vec3 top = mix(texture2D(u_game, a).rgb, texture2D(u_game, vec2(b.x, a.y)).rgb, t.x);
+    vec3 bottom = mix(texture2D(u_game, vec2(a.x, b.y)).rgb, texture2D(u_game, b).rgb, t.x);
+    return mix(top, bottom, t.y);
+}
 const vec3 lcd_centres = vec3(1.0 / 6.0, 0.5, 5.0 / 6.0);
 const float lcd_stripe = 0.9;
 const float lcd_gap_y = 0.35;
@@ -126,6 +141,51 @@ void main() {
     vec3 c = u_sharp > 0.5 ? sharp_sample(uv) : texture2D(u_game, uv).rgb;
     bool inside = all(greaterThanEqual(uv, u_pic.xy)) && all(lessThan(uv, u_pic.zw));
     if (!inside) {
+    } else if (u_mode > 9.5) {
+        // slotPlus (GKD): Curved CRT, after Cannoli's CRT Lite (CannoliHQ/cannoli,
+        // GPL-3.0): the picture bowed as a tube's face, triangle scanlines, an aperture
+        // grille's stripes, a slow bright sweep down the screen, and rounded corners.
+        vec2 size = u_pic.zw - u_pic.xy;
+        vec2 n = (uv - u_pic.xy) / size;
+        vec2 w = n * 2.0 - 1.0;
+        w *= vec2(1.0 + w.y * w.y * 0.0276, 1.0 + w.x * w.x * 0.0414);
+        vec2 xy = mix(n, w * 0.5 + 0.5, 1.7);
+        vec2 corn = min(xy, 1.0 - xy);
+        if (any(lessThan(xy, vec2(0.0))) || any(greaterThan(xy, vec2(1.0)))
+            || corn.x < 0.0001 || corn.y <= 0.0001 / corn.x) {
+            c = vec3(0.0);
+        } else {
+            vec2 at = u_pic.xy + xy * size;
+            c = bilinear(at);
+            float scan = abs(fract(at.y * u_src.y) * 2.0 - 1.0);
+            c *= 1.0 - (1.0 - scan) * 0.65;
+            float px = mod(floor(gl_FragCoord.x), 3.0);
+            vec3 m = vec3(0.8);
+            c *= vec3(px < 0.5 ? 1.0 : m.r, px > 0.5 && px < 1.5 ? 1.0 : m.g, px > 1.5 ? 1.0 : m.b);
+            float band = smoothstep(0.04, 0.0, abs(xy.y - u_sweep));
+            c *= (1.0 + band * 0.35) * 1.2;
+        }
+    } else if (u_mode > 8.5) {
+        // slotPlus (GKD): CRT, Greg Hogan's zfast_crt (GPL-2.0 or later): sharpened linear
+        // scaling, scanlines that thin as the picture brightens, a fine aperture mask.
+        vec2 p = uv * u_src;
+        vec2 i = floor(p) + 0.5;
+        vec2 f = p - i;
+        vec2 q = (i + 4.0 * f * f * f) / u_src;
+        q.x = mix(q.x, uv.x, 0.45);
+        float y1 = f.y * f.y;
+        float y2 = y1 * y1;
+        float mask = 1.0 - 0.25 * float(fract(floor(gl_FragCoord.x) * -0.5) < 0.5);
+        vec3 colour = bilinear(q);
+        float dark = 1.25 - 5.0 * (y1 - 2.05 * y2);
+        float light = 1.0 - 10.0 * (y2 - 2.8 * y2 * y1);
+        c = colour * mix(dark * mask, light, dot(colour, vec3(0.3333 * 0.8)));
+    } else if (u_mode > 7.5) {
+        // slotPlus (GKD): Scanlines, RetroArch's classic scanline shader: each row of the
+        // picture darkened towards its edges, and the screen's columns lightly in turn.
+        float row = sin(6.283 * uv.y * u_src.y);
+        float column = sin(3.1415 * floor(gl_FragCoord.x) + 1.5708);
+        c *= 0.95 + 0.05 * column + 0.15 * row;
     } else if (u_mode > 6.5) {
         vec2 hp = 0.5 * u_uv.zw * u_src / (u_rect.zw * u_fbo);
         vec2 p = uv * u_src;

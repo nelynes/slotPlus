@@ -1458,6 +1458,10 @@ pub enum QuickValue {
     Medium,
     High,
     Transparent,
+    /// slotPlus (GKD): the NES and SNES TV looks.
+    Scanlines,
+    Crt,
+    CurvedCrt,
     Min1,
     Min3,
     Min5,
@@ -1533,7 +1537,7 @@ pub enum QuickValue {
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 85] = [
+    pub const ALL: [QuickValue; 88] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1554,6 +1558,9 @@ impl QuickValue {
         QuickValue::Medium,
         QuickValue::High,
         QuickValue::Transparent,
+        QuickValue::Scanlines,
+        QuickValue::Crt,
+        QuickValue::CurvedCrt,
         QuickValue::Min1,
         QuickValue::Min3,
         QuickValue::Min5,
@@ -1708,6 +1715,9 @@ impl QuickValue {
             QuickValue::Simpletex => "Simpletex",
             QuickValue::Shimmerless => "Shimmerless",
             QuickValue::Transparent => "Transparent",
+            QuickValue::Scanlines => "Scanlines",
+            QuickValue::Crt => "CRT",
+            QuickValue::CurvedCrt => "Curved CRT",
             QuickValue::Dark => "Dark",
             QuickValue::Light => "Light",
             QuickValue::Show => "Show",

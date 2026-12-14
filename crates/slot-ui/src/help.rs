@@ -91,7 +91,9 @@ impl QuickRow {
             QuickRow::ScreenNes => "How NES, Famicom and Disk System games look.",
             QuickRow::ScreenSnes => "How SNES, Super Famicom and Satellaview games look.",
             QuickRow::Pico8Shader => "Shimmerless keeps pixels even when L1 fills the screen.",
-            QuickRow::NesShader | QuickRow::SnesShader => "Shimmerless keeps pixels even at any size.",
+            QuickRow::NesShader | QuickRow::SnesShader => {
+                "Shimmerless keeps pixels even. Scanlines and CRTs look like a TV."
+            }
             QuickRow::Shader
             | QuickRow::GbaShader
             | QuickRow::GbcShader

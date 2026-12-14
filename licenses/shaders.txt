@@ -14,4 +14,18 @@ GNU General Public License version 2 or later.
 The paper texture (assets/paper.png, a 1024x1024 crop of textured_paper.png) is from the same shader.
 Changes: the grid bias is 1.0, so black pixels carry no grid.
 
+slotPlus's NES and SNES TV looks (GAME_FRAG modes 8 to 10):
+
+Scanlines: the libretro collection's scanline shader (scanline.glsl, converted from Cg by
+cg2glsl). Public domain.
+
+CRT: zfast_crt_standard by Greg Hogan (SoltanGris42), copyright (C) 2017.
+GNU General Public License version 2 or later.
+Changes: its default settings fixed in; the frame read through the shader's own clamped
+bilinear taps.
+
+Curved CRT: after the CRT Lite shader of Cannoli (https://github.com/CannoliHQ/cannoli,
+crt-composite-lite.glsl). GNU General Public License version 3.
+Changes: its default settings fixed in; the sweep's clock is slot's.
+
 slot itself is GNU General Public License version 3 or later, which these licenses permit.

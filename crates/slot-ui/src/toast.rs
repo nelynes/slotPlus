@@ -28,6 +28,9 @@ pub enum Toast {
     ShaderDot,
     ShaderSimpletex,
     ShaderShimmerless,
+    ShaderScanlines,
+    ShaderCrt,
+    ShaderCurvedCrt,
     ShaderTransparent,
     CardUnwritable,
     CardRepair,
@@ -89,7 +92,7 @@ pub const DS_LAYOUTS: [&str; 5] = [
 ];
 
 impl Toast {
-    const FIXED: [Toast; 41] = [
+    const FIXED: [Toast; 44] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -111,6 +114,9 @@ impl Toast {
         Toast::ShaderSimpletex,
         Toast::ShaderShimmerless,
         Toast::ShaderTransparent,
+        Toast::ShaderScanlines,
+        Toast::ShaderCrt,
+        Toast::ShaderCurvedCrt,
         Toast::CardUnwritable,
         Toast::CardRepair,
         Toast::CardRepairCharge,
@@ -236,6 +242,9 @@ impl Toast {
             Toast::ShaderSimpletex => "Shader: Simpletex",
             Toast::ShaderShimmerless => "Shader: Shimmerless",
             Toast::ShaderTransparent => "Shader: Transparent",
+            Toast::ShaderScanlines => "Shader: Scanlines",
+            Toast::ShaderCrt => "Shader: CRT",
+            Toast::ShaderCurvedCrt => "Shader: Curved CRT",
             Toast::CardUnwritable => "Can't write to SD card",
             Toast::CardRepair | Toast::CardRepairCharge => "Can't write to SD card",
             Toast::CardRepaired => "SD card repaired",

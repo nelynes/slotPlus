@@ -7833,6 +7833,9 @@ impl App {
             Shader::Simpletex => ScreenEffect::Simpletex,
             Shader::Shimmerless => ScreenEffect::Shimmerless,
             Shader::Transparent => ScreenEffect::Transparent,
+            Shader::Scanlines => ScreenEffect::Scanlines,
+            Shader::Crt => ScreenEffect::Crt,
+            Shader::CurvedCrt => ScreenEffect::CurvedCrt,
         }
     }
 
@@ -10442,6 +10445,9 @@ impl App {
             Shader::Simpletex => Toast::ShaderSimpletex,
             Shader::Shimmerless => Toast::ShaderShimmerless,
             Shader::Transparent => Toast::ShaderTransparent,
+            Shader::Scanlines => Toast::ShaderScanlines,
+            Shader::Crt => Toast::ShaderCrt,
+            Shader::CurvedCrt => Toast::ShaderCurvedCrt,
         };
         self.persist();
         self.hud.toast(said, self.now());
@@ -21096,6 +21102,9 @@ fn shader_value(shader: Shader) -> QuickValue {
         Shader::Simpletex => QuickValue::Simpletex,
         Shader::Shimmerless => QuickValue::Shimmerless,
         Shader::Transparent => QuickValue::Transparent,
+        Shader::Scanlines => QuickValue::Scanlines,
+        Shader::Crt => QuickValue::Crt,
+        Shader::CurvedCrt => QuickValue::CurvedCrt,
     }
 }
 

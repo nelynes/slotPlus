@@ -711,6 +711,11 @@ pub enum Shader {
     Simpletex,
     Shimmerless,
     Transparent,
+    /// slotPlus (GKD): the NES and SNES shelves' TV looks: RetroArch's classic scanlines,
+    /// zfast CRT, and a curved CRT after Cannoli's.
+    Scanlines,
+    Crt,
+    CurvedCrt,
 }
 
 impl Shader {
@@ -764,7 +769,14 @@ impl Shader {
     /// slotPlus 3.3: PICO-8 had no LCD to imitate: Off, or Shimmerless to keep its pixels even
     /// when the picture fills the screen's height (3.75x).
     pub const PICO8: [Shader; 2] = [Shader::Off, Shader::Shimmerless];
-    pub const NES: [Shader; 3] = [Shader::Off, Shader::Shimmerless, Shader::Simpletex];
+    pub const NES: [Shader; 6] = [
+        Shader::Off,
+        Shader::Shimmerless,
+        Shader::Simpletex,
+        Shader::Scanlines,
+        Shader::Crt,
+        Shader::CurvedCrt,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -775,6 +787,9 @@ impl Shader {
             Shader::Simpletex => "simpletex",
             Shader::Shimmerless => "shimmerless",
             Shader::Transparent => "transparent",
+            Shader::Scanlines => "scanlines",
+            Shader::Crt => "crt",
+            Shader::CurvedCrt => "curved_crt",
         }
     }
 
@@ -787,6 +802,9 @@ impl Shader {
             Shader::Simpletex,
             Shader::Shimmerless,
             Shader::Transparent,
+            Shader::Scanlines,
+            Shader::Crt,
+            Shader::CurvedCrt,
         ]
         .into_iter()
         .find(|s| s.name() == name)

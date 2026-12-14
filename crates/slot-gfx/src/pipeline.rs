@@ -25,6 +25,10 @@ pub struct GamePass {
     u_bright: gl::types::GLint,
     u_uv: gl::types::GLint,
     u_mode: gl::types::GLint,
+    /// slotPlus (GKD): where Curved CRT's bright sweep is down the screen, from when the
+    /// pass began; once every eight seconds.
+    u_sweep: gl::types::GLint,
+    born: std::time::Instant,
     u_paper_size: gl::types::GLint,
     u_fbo: gl::types::GLint,
     fbo_scale: [f32; 2],
@@ -62,6 +66,7 @@ impl GamePass {
             Some(&[255]),
         );
         let (u_rect, u_bright, u_uv, u_mode, u_paper_size, u_pic, u_fbo, u_origin, u_src, u_sharp);
+        let u_sweep;
         unsafe {
             gl::UseProgram(prog);
             gl::Uniform1i(crate::gl::uniform_location(prog, "u_game"), 0);
@@ -82,6 +87,7 @@ impl GamePass {
             u_pic = crate::gl::uniform_location(prog, "u_pic");
             u_origin = crate::gl::uniform_location(prog, "u_origin");
             u_sharp = crate::gl::uniform_location(prog, "u_sharp");
+            u_sweep = crate::gl::uniform_location(prog, "u_sweep");
             gl::Uniform1f(u_sharp, 0.0);
         }
         Ok(GamePass {
@@ -96,6 +102,8 @@ impl GamePass {
             u_bright,
             u_uv,
             u_mode,
+            u_sweep,
+            born: std::time::Instant::now(),
             u_paper_size,
             u_fbo,
             fbo_scale: [1.0, 1.0],
@@ -353,6 +361,8 @@ impl GamePass {
             gl::Uniform4f(self.u_uv, src[0], src[1], src[2], src[3]);
             gl::Uniform1f(self.u_bright, bright);
             gl::Uniform1f(self.u_mode, effect.mode());
+            let sweep = (self.born.elapsed().as_secs_f32() / 8.0).fract();
+            gl::Uniform1f(self.u_sweep, sweep);
             gl::Uniform1f(self.u_sharp, if self.sharp { 1.0 } else { 0.0 });
             gl::Uniform1f(self.u_paper_size, self.paper_size);
             gl::Uniform2f(self.u_fbo, self.fbo_scale[0], self.fbo_scale[1]);
