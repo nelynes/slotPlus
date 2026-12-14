@@ -71,6 +71,37 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// slotPlus 3.3.3: the game's file on the card. A PICO-8 game in a folder of its own is the
+/// cart named after the folder, inside it.
+fn rom_at(root: &Path, cart: &Cart) -> Result<PathBuf, Refused> {
+    let tag = cart.platform.dir_name();
+    let name = file_name(&cart.rom);
+    match game_folder(cart) {
+        Some(folder) => at(root, &["Games", tag, &folder, &name]),
+        None => at(root, &["Games", tag, &name]),
+    }
+}
+
+/// slotPlus 3.3.3: the folder a PICO-8 game made of many carts is kept in, if it is.
+fn game_folder(cart: &Cart) -> Option<String> {
+    match slot_store::in_own_folder(cart) {
+        true => cart.rom.parent().map(file_name),
+        false => None,
+    }
+}
+
+/// slotPlus 3.3.3: what deleting a game takes off the card: its file, or for a PICO-8 game in a
+/// folder of its own, the folder with all its carts.
+fn remove_game(root: &Path, cart: &Cart) -> Result<io::Result<()>, Refused> {
+    match game_folder(cart) {
+        Some(folder) => {
+            let dir = at(root, &["Games", cart.platform.dir_name(), &folder])?;
+            Ok(fs::remove_dir_all(dir))
+        }
+        None => Ok(fs::remove_file(rom_at(root, cart)?)),
+    }
+}
+
 fn stem_of(name: &str) -> String {
     Path::new(name)
         .file_stem()
@@ -356,7 +387,7 @@ pub fn games(root: &Path, mut req: Request) -> Reply {
             if req.query.get("file").is_some_and(|f| *f != name) {
                 return Reply::error(404, "not found");
             }
-            match at(root, &["Games", cart.platform.dir_name(), &name]) {
+            match rom_at(root, cart) {
                 Ok(p) => Reply::file(p),
                 Err(r) => refused(r),
             }
@@ -473,7 +504,6 @@ fn companions(root: &Path, index: &Index, cart: &Cart) -> Result<Vec<PathBuf>, R
 }
 
 fn delete(root: &Path, index: &Index, cart: &Cart, req: &Request) -> Reply {
-    let tag = cart.platform.dir_name();
     let purge = req.query.get("purge").map(String::as_str) == Some("true");
     let rom_name = file_name(&cart.rom);
     match req.query.get("rom") {
@@ -483,10 +513,6 @@ fn delete(root: &Path, index: &Index, cart: &Cart, req: &Request) -> Reply {
         None if purge => return Reply::error(400, "rom param required"),
         _ => {}
     }
-    let rom = match at(root, &["Games", tag, &rom_name]) {
-        Ok(p) => p,
-        Err(r) => return refused(r),
-    };
     let extras = if purge {
         match companions(root, index, cart) {
             Ok(v) => v,
@@ -495,8 +521,10 @@ fn delete(root: &Path, index: &Index, cart: &Cart, req: &Request) -> Reply {
     } else {
         Vec::new()
     };
-    if fs::remove_file(&rom).is_err() {
-        return Reply::error(500, "delete failed");
+    match remove_game(root, cart) {
+        Ok(Ok(())) => {}
+        Ok(Err(_)) => return Reply::error(500, "delete failed"),
+        Err(r) => return refused(r),
     }
     forget_gift(root, cart.platform, &cart.stem, None);
     if purge {
@@ -517,12 +545,7 @@ fn delete(root: &Path, index: &Index, cart: &Cart, req: &Request) -> Reply {
 /// its saved data stays (PICO-8 keeps that by the cart's own name, and another copy may use
 /// it). Err if the cart's file couldn't be removed.
 pub fn delete_from_shelf(root: &Path, cart: &Cart) -> io::Result<()> {
-    let rom = at(
-        root,
-        &["Games", cart.platform.dir_name(), &file_name(&cart.rom)],
-    )
-    .map_err(|_| io::Error::other("not a game on the card"))?;
-    fs::remove_file(&rom)?;
+    remove_game(root, cart).map_err(|_| io::Error::other("not a game on the card"))??;
     forget_gift(root, cart.platform, &cart.stem, None);
     for dir in state_dirs(root, cart) {
         let _ = fs::remove_dir_all(dir);
@@ -644,6 +667,10 @@ fn rename(root: &Path, index: &Index, cart: &Cart, name: &str) -> Result<(), Ref
     let rom_name = file_name(&cart.rom);
     if new_rom == rom_name {
         return Ok(());
+    }
+    // slotPlus 3.3.3: a game's own carts may load its main cart by name.
+    if game_folder(cart).is_some() {
+        return Err(Refused::new(409, "a game in its own folder keeps its name"));
     }
     let mut plan: Vec<(PathBuf, PathBuf)> = Vec::new();
     plan.push((

@@ -726,7 +726,7 @@ fn run(root: &Path, job: &UpdateJob, ticket: &Ticket, tx: &Sender<UpdateEvent>) 
                 Kind::Slot => install_with(
                     root,
                     &mut |url| {
-                        fetch_until(url, DOWNLOAD_TIMEOUT, ticket, &mut report)
+                        fetch_until(url, UPDATE_TIMEOUT, ticket, &mut report)
                             .and_then(|bytes| committed(ticket, bytes))
                     },
                     release,
@@ -798,7 +798,11 @@ pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const ONLINE_TIMEOUT: Duration = Duration::from_secs(30);
 pub(crate) const API_TIMEOUT: Duration = Duration::from_secs(15);
 pub(crate) const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(120);
-pub(crate) const DOWNLOAD_LIMIT: u64 = 64 * 1024 * 1024;
+// slotPlus 3.3.1: room for bigger zips, and for slower Wi-Fi. Until 3.3 an update had
+// DOWNLOAD_TIMEOUT and 64 MiB, which cards on 3.3 and older keep: the release workflow
+// keeps every zip under 64 MiB so those cards can still update.
+pub(crate) const UPDATE_TIMEOUT: Duration = Duration::from_secs(600);
+pub(crate) const DOWNLOAD_LIMIT: u64 = 256 * 1024 * 1024;
 const RANGE_TIMEOUT: Duration = Duration::from_secs(90);
 const RANGE_BYTES: u64 = 4 * 1024 * 1024;
 

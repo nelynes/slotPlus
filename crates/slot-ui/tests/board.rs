@@ -390,11 +390,11 @@ fn the_bare_board_is_the_board_art_unmarked() {
 }
 
 #[test]
-fn the_update_cart_is_clear_purple_with_a_charcoal_label() {
+fn the_update_cart_is_clear_cyan_with_a_charcoal_label() {
     let cart = slot_ui::update_cart_face();
     assert_eq!((cart.w, cart.h), (360, 212));
     let [r, g, b] = rgb(&cart, 20, 100);
-    assert!(b > r && r > g, "the shell is not purple: {r},{g},{b}");
+    assert!(g > r + 80 && b > r + 80, "the shell is not cyan: {r},{g},{b}");
     let [r, g, b] = rgb(&cart, 75, 70);
     assert!(
         r.abs_diff(g) < 12 && b.abs_diff(g) < 12 && g < 90,

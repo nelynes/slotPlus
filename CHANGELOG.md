@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.16.0-plus3.3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.4)
+
+Smooth Super Game Boy games.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **Super Game Boy.** Games played with the Palette on Super Game Boy, such as Pokémon Red and Blue, no longer crackle or stutter.
+
+## [1.16.0-plus3.3.3](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.3)
+
+PICO-8 games made of many carts, and a new look for the update cart.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **PICO-8 games in their own folder.** A game made of many carts can keep them all in one folder in `Games/PICO8`, such as `Games/PICO8/aw/` for Another World. The shelf shows one cart for it, the one named after the folder (`aw.p8` or `aw.p8.png`), and the game finds its other carts beside it. Deleting the cart deletes the whole folder.
+- **The update cart** in Check for Updates is now a clear cyan cart labelled slotPlus.
+
+## [1.16.0-plus3.3.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.2)
+
+PICO-8 games can be sent from RomM.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **PICO-8 from RomM.** RomM's PICO-8 games were turned away as a system slotPlus doesn't play. They now land on the PICO-8 shelf, `.p8` and `.p8.png` alike.
+- **A `Games/PICO8` folder** is made on the card like every other shelf's, so a card with no PICO-8 carts yet can take them.
+
+## [1.16.0-plus3.3.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.1)
+
+Check for Updates works again. 3.3's download was too big for the updater on 3.2.2 and older, which stopped part way. slotPlus Core can update over Wi-Fi again too.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **Smaller downloads.** The source code of the cores now comes as its own file, `slot-sources.tar`, on the release page, so both zips are about a third of 3.3's size.
+- **Room for bigger updates.** From 3.3.1 the updater takes larger downloads and gives slow Wi-Fi more time.
+
 ## [1.16.0-plus3.3](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3)
 
 slotPlus 3.3, "More to Play". Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
@@ -18,7 +53,7 @@ To upgrade, use Settings → Online → Check for Updates, or replace the `Syste
 
 <img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.3/.github/resources/new-in-3.3/02-armgba.jpg" width="100%" alt="A Game Boy Advance board with three sockets in a triangle and a Game Boy board with three side by side, the armGBA chip being soldered in on each">
 
-- **[armGBA](https://github.com/MagnominusGit/armGBA)** for the Game Boy Advance, Game Boy and Game Boy Color: faster than mGBA, with the same saves.
+- **[armGBA](https://github.com/MagnominusGit/armGBA)** for the Game Boy Advance, Game Boy and Game Boy Color: faster than mGBA, with the same saves (not states).
 - **Original Game Boy screens on armGBA:** Grayscale, DMG Green, GB Pocket and GB Light.
 - **Sparks** when a chip is soldered onto a board.
 
