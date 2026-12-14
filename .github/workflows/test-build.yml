@@ -1,0 +1,114 @@
+name: test build
+
+# A quick slotPlus Ultra build to try on a card, never released: just the System
+# folder, without the cores' source archives (slotPlus 3.3.4, the user's ask).
+#
+# Run it by hand from Actions on any branch. Its artifact, test-ultra-<branch>,
+# downloads as a zip holding System/ and BUILD.txt (branch and commit): copy
+# System/ over the card's.
+#
+# Quicker than release.yml because it builds one edition and keeps what it built
+# between runs: GCC 13.3, the cores in vendor/ (each is rebuilt only when its
+# stamp, the commit and patches it was built from, no longer matches), and cargo's
+# device build. It also runs on every push to main, as GitHub only lets a branch
+# reuse what was kept on its own runs or on main's: so a new branch starts warm.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: System folder (ultra)
+    runs-on: ubuntu-24.04-arm
+    container: rust:1-bullseye
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install zip, cmake, Task and Bun
+        run: |
+          set -eu
+          sed -i '/bullseye-security/d' /etc/apt/sources.list
+          apt-get -o Acquire::Check-Valid-Until=false update
+          apt-get install -y --no-install-recommends zip unzip cmake
+          curl -fsSL https://taskfile.dev/install.sh | sh -s -- -b /usr/local/bin
+          curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s "bun-v1.2.6"
+
+      # GCC 13.3 for the DSperate core's PGO profile, the same key as release.yml's.
+      - name: Restore GCC 13.3
+        id: gcc13
+        uses: actions/cache/restore@v6
+        with:
+          path: /opt/gcc-13.3
+          key: gcc-13.3.0-bullseye-arm64-1
+
+      - name: Build GCC 13.3
+        if: steps.gcc13.outputs.cache-hit != 'true'
+        run: |
+          set -eu
+          apt-get install -y --no-install-recommends libgmp-dev libmpfr-dev libmpc-dev flex
+          task toolchain:gcc13
+
+      - name: Keep GCC 13.3
+        if: steps.gcc13.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: /opt/gcc-13.3
+          key: gcc-13.3.0-bullseye-arm64-1
+
+      - name: Restore the cores
+        uses: actions/cache@v6
+        with:
+          path: vendor
+          key: test-vendor-${{ hashFiles('taskfile.yml', 'cores/**') }}
+          restore-keys: test-vendor-
+
+      - name: Restore cargo's build
+        uses: actions/cache@v6
+        with:
+          path: |
+            /usr/local/cargo/registry
+            target-device
+          key: test-cargo-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+          restore-keys: test-cargo-
+
+      - name: Build the tree
+        env:
+          SLOT_VERSION: ${{ github.ref_name }}
+        run: task dist:device OUT=slot-test EDITION=ultra
+
+      - name: Keep only System
+        run: |
+          set -eu
+          test -x slot-test/System/slot
+          file slot-test/System/slot | grep -q aarch64
+          for so in slot-test/System/*_libretro.so; do
+            file "$so" | grep -q aarch64
+          done
+          mkdir test
+          mv slot-test/System test/System
+          rm -f test/System/licenses/*.tar.gz
+          git config --global --add safe.directory "$PWD"
+          {
+            echo "slotPlus Ultra test build, not a release"
+            echo "branch: $GITHUB_REF_NAME"
+            echo "commit: $(git rev-parse --short HEAD) $(git log -1 --format=%s)"
+            echo "built: $(date -u +%Y-%m-%dT%H:%MZ)"
+          } > test/BUILD.txt
+          cat test/BUILD.txt
+          du -sh test/System
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-ultra-${{ github.ref_name }}
+          path: test/
+          if-no-files-found: error
+          retention-days: 14

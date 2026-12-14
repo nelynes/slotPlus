@@ -358,7 +358,7 @@ In Gamebit, the PokeDaisy folder is one system with all three systems' games in 
 
 | | |
 |---|---|
-| **Games** | `.p8` and `.p8.png` carts in `Games/PICO8/`. |
+| **Games** | `.p8` and `.p8.png` carts in `Games/PICO8/`. A game made of many carts can keep them in a folder of its own, such as `Games/PICO8/aw/`: the shelf shows the cart named after the folder (`aw.p8` or `aw.p8.png`), and the game reads its other carts from beside it. Other folders are skipped. |
 | **BIOS** | Not needed. For Splore and for playing carts on PICO-8 itself, `pico8_64` and `pico8.dat` from PICO-8's Raspberry Pi download, in `Bios/`. |
 | **Core** | fake-08, or PICO-8 itself, picked per game on the cart's board when it's in `Bios/`. |
 | **Label art** | None needed: each cart carries its own label picture, and its code names the game and its author. Both are read from the cart. |

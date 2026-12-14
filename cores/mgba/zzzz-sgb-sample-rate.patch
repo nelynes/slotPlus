@@ -1,0 +1,20 @@
+diff --git a/src/platform/libretro/libretro.c b/src/platform/libretro/libretro.c
+index 6fae94639..9297f2b32 100644
+--- a/src/platform/libretro/libretro.c
++++ b/src/platform/libretro/libretro.c
+@@ -1478,6 +1478,15 @@ void retro_get_system_av_info(struct retro_system_av_info* info) {
+ #ifdef M_CORE_GBA
+ 	}
+ #endif
++#ifdef M_CORE_GB
++	/* slotPlus: a Super Game Boy runs its Game Boy faster, so frames come quicker (61.17 a
++	 * second, not 59.73), but the audio still makes as many samples a frame as a Game Boy's.
++	 * Say the rate that comes out at that speed, so the frontend's resampler matches it;
++	 * left at 131072, every frame brought 2.4% more sound than the frontend was told. */
++	if (core->platform(core) == mPLATFORM_GB && ((struct GB*) core->board)->model == GB_MODEL_SGB) {
++		info->timing.sample_rate *= (double) SGB_SM83_FREQUENCY / DMG_SM83_FREQUENCY;
++	}
++#endif
+ }
+ 
+ void retro_init(void) {
