@@ -11,10 +11,11 @@ slot uses them yet.
 The console is boxes in millimetres, each face painted flat and set in perspective with
 nes.py's tools. Measured from the user's straight-down photograph: the low front half with
 the big purple POWER and RESET sliders on the two blocks that stand out at the front,
-the grey eject lever standing in its channel between them. The back half rises straight
-up from it, with a raised block across the middle where the cartridge goes: slotPlus and
-the tag line at its front (where the maker's name was), then the two flaps with the slot
-a thin line between them. Behind, the top runs down to the back, which has its vents, a
+the grey eject lever standing in its channel between them. Behind it (the user's side
+photograph and sketch, 2026-12-14) a short step rises to a gently curved hump, the
+cartridge's block standing a little over it across the middle: slotPlus and the tag line
+at its front (where the maker's name was), then the two flaps with the slot a thin line
+between them. The hump drops to a flat shelf at the back, which has its vents, a
 slotPlus+ sticker, and the picture, aerial and power sockets in a recess. Each
 block's front carries a long, low controller socket; the power light is at the left, and
 a ribbed foot runs round the bottom.
@@ -43,11 +44,15 @@ nes.FONTS['italic_caps'] = ['/usr/share/fonts/opentype/inter/Inter-BoldItalic.ot
 # the two blocks under POWER and RESET stand out past it), z up. Measured from the user's
 # straight-down photograph (2026-12-13), 200 mm across.
 WIDE, DEEP = 200.0, 242.0
-LOW, SHOULDER, HIGH, BACK_TOP = 50.0, 66.0, 72.0, 60.0
-FRONT_TOP = 103.0        # the low front half's top, front to back; the back half rises
-                         # straight up from here
-BLOCK_BACK = 175.0       # the back of the raised block the cartridge goes into
-SLOPE_FROM = 185.0       # where the top starts down towards the back
+LOW = 50.0               # the front half's top
+STEP, CROWN = 7.0, 5.0   # the back half's short step up, and how far its curved top crowns
+BLOCK_UP = 3.0           # the cartridge's block stands this far over the curve
+SHELF = 52.0             # the flat shelf behind the hump
+BACK_TOP = SHELF
+FRONT_TOP = 103.0        # where the hump begins, front to back
+HUMP_BACK = 181.0        # and where it drops to the shelf
+BLOCK_BACK = HUMP_BACK
+SEGS = 10                # the curve, in flat strips
 SIDE = (29.0, 171.0)     # the block, across
 BUMPS = ((29.0, 83.0), (117.0, 171.0))  # the blocks under POWER and RESET, across
 BUMP_OUT = 5.0           # how far they stand out at the front
@@ -137,7 +142,7 @@ def block_top(light):
 def rear_slope(light):
     """The top running down to the back, seen from behind, with slotPlus in an oval at the
     left (where the maker's name was), reading from the front."""
-    d = math.hypot(DEEP - SLOPE_FROM, SHOULDER - BACK_TOP)
+    d = DEEP - HUMP_BACK
     f = Face(WIDE, d, PALE, 18, light, fall=-0.03)
     f.mul(0, d - 1.6, WIDE, d, 1.08)
 
@@ -159,7 +164,7 @@ def back_face(light):
     fz = lambda z: BACK_TOP - z
     f.mul(0, 0, WIDE, 1.2, 1.08)
     for x in np.linspace(30, 152, 15):
-        f.recess(x, fz(50), x + 2.4, fz(24), depth=0.32, rim=0.5)
+        f.recess(x, fz(46), x + 2.4, fz(25), depth=0.32, rim=0.5)
     # The lower band, set in a little.
     f.groove(0, fz(21), WIDE, fz(21), w=0.7)
     f.mul(0, fz(21), WIDE, BACK_TOP, 0.95)
@@ -315,6 +320,25 @@ class View:
         return y * math.cos(self.pitch) - n[2] * math.sin(self.pitch)
 
 
+def hump_z(y):
+    """The hump's top along the side: up the step, over the crown, down to the step again."""
+    t = (y - FRONT_TOP) / (HUMP_BACK - FRONT_TOP)
+    return LOW + STEP + CROWN * (1 - (2 * t - 1) ** 2)
+
+
+def strip(tex, depth, ya, yb, lit):
+    """The rows of a top texture (its back edge at its top) between ya and yb, lit."""
+    hh = tex.size[1]
+    r0 = int(round((HUMP_BACK - yb) / depth * hh))
+    r1 = max(r0 + 1, int(round((HUMP_BACK - ya) / depth * hh)))
+    a = np.asarray(tex.crop((0, r0, tex.size[0], r1)), float) * lit
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), 'RGB')
+
+
+def plain(light, w, h, seed):
+    return Face(max(w, 0.5), max(h, 0.5), PALE, seed, light, fall=0.0).image()
+
+
 def faces():
     """Every face: its texture (given the light on it), its corners (top left, top right,
     bottom right, bottom left, as seen from outside) and its outward normal."""
@@ -334,41 +358,39 @@ def faces():
         add(lambda l: bump_top(l), [(x0, 0, LOW), (x1, 0, LOW), (x1, y, LOW), (x0, y, LOW)], (0, 0, 1))
         add(lambda l, n=n: side_face(l, BUMP_OUT, LOW, 50 + n), [(x1, y, LOW), (x1, 0, LOW), (x1, 0, 0), (x1, y, 0)], (1, 0, 0))
         add(lambda l, n=n: side_face(l, BUMP_OUT, LOW, 60 + n), [(x0, 0, LOW), (x0, y, LOW), (x0, y, 0), (x0, 0, 0)], (-1, 0, 0))
-    # The back half's front, straight up from the low half.
-    for x0, x1, top, seed in ((0, s0, SHOULDER, 45), (s0, s1, HIGH, 46), (s1, WIDE, SHOULDER, 47)):
-        add(lambda l, w=x1 - x0, t=top, sd=seed: step_front(l, w, sd, t - LOW),
-            [(x0, FRONT_TOP, top), (x1, FRONT_TOP, top), (x1, FRONT_TOP, LOW), (x0, FRONT_TOP, LOW)], (0, -1, 0))
-    # The shoulders, and the raised block between them with its sides and its back.
-    for x0, x1, seed in ((0, s0, 42), (s1, WIDE, 43)):
-        add(lambda l, w=x1 - x0, sd=seed: top_part(l, w, SLOPE_FROM - FRONT_TOP, sd),
-            [(x0, SLOPE_FROM, SHOULDER), (x1, SLOPE_FROM, SHOULDER), (x1, FRONT_TOP, SHOULDER), (x0, FRONT_TOP, SHOULDER)], (0, 0, 1))
-    add(lambda l: block_top(l), [(s0, BLOCK_BACK, HIGH), (s1, BLOCK_BACK, HIGH), (s1, FRONT_TOP, HIGH), (s0, FRONT_TOP, HIGH)], (0, 0, 1))
-    k = math.hypot(SLOPE_FROM - BLOCK_BACK, HIGH - SHOULDER)
-    add(lambda l: wall(l, s1 - s0, k, 48), [(s1, BLOCK_BACK, HIGH), (s0, BLOCK_BACK, HIGH), (s0, SLOPE_FROM, SHOULDER), (s1, SLOPE_FROM, SHOULDER)],
-        (0, (HIGH - SHOULDER) / k, (SLOPE_FROM - BLOCK_BACK) / k))
-    add(lambda l: wall(l, SLOPE_FROM - FRONT_TOP, HIGH - SHOULDER, 49),
-        [(s1, FRONT_TOP, HIGH), (s1, BLOCK_BACK, HIGH), (s1, SLOPE_FROM, SHOULDER), (s1, FRONT_TOP, SHOULDER)], (1, 0, 0))
-    add(lambda l: wall(l, SLOPE_FROM - FRONT_TOP, HIGH - SHOULDER, 50),
-        [(s0, BLOCK_BACK, HIGH), (s0, FRONT_TOP, HIGH), (s0, FRONT_TOP, SHOULDER), (s0, SLOPE_FROM, SHOULDER)], (-1, 0, 0))
-    # The top running down to the back, and the back.
-    k = math.hypot(DEEP - SLOPE_FROM, SHOULDER - BACK_TOP)
-    add(lambda l: rear_slope(l), [(WIDE, SLOPE_FROM, SHOULDER), (0, SLOPE_FROM, SHOULDER), (0, DEEP, BACK_TOP), (WIDE, DEEP, BACK_TOP)],
-        (0, (SHOULDER - BACK_TOP) / k, (DEEP - SLOPE_FROM) / k))
-    add(lambda l: back_face(l), [(WIDE, DEEP, BACK_TOP), (0, DEEP, BACK_TOP), (0, DEEP, 0), (WIDE, DEEP, 0)], (0, 1, 0))
-    # The sides, in three parts along their stepped tops.
-    for x, sign in ((WIDE, 1), (0, -1)):
-        parts = (
-            (0, FRONT_TOP, LOW, LOW, 30, False),
-            (FRONT_TOP, SLOPE_FROM, SHOULDER, SHOULDER, 31, False),
-            (SLOPE_FROM, DEEP, SHOULDER, BACK_TOP, 33, False),
-        )
-        for y0, y1, z0, z1, seed, vents in parts:
-            fn = lambda l, w=y1 - y0, h=max(z0, z1), sd=seed + (sign < 0) * 10, v=vents: side_face(l, w, h, sd, vents=v)
-            if sign > 0:
-                pts = [(x, y0, z0), (x, y1, z1), (x, y1, 0), (x, y0, 0)]
-            else:
-                pts = [(x, y1, z1), (x, y0, z0), (x, y0, 0), (x, y1, 0)]
-            add(fn, pts, (sign, 0, 0))
+    # The hump: a short step up, a curved top in strips, and a drop to the shelf behind.
+    depth = HUMP_BACK - FRONT_TOP
+    z0, z1 = hump_z(FRONT_TOP), hump_z(HUMP_BACK)
+    for x0, x1, up, seed in ((0, s0, 0, 45), (s0, s1, BLOCK_UP, 46), (s1, WIDE, 0, 47)):
+        add(lambda l, w=x1 - x0, h=z0 + up - LOW, sd=seed: step_front(l, w, sd, h),
+            [(x0, FRONT_TOP, z0 + up), (x1, FRONT_TOP, z0 + up), (x1, FRONT_TOP, LOW), (x0, FRONT_TOP, LOW)], (0, -1, 0))
+        add(lambda l, w=x1 - x0, h=z1 + up - SHELF, sd=seed + 10: wall(l, w, h, sd),
+            [(x1, HUMP_BACK, z1 + up), (x0, HUMP_BACK, z1 + up), (x0, HUMP_BACK, SHELF), (x1, HUMP_BACK, SHELF)], (0, 1, 0))
+    texs = {'l': top_part(1.0, s0, depth, 42), 'm': block_top(1.0), 'r': top_part(1.0, WIDE - s1, depth, 43)}
+    ys = np.linspace(FRONT_TOP, HUMP_BACK, SEGS + 1)
+    for ya, yb in zip(ys, ys[1:]):
+        za, zb = hump_z(ya), hump_z(yb)
+        k = math.hypot(yb - ya, zb - za)
+        n = (0, -(zb - za) / k, (yb - ya) / k)
+        for key, x0, x1, up in (('l', 0, s0, 0), ('m', s0, s1, BLOCK_UP), ('r', s1, WIDE, 0)):
+            add(lambda l, key=key, ya=ya, yb=yb: strip(texs[key], depth, ya, yb, l),
+                [(x0, yb, zb + up), (x1, yb, zb + up), (x1, ya, za + up), (x0, ya, za + up)], n)
+        u = BLOCK_UP
+        add(lambda l, w=yb - ya: plain(l, w, u, 48), [(s1, ya, za + u), (s1, yb, zb + u), (s1, yb, zb), (s1, ya, za)], (1, 0, 0))
+        add(lambda l, w=yb - ya: plain(l, w, u, 49), [(s0, yb, zb + u), (s0, ya, za + u), (s0, ya, za), (s0, yb, zb)], (-1, 0, 0))
+        add(lambda l, w=yb - ya, h=max(za, zb) - LOW: plain(l, w, h, 31),
+            [(WIDE, ya, za), (WIDE, yb, zb), (WIDE, yb, LOW), (WIDE, ya, LOW)], (1, 0, 0))
+        add(lambda l, w=yb - ya, h=max(za, zb) - LOW: plain(l, w, h, 32),
+            [(0, yb, zb), (0, ya, za), (0, ya, LOW), (0, yb, LOW)], (-1, 0, 0))
+    # The flat shelf behind, and the back.
+    add(lambda l: rear_slope(l), [(WIDE, HUMP_BACK, SHELF), (0, HUMP_BACK, SHELF), (0, DEEP, SHELF), (WIDE, DEEP, SHELF)], (0, 0, 1))
+    add(lambda l: back_face(l), [(WIDE, DEEP, SHELF), (0, DEEP, SHELF), (0, DEEP, 0), (WIDE, DEEP, 0)], (0, 1, 0))
+    # The sides: one band the whole length, and the sliver beside the shelf.
+    add(lambda l: side_face(l, DEEP, LOW, 30), [(WIDE, 0, LOW), (WIDE, DEEP, LOW), (WIDE, DEEP, 0), (WIDE, 0, 0)], (1, 0, 0))
+    add(lambda l: side_face(l, DEEP, LOW, 40), [(0, DEEP, LOW), (0, 0, LOW), (0, 0, 0), (0, DEEP, 0)], (-1, 0, 0))
+    h = SHELF - LOW
+    add(lambda l: plain(l, DEEP - HUMP_BACK, h, 33), [(WIDE, HUMP_BACK, SHELF), (WIDE, DEEP, SHELF), (WIDE, DEEP, LOW), (WIDE, HUMP_BACK, LOW)], (1, 0, 0))
+    add(lambda l: plain(l, DEEP - HUMP_BACK, h, 34), [(0, DEEP, SHELF), (0, HUMP_BACK, SHELF), (0, HUMP_BACK, LOW), (0, DEEP, LOW)], (-1, 0, 0))
     return out
 
 
@@ -409,7 +431,7 @@ def angle_view():
 
 def back_view():
     # From behind and above, as the user's photographs of the back sit.
-    return paint(View(180, 24, 2.6, (800, 640), (400, 430), 1600), (-0.3, 0.6, 1.0), 6)
+    return paint(View(180, 28, 2.6, (800, 640), (400, 430), 1600), (-0.3, 0.6, 1.0), 6)
 
 
 def main():
