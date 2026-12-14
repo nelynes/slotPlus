@@ -164,6 +164,8 @@ fn reset_all_on_the_shortcut_and_shelf_pages_resets_only_that_page() {
         tap(&mut s, &mut now, Btn::Down);
     }
     tap(&mut s, &mut now, Btn::A);
+    assert_eq!(s.app().quick_menu(), Some(QuickRow::ScDoubleTap));
+    tap(&mut s, &mut now, Btn::Down);
     assert_eq!(s.app().quick_menu(), Some(QuickRow::ScSave));
     tap(&mut s, &mut now, Btn::X);
     tap(&mut s, &mut now, Btn::Y);
@@ -352,6 +354,8 @@ fn shortcuts_are_set_from_the_main_menu_and_saved_for_every_game_at_once() {
     }
     assert_eq!(s.app().quick_menu(), Some(QuickRow::Shortcuts));
     tap(&mut s, &mut now, Btn::A);
+    assert_eq!(s.app().quick_menu(), Some(QuickRow::ScDoubleTap));
+    tap(&mut s, &mut now, Btn::Down);
     assert_eq!(s.app().quick_menu(), Some(QuickRow::ScSave));
     tap(&mut s, &mut now, Btn::A);
     assert!(s.app().capturing());
@@ -463,6 +467,9 @@ fn to_shortcuts(s: &mut Session, now: &mut Millis) {
     }
     assert_eq!(s.app().quick_menu(), Some(QuickRow::Shortcuts));
     tap(s, now, Btn::A);
+    // slotPlus 3.4: Double-Tap MENU leads the page.
+    assert_eq!(s.app().quick_menu(), Some(QuickRow::ScDoubleTap));
+    tap(s, now, Btn::Down);
     assert_eq!(s.app().quick_menu(), Some(QuickRow::ScSave));
 }
 
@@ -895,7 +902,8 @@ fn binding_fast_forward_toggle_to_r2_takes_it_from_fast_forward_without_a_toast(
     let d = shelf_card();
     let (mut s, mut now) = on_shelf(d.path());
     to_shortcuts(&mut s, &mut now);
-    for _ in 0..QuickRow::ScFastForwardToggle.position(&[]) {
+    let from_save = QuickRow::ScFastForwardToggle.position(&[]) - QuickRow::ScSave.position(&[]);
+    for _ in 0..from_save {
         tap(&mut s, &mut now, Btn::Down);
     }
     assert_eq!(s.app().quick_menu(), Some(QuickRow::ScFastForwardToggle));

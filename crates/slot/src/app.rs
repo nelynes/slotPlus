@@ -5666,20 +5666,22 @@ impl App {
             .collect()
     }
 
-    /// Open the switcher over the game, paused. Refused during a link, on Core, in a locked
-    /// Kid Mode (where MENU takes the cart out), and with no other game to swap to.
+    /// Whether the switcher can open: in play, with another recent game to swap to, and not
+    /// during a link, on Core, or in a locked Kid Mode (where MENU takes the cart out).
+    fn may_switch(&self) -> bool {
+        matches!(self.phase, Phase::Playing { .. })
+            && !self.link_active()
+            && !crate::edition::is_core()
+            && !self.kid_locked()
+            && !self.switcher_games().is_empty()
+    }
+
+    /// Open the switcher over the game, paused, or refuse when it can't open.
     pub fn open_switcher(&mut self) {
-        if !matches!(self.phase, Phase::Playing { .. })
-            || self.link_active()
-            || crate::edition::is_core()
-            || self.kid_locked()
-        {
+        if !self.may_switch() {
             return self.refuse();
         }
         let games = self.switcher_games();
-        if games.is_empty() {
-            return self.refuse();
-        }
         self.in_game_menu = None;
         self.switcher = Some(CartSwitcher {
             games,
@@ -9482,10 +9484,10 @@ impl App {
                 self.in_game_menu = before;
             }
         }
-        // slotPlus 3.4: a double tap opens the cart switcher (Ultra), unless Shortcuts says
-        // States, as it always did.
-        if self.switcher_on_double_tap() {
-            self.in_game_menu = None;
+        // slotPlus 3.4: a double tap in play opens the cart switcher (Ultra), unless
+        // Shortcuts says States. Inside the in-game menu, and with nothing to swap to, it
+        // opens States as it always did.
+        if self.switcher_on_double_tap() && self.in_game_menu.is_none() && self.may_switch() {
             return self.open_switcher();
         }
         match self.in_game_menu {

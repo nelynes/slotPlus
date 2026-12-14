@@ -225,7 +225,7 @@ impl Toast {
             Toast::KidTimeLow => "5 minutes of play left",
             Toast::KidTimeUp => "That's all the play for today",
             Toast::KidBedtimeSoon => "5 minutes to bedtime",
-            Toast::KidBedtime => "It's bedtime: no more play tonight",
+            Toast::KidBedtime => "Bedtime: no more play",
             Toast::TintOff => "Wallpaper Tint: Off",
             Toast::TintLow => "Wallpaper Tint: 25%",
             Toast::TintMedium => "Wallpaper Tint: 45%",

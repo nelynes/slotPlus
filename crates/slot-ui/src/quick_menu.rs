@@ -889,7 +889,9 @@ impl QuickRow {
             | QuickRow::Guide
             | QuickRow::AchievementList
             | QuickRow::Settings
+            | QuickRow::SwapCart
             | QuickRow::ExitGame => &QuickRow::PLAY,
+            QuickRow::ScDoubleTap => &QuickRow::SHORTCUTS,
             QuickRow::PlayScreen | QuickRow::PlayGameplay | QuickRow::PlayControls => {
                 &QuickRow::SETTINGS
             }
@@ -928,7 +930,7 @@ impl QuickRow {
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
             QuickRow::GameUp => Some(QuickRow::ControlsInGame),
-            QuickRow::ScSave => Some(QuickRow::Shortcuts),
+            QuickRow::ScDoubleTap => Some(QuickRow::Shortcuts),
             QuickRow::Theme => Some(QuickRow::General),
             QuickRow::Kid => Some(QuickRow::System),
             QuickRow::KidMode => Some(QuickRow::Kid),
