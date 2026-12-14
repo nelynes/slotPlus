@@ -142,7 +142,7 @@ Resume, Undo Save, Undo Load, Undo Reset, States, Swap Cart (3.4, Ultra), Screen
 
 On the in-game Screen page (Ultra), hold SELECT for three seconds to change this game's screen alone: its shader, scale, aspect, bezel, overlay, frame blending, palette and colour correction. A note along the top says whether changes reach the whole shelf or only this game. Hold SELECT again to put the game back on its shelf's settings. Brightness, blue light, saturation and contrast stay the handheld's.
 
-**Swap Cart** (3.4, Ultra), or a double tap of MENU, opens the cart switcher over the paused game: your recent games as carts, six at a time, with the chosen one raised and its name under it. Left and right choose, A swaps (the game you're playing saves and comes out, and the chosen one goes in), and B goes back. It isn't offered during a link, or in a locked Kid Mode, where MENU takes the cart out. Controls → Shortcuts → **Double-Tap MENU** gives the double tap back to States.
+**Swap Cart** (3.4, Ultra), or a double tap of MENU, opens the cart switcher over the paused game: your recent games as carts, six at a time, with the chosen one raised and its name under it. Left and right choose, A swaps (the game you're playing saves and comes out, and the chosen one goes in), and B goes back. It isn't offered during a link, or in a locked Kid Mode, where MENU takes the cart out. A double tap inside the in-game menu, or with no other game to swap to, still opens States, and Controls → Shortcuts → **Double-Tap MENU** gives the double tap back to States everywhere.
 
 ### The blue dots
 
