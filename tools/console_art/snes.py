@@ -4,17 +4,18 @@ come (roadmap idea 30).
 
     tools/console_art/snes.py [--out DIR]
 
-Writes assets/consoles/snes_front.png (from the front and above) and snes_angle.png (from
-the front right and above), after the user's reference photographs (2026-12-13). Nothing in
+Writes assets/consoles/snes_front.png (from the front and above), snes_angle.png (from
+the front right and above) and snes_back.png (from behind and above), after the user's reference photographs (2026-12-13). Nothing in
 slot uses them yet.
 
 The console is boxes in millimetres, each face painted flat and set in perspective with
 nes.py's tools. Measured from the user's straight-down photograph: the low front half with
 the big purple POWER and RESET sliders on the two blocks that stand out at the front,
 the grey eject lever standing in its channel between them. The back half rises straight
-up from it, its top sunk in a channel across the middle where the cartridge goes: slotPlus
-and the tag line at the channel's front (where the maker's name was), then the two flaps
-with the slot a thin line between them. Each
+up from it, with a raised block across the middle where the cartridge goes: slotPlus and
+the tag line at its front (where the maker's name was), then the two flaps with the slot
+a thin line between them. Behind, the top runs down to the back, which has its vents, a
+slotPlus+ sticker, and the picture, aerial and power sockets in a recess. Each
 block's front carries a long, low controller socket; the power light is at the left, and
 a ribbed foot runs round the bottom.
 """
@@ -42,16 +43,16 @@ nes.FONTS['italic_caps'] = ['/usr/share/fonts/opentype/inter/Inter-BoldItalic.ot
 # the two blocks under POWER and RESET stand out past it), z up. Measured from the user's
 # straight-down photograph (2026-12-13), 200 mm across.
 WIDE, DEEP = 200.0, 242.0
-LOW, HIGH = 50.0, 72.0
+LOW, SHOULDER, HIGH, BACK_TOP = 50.0, 66.0, 72.0, 60.0
 FRONT_TOP = 103.0        # the low front half's top, front to back; the back half rises
                          # straight up from here
-CHANNEL_BACK = 179.0     # the back of the channel the cartridge goes into
-CHANNEL_DEEP = 4.0       # how far its floor is below the top
-SIDE = (29.0, 171.0)     # the channel, across
+BLOCK_BACK = 175.0       # the back of the raised block the cartridge goes into
+SLOPE_FROM = 185.0       # where the top starts down towards the back
+SIDE = (29.0, 171.0)     # the block, across
 BUMPS = ((29.0, 83.0), (117.0, 171.0))  # the blocks under POWER and RESET, across
 BUMP_OUT = 5.0           # how far they stand out at the front
 EJECT = (83.0, 117.0)    # the eject lever's channel between them
-SLOT_LINE = 152.0        # the cartridge slot, a thin line between its two flaps
+SLOT_LINE = 150.0        # the cartridge slot, a thin line between its two flaps
 FLAP_SEAMS = (55.0, 145.0)
 
 PALE = (196, 194, 204)
@@ -113,25 +114,79 @@ def bump_top(light):
     return f.image()
 
 
-def channel_floor(light):
-    """The channel's floor: slotPlus and the tag line at its front, then the two flaps with
-    the slot a thin line between them."""
-    d = CHANNEL_BACK - FRONT_TOP
+def block_top(light):
+    """The raised block's top: slotPlus and the tag line at its front, then the two flaps
+    with the slot a thin line between them."""
+    d = BLOCK_BACK - FRONT_TOP
     w = SIDE[1] - SIDE[0]
-    f = Face(w, d, PALE, 13, light * 0.96, fall=-0.04)
-    fy = lambda y: CHANNEL_BACK - y
+    f = Face(w, d, PALE, 13, light, fall=-0.04)
+    fy = lambda y: BLOCK_BACK - y
     f.text(7, fy(FRONT_TOP + 11), 'slotPlus', 'italic', 10.0, INK)
     f.text(7.6, fy(FRONT_TOP + 6.6), TAG_LINE, 'italic_caps', 2.7, INK, spacing=0.6)
-    # The front flap's edge, the slot, and the back flap.
     f.groove(0, fy(FRONT_TOP + 22), w, fy(FRONT_TOP + 22), w=0.5)
-    f.mul(0, fy(SLOT_LINE), w, fy(FRONT_TOP + 22), 1.02)
     f.fill(0, fy(SLOT_LINE) - 0.5, w, fy(SLOT_LINE) + 0.9, (44, 42, 50), grainy=False)
     f.mul(0, fy(SLOT_LINE) + 0.9, w, fy(SLOT_LINE) + 1.4, 1.12)
     for x in FLAP_SEAMS:
         f.groove(x - SIDE[0], fy(SLOT_LINE) + 1, x - SIDE[0], fy(FRONT_TOP + 22), w=0.3)
-    # In shadow under the walls at the back and the left.
-    f.mul(0, 0, w, 2.5, 0.8)
-    f.mul(0, 0, 2.0, d, 0.86)
+    f.mul(0, d - 1.6, w, d, 1.08)
+    f.mul(0, 0, 0.8, d, 1.06)
+    f.mul(w - 0.8, 0, w, d, 0.9)
+    return f.image()
+
+
+def rear_slope(light):
+    """The top running down to the back, seen from behind, with slotPlus in an oval at the
+    left (where the maker's name was), reading from the front."""
+    d = math.hypot(DEEP - SLOPE_FROM, SHOULDER - BACK_TOP)
+    f = Face(WIDE, d, PALE, 18, light, fall=-0.03)
+    f.mul(0, d - 1.6, WIDE, d, 1.08)
+
+    def oval(dr):
+        x0, x1, y0, y1 = 14.0, 50.0, d * 0.42, d * 0.42 + 8.0
+        dr.rounded_rectangle([x0 * T, y0 * T, x1 * T, y1 * T], radius=4 * T, outline=(150, 148, 160), width=int(0.6 * T))
+    f.shape(oval)
+    f.text(32, d * 0.42 + 4.2, 'slotPlus', 'bold', 4.6, (150, 148, 160), anchor='mm')
+    # It reads from the front, as the maker's did: turned round in place.
+    y0, y1, x0, x1 = int((d * 0.42 - 1) * T), int((d * 0.42 + 9) * T), int(13 * T), int(51 * T)
+    f.rgb[y0:y1, x0:x1] = f.rgb[y0:y1, x0:x1][::-1, ::-1]
+    return f.image()
+
+
+def back_face(light):
+    """The back, seen from behind: its vents, a sticker, and the sockets for the picture,
+    the aerial and the power, in a recess low on the right."""
+    f = Face(WIDE, BACK_TOP, PALE, 19, light, fall=0.08)
+    fz = lambda z: BACK_TOP - z
+    f.mul(0, 0, WIDE, 1.2, 1.08)
+    for x in np.linspace(30, 152, 15):
+        f.recess(x, fz(50), x + 2.4, fz(24), depth=0.32, rim=0.5)
+    # The lower band, set in a little.
+    f.groove(0, fz(21), WIDE, fz(21), w=0.7)
+    f.mul(0, fz(21), WIDE, BACK_TOP, 0.95)
+    # Our sticker, on the left.
+    f.fill(4, fz(18), 54, fz(8), (176, 176, 182), grainy=False)
+    f.mul(4, fz(18), 54, fz(17.2), 1.12)
+    f.text(14, fz(14.4), 'slotPlus+', 'bold', 4.4, (40, 40, 48))
+    f.text(14.2, fz(10.6), TAG_LINE, 'caps', 1.9, (40, 40, 48), spacing=0.4)
+    f.fill(6.5, fz(16.5), 12.0, fz(9.5), (40, 40, 48), grainy=False)
+    f.fill(7.5, fz(15.0), 11.0, fz(12.0), (176, 176, 182), grainy=False)
+    # The sockets' recess, and in it the picture socket, the aerial, the switch, the power.
+    f.recess(86, fz(18), 172, fz(1.5), depth=0.78, rim=0.8)
+    f.fill(92, fz(14), 112, fz(6.5), (30, 30, 34), grainy=False)
+    f.fill(94, fz(12.6), 110, fz(8.0), (70, 70, 76), grainy=False)
+    f.fill(96, fz(11.4), 108, fz(9.2), (24, 24, 28), grainy=False)
+
+    def jacks(dr):
+        for cx, r0, r1 in ((126.0, 3.0, 1.2), (158.0, 3.2, 1.4)):
+            cy = fz(10.5)
+            dr.ellipse([(cx - r0) * T, (cy - r0) * T, (cx + r0) * T, (cy + r0) * T], fill=(178, 170, 150))
+            dr.ellipse([(cx - r0 + 0.7) * T, (cy - r0 + 0.7) * T, (cx + r0 - 0.7) * T, (cy + r0 - 0.7) * T], fill=(90, 86, 80))
+            dr.ellipse([(cx - r1) * T, (cy - r1) * T, (cx + r1) * T, (cy + r1) * T], fill=(20, 20, 22))
+        dr.rectangle([136 * T, fz(13) * T, 140 * T, fz(10) * T], fill=(26, 26, 30))
+    f.shape(jacks)
+    for x, word in ((102, 'MULTI OUT'), (126, 'RF OUT'), (138, 'CH 3 4'), (158, 'DC IN')):
+        f.text(x, fz(4.2), word, 'caps', 1.6, (110, 108, 120), anchor='mm')
+    ribs(f, 84.0, BACK_TOP)
     return f.image()
 
 
@@ -151,9 +206,8 @@ def wall(light, w, h, seed, lit=1.0):
     return f.image()
 
 
-def step_front(light, w, seed):
+def step_front(light, w, seed, h):
     """The back half's front, rising straight up from the low half."""
-    h = HIGH - LOW
     f = Face(w, h, PALE, seed, light, fall=0.12)
     f.mul(0, 0, w, 1.4, 1.1)
     f.mul(0, h - 1.4, w, h, 0.72)
@@ -248,40 +302,90 @@ class View:
         k = self.distance / (self.distance + depth)
         return ((self.origin[0] + x * self.scale * k) * SS, (self.origin[1] - up * self.scale * k) * SS)
 
+    def depth(self, p):
+        x, y, z = p[0] - WIDE / 2, p[1] - DEEP / 2, p[2]
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        y = x * s + y * c
+        return y * math.cos(self.pitch) - z * math.sin(self.pitch)
 
-def paint(view, lights, drop):
-    lt, lf, ls = lights
-    w, h = view.size
-    img = Image.new('RGBA', (w * SS, h * SS), (0, 0, 0, 0))
-    q = lambda *pts: [view.at(p) for p in pts]
+    def facing(self, n):
+        """How a face with outward normal `n` points along the view: negative toward us."""
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        y = n[0] * s + n[1] * c
+        return y * math.cos(self.pitch) - n[2] * math.sin(self.pitch)
+
+
+def faces():
+    """Every face: its texture (given the light on it), its corners (top left, top right,
+    bottom right, bottom left, as seen from outside) and its outward normal."""
     s0, s1 = SIDE
-    right = view.yaw < -1e-3
-    c = HIGH - CHANNEL_DEEP
-    if right:
-        # The right side: low along the front half, then up to the full height.
-        warp(img, side_face(ls, FRONT_TOP, LOW, 30), q((WIDE, 0, LOW), (WIDE, FRONT_TOP, LOW), (WIDE, FRONT_TOP, 0), (WIDE, 0, 0)))
-        warp(img, side_face(ls, DEEP - FRONT_TOP, HIGH, 33, vents=True), q((WIDE, FRONT_TOP, HIGH), (WIDE, DEEP, HIGH), (WIDE, DEEP, 0), (WIDE, FRONT_TOP, 0)))
-    # The channel: its floor, its back wall, and the wall on the side the view sees.
-    warp(img, channel_floor(lt), q((s0, CHANNEL_BACK, c), (s1, CHANNEL_BACK, c), (s1, FRONT_TOP, c), (s0, FRONT_TOP, c)))
-    warp(img, wall(lf, s1 - s0, CHANNEL_DEEP, 40, 0.92), q((s0, CHANNEL_BACK, HIGH), (s1, CHANNEL_BACK, HIGH), (s1, CHANNEL_BACK, c), (s0, CHANNEL_BACK, c)))
-    if right:
-        warp(img, wall(ls, CHANNEL_BACK - FRONT_TOP, CHANNEL_DEEP, 41, 1.1), q((s0, FRONT_TOP, HIGH), (s0, CHANNEL_BACK, HIGH), (s0, CHANNEL_BACK, c), (s0, FRONT_TOP, c)))
-    # The top round the channel, and behind it.
-    for x0, x1, seed in ((0, s0, 42), (s1, WIDE, 43)):
-        warp(img, top_part(lt, x1 - x0, CHANNEL_BACK - FRONT_TOP, seed), q((x0, CHANNEL_BACK, HIGH), (x1, CHANNEL_BACK, HIGH), (x1, FRONT_TOP, HIGH), (x0, FRONT_TOP, HIGH)))
-    warp(img, top_part(lt, WIDE, DEEP - CHANNEL_BACK, 44, back=True), q((0, DEEP, HIGH), (WIDE, DEEP, HIGH), (WIDE, CHANNEL_BACK, HIGH), (0, CHANNEL_BACK, HIGH)))
-    # The back half's front, straight up from the low half: full height either side, up
-    # to the channel's floor in the middle.
-    for x0, x1, top, seed in ((0, s0, HIGH, 45), (s0, s1, c, 46), (s1, WIDE, HIGH, 47)):
-        warp(img, step_front(lf, x1 - x0, seed), q((x0, FRONT_TOP, top), (x1, FRONT_TOP, top), (x1, FRONT_TOP, LOW), (x0, FRONT_TOP, LOW)))
-    warp(img, front_top(lt), q((0, FRONT_TOP, LOW), (WIDE, FRONT_TOP, LOW), (WIDE, 0, LOW), (0, 0, LOW)))
-    warp(img, main_front(lf), q((0, 0, LOW), (WIDE, 0, LOW), (WIDE, 0, 0), (0, 0, 0)))
+    out = []
+    add = lambda fn, pts, n: out.append((fn, pts, n))
+    # The low front half.
+    add(lambda l: front_top(l), [(0, FRONT_TOP, LOW), (WIDE, FRONT_TOP, LOW), (WIDE, 0, LOW), (0, 0, LOW)], (0, 0, 1))
+    # The front in pieces between the blocks, so each sorts against its neighbours.
+    cuts = [0.0, BUMPS[0][0], BUMPS[0][1], BUMPS[1][0], BUMPS[1][1], WIDE]
+    for x0, x1 in zip(cuts, cuts[1:]):
+        add(lambda l, x0=x0, x1=x1: main_front(l).crop((int(x0 * T), 0, int(x1 * T), int(LOW * T))),
+            [(x0, 0, LOW), (x1, 0, LOW), (x1, 0, 0), (x0, 0, 0)], (0, -1, 0))
     for n, (x0, x1) in enumerate(BUMPS, 1):
         y = -BUMP_OUT
-        if right:
-            warp(img, side_face(ls, BUMP_OUT, LOW, 50 + n), q((x1, y, LOW), (x1, 0, LOW), (x1, 0, 0), (x1, y, 0)))
-        warp(img, bump_front(lf, str(n)), q((x0, y, LOW), (x1, y, LOW), (x1, y, 0), (x0, y, 0)))
-        warp(img, bump_top(lt), q((x0, 0, LOW), (x1, 0, LOW), (x1, y, LOW), (x0, y, LOW)))
+        add(lambda l, n=n: bump_front(l, str(n)), [(x0, y, LOW), (x1, y, LOW), (x1, y, 0), (x0, y, 0)], (0, -1, 0))
+        add(lambda l: bump_top(l), [(x0, 0, LOW), (x1, 0, LOW), (x1, y, LOW), (x0, y, LOW)], (0, 0, 1))
+        add(lambda l, n=n: side_face(l, BUMP_OUT, LOW, 50 + n), [(x1, y, LOW), (x1, 0, LOW), (x1, 0, 0), (x1, y, 0)], (1, 0, 0))
+        add(lambda l, n=n: side_face(l, BUMP_OUT, LOW, 60 + n), [(x0, 0, LOW), (x0, y, LOW), (x0, y, 0), (x0, 0, 0)], (-1, 0, 0))
+    # The back half's front, straight up from the low half.
+    for x0, x1, top, seed in ((0, s0, SHOULDER, 45), (s0, s1, HIGH, 46), (s1, WIDE, SHOULDER, 47)):
+        add(lambda l, w=x1 - x0, t=top, sd=seed: step_front(l, w, sd, t - LOW),
+            [(x0, FRONT_TOP, top), (x1, FRONT_TOP, top), (x1, FRONT_TOP, LOW), (x0, FRONT_TOP, LOW)], (0, -1, 0))
+    # The shoulders, and the raised block between them with its sides and its back.
+    for x0, x1, seed in ((0, s0, 42), (s1, WIDE, 43)):
+        add(lambda l, w=x1 - x0, sd=seed: top_part(l, w, SLOPE_FROM - FRONT_TOP, sd),
+            [(x0, SLOPE_FROM, SHOULDER), (x1, SLOPE_FROM, SHOULDER), (x1, FRONT_TOP, SHOULDER), (x0, FRONT_TOP, SHOULDER)], (0, 0, 1))
+    add(lambda l: block_top(l), [(s0, BLOCK_BACK, HIGH), (s1, BLOCK_BACK, HIGH), (s1, FRONT_TOP, HIGH), (s0, FRONT_TOP, HIGH)], (0, 0, 1))
+    k = math.hypot(SLOPE_FROM - BLOCK_BACK, HIGH - SHOULDER)
+    add(lambda l: wall(l, s1 - s0, k, 48), [(s1, BLOCK_BACK, HIGH), (s0, BLOCK_BACK, HIGH), (s0, SLOPE_FROM, SHOULDER), (s1, SLOPE_FROM, SHOULDER)],
+        (0, (HIGH - SHOULDER) / k, (SLOPE_FROM - BLOCK_BACK) / k))
+    add(lambda l: wall(l, SLOPE_FROM - FRONT_TOP, HIGH - SHOULDER, 49),
+        [(s1, FRONT_TOP, HIGH), (s1, BLOCK_BACK, HIGH), (s1, SLOPE_FROM, SHOULDER), (s1, FRONT_TOP, SHOULDER)], (1, 0, 0))
+    add(lambda l: wall(l, SLOPE_FROM - FRONT_TOP, HIGH - SHOULDER, 50),
+        [(s0, BLOCK_BACK, HIGH), (s0, FRONT_TOP, HIGH), (s0, FRONT_TOP, SHOULDER), (s0, SLOPE_FROM, SHOULDER)], (-1, 0, 0))
+    # The top running down to the back, and the back.
+    k = math.hypot(DEEP - SLOPE_FROM, SHOULDER - BACK_TOP)
+    add(lambda l: rear_slope(l), [(WIDE, SLOPE_FROM, SHOULDER), (0, SLOPE_FROM, SHOULDER), (0, DEEP, BACK_TOP), (WIDE, DEEP, BACK_TOP)],
+        (0, (SHOULDER - BACK_TOP) / k, (DEEP - SLOPE_FROM) / k))
+    add(lambda l: back_face(l), [(WIDE, DEEP, BACK_TOP), (0, DEEP, BACK_TOP), (0, DEEP, 0), (WIDE, DEEP, 0)], (0, 1, 0))
+    # The sides, in three parts along their stepped tops.
+    for x, sign in ((WIDE, 1), (0, -1)):
+        parts = (
+            (0, FRONT_TOP, LOW, LOW, 30, False),
+            (FRONT_TOP, SLOPE_FROM, SHOULDER, SHOULDER, 31, False),
+            (SLOPE_FROM, DEEP, SHOULDER, BACK_TOP, 33, False),
+        )
+        for y0, y1, z0, z1, seed, vents in parts:
+            fn = lambda l, w=y1 - y0, h=max(z0, z1), sd=seed + (sign < 0) * 10, v=vents: side_face(l, w, h, sd, vents=v)
+            if sign > 0:
+                pts = [(x, y0, z0), (x, y1, z1), (x, y1, 0), (x, y0, 0)]
+            else:
+                pts = [(x, y1, z1), (x, y0, z0), (x, y0, 0), (x, y1, 0)]
+            add(fn, pts, (sign, 0, 0))
+    return out
+
+
+def paint(view, light, drop):
+    w, h = view.size
+    img = Image.new('RGBA', (w * SS, h * SS), (0, 0, 0, 0))
+    L = np.array(light, float)
+    L /= np.linalg.norm(L)
+    drawn = []
+    for fn, pts, n in faces():
+        if view.facing(n) >= -1e-6:
+            continue
+        lit = 0.7 + 0.35 * max(0.0, float(np.dot(np.array(n, float), L)))
+        depth = sum(view.depth(p) for p in pts) / 4
+        drawn.append((depth, fn, pts, lit))
+    for depth, fn, pts, lit in sorted(drawn, key=lambda d: -d[0]):
+        warp(img, fn(lit), [view.at(p) for p in pts])
     img = img.resize((w, h), Image.Resampling.LANCZOS)
     a = img.split()[3]
     shadow = Image.new('RGBA', img.size, (0, 0, 0, 0))
@@ -295,12 +399,17 @@ def paint(view, lights, drop):
 
 def front_view():
     # From the front and well above: the SNES shows its face on its top.
-    return paint(View(0, 34, 2.6, (800, 640), (400, 400), 1600), (1.05, 0.9, 0.8), 6)
+    return paint(View(0, 34, 2.6, (800, 640), (400, 400), 1600), (0.3, -0.6, 1.0), 6)
 
 
 def angle_view():
     # From the front right and above, as the reference photographs sit.
-    return paint(View(-30, 30, 2.4, (900, 720), (450, 470), 1300), (1.05, 0.9, 0.76), 9)
+    return paint(View(-30, 30, 2.4, (900, 720), (450, 470), 1300), (0.5, -0.6, 1.0), 9)
+
+
+def back_view():
+    # From behind and above, as the user's photographs of the back sit.
+    return paint(View(180, 24, 2.6, (800, 640), (400, 430), 1600), (-0.3, 0.6, 1.0), 6)
 
 
 def main():
@@ -310,7 +419,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     front_view().save(out / 'snes_front.png')
     angle_view().save(out / 'snes_angle.png')
-    print(f'snes_front.png and snes_angle.png in {out}')
+    back_view().save(out / 'snes_back.png')
+    print(f'snes_front.png, snes_angle.png and snes_back.png in {out}')
 
 
 if __name__ == '__main__':
