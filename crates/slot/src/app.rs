@@ -8,7 +8,7 @@ use slot_power::{Battery, Charge, LedState, LidPolicy, Power, RepairResult};
 use slot_retro::LinkChannel;
 use slot_store::{
     format_stamp, parse_stamp, read_slot_state, scan, write_slot_state, BatteryDisplay, BezelPick,
-    Blending, Cart, CleanResets, Collection, Core, GbColors, KidMode, Platform, Recent, Scale,
+    Blending, Cart, CleanResets, Collection, Core, GbColors, KidMode, N64Overclock, Platform, Recent, Scale,
     Shader, ShelfMode, ShotDir, ShotEntry, SlotState, StateEntry, StateRing, Stretch,
     WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX, BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEEDS,
     RING_MAX, SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
@@ -1284,7 +1284,7 @@ struct GameScreen {
 /// slotPlus (GKD): how long the Disk System drive takes to slide up or down.
 const DRIVE_SLIDE_MS: f32 = 260.0;
 
-const CORE_HIDDEN: [QuickRow; 82] = [
+const CORE_HIDDEN: [QuickRow; 83] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
     // Look: only the one Shelf Life switch.
@@ -1345,6 +1345,7 @@ const CORE_HIDDEN: [QuickRow; 82] = [
     QuickRow::SnesScale,
     QuickRow::SnesAspect,
     QuickRow::N64Scale,
+    QuickRow::N64Overclock,
     QuickRow::Aspect,
     QuickRow::Tg16Scale,
     QuickRow::Scale,
@@ -3687,6 +3688,11 @@ impl App {
             }),
             QuickRow::SnesScale => Some(scale_value(self.resolved_scale(Platform::Snes))),
             QuickRow::N64Scale => Some(scale_value(self.resolved_scale(Platform::N64))),
+            QuickRow::N64Overclock => Some(match self.state.overclock_n64 {
+                N64Overclock::Off => QuickValue::Off,
+                N64Overclock::X1_5 => QuickValue::Speed1_5,
+                N64Overclock::X2 => QuickValue::Speed2,
+            }),
             QuickRow::SnesAspect => Some(match self.state.snes_tv_aspect {
                 true => QuickValue::FourByThree,
                 false => QuickValue::Uncorrected,
@@ -9880,6 +9886,7 @@ impl App {
             | QuickRow::SnesScale
             | QuickRow::SnesAspect
             | QuickRow::N64Scale
+            | QuickRow::N64Overclock
             | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch
@@ -10046,6 +10053,14 @@ impl App {
                 _ => Platform::Gbc,
             };
             self.cycle_scale(platform, right);
+            self.persist();
+            return;
+        }
+        if row == QuickRow::N64Overclock {
+            let all = N64Overclock::ALL;
+            let n = all.len();
+            let i = all.iter().position(|o| *o == self.state.overclock_n64).unwrap_or(0);
+            self.state.overclock_n64 = all[if right { (i + 1) % n } else { (i + n - 1) % n }];
             self.persist();
             return;
         }
@@ -10396,6 +10411,7 @@ impl App {
             | QuickRow::SnesScale
             | QuickRow::SnesAspect
             | QuickRow::N64Scale
+            | QuickRow::N64Overclock
             | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch

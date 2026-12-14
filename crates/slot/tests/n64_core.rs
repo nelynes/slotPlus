@@ -72,3 +72,30 @@ fn the_stick_reaches_the_core() {
     opened.set_analog(12000, -32767);
     opened.set_analog(0, 0);
 }
+
+/// The N64 page's Overclock reaches arqN64 as one of the values it declares, Off by default.
+#[test]
+fn the_overclock_choices_are_ones_arqn64_declares() {
+    use slot_store::N64Overclock;
+    let _g = common::core_lock();
+    let path = core_path();
+    if !path.exists() {
+        return;
+    }
+    assert_eq!(
+        slot_store::SlotState::default().overclock_n64,
+        N64Overclock::Off
+    );
+    let d = tempfile::tempdir().unwrap();
+    let opened = LibretroCore::open_with(&path, d.path(), d.path()).expect("open the core");
+    let declared = opened.declared_options();
+    let values = declared
+        .get("arq_n64_overclock")
+        .expect("no arq_n64_overclock");
+    for o in N64Overclock::ALL {
+        assert!(
+            values.iter().any(|v| v == o.name()),
+            "{o:?} is not one of {values:?}"
+        );
+    }
+}

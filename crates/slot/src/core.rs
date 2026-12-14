@@ -183,6 +183,9 @@ fn open_named(
                 if core == Core::Dsperate {
                     apply_ds_console(&mut opened, root);
                 }
+                if core == Core::ArqN64 {
+                    apply_n64_overclock(&mut opened, root);
+                }
                 if let Some(player) = link {
                     apply_link_options(&mut opened, core, player);
                 }
@@ -439,6 +442,13 @@ fn apply_ds_console(core: &mut LibretroCore, root: &Path) {
     for (key, value) in ds_console_options(&state.nickname, state.zone, utc) {
         core.set_option(key, &value);
     }
+}
+
+/// slotPlus (GKD): the N64 page's Overclock, read from the card as the game opens.
+fn apply_n64_overclock(core: &mut LibretroCore, root: &Path) {
+    let overclock = slot_store::read_slot_state(root).overclock_n64;
+    core.set_option("arq_n64_overclock", overclock.name());
+    eprintln!("slot: core: N64 overclock {}x", overclock.name());
 }
 
 pub fn apply_link_options(core: &mut LibretroCore, which: Core, player: u8) {

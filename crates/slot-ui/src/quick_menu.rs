@@ -161,6 +161,8 @@ pub enum QuickRow {
     /// slotPlus (GKD): the SNES picture's shape, as the NES's.
     SnesAspect,
     N64Scale,
+    /// slotPlus (GKD): arqN64's Overclock, for less slowdown in the game itself.
+    N64Overclock,
     Aspect,
     Tg16Scale,
     Scale,
@@ -243,7 +245,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 209 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 210 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -390,6 +392,7 @@ impl QuickRow {
         QuickRow::SnesScale,
         QuickRow::SnesAspect,
         QuickRow::N64Scale,
+        QuickRow::N64Overclock,
         QuickRow::Aspect,
         QuickRow::Tg16Scale,
         QuickRow::Scale,
@@ -694,7 +697,8 @@ impl QuickRow {
         QuickRow::SnesAspect,
     ];
     /// slotPlus (GKD): the Nintendo 64 shelf's page. Its 320x240 is already a TV's shape.
-    pub const SCREEN_N64: [QuickRow; 2] = [QuickRow::N64Shader, QuickRow::N64Scale];
+    pub const SCREEN_N64: [QuickRow; 3] =
+        [QuickRow::N64Shader, QuickRow::N64Scale, QuickRow::N64Overclock];
 
     pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
@@ -837,7 +841,9 @@ impl QuickRow {
             QuickRow::SnesShader | QuickRow::SnesScale | QuickRow::SnesAspect => {
                 &QuickRow::SCREEN_SNES
             }
-            QuickRow::N64Shader | QuickRow::N64Scale => &QuickRow::SCREEN_N64,
+            QuickRow::N64Shader | QuickRow::N64Scale | QuickRow::N64Overclock => {
+                &QuickRow::SCREEN_N64
+            }
             QuickRow::GbaShader
             | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
@@ -1270,6 +1276,7 @@ impl QuickRow {
             | QuickRow::Tg16Scale
             | QuickRow::Scale => "Scale",
             QuickRow::NesAspect | QuickRow::SnesAspect | QuickRow::Aspect => "Aspect",
+            QuickRow::N64Overclock => "Overclock",
             QuickRow::GbStretch | QuickRow::GbcStretch | QuickRow::Stretch => "Stretch",
             QuickRow::GbaBlending
             | QuickRow::GbcBlending

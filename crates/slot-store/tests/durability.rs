@@ -869,3 +869,21 @@ fn only_a_card_that_turned_turbo_off_reads_as_turbo_off() {
         "slot.state still writes the turbo switch"
     );
 }
+
+#[test]
+fn the_n64_overclock_reads_back_and_a_strange_one_reads_as_off() {
+    use slot_store::N64Overclock;
+    let d = tmp_root();
+    let mut s = read_slot_state(d.path());
+    assert_eq!(s.overclock_n64, N64Overclock::Off);
+    s.overclock_n64 = N64Overclock::X1_5;
+    write_slot_state(d.path(), &s).unwrap();
+    assert_eq!(read_slot_state(d.path()).overclock_n64, N64Overclock::X1_5);
+    let text = std::fs::read_to_string(d.path().join("Config/slot.state")).unwrap();
+    std::fs::write(
+        d.path().join("Config/slot.state"),
+        text.replace("overclock_n64=1.5", "overclock_n64=9"),
+    )
+    .unwrap();
+    assert_eq!(read_slot_state(d.path()).overclock_n64, N64Overclock::Off);
+}

@@ -164,7 +164,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     assert_eq!(
         QuickRow::SCREEN_N64.map(QuickRow::label),
-        ["Shader", "Scale"]
+        ["Shader", "Scale", "Overclock"]
     );
     assert_eq!(
         QuickRow::SCREEN_WS.map(QuickRow::label),

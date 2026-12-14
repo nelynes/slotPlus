@@ -440,6 +440,33 @@ impl Scale {
     }
 }
 
+/// slotPlus (GKD): how much faster arqN64 runs the N64's CPU and RCP, for less slowdown in
+/// the game itself. Off is the console's own speed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum N64Overclock {
+    #[default]
+    Off,
+    X1_5,
+    X2,
+}
+
+impl N64Overclock {
+    pub const ALL: [N64Overclock; 3] = [N64Overclock::Off, N64Overclock::X1_5, N64Overclock::X2];
+
+    /// The word in slot.state, which is also arqN64's `arq_n64_overclock` value.
+    pub fn name(self) -> &'static str {
+        match self {
+            N64Overclock::Off => "1",
+            N64Overclock::X1_5 => "1.5",
+            N64Overclock::X2 => "2",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<N64Overclock> {
+        N64Overclock::ALL.into_iter().find(|o| o.name() == s)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Stretch {
     #[default]
@@ -622,6 +649,7 @@ pub struct SlotState {
     /// slotPlus (GKD): the SNES shelf's Scale and Aspect, as the NES's.
     pub scale_snes: Scale,
     pub scale_n64: Scale,
+    pub overclock_n64: N64Overclock,
     pub snes_tv_aspect: bool,
     pub scale_tg16: Scale,
     pub stretch_gb: Stretch,
@@ -917,6 +945,7 @@ impl Default for SlotState {
             nes_tv_aspect: false,
             scale_snes: Scale::Integer,
             scale_n64: Scale::Integer,
+            overclock_n64: N64Overclock::Off,
             snes_tv_aspect: false,
             scale_tg16: Scale::Integer,
             stretch_gb: Stretch::Classic,
@@ -1196,6 +1225,7 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("nes_tv_aspect={}\n", u8::from(s.nes_tv_aspect)));
     text.push_str(&format!("scale_snes={}\n", s.scale_snes.name()));
     text.push_str(&format!("scale_n64={}\n", s.scale_n64.name()));
+    text.push_str(&format!("overclock_n64={}\n", s.overclock_n64.name()));
     text.push_str(&format!("snes_tv_aspect={}\n", u8::from(s.snes_tv_aspect)));
     text.push_str(&format!("scale_tg16={}\n", s.scale_tg16.name()));
     text.push_str(&format!("stretch_gb={}\n", s.stretch_gb.name()));
@@ -1328,6 +1358,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut nes_tv_aspect = None;
     let mut scale_snes = None;
     let mut scale_n64 = None;
+    let mut overclock_n64 = None;
     let mut snes_tv_aspect = None;
     let mut scale_tg16 = None;
     let mut stretch_gb = None;
@@ -1427,6 +1458,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "nes_tv_aspect" => nes_tv_aspect = flag(value),
             "scale_snes" => scale_snes = Scale::parse(value),
             "scale_n64" => scale_n64 = Scale::parse(value),
+            "overclock_n64" => overclock_n64 = N64Overclock::parse(value),
             "snes_tv_aspect" => snes_tv_aspect = flag(value),
             "scale_tg16" => scale_tg16 = Scale::parse(value),
             "stretch_gb" => stretch_gb = Stretch::parse(value),
@@ -1582,6 +1614,7 @@ fn parse(text: &str) -> Option<SlotState> {
         nes_tv_aspect: nes_tv_aspect.unwrap_or(fallback.nes_tv_aspect),
         scale_snes: scale_snes.unwrap_or(fallback.scale_snes),
         scale_n64: scale_n64.unwrap_or(fallback.scale_n64),
+        overclock_n64: overclock_n64.unwrap_or(fallback.overclock_n64),
         snes_tv_aspect: snes_tv_aspect.unwrap_or(fallback.snes_tv_aspect),
         scale_tg16: scale_tg16.unwrap_or(fallback.scale_tg16),
         stretch_gb: stretch_gb.unwrap_or(fallback.stretch_gb),
