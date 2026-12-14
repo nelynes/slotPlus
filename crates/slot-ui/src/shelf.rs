@@ -89,6 +89,10 @@ pub struct Shelf {
     vel: f32,
     held: Option<(i32, Millis, usize)>,
     lead: f32,
+    /// slotPlus 3.4: a row with ends, as Recents is while the cart switcher shows it: no
+    /// cart before the first or after this one, and left and right stop there instead of
+    /// going round.
+    linear: Option<usize>,
 }
 
 impl Shelf {
@@ -110,7 +114,27 @@ impl Shelf {
             vel: 0.0,
             held: None,
             lead: 0.0,
+            linear: None,
         }
+    }
+
+    /// slotPlus 3.4: see `linear`; None goes round again.
+    pub fn set_linear(&mut self, last: Option<usize>) {
+        self.linear = last;
+    }
+
+    /// slotPlus 3.4: move to cart `i` by sliding there, as left and right do, rather than
+    /// jumping as `select` does.
+    pub fn glide_to(&mut self, i: usize) {
+        if i < self.carts.len() {
+            self.ride += i as f32 - self.index as f32;
+            self.index = i;
+        }
+    }
+
+    /// slotPlus 3.4: a clear cart's back plastic, for a row that shows another's carts.
+    pub fn interior(&self, i: usize) -> Option<TexId> {
+        self.interiors.get(i).copied().flatten()
     }
 
     /// slotPlus: the cart's mould, from the header index like `shell`, so the shelf never
@@ -464,6 +488,13 @@ impl Shelf {
         if n < 2 {
             return;
         }
+        if let Some(last) = self.linear {
+            let last = last.min(n - 1) as i32;
+            let to = (self.index as i32 + by).clamp(0, last) as usize;
+            self.ride += to as f32 - self.index as f32;
+            self.index = to;
+            return;
+        }
         self.index = (self.index as i32 + by).rem_euclid(n as i32) as usize;
         self.ride += by as f32;
     }
@@ -490,6 +521,10 @@ impl Shelf {
         let n = self.carts.len() as i32;
         if n == 0 {
             return None;
+        }
+        if let Some(last) = self.linear {
+            let at = self.index as i32 + off;
+            return (0..n.min(last as i32 + 1)).contains(&at).then_some(at as usize);
         }
         if n == 1 {
             return (off == 0).then_some(self.index);

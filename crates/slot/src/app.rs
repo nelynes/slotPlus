@@ -754,9 +754,11 @@ pub struct App {
     kid_bed_warned: bool,
     /// slotPlus 3.4: the cart switcher, open over a paused game.
     switcher: Option<CartSwitcher>,
-    /// slotPlus 3.4: the shelf and seat of the cart the switcher is swapping to, put in as
-    /// soon as the one playing is out.
-    swap_to: Option<(usize, usize)>,
+    /// slotPlus 3.4: a swap under way: the Recents seat of the cart going in, the old and new
+    /// carts' systems (for the bespoke slots), and when the old cart was out.
+    swap: Option<Swap>,
+    /// slotPlus 3.4: a swap's cart is going in; once it plays, see `swap_home_tick`.
+    swap_home: bool,
     /// slotPlus 3.4: the switcher's title (the chosen game's name), and its legends, B Back
     /// and A Swap, in dark and light ink.
     switcher_title: Option<(TexId, u32, u32)>,
@@ -1239,22 +1241,25 @@ pub enum HandOff {
 /// shelf and this game only.
 const SCOPE_HOLD_MS: f32 = 3000.0;
 
-/// slotPlus 3.4: the cart switcher: recent games other than the one playing, the one chosen,
-/// and the first of the six shown.
+/// slotPlus 3.4: the cart switcher, which shows the Recents shelf over the paused game:
+/// where Recents was before it opened, to put it back.
 struct CartSwitcher {
-    games: Vec<Recent>,
-    at: usize,
-    first: usize,
+    before: usize,
 }
 
-/// slotPlus 3.4: how many carts the switcher shows at once; more scroll in from the sides.
+/// slotPlus 3.4: a swap from the cart switcher: the Recents seat of the cart going in, the
+/// systems whose bespoke slots slide past each other, and when the old cart landed.
+struct Swap {
+    to: usize,
+    from_platform: Platform,
+    to_platform: Platform,
+    landed: Option<Millis>,
+}
+
+/// slotPlus 3.4: how many recent games the switcher offers, after the one playing.
 const SWITCHER_SHOWN: usize = 6;
-/// How big the carts are drawn, and the chosen one: all at one scale, as on the shelf, so a
-/// Game Boy cart stands taller than a Game Boy Advance one.
-const SWITCHER_SCALE: f32 = 0.26;
-const SWITCHER_SCALE_CHOSEN: f32 = 0.31;
-/// Where the title sits under the row's middle.
-const SWITCHER_TITLE_DY: f32 = 72.0;
+/// How long the shelf glides to the chosen cart, and the slots slide, before it goes in.
+const SWAP_GLIDE_MS: Millis = 550;
 
 /// slotPlus: the game being played, and the shelf's screen settings it stands in for.
 struct GameScreen {
@@ -1589,7 +1594,8 @@ impl App {
             kid_warned: false,
             kid_bed_warned: false,
             switcher: None,
-            swap_to: None,
+            swap: None,
+            swap_home: false,
             switcher_title: None,
             switcher_legends: None,
             held_dir: None,
@@ -3390,7 +3396,7 @@ impl App {
         }
         // slotPlus 3.4: the switcher needs another recent game, and no link.
         if self.link_active()
-            || (matches!(self.phase, Phase::Playing { .. }) && self.switcher_games().is_empty())
+            || (matches!(self.phase, Phase::Playing { .. }) && self.switcher_row().is_none())
         {
             hidden.push(QuickRow::SwapCart);
         }
@@ -5654,108 +5660,204 @@ impl App {
         self.switcher.is_some()
     }
 
-    /// The recent games the switcher can swap to: on the card, and not the one playing.
-    fn switcher_games(&self) -> Vec<Recent> {
-        let playing = self.seated_cart().map(|c| (c.platform, c.stem.clone()));
-        self.state
-            .recents
-            .iter()
-            .filter(|g| playing.as_ref() != Some(&(g.platform, g.stem.clone())))
-            .filter(|g| self.bundle_seat(g).is_some())
-            .cloned()
-            .collect()
+    /// The recent games with the cart playing first, as they are once a game is in, and the
+    /// last of the six after it that the switcher offers. None when there's no other game.
+    fn switcher_row(&self) -> Option<usize> {
+        let playing = self.seated_cart()?;
+        let recents = self.recent_carts();
+        let first = recents.first()?;
+        let first_is_playing = first.platform == playing.platform && first.stem == playing.stem;
+        (first_is_playing && recents.len() > 1).then(|| (recents.len() - 1).min(SWITCHER_SHOWN))
     }
 
-    /// Whether the switcher can open: in play, with another recent game to swap to, and not
-    /// during a link, on Core, or in a locked Kid Mode (where MENU takes the cart out).
+    /// Whether the switcher can open: in play, with another recent game, and not during a
+    /// link, on Core, or in a locked Kid Mode (where MENU takes the cart out).
     fn may_switch(&self) -> bool {
         matches!(self.phase, Phase::Playing { .. })
+            && self.swap.is_none()
             && !self.link_active()
             && !crate::edition::is_core()
             && !self.kid_locked()
-            && !self.switcher_games().is_empty()
+            && self.switcher_row().is_some()
     }
 
-    /// Open the switcher over the game, paused, or refuse when it can't open.
+    /// Open the switcher over the game, paused: the Recents shelf, the cart playing gone
+    /// from its place at the far left (it's in the slot), and the next most recent chosen.
     pub fn open_switcher(&mut self) {
-        if !self.may_switch() {
+        let Some(last) = self.switcher_row().filter(|_| self.may_switch()) else {
             return self.refuse();
-        }
-        let games = self.switcher_games();
+        };
         self.in_game_menu = None;
-        self.switcher = Some(CartSwitcher {
-            games,
-            at: 0,
-            first: 0,
-        });
+        // The Recents shelf, filled for the switcher even when it isn't shown on the shelf.
+        if !self.state.show_recents {
+            let carts = self.recent_carts();
+            self.restock(RECENTS_AT, carts);
+        }
+        let recents = &mut self.shelves[RECENTS_AT].1;
+        let before = recents.index;
+        recents.set_linear(Some(last));
+        recents.select(1);
+        self.switcher = Some(CartSwitcher { before });
     }
 
     fn close_switcher(&mut self) {
-        self.switcher = None;
+        if let Some(sw) = self.switcher.take() {
+            let recents = &mut self.shelves[RECENTS_AT].1;
+            recents.set_linear(None);
+            recents.select(sw.before.min(recents.carts.len().saturating_sub(1)));
+            if !self.state.show_recents {
+                self.restock_recents();
+            }
+        }
     }
 
     fn switcher_input(&mut self, action: Action) {
-        let Some(sw) = &mut self.switcher else {
-            return;
-        };
-        let n = sw.games.len();
+        let recents = &mut self.shelves[RECENTS_AT].1;
         match action {
-            Action::GbaDown(Btn::Left) | Action::ShelfLeft => {
-                sw.at = (sw.at + n - 1) % n;
+            // The far left is the cart playing's own place: nothing to choose there.
+            Action::GbaDown(Btn::Left) | Action::ShelfLeft if recents.index > 1 => recents.left(),
+            Action::GbaDown(Btn::Right) | Action::ShelfRight => recents.right(),
+            Action::GbaDown(Btn::A) => self.swap_cart(),
+            Action::GbaDown(Btn::B) | Action::QuickMenu | Action::Polaroids | Action::GameMenu => {
+                self.close_switcher()
             }
-            Action::GbaDown(Btn::Right) | Action::ShelfRight => {
-                sw.at = (sw.at + 1) % n;
-            }
-            Action::GbaDown(Btn::A) => return self.swap_cart(),
-            Action::GbaDown(Btn::B)
-            | Action::QuickMenu
-            | Action::Polaroids
-            | Action::GameMenu => return self.close_switcher(),
             Action::Eject => {
                 self.close_switcher();
-                return self.eject();
+                self.eject();
             }
-            _ => return,
-        }
-        // The six shown follow the one chosen.
-        if sw.at < sw.first {
-            sw.first = sw.at;
-        } else if sw.at >= sw.first + SWITCHER_SHOWN {
-            sw.first = sw.at + 1 - SWITCHER_SHOWN;
+            _ => {}
         }
     }
 
-    /// The chosen game: the one playing saves and comes out, and the chosen one goes in.
+    /// The chosen game: Recents becomes the shelf, back at the far left where the cart
+    /// playing goes; that cart saves and ejects into its place, the shelf glides to the
+    /// chosen one, and it goes in.
     fn swap_cart(&mut self) {
-        let Some(sw) = self.switcher.take() else {
+        if self.switcher.take().is_none() {
             return;
-        };
-        let Some(seat) = sw.games.get(sw.at).and_then(|g| self.bundle_seat(g)) else {
+        }
+        let (Some(from), Some(to)) = (
+            self.seated_cart().map(|c| c.platform),
+            self.shelves[RECENTS_AT].1.carts.get(self.shelves[RECENTS_AT].1.index),
+        ) else {
             return self.refuse();
         };
-        self.swap_to = Some(seat);
+        let (to_platform, to) = (to.platform, self.shelves[RECENTS_AT].1.index);
+        if self.shelf_at != RECENTS_AT {
+            self.land_on(RECENTS_AT);
+        }
+        self.shelves[RECENTS_AT].1.select(0);
+        self.swap = Some(Swap {
+            to,
+            from_platform: from.shelf(),
+            to_platform: to_platform.shelf(),
+            landed: None,
+        });
         self.eject();
         if !matches!(self.phase, Phase::Ejecting { .. }) {
-            self.swap_to = None;
+            self.swap = None;
+            self.shelves[RECENTS_AT].1.set_linear(None);
         }
     }
 
-    fn switcher_seats(&self) -> Vec<(usize, usize)> {
-        self.switcher.as_ref().map_or(Vec::new(), |sw| {
-            sw.games
-                .iter()
-                .skip(sw.first.saturating_sub(1))
-                .take(SWITCHER_SHOWN + 2)
-                .filter_map(|g| self.bundle_seat(g))
-                .collect()
-        })
+    /// Once the shelf has glided to the chosen cart, it goes in.
+    fn swap_tick(&mut self) {
+        let Some(landed) = self.swap.as_ref().and_then(|s| s.landed) else {
+            return;
+        };
+        if !matches!(self.phase, Phase::Shelf) {
+            self.swap = None;
+            self.shelves[RECENTS_AT].1.set_linear(None);
+            return;
+        }
+        if self.now().saturating_sub(landed) >= SWAP_GLIDE_MS {
+            self.swap = None;
+            self.shelves[RECENTS_AT].1.set_linear(None);
+            self.insert(!self.state.resume_insert);
+            self.swap_home = matches!(self.phase, Phase::Inserting { .. });
+        }
     }
 
-    /// The chosen game's name, for the frontend to print under the carts.
+    /// Once the swapped-in game plays, the shelf behind it is its own system's again, as if
+    /// it had gone in from there, and a Recents that isn't shown is emptied again.
+    fn swap_home_tick(&mut self) {
+        if !self.swap_home {
+            return;
+        }
+        match &self.phase {
+            Phase::Inserting { .. } => return,
+            Phase::Playing { .. } => {}
+            _ => {
+                self.swap_home = false;
+                return;
+            }
+        }
+        self.swap_home = false;
+        let Some(cart) = self.seated_cart().cloned() else {
+            return;
+        };
+        let home = self.rack_at(Rack::Of(cart.platform.shelf())).and_then(|at| {
+            let shelf = &self.shelves[at].1;
+            let i = shelf
+                .carts
+                .iter()
+                .position(|c| c.platform == cart.platform && c.stem == cart.stem)?;
+            Some((at, i))
+        });
+        if !self.state.show_recents {
+            self.restock_recents();
+        }
+        if let Some((at, i)) = home {
+            self.land_on(at);
+            self.shelves[at].1.select(i);
+        }
+    }
+
+    /// A system's own slot when Cart Slot is Bespoke and it has one, Slot's otherwise.
+    fn slot_of(&self, platform: Platform) -> Option<(TexId, TexId)> {
+        let own = self.bespoke_slots.iter().find(|(p, ..)| *p == platform);
+        match own.filter(|_| self.state.bespoke_slot) {
+            Some((_, [back, front, _], _)) => Some((*back, *front)),
+            None => self.slot_faces,
+        }
+    }
+
+    /// During a swap, once the old cart is out: the old slot and the new, and how far the
+    /// old has slid down and the new up, 0 to 1. None when the two are the same slot.
+    fn swap_slide(&self) -> Option<(Option<(TexId, TexId)>, Option<(TexId, TexId)>, f32)> {
+        let swap = self.swap.as_ref()?;
+        let landed = swap.landed?;
+        let (from, to) = (self.slot_of(swap.from_platform), self.slot_of(swap.to_platform));
+        if from == to {
+            return None;
+        }
+        let u = self.now().saturating_sub(landed) as f32 / SWAP_GLIDE_MS as f32;
+        Some((from, to, u.clamp(0.0, 1.0)))
+    }
+
+    /// The slot under the shelf while a swap's carts change: the old one sliding down off
+    /// the screen and the new one sliding up in its place.
+    fn draw_swap_slot(&self, out: &mut Vec<Draw>) -> bool {
+        let Some((from, to, u)) = self.swap_slide() else {
+            return false;
+        };
+        let canvas = self.canvas();
+        let away = canvas.h - slot_ui::band_y(canvas) + 4.0;
+        let k = ease(u);
+        let start = out.len();
+        draw_empty_slot(canvas, from, out);
+        shift_down(&mut out[start..], away * k);
+        let start = out.len();
+        draw_empty_slot(canvas, to, out);
+        shift_down(&mut out[start..], away * (1.0 - k));
+        true
+    }
+
+    /// The chosen game's name, for the frontend to print over the slot, as the shelf's is.
     pub fn switcher_title(&self) -> Option<String> {
-        let sw = self.switcher.as_ref()?;
-        let (at, i) = self.bundle_seat(sw.games.get(sw.at)?)?;
-        self.shelves[at].1.carts.get(i).map(slot_ui::label_text)
+        self.switcher.as_ref()?;
+        let recents = &self.shelves[RECENTS_AT].1;
+        recents.carts.get(recents.index).map(slot_ui::label_text)
     }
 
     pub fn set_switcher_title_face(&mut self, face: Option<(TexId, u32, u32)>) {
@@ -5766,58 +5868,31 @@ impl App {
         self.switcher_legends = Some(faces);
     }
 
-    /// The paused game dimmed, the carts in a row with the chosen one raised, its name under
-    /// them, and B Back and A Swap along the bottom.
+    /// The Recents shelf over the dimmed game, as the shelf itself looks: its carts above the
+    /// empty slot, the chosen one's name, and B Back and A Swap on the slot.
     fn draw_switcher(&self, out: &mut Vec<Draw>) {
-        let Some(sw) = &self.switcher else {
+        if self.switcher.is_none() {
             return;
-        };
+        }
         let canvas = self.canvas();
         out.push(Draw::Rect {
             x: 0.0,
             y: 0.0,
             w: canvas.w,
             h: canvas.h,
-            colour: [0.0, 0.0, 0.0, 0.62],
+            colour: [0.0, 0.0, 0.0, 0.72],
         });
-        let shown = sw.games.len().min(SWITCHER_SHOWN);
-        let spread = (canvas.w - 40.0) / (SWITCHER_SHOWN as f32 + 0.5);
-        let mid_x = canvas.w / 2.0;
-        let mid_y = (canvas.h * 0.42).round();
-        for k in 0..shown {
-            let at = sw.first + k;
-            let Some((shelf, i)) = sw.games.get(at).and_then(|g| self.bundle_seat(g)) else {
-                continue;
-            };
-            let chosen = at == sw.at;
-            let (cw, ch) = slot_ui::cart_box(sw.games[at].platform);
-            let scale = match chosen {
-                true => SWITCHER_SCALE_CHOSEN,
-                false => SWITCHER_SCALE,
-            };
-            let (w, h) = (cw as f32 * scale, ch as f32 * scale);
-            let cx = mid_x + (k as f32 - (shown as f32 - 1.0) / 2.0) * spread;
-            let lift = if chosen { 10.0 } else { 0.0 };
-            let rect = [(cx - w / 2.0).round(), (mid_y - h / 2.0 - lift).round(), w, h];
-            let carts = &self.shelves[shelf].1;
-            match chosen {
-                true => carts.draw_cart_at(i, rect, out),
-                false => carts.draw_cart_faded(i, rect, 0.7, out),
-            }
-        }
-        if let Some((tex, w, h)) = self.switcher_title {
-            let (w, h) = (w as f32, h as f32);
-            out.push(Draw::Tex {
-                x: canvas.centred(w).round(),
-                y: (mid_y + SWITCHER_TITLE_DY).round(),
-                w,
-                h,
-                tex,
-                alpha: 1.0,
-            });
+        let playing = self.seated_cart().map(|c| c.stem.as_str());
+        self.shelves[RECENTS_AT]
+            .1
+            .draw_row(canvas, playing, 0.0, 0.0, 1.0, out);
+        draw_empty_slot(canvas, self.slot_now(), out);
+        if let Some((tex, w, _)) = self.switcher_title {
+            slot_ui::draw_slot_title(canvas, slot_ui::Printed::new(tex, w), 1.0, out);
         }
         if let Some(faces) = self.switcher_legends {
-            self.draw_spread_legends(&faces[0], self.legend_y(), 1.0, out);
+            let ink = usize::from(self.band_light());
+            self.draw_spread_legends(&faces[ink], self.legend_y(), 1.0, out);
         }
     }
 
@@ -6013,9 +6088,11 @@ impl App {
         }
         // A seated cart's own system; on the shelf, the shelf's. Recents and
         // Favorites mix systems, so they keep Slot's slot.
-        let platform = match self.seated_cart() {
-            Some(cart) => cart.platform.shelf(),
-            None => self.shelves[self.shelf_at].0.platform()?.shelf(),
+        let platform = match (self.seated_cart(), &self.swap) {
+            (Some(cart), _) => cart.platform.shelf(),
+            // slotPlus 3.4: between a swap's carts, the slot is already the new one's.
+            (None, Some(swap)) if swap.landed.is_some() => swap.to_platform,
+            (None, _) => self.shelves[self.shelf_at].0.platform()?.shelf(),
         };
         self.bespoke_slots
             .iter()
@@ -6213,7 +6290,10 @@ impl App {
                 .map(|i| (self.shelf_at, i)),
         );
         wants.extend(self.bundle_seats());
-        wants.extend(self.switcher_seats());
+        if self.switcher.is_some() {
+            let recents = &self.shelves[RECENTS_AT].1;
+            wants.extend(recents.on_screen().into_iter().map(|i| (RECENTS_AT, i)));
+        }
         wants
             .into_iter()
             .filter(|(at, i)| self.shelves[*at].1.face(*i).is_none())
@@ -9122,6 +9202,10 @@ impl App {
         if self.switcher.is_some() && matches!(self.phase, Phase::Playing { .. }) {
             return self.switcher_input(action);
         }
+        // slotPlus 3.4: the shelf is gliding to the swap's cart: it goes in by itself.
+        if self.swap.is_some() && matches!(self.phase, Phase::Shelf) {
+            return;
+        }
         if self.game_menu.is_some() {
             return self.game_menu_input(action);
         }
@@ -10633,6 +10717,13 @@ impl App {
             self.shelf_named = Some(self.now());
         }
         self.timers();
+        // slotPlus 3.4: the cart switcher's Recents slides as the shelf would, and a swap's
+        // chosen cart goes in once the shelf has reached it.
+        if self.switcher.is_some() {
+            self.shelves[RECENTS_AT].1.update(dt);
+        }
+        self.swap_tick();
+        self.swap_home_tick();
         self.poll_link();
         self.poll_ble();
         self.keep_ble_warm();
@@ -10754,10 +10845,13 @@ impl App {
                     self.sit(seat);
                 }
                 self.land_for_kid();
-                // slotPlus 3.4: the cart switcher's choice goes in once the last one is out.
-                if let Some((shelf, index)) = self.swap_to.take() {
-                    self.sit(crate::editing::Seat { shelf, index });
-                    self.insert(!self.state.resume_insert);
+                // slotPlus 3.4: the old cart is back on Recents: the shelf glides to the chosen
+                // one while the slots change, and then it goes in (`swap_tick`).
+                let now = self.now();
+                if let Some(swap) = self.swap.as_mut().filter(|s| s.landed.is_none()) {
+                    swap.landed = Some(now);
+                    let to = swap.to;
+                    self.shelves[RECENTS_AT].1.glide_to(to);
                 }
             }
             let seated = match &self.phase {
@@ -11165,20 +11259,24 @@ impl App {
 
     fn restock_recents(&mut self) {
         let carts: Vec<Cart> = match self.state.show_recents {
-            true => self
-                .state
-                .recents
-                .iter()
-                .filter_map(|r| {
-                    self.carts()
-                        .find(|c| c.platform == r.platform && c.stem == r.stem)
-                })
-                .cloned()
-                .collect(),
+            true => self.recent_carts(),
             false => Vec::new(),
         };
         self.restock(RECENTS_AT, carts);
         self.mark_hearts();
+    }
+
+    /// The recent games still on the card, most recent first.
+    fn recent_carts(&self) -> Vec<Cart> {
+        self.state
+            .recents
+            .iter()
+            .filter_map(|r| {
+                self.carts()
+                    .find(|c| c.platform == r.platform && c.stem == r.stem)
+            })
+            .cloned()
+            .collect()
     }
 
     fn restock_favorites(&mut self) {
@@ -11950,6 +12048,11 @@ impl App {
                         } else if let Some(part) = self.ds_parted() {
                             self.shelf().draw_row_parted(self.canvas(), None, part, out);
                             draw_empty_slot(self.canvas(), self.slot_faces, out);
+                        } else if self.swap_slide().is_some() {
+                            // slotPlus 3.4: a swap's slots slide past each other.
+                            self.shelf()
+                                .draw_row(self.canvas(), None, self.shelf_shake(), 0.0, 1.0, out);
+                            self.draw_swap_slot(out);
                         } else if !self.draw_unwrap(out) {
                             self.shelf()
                                 .draw(self.canvas(), self.shelf_shake(), self.slot_now(), out);

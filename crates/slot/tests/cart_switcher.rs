@@ -51,6 +51,29 @@ fn playing(d: &TempDir, recents: &[&str], state: SlotState) -> App {
     a
 }
 
+fn playing_stem(d: &TempDir, stem: &str, recents: &[&str]) -> App {
+    write_slot_state(
+        d.path(),
+        &SlotState {
+            cart: Some(stem.into()),
+            clock_set: true,
+            recents: recents.iter().map(|s| recent(s)).collect(),
+            ..SlotState::default()
+        },
+    )
+    .unwrap();
+    let mut a = App::boot(d.path());
+    a.set_snapshot(common::StubSnapshot::boxed());
+    a.on_core_ready();
+    settle(&mut a);
+    assert!(
+        matches!(a.phase(), Phase::Playing { .. }),
+        "{:?}",
+        a.phase()
+    );
+    a
+}
+
 fn playing_cart(a: &App) -> Option<String> {
     match a.phase() {
         Phase::Playing { cart } | Phase::Inserting { cart, .. } => Some(cart.clone()),
@@ -84,6 +107,34 @@ fn a_double_tap_opens_the_switcher_over_the_paused_game() {
 }
 
 #[test]
+fn the_row_starts_at_the_far_left_and_stops_after_six() {
+    let d = tmp_root_with_carts(&["A", "B", "C", "D", "E", "F", "G", "H"]);
+    let mut a = playing_stem(&d, "A", &["A", "B", "C", "D", "E", "F", "G", "H"]);
+    a.apply(Action::Polaroids);
+    assert_eq!(
+        a.switcher_title().as_deref(),
+        Some("B"),
+        "the most recent other game"
+    );
+    press(&mut a, Btn::Left);
+    assert_eq!(
+        a.switcher_title().as_deref(),
+        Some("B"),
+        "nothing left of it to choose"
+    );
+    for _ in 0..10 {
+        press(&mut a, Btn::Right);
+    }
+    assert_eq!(
+        a.switcher_title().as_deref(),
+        Some("G"),
+        "the sixth, and no further"
+    );
+    press(&mut a, Btn::Left);
+    assert_eq!(a.switcher_title().as_deref(), Some("F"));
+}
+
+#[test]
 fn a_swaps_to_the_chosen_game() {
     let d = card();
     let mut a = playing(
@@ -93,14 +144,6 @@ fn a_swaps_to_the_chosen_game() {
     );
     a.apply(Action::Polaroids);
     press(&mut a, Btn::Right);
-    assert_eq!(a.switcher_title().as_deref(), Some("Minish Cap"));
-    press(&mut a, Btn::Right);
-    assert_eq!(
-        a.switcher_title().as_deref(),
-        Some("Fusion"),
-        "it goes round"
-    );
-    press(&mut a, Btn::Left);
     assert_eq!(a.switcher_title().as_deref(), Some("Minish Cap"));
     press(&mut a, Btn::A);
     assert!(!a.switcher_open());
@@ -118,6 +161,50 @@ fn a_swaps_to_the_chosen_game() {
         "{:?}",
         a.phase()
     );
+}
+
+#[test]
+fn b_puts_recents_back_as_it_was() {
+    let d = card();
+    let mut a = playing(
+        &d,
+        &["Emerald", "Fusion", "Minish Cap"],
+        SlotState::default(),
+    );
+    a.apply(Action::Polaroids);
+    press(&mut a, Btn::Right);
+    press(&mut a, Btn::B);
+    assert!(!a.switcher_open());
+    assert_eq!(playing_cart(&a).as_deref(), Some("Emerald"));
+}
+
+#[test]
+fn with_recents_shown_it_swaps_the_same_and_recents_keeps_its_games() {
+    let d = card();
+    let mut a = playing(
+        &d,
+        &["Emerald", "Fusion", "Minish Cap"],
+        SlotState {
+            show_recents: true,
+            ..SlotState::default()
+        },
+    );
+    a.apply(Action::Polaroids);
+    assert_eq!(a.switcher_title().as_deref(), Some("Fusion"));
+    press(&mut a, Btn::B);
+    a.apply(Action::Polaroids);
+    press(&mut a, Btn::Right);
+    press(&mut a, Btn::A);
+    settle(&mut a);
+    a.on_core_ready();
+    settle(&mut a);
+    assert_eq!(playing_cart(&a).as_deref(), Some("Minish Cap"));
+    let first: Vec<String> = read_slot_state(d.path())
+        .recents
+        .iter()
+        .map(|r| r.stem.clone())
+        .collect();
+    assert_eq!(first[0], "Minish Cap");
 }
 
 #[test]
@@ -202,4 +289,30 @@ fn a_locked_kid_mode_has_no_switcher() {
     a.unlock_kid_mode();
     a.open_switcher();
     assert!(a.switcher_open(), "a parent's unlock lets it open");
+}
+
+#[test]
+fn after_a_swap_the_game_sits_on_its_own_shelf_and_a_hidden_recents_stays_hidden() {
+    let d = card();
+    let mut a = playing(
+        &d,
+        &["Emerald", "Fusion", "Minish Cap"],
+        SlotState::default(),
+    );
+    a.apply(Action::Polaroids);
+    press(&mut a, Btn::A);
+    settle(&mut a);
+    a.on_core_ready();
+    settle(&mut a);
+    assert_eq!(playing_cart(&a).as_deref(), Some("Fusion"));
+    press(&mut a, Btn::Menu);
+    a.apply(Action::Eject);
+    settle(&mut a);
+    assert!(matches!(a.phase(), Phase::Shelf), "{:?}", a.phase());
+    assert_eq!(
+        a.selected_stem().as_deref(),
+        Some("Fusion"),
+        "back on its own shelf"
+    );
+    assert!(!read_slot_state(d.path()).show_recents);
 }
