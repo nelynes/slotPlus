@@ -894,6 +894,34 @@ impl Drop for LibretroCore {
 }
 
 impl RetroCore for LibretroCore {
+    /// slotPlus 3.4: the DS as rcheevos lays it out (consoleinfo.c): main RAM (4 MB, from
+    /// 0x02000000) at 0, and the ARM9's DTCM (16 KB, which DSperate maps at the pseudo-address
+    /// 0x0E000000) at 0x1000000. Main RAM mirrors across its 16 MB window, so its descriptor
+    /// carries a `disconnect`; only the first 4 MB are read.
+    fn achievement_spans(&self, console: u32) -> Vec<crate::LiveSpan> {
+        if !self.loaded || console != crate::DS_CONSOLE {
+            return Vec::new();
+        }
+        let regions = [(0x0200_0000, 0, 0x40_0000), (0x0E00_0000, 0x100_0000, 0x4000)];
+        regions
+            .into_iter()
+            .filter_map(|(physical, start, size)| {
+                let d = self
+                    .host
+                    .memory
+                    .iter()
+                    .find(|d| d.start == physical && !d.ptr.is_null() && d.len > 0)?;
+                // The core owns the descriptor's memory until unload.
+                let ptr = unsafe { (d.ptr as *const u8).add(d.offset) };
+                Some(crate::LiveSpan {
+                    start,
+                    len: d.len.min(size),
+                    ptr,
+                })
+            })
+            .collect()
+    }
+
     fn achievement_memory(&self, console: u32, ram: &mut [u8]) -> AchievementMemory {
         let mut valid = AchievementMemory::default();
         if !self.loaded || ram.len() < ACHIEVEMENT_RAM_SIZE {

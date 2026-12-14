@@ -51,6 +51,9 @@ struct Status {
     cached: AtomicU64,
     // Shared only by the evaluator and HTTP workers, never gameplay/UI.
     presence: Mutex<Option<(u64, String)>>,
+    // slotPlus 3.4: the game being played and its runtime, for a console checked on the
+    // emulator's thread (the DS), where its memory lies, instead of in copied frames.
+    live: Mutex<Option<(u64, Live)>>,
     // slotPlus: a pausable game's pause: 0 none or not known yet, 1 running, 2 paused.
     paused: AtomicU8,
     // slotPlus: Download Achievement Sets: asked for, asked to stop, and how it's going.
@@ -221,6 +224,9 @@ struct Frame {
     ram: Vec<u8>,
     valid: AchievementMemory,
     recycle: mpsc::SyncSender<Vec<u8>>,
+    /// slotPlus 3.4: for a console checked live, what the emulator's thread found earned;
+    /// such a frame carries no RAM.
+    earned: Option<Vec<u32>>,
 }
 
 /// Outlives games, so pending unlocks sync while the player is on the shelf, too.
@@ -497,10 +503,14 @@ impl Service {
     }
 }
 
+/// slotPlus 3.4: a game's runtime, shared with the emulator's thread for a console checked
+/// live; anything else only ever uses it on the achievements worker.
+pub(crate) type Live = Arc<Mutex<runtime::Runtime>>;
+
 struct Playing {
     generation: u64,
     hash: String,
-    runtime: runtime::Runtime,
+    runtime: Live,
     achievements: BTreeMap<u32, storage::Achievement>,
     /// Encore: active again though already unlocked, so earning one is shown, not recorded.
     encore: std::collections::BTreeSet<u32>,
@@ -602,6 +612,7 @@ fn run(
                     generation = load.generation;
                     status.set_ready.store(false, Ordering::Release);
                     playing = None;
+                    *status.live.lock().unwrap() = None;
                     tracking.store(0, Ordering::Release);
                     *status.presence.lock().unwrap() = None;
                     // A game earns from the set Download Achievement Sets saved; nothing is
@@ -669,6 +680,7 @@ fn run(
                     generation = 0;
                     status.set_ready.store(false, Ordering::Release);
                     playing = None;
+                    *status.live.lock().unwrap() = None;
                     tracking.store(0, Ordering::Release);
                     *status.presence.lock().unwrap() = None;
                     status.in_game.store(false, Ordering::Release);
@@ -686,7 +698,7 @@ fn run(
             if let Some(game) = playing.as_mut() {
                 // Preserve hits for unchanged definitions. Retire removed/unlocked entries
                 // and activate new or revised definitions when online data arrives.
-                game.runtime.activate_presence(&prepared.game.presence);
+                game.runtime.lock().unwrap().activate_presence(&prepared.game.presence);
                 let store = store.lock().unwrap();
                 let mut updated = BTreeMap::new();
                 let mut again = std::collections::BTreeSet::new();
@@ -711,6 +723,8 @@ fn run(
                     if unchanged
                         || game
                             .runtime
+                            .lock()
+                            .unwrap()
                             .activate(achievement.id, &achievement.definition)
                     {
                         updated.insert(achievement.id, achievement);
@@ -721,7 +735,7 @@ fn run(
                     .keys()
                     .filter(|id| !updated.contains_key(id))
                 {
-                    game.runtime.deactivate(*id);
+                    game.runtime.lock().unwrap().deactivate(*id);
                 }
                 game.achievements = updated;
                 game.encore = again;
@@ -789,6 +803,8 @@ fn run(
                 detail,
                 kind: NoticeKind::Status,
             });
+            let runtime = Arc::new(Mutex::new(runtime));
+            *status.live.lock().unwrap() = Some((generation, runtime.clone()));
             playing = Some(Playing {
                 generation,
                 hash: prepared.hash,
@@ -813,7 +829,7 @@ fn run(
         if presence_updated.elapsed() >= Duration::from_secs(1) {
             *status.presence.lock().unwrap() = playing
                 .as_ref()
-                .map(|game| (game.generation, game.runtime.presence()));
+                .map(|game| (game.generation, game.runtime.lock().unwrap().presence()));
             presence_updated = Instant::now();
         }
         status.unsaved.store(!unsaved.is_empty(), Ordering::Release);
@@ -831,9 +847,11 @@ fn evaluate(
         .as_mut()
         .filter(|g| g.generation == frame.generation)
     {
-        if let Some((sequence, timeline)) = game.previous {
+        // A live console's frames come only when something is earned, so their gaps mean
+        // nothing; its resets are the emulator thread's own (`Tracked`).
+        if let Some((sequence, timeline)) = game.previous.filter(|_| frame.earned.is_none()) {
             if timeline != frame.timeline || sequence + 1 != frame.sequence {
-                game.runtime.reset();
+                game.runtime.lock().unwrap().reset();
                 if timeline == frame.timeline && !game.warned_gap {
                     let _ = notices.send(Notice::status(
                         game.generation,
@@ -844,7 +862,10 @@ fn evaluate(
             }
         }
         game.previous = Some((frame.sequence, frame.timeline));
-        if frame.valid.regions().is_empty() {
+        // slotPlus 3.4: a console checked live sends only what it found earned.
+        let earned = if let Some(earned) = frame.earned {
+            earned
+        } else if frame.valid.regions().is_empty() {
             if !game.warned_gap {
                 let _ = notices.send(Notice::status(
                     game.generation,
@@ -852,8 +873,12 @@ fn evaluate(
                 ));
                 game.warned_gap = true;
             }
+            Vec::new()
         } else {
-            let earned = game.runtime.frame(&frame.ram, &frame.valid).to_vec();
+            let mut runtime = game.runtime.lock().unwrap();
+            runtime.frame(&frame.ram, &frame.valid).to_vec()
+        };
+        {
             for id in earned {
                 let unlock = Unlock {
                     id,
@@ -880,7 +905,7 @@ fn evaluate(
                     if game.encore.remove(&id) {
                         // Encore: already on the account, so shown and nothing more.
                         let _ = notices.send(notice);
-                        game.runtime.deactivate(id);
+                        game.runtime.lock().unwrap().deactivate(id);
                         continue;
                     }
                     match store.lock().unwrap().record(unlock.clone()) {
@@ -894,7 +919,7 @@ fn evaluate(
                         }
                     }
                 }
-                game.runtime.deactivate(id);
+                game.runtime.lock().unwrap().deactivate(id);
             }
         }
     }

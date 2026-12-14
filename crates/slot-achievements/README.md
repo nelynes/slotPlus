@@ -4,7 +4,7 @@ slotPlus Ultra earns **softcore RetroAchievements for Game Boy, Game Boy Color, 
 Advance, WonderSwan, WonderSwan Color and Atari Lynx games**, the PokeDaisy shelf's games (paused
 while PokeDaisy's Flight Area is Anywhere, read from `Saves/pokedaisy/settings.ini`, with an
 ACHIEVEMENTS PAUSED pill in the corner, and ACHIEVEMENTS ON when it lifts), and **Game Gear,
-NeoGeo Pocket, NeoGeo Pocket Color and TurboGrafx-16 games** (not yet the DS). Earning one shows a short banner in Slot's style, the achievement's title and
+NeoGeo Pocket, NeoGeo Pocket Color, TurboGrafx-16 and DS games**. Earning one shows a short banner in Slot's style, the achievement's title and
 points on one line and its description below, with its own badge, and plays a quiet chime that
 follows the game's volume. There is no achievement browser, leaderboards or hardcore mode. slotPlus Core leaves RetroAchievements out.
 Save states, resume, rewind and fast-forward all still work.
@@ -58,6 +58,15 @@ numbers it for each console: the Game Gear's 8 KB at 0x0000 and the cart's RAM f
 the NeoGeo Pocket's 16 KB at 0x0000, and the TurboGrafx-16's 8 KB at 0x0000. A HuCard dump
 with a copier's 512-byte header is hashed without it, as RetroAchievements does; Game Gear
 and NeoGeo Pocket games are hashed whole.
+
+## DS
+
+The DS has 4 MB of main RAM, too much to copy every frame, so a DS game's achievements are
+checked on the emulator's thread, against the core's memory where it lies: main RAM at
+0x000000 and the ARM9's DTCM at 0x1000000, as RetroAchievements numbers them. Only what was
+earned goes on to be saved and sent. The game is hashed as RetroAchievements does, from its
+header, its ARM9 and ARM7 code and its icon, so a DS ROM is never read whole; a SuperCard
+header is skipped.
 
 ## Downloading sets
 

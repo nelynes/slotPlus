@@ -2,6 +2,24 @@ use std::ops::Range;
 
 pub const ACHIEVEMENT_RAM_SIZE: usize = 0x58000;
 
+/// slotPlus 3.4: RetroAchievements' console ID for the Nintendo DS, whose memory is checked
+/// where the core keeps it (`RetroCore::achievement_spans`) instead of copied every frame.
+pub const DS_CONSOLE: u32 = 18;
+
+/// slotPlus 3.4: a stretch of RetroAchievements' address space for a console checked live,
+/// and where the core keeps it. Laid out as `slot_live_span` in the achievements runtime.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LiveSpan {
+    pub start: usize,
+    pub len: usize,
+    pub ptr: *const u8,
+}
+
+// The memory belongs to the core, which lives on the emulator's thread; a span is only read
+// there, between frames.
+unsafe impl Send for LiveSpan {}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AchievementRegion {

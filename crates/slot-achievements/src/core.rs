@@ -4,7 +4,7 @@ use std::sync::{mpsc, Arc};
 
 use slot_retro::{AchievementMemory, AvInfo, ButtonMask, CoreError, Link, RetroCore, Rumble};
 
-use crate::{network, Control, Frame, Service, Status, QUEUE_SIZE, RAM_SIZE};
+use crate::{network, Control, Frame, Live, Service, Status, QUEUE_SIZE, RAM_SIZE};
 
 static NEXT_GAME: AtomicU64 = AtomicU64::new(1);
 
@@ -28,6 +28,14 @@ pub(crate) struct Tracked {
     pause: Option<Box<dyn FnMut() -> bool + Send>>,
     paused: bool,
     status: Arc<Status>,
+    /// slotPlus 3.4: for a console checked live (the DS), the game's runtime once the worker
+    /// has it, where the core keeps the memory it reads, the timeline it was last checked on
+    /// (a new one resets it, as a gap does for copied frames), and earned achievements the
+    /// worker's queue had no room for yet.
+    live: Option<Live>,
+    spans: Vec<slot_retro::LiveSpan>,
+    live_timeline: u64,
+    unsent: Vec<u32>,
 }
 
 /// How many frames apart `pause` is asked.
@@ -53,6 +61,10 @@ impl Tracked {
             pause: None,
             paused: false,
             status: service.status.clone(),
+            live: None,
+            spans: Vec::new(),
+            live_timeline: 0,
+            unsent: Vec::new(),
         }
     }
 
@@ -82,6 +94,9 @@ impl Tracked {
         {
             return;
         }
+        if self.console == slot_retro::DS_CONSOLE {
+            return self.check_live();
+        }
         let mut ram = match self.recycled.try_recv() {
             Ok(ram) => ram,
             Err(_) if self.allocated < QUEUE_SIZE + 1 => {
@@ -99,6 +114,7 @@ impl Tracked {
             ram,
             valid,
             recycle: self.recycle.clone(),
+            earned: None,
         };
         // In particular, never use send(): HTTPS, fsync, or evaluation must not backpressure
         // gameplay. Sequence gaps reset the worker's hit/delta state before it proceeds.
@@ -109,10 +125,62 @@ impl Tracked {
     }
 }
 
+impl Tracked {
+    /// slotPlus 3.4: a frame of a console checked live, on the emulator's thread: the
+    /// achievements are tested against the core's memory where it lies, and only what was
+    /// earned goes to the worker. If the worker has the runtime just then, this frame is
+    /// skipped rather than waited for.
+    fn check_live(&mut self) {
+        if self.live.is_none() {
+            let live = self.status.live.lock().unwrap();
+            self.live = live
+                .as_ref()
+                .filter(|(generation, _)| *generation == self.generation)
+                .map(|(_, runtime)| runtime.clone());
+        }
+        if self.spans.is_empty() {
+            self.spans = self.core.achievement_spans(self.console);
+        }
+        let (Some(live), false) = (&self.live, self.spans.is_empty()) else {
+            return;
+        };
+        let Ok(mut runtime) = live.try_lock() else {
+            return;
+        };
+        if self.live_timeline != self.timeline {
+            runtime.reset();
+            self.live_timeline = self.timeline;
+        }
+        let presence = self.sequence % PAUSE_EVERY == 1;
+        let earned = runtime.frame_live(&self.spans, presence);
+        self.unsent.extend_from_slice(earned);
+        drop(runtime);
+        if self.unsent.is_empty() {
+            return;
+        }
+        let frame = Frame {
+            generation: self.generation,
+            sequence: self.sequence,
+            timeline: self.timeline,
+            earned_at: network::now(),
+            ram: Vec::new(),
+            valid: AchievementMemory::default(),
+            recycle: self.recycle.clone(),
+            earned: Some(std::mem::take(&mut self.unsent)),
+        };
+        if let Err(error) = self.frames.try_send(frame) {
+            let (mpsc::TrySendError::Full(frame) | mpsc::TrySendError::Disconnected(frame)) = error;
+            self.unsent = frame.earned.unwrap_or_default();
+        }
+    }
+}
+
 impl RetroCore for Tracked {
     fn load(&mut self, rom: &Path) -> Result<(), CoreError> {
         self.core.load(rom)?;
         self.generation = NEXT_GAME.fetch_add(1, Ordering::Relaxed);
+        (self.live, self.spans) = (None, Vec::new());
+        self.unsent.clear();
         self.current.store(self.generation, Ordering::Release);
         let _ = self.controls.send(Control::Load(network::Load {
             generation: self.generation,
@@ -210,6 +278,9 @@ impl RetroCore for Tracked {
     }
     fn achievement_memory(&self, console: u32, ram: &mut [u8]) -> AchievementMemory {
         self.core.achievement_memory(console, ram)
+    }
+    fn achievement_spans(&self, console: u32) -> Vec<slot_retro::LiveSpan> {
+        self.core.achievement_spans(console)
     }
 }
 

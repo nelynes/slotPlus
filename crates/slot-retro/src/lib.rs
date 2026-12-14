@@ -15,7 +15,9 @@ mod mock;
 pub mod rtc;
 mod rumble;
 
-pub use achievement_memory::{AchievementMemory, AchievementRegion, ACHIEVEMENT_RAM_SIZE};
+pub use achievement_memory::{
+    AchievementMemory, AchievementRegion, LiveSpan, ACHIEVEMENT_RAM_SIZE, DS_CONSOLE,
+};
 pub use core::{
     mask_for, AvInfo, ButtonMask, CoreError, Pointer, RetroCore, Throttle, WsLayout, GBA_H, GBA_W,
     LCD_HORIZONTAL, LCD_VERTICAL,

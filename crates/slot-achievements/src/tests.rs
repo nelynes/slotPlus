@@ -715,6 +715,7 @@ fn frame(sequence: u64, timeline: u64, value: u8) -> Frame {
         ram,
         valid: AchievementMemory::new([0..0x8000, 0x8000..0x48000]),
         recycle,
+        earned: None,
     }
 }
 
@@ -729,7 +730,7 @@ fn dropped_frames_and_rewinds_reset_partial_hit_counts() {
         let mut playing = Some(Playing {
             generation: 1,
             hash: "hash".into(),
-            runtime,
+            runtime: Arc::new(Mutex::new(runtime)),
             achievements: [(7, a)].into(),
             encore: Default::default(),
             previous: None,
@@ -770,6 +771,44 @@ fn dropped_frames_and_rewinds_reset_partial_hit_counts() {
         );
         assert!(store.lock().unwrap().unlocks.contains_key(&7));
     }
+}
+
+/// slotPlus 3.4: a DS game is checked on the emulator's thread, which sends only what it
+/// found earned: such frames come far apart and carry no RAM, and that is no gap.
+#[test]
+fn an_achievement_earned_on_the_emulators_thread_is_unlocked() {
+    let root = tempfile::tempdir().unwrap();
+    let store = Arc::new(Mutex::new(Store::open(root.path(), "Player").unwrap()));
+    let mut runtime = runtime::Runtime::new().unwrap();
+    let a = achievement("0xH000000=1");
+    assert!(runtime.activate(a.id, &a.definition));
+    let mut playing = Some(Playing {
+        generation: 1,
+        hash: "hash".into(),
+        runtime: Arc::new(Mutex::new(runtime)),
+        achievements: [(7, a)].into(),
+        encore: Default::default(),
+        previous: Some((1, 0)),
+        warned_gap: false,
+    });
+    let (notices, received) = mpsc::channel();
+    let mut unsaved = BTreeMap::new();
+    let (recycle, _) = mpsc::sync_channel(1);
+    let live = Frame {
+        generation: 1,
+        sequence: 900,
+        timeline: 0,
+        earned_at: 1000,
+        ram: Vec::new(),
+        valid: AchievementMemory::default(),
+        recycle,
+        earned: Some(vec![7]),
+    };
+    evaluate(live, &mut playing, &store, &notices, &mut unsaved);
+    assert!(store.lock().unwrap().unlocks.contains_key(&7));
+    assert!(!playing.unwrap().warned_gap);
+    drop(notices);
+    assert!(received.iter().all(|notice| !format!("{notice:?}").contains("interrupted")));
 }
 
 #[test]
@@ -852,7 +891,7 @@ fn unsaved_unlocks_retry_with_the_original_time_after_storage_recovers() {
     let mut playing = Some(Playing {
         generation: 1,
         hash: "hash".into(),
-        runtime,
+        runtime: Arc::new(Mutex::new(runtime)),
         achievements: [(7, a)].into(),
         encore: Default::default(),
         previous: None,
@@ -1193,7 +1232,7 @@ fn an_encore_unlock_is_shown_but_never_recorded_again() {
     let mut playing = Some(Playing {
         generation: 1,
         hash: "hash".into(),
-        runtime,
+        runtime: Arc::new(Mutex::new(runtime)),
         achievements: [(7, a)].into(),
         encore: [7].into(),
         previous: None,
