@@ -27,6 +27,8 @@ pub struct Session {
     lid_now: Millis,
     /// slotPlus (GKD): R2 went down as a DS game's SELECT + R2 (fast forward), so its release is no stylus.
     ds_chord_r2: bool,
+    /// slotPlus (GKD): L2 and R2 held as an N64 game's own buttons (see `n64_takes`).
+    n64_triggers: [bool; 2],
     achievements: slot_achievements::Service,
     /// Slot's Wi-Fi was up last frame, so RetroAchievements hears when it comes back.
     wifi_up: bool,
@@ -85,6 +87,7 @@ impl Session {
             lid_down: [None; 4],
             lid_now: 0,
             ds_chord_r2: false,
+            n64_triggers: [false; 2],
             achievements: crate::achievement_service(&root),
             wifi_up: false,
             achievement_sets_seen: None,
@@ -401,6 +404,10 @@ impl Session {
                 self.gestures.observe(ev);
                 continue;
             }
+            if self.n64_takes(ev, now, &mut actions) {
+                self.gestures.observe(ev);
+                continue;
+            }
             actions.extend(self.gestures.feed(ev, now));
         }
         actions.extend(self.gestures.tick(now));
@@ -518,6 +525,38 @@ impl Session {
                 false
             }
             _ => false,
+        }
+    }
+
+    /// slotPlus (GKD): an N64 game's own L2 and R2, ahead of slot's rewind and fast forward:
+    /// arqN64 takes L2 as Z, and R2 held turns the face buttons into the C buttons. SELECT + R2
+    /// still switches fast forward on or off, as in a DS game. With MENU held they are left to
+    /// the shortcuts.
+    fn n64_takes(&mut self, ev: RawEvent, now: Millis, actions: &mut Vec<Action>) -> bool {
+        let (RawEvent::Down(b) | RawEvent::Up(b)) = ev;
+        let Some(i) = [Btn::L2, Btn::R2].iter().position(|x| *x == b) else {
+            return false;
+        };
+        match ev {
+            // Let go after the game was closed or a menu opened: the game still lets go.
+            RawEvent::Up(_) if std::mem::take(&mut self.n64_triggers[i]) => {
+                actions.push(Action::GbaUp(b));
+                true
+            }
+            RawEvent::Up(Btn::R2) if std::mem::take(&mut self.ds_chord_r2) => true,
+            _ if !self.app.stick_is_the_games() => false,
+            RawEvent::Down(Btn::R2) if self.gestures.take_select_chord(now) => {
+                self.ds_chord_r2 = true;
+                actions.extend(self.gestures.toggle_fast_forward());
+                true
+            }
+            RawEvent::Down(_) if self.gestures.menu_is_held() => false,
+            RawEvent::Down(_) => {
+                self.n64_triggers[i] = true;
+                actions.push(Action::GbaDown(b));
+                true
+            }
+            RawEvent::Up(_) => false,
         }
     }
 

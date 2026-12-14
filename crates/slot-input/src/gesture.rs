@@ -294,6 +294,12 @@ impl Gestures {
         !self.menu_eject_fired && (self.menu_down_at.is_some() || self.menu_chorded)
     }
 
+    /// slotPlus (GKD): whether MENU is held as a modifier, for a caller that leaves its
+    /// chords to the shortcuts.
+    pub fn menu_is_held(&self) -> bool {
+        self.menu_held()
+    }
+
     pub fn ff_latched(&self) -> bool {
         self.ff_latched
     }
