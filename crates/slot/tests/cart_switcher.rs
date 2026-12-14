@@ -316,3 +316,83 @@ fn after_a_swap_the_game_sits_on_its_own_shelf_and_a_hidden_recents_stays_hidden
     );
     assert!(!read_slot_state(d.path()).show_recents);
 }
+
+fn wait(a: &mut App, ms: u32) {
+    for _ in 0..ms / 10 {
+        a.update(0.01);
+    }
+}
+
+#[test]
+fn ejecting_keeps_a_picture_with_the_resume_state_and_a_new_state_drops_it() {
+    use slot_store::{Core, StateRing};
+    let d = card();
+    let mut a = playing(&d, &["Emerald", "Fusion"], SlotState::default());
+    // Swapping ejects Emerald; its writes happen on a thread of their own.
+    a.apply(Action::Polaroids);
+    press(&mut a, Btn::A);
+    assert!(matches!(a.phase(), Phase::Ejecting { .. }), "{:?}", a.phase());
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let ring = StateRing::new(d.path(), Platform::Gba, Core::Mgba, "Emerald");
+    let thumb = ring
+        .resume_thumb()
+        .expect("a picture beside the resume state");
+    assert_eq!(std::fs::read(thumb).unwrap(), b"png");
+    ring.write_resume(b"another state").unwrap();
+    assert_eq!(
+        ring.resume_thumb(),
+        None,
+        "an earlier picture is no picture of this state"
+    );
+}
+
+#[test]
+fn a_cart_chosen_a_moment_shows_where_it_would_pick_up() {
+    use slot_store::{Core, StateRing};
+    let d = card();
+    let fusion = StateRing::new(d.path(), Platform::Gba, Core::Mgba, "Fusion");
+    fusion.write_resume(b"state").unwrap();
+    fusion.write_resume_thumb(b"png").unwrap();
+    let mut a = playing(
+        &d,
+        &["Emerald", "Fusion", "Minish Cap"],
+        SlotState::default(),
+    );
+    a.apply(Action::Polaroids);
+    wait(&mut a, 1000);
+    assert_eq!(a.switcher_peek_path(), None, "not yet");
+    wait(&mut a, 700);
+    assert_eq!(a.switcher_peek_path(), fusion.resume_thumb());
+    press(&mut a, Btn::Right);
+    assert_eq!(
+        a.switcher_peek_path(),
+        None,
+        "Minish Cap's wait starts again"
+    );
+    wait(&mut a, 1700);
+    assert_eq!(
+        a.switcher_peek_path(),
+        None,
+        "Minish Cap has no resume state"
+    );
+}
+
+#[test]
+fn no_picture_when_a_cart_going_in_starts_fresh() {
+    use slot_store::{Core, StateRing};
+    let d = card();
+    let fusion = StateRing::new(d.path(), Platform::Gba, Core::Mgba, "Fusion");
+    fusion.write_resume(b"state").unwrap();
+    fusion.write_resume_thumb(b"png").unwrap();
+    let mut a = playing(
+        &d,
+        &["Emerald", "Fusion"],
+        SlotState {
+            resume_insert: false,
+            ..SlotState::default()
+        },
+    );
+    a.apply(Action::Polaroids);
+    wait(&mut a, 2000);
+    assert_eq!(a.switcher_peek_path(), None);
+}

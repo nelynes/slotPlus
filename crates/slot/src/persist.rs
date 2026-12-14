@@ -160,6 +160,29 @@ pub fn read_current_resume(
     ring.read_resume()
 }
 
+/// slotPlus 3.4: the picture of the resume state a game would open from on this core, as
+/// `read_current_resume` decides it (without moving anything aside): none when another
+/// core's is newer, or when the state has no picture.
+pub fn current_resume_thumb(
+    root: &Path,
+    platform: Platform,
+    core: Core,
+    stem: &str,
+) -> Option<PathBuf> {
+    let ring = StateRing::new(root, platform, core, stem);
+    let mine = ring.resume_written()?;
+    let newer = Core::ALL
+        .into_iter()
+        .filter(|c| *c != core && c.runs(platform))
+        .any(|c| {
+            StateRing::new(root, platform, c, stem)
+                .resume_written()
+                .and_then(|t| t.duration_since(mine).ok())
+                .is_some_and(|by| by > RESUME_NEWER_BY)
+        });
+    (!newer).then(|| ring.resume_thumb()).flatten()
+}
+
 /// slotPlus: the card holds a save for this game, as a `.sav` or a RetroArch `.srm`.
 pub fn has_save(root: &Path, platform: Platform, stem: &str) -> bool {
     let dir = crate::root::saves_dir(root).join(platform.save_dir_name());

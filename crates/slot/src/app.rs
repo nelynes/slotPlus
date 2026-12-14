@@ -762,6 +762,8 @@ pub struct App {
     /// slotPlus 3.4: the switcher's title (the chosen game's name), and its legends, B Back
     /// and A Swap, in dark and light ink.
     switcher_title: Option<(TexId, u32, u32)>,
+    /// slotPlus 3.4: the chosen cart's resume picture, loaded by the frontend.
+    switcher_peek: Option<(TexId, u32, u32)>,
     switcher_legends: Option<[[(TexId, u32); 2]; 2]>,
     held_dir: Option<(Btn, Millis, usize)>,
     refusal: Option<Refusal>,
@@ -1245,7 +1247,17 @@ const SCOPE_HOLD_MS: f32 = 3000.0;
 /// where Recents was before it opened, to put it back.
 struct CartSwitcher {
     before: usize,
+    /// The Recents seat chosen, and since when.
+    hover: (usize, Millis),
+    /// The picture of the chosen cart's resume state, once it has been chosen for
+    /// `PEEK_AFTER_MS`: the seat it is for, and the file, if it has one.
+    peek: Option<(usize, Option<std::path::PathBuf>)>,
 }
+
+/// slotPlus 3.4: how long a cart is chosen in the switcher before the picture of where it would
+/// pick up fades in, and how long the fade takes.
+const PEEK_AFTER_MS: Millis = 1500;
+const PEEK_FADE_MS: Millis = 300;
 
 /// slotPlus 3.4: a swap from the cart switcher: the Recents seat of the cart going in, the
 /// systems whose bespoke slots slide past each other, and when the old cart landed.
@@ -1597,6 +1609,7 @@ impl App {
             swap: None,
             swap_home: false,
             switcher_title: None,
+            switcher_peek: None,
             switcher_legends: None,
             held_dir: None,
             refusal: None,
@@ -5697,7 +5710,11 @@ impl App {
         let before = recents.index;
         recents.set_linear(Some(last));
         recents.select(1);
-        self.switcher = Some(CartSwitcher { before });
+        self.switcher = Some(CartSwitcher {
+            before,
+            hover: (1, self.now()),
+            peek: None,
+        });
     }
 
     fn close_switcher(&mut self) {
@@ -5727,6 +5744,55 @@ impl App {
             }
             _ => {}
         }
+        // A newly chosen cart starts its wait for the picture again.
+        let (index, now) = (self.shelves[RECENTS_AT].1.index, self.now());
+        if let Some(sw) = self.switcher.as_mut().filter(|sw| sw.hover.0 != index) {
+            sw.hover = (index, now);
+            sw.peek = None;
+        }
+    }
+
+    /// Once a cart has been chosen long enough, find the picture of the state it would
+    /// pick up from: only when a cart going in resumes, on the core it would open on.
+    fn peek_tick(&mut self) {
+        let (Some(sw), Some(root)) = (&self.switcher, &self.root) else {
+            return;
+        };
+        let (at, since) = sw.hover;
+        if sw.peek.is_some() || self.now().saturating_sub(since) < PEEK_AFTER_MS {
+            return;
+        }
+        let file = self.shelves[RECENTS_AT]
+            .1
+            .carts
+            .get(at)
+            .filter(|_| self.state.resume_insert)
+            .filter(|c| !slot_store::music::is_music(c))
+            .and_then(|c| {
+                let core = slot_store::core_for_platform(root, &c.stem, c.platform, self.gb_core());
+                persist::current_resume_thumb(root, c.platform, core, &c.stem)
+            });
+        if let Some(sw) = self.switcher.as_mut() {
+            sw.peek = Some((at, file));
+        }
+    }
+
+    /// The picture to fade in behind the switcher's shelf, for the frontend to load.
+    pub fn switcher_peek_path(&self) -> Option<std::path::PathBuf> {
+        self.switcher.as_ref()?.peek.as_ref()?.1.clone()
+    }
+
+    pub fn set_switcher_peek_face(&mut self, face: Option<(TexId, u32, u32)>) {
+        self.switcher_peek = face;
+    }
+
+    /// How far the picture has faded in, 0 to 1.
+    fn peek_alpha(&self) -> f32 {
+        let Some(sw) = &self.switcher else {
+            return 0.0;
+        };
+        let shown = self.now().saturating_sub(sw.hover.1 + PEEK_AFTER_MS);
+        (shown as f32 / PEEK_FADE_MS as f32).clamp(0.0, 1.0)
     }
 
     /// The chosen game: Recents becomes the shelf, back at the far left where the cart
@@ -5882,6 +5948,36 @@ impl App {
             h: canvas.h,
             colour: [0.0, 0.0, 0.0, 0.72],
         });
+        // Where the chosen cart would pick up, fading in over the paused game once it has
+        // been chosen a moment, fitted above the slot and dimmed a little under the carts.
+        let fade = self.peek_alpha();
+        if let (Some((tex, w, h)), true) = (self.switcher_peek, fade > 0.0) {
+            let room = slot_ui::band_y(canvas);
+            let k = (canvas.w / w as f32).min(room / h as f32);
+            let (w, h) = (w as f32 * k, h as f32 * k);
+            out.push(Draw::Rect {
+                x: 0.0,
+                y: 0.0,
+                w: canvas.w,
+                h: room,
+                colour: [0.0, 0.0, 0.0, fade],
+            });
+            out.push(Draw::Tex {
+                x: canvas.centred(w).round(),
+                y: ((room - h) / 2.0).round(),
+                w,
+                h,
+                tex,
+                alpha: fade,
+            });
+            out.push(Draw::Rect {
+                x: 0.0,
+                y: 0.0,
+                w: canvas.w,
+                h: room,
+                colour: [0.0, 0.0, 0.0, 0.3 * fade],
+            });
+        }
         let playing = self.seated_cart().map(|c| c.stem.as_str());
         self.shelves[RECENTS_AT]
             .1
@@ -10721,6 +10817,7 @@ impl App {
         // chosen cart goes in once the shelf has reached it.
         if self.switcher.is_some() {
             self.shelves[RECENTS_AT].1.update(dt);
+            self.peek_tick();
         }
         self.swap_tick();
         self.swap_home_tick();
@@ -15177,6 +15274,8 @@ impl App {
                 (None, None)
             }
         };
+        // slotPlus 3.4: the picture the resume state leaves, for the cart switcher.
+        let thumb = state.as_ref().and_then(|_| snapshot.thumb());
         let got = began.elapsed();
         self.state_writer.flush();
         let flushed = began.elapsed();
@@ -15207,6 +15306,12 @@ impl App {
             );
             if let Err(e) = &written {
                 eprintln!("slot: eject: {e}");
+            }
+            if let (Ok(()), Some(png)) = (&written, thumb.filter(|t| !t.is_empty())) {
+                let ring = slot_store::StateRing::new(&root, platform, core, &stem);
+                if let Err(e) = ring.write_resume_thumb(&png) {
+                    eprintln!("slot: eject: the resume picture: {e}");
+                }
             }
             card_writes.wrote("eject", &written);
             written.is_ok()

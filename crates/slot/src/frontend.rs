@@ -565,6 +565,9 @@ struct Clocks {
     /// slotPlus 3.4: the cart switcher's title, the chosen game's name.
     swap_title: String,
     swap_title_tex: Option<TexId>,
+    /// slotPlus 3.4: the picture behind the cart switcher, and the file it came from.
+    swap_peek: Option<std::path::PathBuf>,
+    swap_peek_tex: Option<TexId>,
     ink: [u8; 3],
 }
 
@@ -2322,6 +2325,14 @@ fn sync_clock(app: &mut App, compositor: &mut Compositor, clocks: &mut Clocks) {
             (upload(compositor, &mut clocks.swap_title_tex, face), w, h)
         });
         app.set_switcher_title_face(face);
+    }
+    let peek = app.switcher_peek_path();
+    if peek != clocks.swap_peek {
+        let face = peek.as_deref().and_then(crate::overlay::decode_rgba).map(|(w, h, rgba)| {
+            (upload_rgba(compositor, &mut clocks.swap_peek_tex, w, h, &rgba), w, h)
+        });
+        clocks.swap_peek = peek;
+        app.set_switcher_peek_face(face);
     }
     let battery_shown = app
         .battery()
