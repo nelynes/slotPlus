@@ -102,3 +102,24 @@ fn the_gkd_d_pad_keys_press_the_directions() {
     assert_eq!(hat.feed(key(0x222, 1)), vec![RawEvent::Down(Btn::Left)]);
     assert_eq!(hat.feed(key(0x222, 0)), vec![RawEvent::Up(Btn::Left)]);
 }
+
+/// slotPlus (GKD): a Nintendo 64 game takes the stick as a stick. Resting drift reads as
+/// centred, the short throw reaches full tilt a little before its end, and up stays negative,
+/// as libretro has it.
+#[test]
+fn the_gkd_stick_reads_as_an_analog_stick_for_a_game_that_takes_one() {
+    let mut hat = Hat::new(Keymap::Gkd);
+    assert_eq!(hat.analog(), (0, 0));
+    hat.feed(abs(ABS_X, 120));
+    hat.feed(abs(ABS_Y, -140));
+    assert_eq!(hat.analog(), (0, 0), "resting drift moved the game's stick");
+    hat.feed(abs(ABS_X, 425));
+    let (x, _) = hat.analog();
+    assert!((16000..=16800).contains(&x), "half tilt read as {x}");
+    hat.feed(abs(ABS_X, 836));
+    hat.feed(abs(ABS_Y, -733));
+    assert_eq!(hat.analog(), (32767, -32767));
+    hat.feed(abs(ABS_X, -836));
+    hat.feed(abs(ABS_Y, 0));
+    assert_eq!(hat.analog(), (-32767, 0));
+}

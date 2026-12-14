@@ -161,6 +161,17 @@ impl Keymap {
         }
     }
 
+    /// slotPlus (GKD): where the stick's analog reading starts, and where it is all the way
+    /// over: the GKD's short throw (about -836..733) reaches full tilt a little before its
+    /// end, and resting drift (about 120) reads as centred.
+    fn analog_range(self) -> (i32, i32) {
+        match self {
+            Keymap::BaseOs => (STICK_DEADZONE, 30000),
+            Keymap::DsOs => (DSOS_STICK_DEADZONE / 3, 3600),
+            Keymap::Gkd => (150, 700),
+        }
+    }
+
     fn stick_deadzone(self) -> i32 {
         match self {
             Keymap::BaseOs => STICK_DEADZONE,
@@ -191,6 +202,8 @@ pub struct Hat {
     hat: [i32; 2],
     stick: [i32; 2],
     steers: bool,
+    /// slotPlus (GKD): the stick's own readings, for a game that takes it as a stick.
+    raw: [i32; 2],
 }
 
 impl Hat {
@@ -246,8 +259,14 @@ impl Hat {
             EV_ABS => match ev.code {
                 ABS_HAT0X => (0, false, ev.value.signum()),
                 ABS_HAT0Y => (1, false, ev.value.signum()),
-                c if c == stick_x => (0, true, steer(ev.value)),
-                c if c == stick_y => (1, true, steer(ev.value)),
+                c if c == stick_x => {
+                    self.raw[0] = ev.value;
+                    (0, true, steer(ev.value))
+                }
+                c if c == stick_y => {
+                    self.raw[1] = ev.value;
+                    (1, true, steer(ev.value))
+                }
                 _ => return Vec::new(),
             },
             _ => return Vec::new(),
@@ -271,6 +290,21 @@ impl Hat {
             out.push(RawEvent::Down(btn(now)));
         }
         out
+    }
+
+    /// slotPlus (GKD): the stick as a libretro analog stick: X and Y each -32767 to 32767,
+    /// with the resting drift read as centre and full tilt a little before the throw's end.
+    pub fn analog(&self) -> (i16, i16) {
+        let (dead, full) = self.keymap.analog_range();
+        let scale = |v: i32| {
+            let m = v.abs();
+            if m <= dead {
+                return 0;
+            }
+            let t = ((m - dead) as i64 * 32767 / (full - dead).max(1) as i64).min(32767) as i32;
+            (t * v.signum()) as i16
+        };
+        (scale(self.raw[0]), scale(self.raw[1]))
     }
 
     fn held(&self, axis: usize) -> i32 {
@@ -345,8 +379,8 @@ pub fn gkd_code_to_btn(code: u16) -> Option<Btn> {
 }
 
 const GKD_WANTED: [u16; 20] = [
-    0x130, 0x131, 0x133, 0x134, 0x13c, 0x13d, 0x2c0, 0x136, 0x137, 0x138, 0x139, 0x13a, 0x13b, 0x220,
-    0x221, 0x222, 0x223, 115, 114, 116,
+    0x130, 0x131, 0x133, 0x134, 0x13c, 0x13d, 0x2c0, 0x136, 0x137, 0x138, 0x139, 0x13a, 0x13b,
+    0x220, 0x221, 0x222, 0x223, 115, 114, 116,
 ];
 
 pub fn code_to_btn(code: u16) -> Option<Btn> {

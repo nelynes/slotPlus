@@ -2570,8 +2570,9 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
         .filter(|r| r.marked_new(&hidden, &[]))
         .collect();
     // 3.3: Play leads to Default Cores, Screen to the Game Boy page's Palette (its Super
-    // Game Boy); PICO-8's page shows only with PICO-8 games, and none are on this card.
-    let want = vec![QuickRow::Game, QuickRow::Screen];
+    // Game Boy), Controls to the Turbo shortcut; PICO-8's page shows only with PICO-8 games,
+    // and none are on this card.
+    let want = vec![QuickRow::Game, QuickRow::Screen, QuickRow::Controls];
     assert_eq!(marked, want);
     assert_eq!(dots(&frame(&a)).len(), want.len());
 
@@ -2599,7 +2600,11 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
     open_at(&mut a, QuickRow::GbPalette);
-    assert_eq!(dots(&frame(&a)).len(), 1, "the Palette, for its Super Game Boy");
+    assert_eq!(
+        dots(&frame(&a)).len(),
+        1,
+        "the Palette, for its Super Game Boy"
+    );
 }
 
 /// slotPlus: Controls → Swap A/B and X/Y shows only while a wired controller is plugged in,
@@ -2649,11 +2654,11 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
     let (d, mut a, _) = on_carousel();
     fake_faces(&mut a);
     open_at(&mut a, QuickRow::Game);
-    assert_eq!(new_dots(&a), 2, "Play and Screen");
+    assert_eq!(new_dots(&a), 3, "Play, Screen and Controls");
     press(&mut a, Btn::A);
     assert_eq!(new_dots(&a), 1, "Default Cores still wears its dot");
     press(&mut a, Btn::B);
-    assert_eq!(new_dots(&a), 1, "Play's dot is gone");
+    assert_eq!(new_dots(&a), 2, "Play's dot is gone");
     press(&mut a, Btn::B);
     open_at(&mut a, QuickRow::GbPalette);
     assert_eq!(new_dots(&a), 1);
@@ -2664,18 +2669,26 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
     let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut b);
     open_at(&mut b, QuickRow::GbPalette);
-    assert_eq!(new_dots(&b), 0, "the Palette's dot stays gone after a restart");
+    assert_eq!(
+        new_dots(&b),
+        0,
+        "the Palette's dot stays gone after a restart"
+    );
     let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut b);
     open_at(&mut b, QuickRow::DefaultCores);
-    assert_eq!(new_dots(&b), 1, "Default Cores, never pressed, keeps its dot");
+    assert_eq!(
+        new_dots(&b),
+        1,
+        "Default Cores, never pressed, keeps its dot"
+    );
 
     // A card whose cleared dots were for another version's list gets them all back.
     std::fs::write(d.path().join("Config/new-seen"), "3.2\nGame\nGbPalette\n").unwrap();
     let (mut c, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut c);
     c.apply(Action::QuickMenu);
-    assert_eq!(new_dots(&c), 2);
+    assert_eq!(new_dots(&c), 3);
 }
 
 /// slotPlus: resting the pointer on a dotted row for five seconds clears its dot too; passing
@@ -2692,9 +2705,13 @@ fn resting_on_a_dotted_row_for_five_seconds_clears_its_dot() {
     press(&mut a, Btn::Up);
     a.tick_ms(a.now() + 1);
     a.tick_ms(a.now() + 4_900);
-    assert_eq!(new_dots(&a), 2, "the clock starts again on coming back to it");
+    assert_eq!(
+        new_dots(&a),
+        3,
+        "the clock starts again on coming back to it"
+    );
     a.tick_ms(a.now() + slot::app::NEW_HOVER_MS);
-    assert_eq!(new_dots(&a), 1, "Play's dot is gone");
+    assert_eq!(new_dots(&a), 2, "Play's dot is gone");
 }
 
 #[test]
@@ -2788,19 +2805,33 @@ fn default_cores_asks_then_moves_every_cart_of_a_system() {
     slot_store::write_selected_core(d.path(), Platform::Gba, "Emerald", Core::Gpsp).unwrap();
 
     open_at(&mut a, QuickRow::DefaultCoreGba);
-    assert_eq!(a.quick_value(QuickRow::DefaultCoreGba), Some(QuickValue::CoreMgba));
+    assert_eq!(
+        a.quick_value(QuickRow::DefaultCoreGba),
+        Some(QuickValue::CoreMgba)
+    );
     press(&mut a, Btn::Right);
     let lines = a.default_core_lines().expect("a change asks first");
     assert_eq!(lines[0], "Play GBA on armGBA?");
     press(&mut a, Btn::B);
     assert_eq!(a.default_core_lines(), None);
-    assert_eq!(slot_store::default_core(d.path(), Platform::Gba), None, "B changed it");
+    assert_eq!(
+        slot_store::default_core(d.path(), Platform::Gba),
+        None,
+        "B changed it"
+    );
 
     press(&mut a, Btn::Right);
     press(&mut a, Btn::A);
     assert_eq!(a.default_core_lines(), None);
-    assert_eq!(a.quick_menu(), Some(QuickRow::DefaultCoreGba), "A left the page");
-    assert_eq!(a.quick_value(QuickRow::DefaultCoreGba), Some(QuickValue::CoreArmgba));
+    assert_eq!(
+        a.quick_menu(),
+        Some(QuickRow::DefaultCoreGba),
+        "A left the page"
+    );
+    assert_eq!(
+        a.quick_value(QuickRow::DefaultCoreGba),
+        Some(QuickValue::CoreArmgba)
+    );
     for stem in ["Emerald", "Fusion"] {
         assert_eq!(
             slot_store::core_for_platform(d.path(), stem, Platform::Gba, Core::Mgba),

@@ -49,10 +49,13 @@ pub enum Platform {
     /// slotPlus (GKD): the SNES shelf, `Games/SNES/`: SNES and Super Famicom carts (`.sfc`,
     /// `.smc`) and Satellaview memory packs (`.bs`), run by snes9x or snes9x2010.
     Snes,
+    /// slotPlus (GKD): the Nintendo 64 shelf, `Games/N64/`: carts in any byte order (`.z64`,
+    /// `.n64`, `.v64`), run by arqN64.
+    N64,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 17] = [
+    pub const ALL: [Platform; 18] = [
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
@@ -64,6 +67,7 @@ impl Platform {
         Platform::Tg16,
         Platform::Nes,
         Platform::Snes,
+        Platform::N64,
         Platform::Nds,
         Platform::Pm,
         Platform::PdGba,
@@ -85,7 +89,8 @@ impl Platform {
     /// slotPlus (GKD): whether this handheld offers the platform at all: a home console only
     /// where `set_home_consoles` turned them on.
     pub fn offered(self) -> bool {
-        !matches!(self, Platform::Nes | Platform::Snes) || HOME_CONSOLES.load(Ordering::Relaxed)
+        !matches!(self, Platform::Nes | Platform::Snes | Platform::N64)
+            || HOME_CONSOLES.load(Ordering::Relaxed)
     }
 
     pub fn name(self) -> &'static str {
@@ -100,6 +105,7 @@ impl Platform {
             Platform::Tg16 => "TurboGrafx-16",
             Platform::Nes => "NES",
             Platform::Snes => "SNES",
+            Platform::N64 => "Nintendo 64",
             Platform::Nds => "Nintendo DS",
             Platform::Gbav => "Game Boy Advance Video",
             Platform::Pm => "Pokémon mini",
@@ -122,6 +128,7 @@ impl Platform {
             Platform::Tg16 => "TG16",
             Platform::Nes => "NES",
             Platform::Snes => "SNES",
+            Platform::N64 => "N64",
             Platform::Nds => "NDS",
             Platform::Gbav => "GBAV",
             Platform::Pm => "PokeMini",
@@ -196,6 +203,8 @@ impl Platform {
             Platform::Nes => &["nes", "fds", "unf", "unif"],
             // SNES and Super Famicom carts, and Satellaview memory packs.
             Platform::Snes => &["sfc", "smc", "bs"],
+            // Nintendo 64 carts in each byte order dumpers left them in.
+            Platform::N64 => &["z64", "n64", "v64"],
             Platform::Pm => &["min"],
             // A `.p8.png` reads as `png`: `accepts` asks for the `.p8` before it.
             Platform::Pico8 => &["p8", "png"],
@@ -216,6 +225,9 @@ impl Platform {
             // 256x224 most of the time; 239 lines with overscan, and 512 wide (448 or 478 lines
             // interlaced) in high resolution, when the frame's own size is used.
             Platform::Snes => (256, 224),
+            // 320x240 most of the time (arqN64 cuts a little overscan); 640x480 in high
+            // resolution, when the frame's own size is used.
+            Platform::N64 => (320, 240),
             // Both screens, stacked, as DSperate draws them.
             Platform::Nds => (256, 384),
             Platform::Ws => (224, 144),
@@ -233,7 +245,7 @@ impl Platform {
         match self {
             Platform::Lynx => (180, 120),
             // The canvas at 2x: a 256 to 352 wide picture lands at 2x.
-            Platform::Tg16 | Platform::Nes | Platform::Snes => (360, 240),
+            Platform::Tg16 | Platform::Nes | Platform::Snes | Platform::N64 => (360, 240),
             // 96x64 lands at 6x (576x384) in a 120x80 window.
             Platform::Pm => (120, 80),
             _ => (240, 160),
@@ -277,6 +289,8 @@ impl Platform {
             Platform::Nes => (360, 240),
             // Room for snes9x's largest frame: 512 wide, 478 lines interlaced.
             Platform::Snes => (512, 480),
+            // Room for a 640x480 high resolution picture.
+            Platform::N64 => (640, 480),
             // The canvas at 1x: the two screens, 256x384 stacked, sit in the
             // middle, and each view of them is a window onto this buffer.
             Platform::Nds => (720, 480),

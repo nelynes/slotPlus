@@ -6,8 +6,8 @@ use slot::frontend::Frontend;
 use slot::input::DeviceInput;
 use slot::pacer::Pacer;
 use slot::panel_turn::{panel_turn, PanelTurn};
-use slot_gfx::hdmi::{self, CableWatch};
 use slot::screen::Screen;
+use slot_gfx::hdmi::{self, CableWatch};
 use slot_gfx::{Compositor, DsPass, DsScreen, FbdevSurface, KmsSurface, Surface};
 use slot_power::{trace_first_frame, DevicePlatform};
 
@@ -190,6 +190,7 @@ pub fn run() {
             frontend.app_mut().controller_plugged(connected);
         }
         frontend.set_ds_touch(input.touch());
+        frontend.app_mut().set_stick(input.analog());
         if frontend.restarting() {
             frontend.restart();
         }

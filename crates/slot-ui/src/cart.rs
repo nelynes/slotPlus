@@ -316,7 +316,9 @@ pub fn label_fits(cart: &Cart, sw: u32, sh: u32) -> bool {
         return true;
     }
     let (lw, lh) = label_size(cart);
-    let off = ((sw as f32 / sh as f32) / (lw as f32 / lh as f32)).ln().abs();
+    let off = ((sw as f32 / sh as f32) / (lw as f32 / lh as f32))
+        .ln()
+        .abs();
     let room = match cart.platform {
         Platform::Nes => 0.6,
         _ => 0.15,
@@ -396,6 +398,9 @@ pub fn mould_for(platform: Platform) -> Mould {
         // slotPlus (GKD): the US SNES cart; the Super Famicom cart and the Satellaview's memory
         // pack are to come.
         Platform::Snes => Mould::Snes,
+        // slotPlus (GKD): the N64 wears the US SNES cart's shape in its own charcoal until its
+        // cart is drawn.
+        Platform::N64 => Mould::Snes,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
@@ -470,6 +475,7 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
         | Platform::Tg16
         | Platform::Nes
         | Platform::Snes
+        | Platform::N64
         | Platform::Nds
         | Platform::Pm
         | Platform::Pico8

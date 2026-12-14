@@ -201,6 +201,8 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         Platform::Nes => 7,
         // slotPlus (GKD): a Satellaview game is a SNES game to RetroAchievements too.
         Platform::Snes => 3,
+        // slotPlus (GKD): not tracked yet (no SYSTEMS entry): the probe build comes first.
+        Platform::N64 => 2,
         Platform::Tg16 => 8,
         Platform::Lynx => 13,
         Platform::Ngp => 14,
@@ -396,7 +398,8 @@ pub(crate) fn content_hash(path: &Path) -> Result<String, String> {
     } else if pce_header(path, size) || snes_header(path, size) {
         // A HuCard dump 512 bytes past a multiple of 8 KB carries a copier's header, which
         // rcheevos rc_hash_pce leaves out (as the core does).
-        file.seek(std::io::SeekFrom::Start(512)).map_err(|_| "Cannot read ROM")?;
+        file.seek(std::io::SeekFrom::Start(512))
+            .map_err(|_| "Cannot read ROM")?;
     } else if !(read == 64 && head.starts_with(b"LYNX\0")) {
         md5.consume(&head[..read]);
     }
@@ -423,5 +426,7 @@ pub(crate) fn set_verdict(dir: &Path, path: &Path, has_set: bool, rules: u8) {
 
 #[cfg(test)]
 pub(crate) fn verdict(dir: &Path, path: &Path) -> Option<(bool, u8)> {
-    with_index(dir, |index, _| index.get(path).map(|e| (e.has_set, e.badge_version)))
+    with_index(dir, |index, _| {
+        index.get(path).map(|e| (e.has_set, e.badge_version))
+    })
 }

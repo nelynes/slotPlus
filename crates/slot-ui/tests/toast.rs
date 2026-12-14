@@ -42,7 +42,7 @@ fn the_link_ending_says_who_ended_it() {
 fn the_banner_says_what_happened_and_never_what_is_on_screen() {
     let all = Toast::all();
     assert_eq!(
-        all[..40],
+        all[..44],
         [
             Toast::StateSaved,
             Toast::StateLoaded,
@@ -65,6 +65,9 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
             Toast::ShaderSimpletex,
             Toast::ShaderShimmerless,
             Toast::ShaderTransparent,
+            Toast::ShaderScanlines,
+            Toast::ShaderCrt,
+            Toast::ShaderCurvedCrt,
             Toast::CardUnwritable,
             Toast::CardRepair,
             Toast::CardRepairCharge,
@@ -84,19 +87,20 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
             Toast::PadConnected,
             Toast::PadUnplugged,
             Toast::PaletteNextStart,
+            Toast::TurboPick,
         ],
         "a banner was added or dropped: every face is uploaded by its place in this list"
     );
     let palettes = GbColors::all().count();
     assert_eq!(palettes, 50);
     assert_eq!(
-        all[40..40 + palettes],
+        all[44..44 + palettes],
         GbColors::all().map(Toast::Palette).collect::<Vec<_>>()[..],
         "the palette banners do not follow the fixed ones in palette order"
     );
     let duplicates = QuickRow::ALL.into_iter().filter(|r| r.binds()).count();
     assert_eq!(
-        all[40 + palettes..40 + palettes + duplicates],
+        all[44 + palettes..44 + palettes + duplicates],
         QuickRow::ALL
             .into_iter()
             .filter(|r| r.binds())
@@ -105,9 +109,14 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
         "the duplicate warnings do not follow the palettes in row order"
     );
     assert_eq!(
-        all[40 + palettes + duplicates..],
+        all[44 + palettes + duplicates..49 + palettes + duplicates],
         (0..5).map(Toast::DsLayout).collect::<Vec<_>>()[..],
-        "the DS layouts come last, in the order SELECT + L2 steps them"
+        "the DS layouts follow, in the order SELECT + L2 steps them"
+    );
+    assert_eq!(
+        all[49 + palettes + duplicates..],
+        (0..12).map(Toast::Turbo).collect::<Vec<_>>()[..],
+        "the turbo rates come last"
     );
     for (i, t) in all.iter().enumerate() {
         assert_eq!(t.index(), i, "{t:?} does not answer to its own place");

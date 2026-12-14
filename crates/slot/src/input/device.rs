@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -20,6 +20,8 @@ pub struct DeviceInput {
     held: Vec<Btn>,
     pending: Arc<Mutex<Vec<RawEvent>>>,
     stick: Arc<AtomicBool>,
+    /// slotPlus (GKD): the stick's analog position, X in the low half and Y in the high.
+    analog: Arc<AtomicU32>,
     hall: Option<PathBuf>,
     lid_shut: Option<bool>,
     next_lid_poll: Millis,
@@ -49,6 +51,7 @@ impl DeviceInput {
     fn open_traced(keymap: Keymap, dev: &Path, sys: &Path, trace: Option<Arc<Trace>>) -> Self {
         let pending: Arc<Mutex<Vec<RawEvent>>> = Arc::new(Mutex::new(Vec::new()));
         let stick = Arc::new(AtomicBool::new(false));
+        let analog = Arc::new(AtomicU32::new(0));
         let mut held = Vec::new();
         for node in keymap.pick_devices(dev, sys) {
             for b in keymap.held_keys(&node) {
@@ -64,11 +67,14 @@ impl DeviceInput {
             quicken_poll(sys, &node);
             let queue = pending.clone();
             let steers = stick.clone();
+            let position = analog.clone();
             let name = node.display().to_string();
             let trace = trace.clone();
             let spawned = std::thread::Builder::new()
                 .name(format!("slot-input-{name}"))
-                .spawn(move || read_node(keymap, &node, &queue, &steers, trace.as_deref()));
+                .spawn(move || {
+                    read_node(keymap, &node, &queue, &steers, &position, trace.as_deref())
+                });
             if let Err(e) = spawned {
                 eprintln!("slot: input {name}: {e}");
             }
@@ -78,6 +84,7 @@ impl DeviceInput {
             held,
             pending,
             stick,
+            analog,
             hall: find_hall(Path::new(PSY)),
             lid_shut: None,
             next_lid_poll: 0,
@@ -100,6 +107,12 @@ impl DeviceInput {
     /// slotPlus: controllers plugged in or pulled since last asked.
     pub fn take_pad_notices(&self) -> Vec<super::usb_pad::PadNotice> {
         self.usb_pads.take_notices()
+    }
+
+    /// slotPlus (GKD): the stick as a game's analog stick, -32767 to 32767 each way.
+    pub fn analog(&self) -> (i16, i16) {
+        let word = self.analog.load(Ordering::Relaxed);
+        (word as u16 as i16, (word >> 16) as u16 as i16)
     }
 
     pub fn touch(&self) -> Option<(u8, u8)> {
@@ -136,6 +149,7 @@ fn read_node(
     node: &Path,
     queue: &Mutex<Vec<RawEvent>>,
     steers: &AtomicBool,
+    analog: &AtomicU32,
     trace: Option<&Trace>,
 ) {
     let label = node
@@ -173,6 +187,13 @@ fn read_node(
                 true => {
                     hat.steer_with_stick(steers.load(Ordering::Relaxed));
                     events.extend(hat.feed(ev));
+                    if ev.kind == EV_ABS {
+                        let (x, y) = hat.analog();
+                        analog.store(
+                            u32::from(x as u16) | (u32::from(y as u16) << 16),
+                            Ordering::Relaxed,
+                        );
+                    }
                 }
                 false => events.extend(keymap.to_raw(ev)),
             }

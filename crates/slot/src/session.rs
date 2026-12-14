@@ -532,6 +532,9 @@ impl Session {
                 Core::PokedaisyGba | Core::PokedaisyGbc | Core::Dsperate | Core::Music => {
                     self.pad.mask_with_own_xy(&controls)
                 }
+                // slotPlus (GKD): the N64's X and Y are C buttons, L2 its Z, and R2 held makes
+                // the face buttons the C buttons.
+                Core::ArqN64 => self.pad.mask_with_own_xy_and_triggers(&controls),
                 _ => self.pad.mask(&controls),
             };
             let mask = match self.app.core() {
@@ -966,6 +969,7 @@ impl Session {
             emu.set_turbo(self.app.turbo_bits());
             emu.set_skip_slow(self.app.core() == Core::Dsperate);
             emu.set_pointer(self.app.pointer());
+            emu.set_analog(self.app.analog());
             emu.set_rewind_recording(self.app.records_rewind());
             ds_running = self.app.core() == Core::Dsperate && speed != Speed::Paused;
             // On the GKD a loaded game holds full speed through its menus too: let go,
@@ -1011,7 +1015,8 @@ impl Session {
         {
             if self.app.splore_ready() {
                 let fill = self.app.splore_fill();
-                self.app.begin_hand_off(crate::app::HandOff::Splore { fill });
+                self.app
+                    .begin_hand_off(crate::app::HandOff::Splore { fill });
             }
             return;
         }
@@ -1025,7 +1030,8 @@ impl Session {
         }) {
             if let Some(rom) = self.app.native_pico8_seated() {
                 let fill = self.app.splore_fill();
-                self.app.begin_hand_off(crate::app::HandOff::Cart { rom, fill });
+                self.app
+                    .begin_hand_off(crate::app::HandOff::Cart { rom, fill });
             }
             return;
         }

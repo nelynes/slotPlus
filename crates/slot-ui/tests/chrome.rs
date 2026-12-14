@@ -1,9 +1,9 @@
 use slot_store::{Cart, Platform};
 use slot_ui::{
-    cart_box, edge, foot_y, housing, icon_box, opening, recess, seated_box,
-    Canvas, Draw, Shelf, SlotChrome, TexId, ALERT_PX, CART_H, CART_W, GB_LABEL_H, GB_LABEL_Y,
-    GG_LABEL_H, GG_LABEL_Y, LABEL_H, LABEL_Y, LYNX_LABEL_H, LYNX_LABEL_Y, MOUTH_H, NGP_LABEL_H,
-    NGP_LABEL_Y, OUT_H, OUT_W, TG16_LABEL_H, TG16_LABEL_Y, WS_LABEL_H, WS_LABEL_Y,
+    cart_box, edge, foot_y, housing, icon_box, opening, recess, seated_box, Canvas, Draw, Shelf,
+    SlotChrome, TexId, ALERT_PX, CART_H, CART_W, GB_LABEL_H, GB_LABEL_Y, GG_LABEL_H, GG_LABEL_Y,
+    LABEL_H, LABEL_Y, LYNX_LABEL_H, LYNX_LABEL_Y, MOUTH_H, NGP_LABEL_H, NGP_LABEL_Y, OUT_H, OUT_W,
+    TG16_LABEL_H, TG16_LABEL_Y, WS_LABEL_H, WS_LABEL_Y,
 };
 
 const CENTRED: f32 = (OUT_W - CART_W) as f32 / 2.0;
@@ -76,7 +76,10 @@ fn quad(d: &Draw) -> Quad {
         Draw::Quad { corners, .. } => {
             let xs = corners.map(|c| c[0]);
             let ys = corners.map(|c| c[1]);
-            let (x, y) = (xs.iter().cloned().fold(f32::MAX, f32::min), ys.iter().cloned().fold(f32::MAX, f32::min));
+            let (x, y) = (
+                xs.iter().cloned().fold(f32::MAX, f32::min),
+                ys.iter().cloned().fold(f32::MAX, f32::min),
+            );
             Quad {
                 x,
                 y,
@@ -84,14 +87,12 @@ fn quad(d: &Draw) -> Quad {
                 h: ys.iter().cloned().fold(f32::MIN, f32::max) - y,
             }
         }
-        Draw::Game | Draw::Shot { .. } | Draw::Capture | Draw::Paper { .. } => {
-            Quad {
-                x: 0.0,
-                y: 0.0,
-                w: OUT_W as f32,
-                h: OUT_H as f32,
-            }
-        }
+        Draw::Game | Draw::Shot { .. } | Draw::Capture | Draw::Paper { .. } => Quad {
+            x: 0.0,
+            y: 0.0,
+            w: OUT_W as f32,
+            h: OUT_H as f32,
+        },
     }
 }
 
@@ -135,9 +136,7 @@ fn alpha(d: &Draw) -> f32 {
         | Draw::Part { alpha, .. }
         | Draw::Turned { alpha, .. }
         | Draw::Quad { alpha, .. } => alpha,
-        Draw::Game | Draw::Shot { .. } | Draw::Capture | Draw::Paper { .. } => {
-            1.0
-        }
+        Draw::Game | Draw::Shot { .. } | Draw::Capture | Draw::Paper { .. } => 1.0,
     }
 }
 
@@ -178,6 +177,7 @@ fn chrome_into(c: &Cart, seat: f32, out: &mut Vec<Draw>) {
         behind: [None, None],
         slot: None,
         under: None,
+        dock: None,
         canvas: Canvas::FRAMED,
     }
     .draw(out);
@@ -213,6 +213,7 @@ fn a_cart_the_row_had_not_finished_moving_slides_across_as_it_goes_in() {
             behind: [None, None],
             slot: None,
             under: None,
+            dock: None,
             canvas: Canvas::FRAMED,
         }
         .draw(&mut out);
@@ -275,6 +276,7 @@ fn draw_powering_on(t: f32, out: &mut Vec<Draw>) {
         behind: [None, None],
         slot: None,
         under: None,
+        dock: None,
         canvas: Canvas::FRAMED,
     }
     .draw(out);
@@ -745,6 +747,7 @@ fn a_clear_carts_board_goes_into_the_slot_and_comes_out_with_it() {
                 behind: [Some(interior), Some(board)],
                 slot: None,
                 under: None,
+                dock: None,
                 canvas: Canvas::FRAMED,
             }
             .draw(&mut out);
@@ -797,6 +800,7 @@ fn a_turning_cart_is_drawn_turned_about_its_middle_and_a_still_one_plainly() {
             behind: [None, None],
             slot: None,
             under: None,
+            dock: None,
             canvas: Canvas::FRAMED,
         }
         .draw(&mut out);
@@ -835,15 +839,26 @@ fn a_turning_cart_is_drawn_turned_about_its_middle_and_a_still_one_plainly() {
 #[test]
 fn only_the_hucard_and_the_disk_card_go_in_upside_down() {
     for p in Platform::ALL {
-        let c = Cart { platform: p, ..cart() };
+        let c = Cart {
+            platform: p,
+            ..cart()
+        };
         assert_eq!(slot_ui::inserts_turned(&c), p == Platform::Tg16, "{p:?}");
     }
     // slotPlus (GKD): a disk card goes in window first; the paks beside it go straight in.
-    let nes = |rom: &str| Cart { platform: Platform::Nes, rom: rom.into(), ..cart() };
+    let nes = |rom: &str| Cart {
+        platform: Platform::Nes,
+        rom: rom.into(),
+        ..cart()
+    };
     let disk = nes("Games/NES/Metroid (Japan).fds");
     assert!(slot_ui::inserts_turned(&disk));
-    assert!(!slot_ui::inserts_turned(&nes("Games/NES/Metroid (USA).nes")));
-    assert!(!slot_ui::inserts_turned(&nes("Games/NES/Gimmick! (Japan).nes")));
+    assert!(!slot_ui::inserts_turned(&nes(
+        "Games/NES/Metroid (USA).nes"
+    )));
+    assert!(!slot_ui::inserts_turned(&nes(
+        "Games/NES/Gimmick! (Japan).nes"
+    )));
     // A Famicom cassette stands in the foot of the pak's box, so it seats higher by the
     // empty top; a turned disk is at the top of its box already, and a pak fills it.
     let lift = slot_ui::seated_lift(&nes("Games/NES/Gimmick! (Japan).nes"));
@@ -860,11 +875,21 @@ fn the_disk_drive_rises_from_under_the_foot_to_the_slots_strip() {
     let rest = slot_ui::band_y(canvas);
     let top = |rise: f32| {
         let mut out = Vec::new();
-        slot_ui::draw_disk_drive(canvas, (TexId::from_raw(7), TexId::from_raw(8)), rise, &mut out);
+        slot_ui::draw_disk_drive(
+            canvas,
+            (TexId::from_raw(7), TexId::from_raw(8)),
+            rise,
+            &mut out,
+        );
         out.iter().map(|d| quad(d).y).fold(f32::INFINITY, f32::min)
     };
     let mut down = Vec::new();
-    slot_ui::draw_disk_drive(canvas, (TexId::from_raw(7), TexId::from_raw(8)), 0.0, &mut down);
+    slot_ui::draw_disk_drive(
+        canvas,
+        (TexId::from_raw(7), TexId::from_raw(8)),
+        0.0,
+        &mut down,
+    );
     assert!(down.is_empty(), "drawn while down");
     assert_eq!(top(1.0), rest);
     assert!(top(0.5) > rest && top(0.5) < rest + slot_ui::MOUTH_H);

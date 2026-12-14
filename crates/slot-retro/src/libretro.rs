@@ -56,6 +56,8 @@ enum PixelFormat {
 struct Host {
     /// The touch screen's pointer, for a core that has one.
     pointer: Option<Pointer>,
+    /// slotPlus (GKD): the left stick's X and Y for player 1, for a core that reads one.
+    analog: [i16; 2],
     video: Vec<u8>,
     video_w: u32,
     video_h: u32,
@@ -617,7 +619,14 @@ unsafe extern "C" fn audio_batch(data: *const i16, frames: usize) -> usize {
 
 unsafe extern "C" fn input_poll() {}
 
-unsafe extern "C" fn input_state(port: c_uint, device: c_uint, _index: c_uint, id: c_uint) -> i16 {
+unsafe extern "C" fn input_state(port: c_uint, device: c_uint, index: c_uint, id: c_uint) -> i16 {
+    if device == DEVICE_ANALOG {
+        return with_host(|h| match (port, index, id) {
+            (0, 0, 0 | 1) => h.analog[id as usize],
+            _ => 0,
+        })
+        .unwrap_or(0);
+    }
     if device == DEVICE_POINTER {
         return with_host(|h| match (port, h.pointer) {
             (0, Some(p)) => match id {
@@ -781,6 +790,7 @@ impl LibretroCore {
             audio: Vec::new(),
             inputs: [0; 2],
             pointer: None,
+            analog: [0; 2],
             system_dir: cdir(system_dir)?,
             save_dir: cdir(save_dir)?,
             rumble: Rumble::default(),
@@ -979,6 +989,10 @@ impl RetroCore for LibretroCore {
 
     fn set_option(&mut self, key: &str, value: &str) {
         LibretroCore::set_option(self, key, value);
+    }
+
+    fn set_analog(&mut self, x: i16, y: i16) {
+        self.host.analog = [x, y];
     }
 
     fn set_pointer(&mut self, pointer: Option<Pointer>) {
@@ -1279,8 +1293,18 @@ mod tests {
     /// while its companion or quick menu is, or for a rectangle that makes no sense.
     #[test]
     fn a_pokedaisy_game_rect_reads_as_the_games_place_or_none() {
-        let rect = |x, y, w, h, active| super::PdGameRect { x, y, w, h, scale: 1, active };
-        assert_eq!(super::pd_game_rect(&rect(100, 48, 160, 144, 1)), Some([100, 48, 160, 144]));
+        let rect = |x, y, w, h, active| super::PdGameRect {
+            x,
+            y,
+            w,
+            h,
+            scale: 1,
+            active,
+        };
+        assert_eq!(
+            super::pd_game_rect(&rect(100, 48, 160, 144, 1)),
+            Some([100, 48, 160, 144])
+        );
         assert_eq!(super::pd_game_rect(&rect(100, 48, 160, 144, 0)), None);
         assert_eq!(super::pd_game_rect(&rect(0, 0, 0, 0, 1)), None);
         assert_eq!(super::pd_game_rect(&rect(-1, 0, 160, 144, 1)), None);
@@ -1296,7 +1320,8 @@ mod tests {
         assert_eq!((ram[0x3fff], ram[0x4000], ram[0x10000]), (1, 0, 2));
         // The Lynx: 64 KB of RAM and nothing else.
         let lynx = vec![3u8; 0x10000];
-        let valid = super::plain_layout(super::plain_spans(13).unwrap(), Some(&lynx), None, &mut ram);
+        let valid =
+            super::plain_layout(super::plain_spans(13).unwrap(), Some(&lynx), None, &mut ram);
         assert_eq!(valid.regions().len(), 1);
         assert_eq!(valid.regions()[0].len, 0x10000);
     }
@@ -1312,7 +1337,11 @@ mod tests {
                 (save > 0).then_some(&b[..]),
                 &mut ram,
             );
-            valid.regions().iter().map(|r| (r.start, r.len)).collect::<Vec<_>>()
+            valid
+                .regions()
+                .iter()
+                .map(|r| (r.start, r.len))
+                .collect::<Vec<_>>()
         };
         // Game Gear: Gearsystem's 8 KB, then 32 KB of cart RAM at 0x2000.
         assert_eq!(spans(15, 0x2000, 0x8000), [(0, 0x2000), (0x2000, 0x8000)]);
@@ -1343,6 +1372,7 @@ mod tests {
             audio: Vec::new(),
             inputs: [0; 2],
             pointer: None,
+            analog: [0; 2],
             system_dir: CString::new(".").unwrap(),
             save_dir: CString::new(".").unwrap(),
             rumble: Rumble::default(),
@@ -1434,7 +1464,10 @@ mod tests {
         host.fps = 60.0;
         let ask = |host: &mut Host| {
             let _active = Active::bind(host);
-            let mut state = ThrottleState { mode: 99, rate: -1.0 };
+            let mut state = ThrottleState {
+                mode: 99,
+                rate: -1.0,
+            };
             let mut ff = true;
             let ok = unsafe {
                 environment(GET_THROTTLE_STATE, &mut state as *mut _ as *mut c_void)

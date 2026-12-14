@@ -72,7 +72,7 @@ fn garbled_or_repeated_favorite_lines_are_skipped() {
     write_slot_state(d.path(), &s).unwrap();
     let path = d.path().join("Config/favorites.txt");
     let mut text = std::fs::read_to_string(&path).unwrap();
-    text.push_str("n64/Mario\ngba/\nnothing\ngba/Emerald\n");
+    text.push_str("saturn/Mario\ngba/\nnothing\ngba/Emerald\n");
     std::fs::write(&path, text).unwrap();
     assert_eq!(
         read_slot_state(d.path()).favorites,

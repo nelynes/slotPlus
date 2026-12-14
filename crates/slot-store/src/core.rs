@@ -40,10 +40,12 @@ pub enum Core {
     /// slotPlus: snes9x2010, lighter, the SNES board's second socket (and the default on
     /// slower handhelds, if the shelf comes to them).
     Snes9x2010,
+    /// slotPlus (GKD): arqN64, the Nintendo 64 shelf's core.
+    ArqN64,
 }
 
 impl Core {
-    pub const ALL: [Core; 18] = [
+    pub const ALL: [Core; 19] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Armgba,
@@ -56,6 +58,7 @@ impl Core {
         Core::Fceumm,
         Core::Snes9x,
         Core::Snes9x2010,
+        Core::ArqN64,
         Core::Dsperate,
         Core::Pokemini,
         Core::PokedaisyGba,
@@ -67,7 +70,7 @@ impl Core {
     /// slotPlus 3.3: every core in the order of its number (`index`), for lists looked up
     /// by it. `ALL` is in the picker's order, which no longer matches since armGBA came in
     /// last with a number of its own and sits beside gpSP.
-    pub const BY_INDEX: [Core; 19] = [
+    pub const BY_INDEX: [Core; 20] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
@@ -87,6 +90,7 @@ impl Core {
         Core::Fceumm,
         Core::Snes9x,
         Core::Snes9x2010,
+        Core::ArqN64,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -110,6 +114,7 @@ impl Core {
             Core::Fceumm => "fceumm",
             Core::Snes9x => "snes9x",
             Core::Snes9x2010 => "snes9x2010",
+            Core::ArqN64 => "arqn64",
         }
     }
 
@@ -137,6 +142,7 @@ impl Core {
             Core::Fceumm => "FCEUmm",
             Core::Snes9x => "Snes9x",
             Core::Snes9x2010 => "Snes9x 2010",
+            Core::ArqN64 => "arqN64",
         }
     }
 
@@ -161,6 +167,7 @@ impl Core {
             "fceumm" => Some(Core::Fceumm),
             "snes9x" => Some(Core::Snes9x),
             "snes9x2010" => Some(Core::Snes9x2010),
+            "arqn64" => Some(Core::ArqN64),
             _ => None,
         }
     }
@@ -187,6 +194,7 @@ impl Core {
             Core::Pce => platform == Platform::Tg16,
             Core::Fceumm => platform == Platform::Nes,
             Core::Snes9x | Core::Snes9x2010 => platform == Platform::Snes,
+            Core::ArqN64 => platform == Platform::N64,
             Core::Dsperate => platform == Platform::Nds,
             Core::Pokemini => platform == Platform::Pm,
             Core::PokedaisyGba => platform == Platform::PdGba,
@@ -244,6 +252,7 @@ impl Core {
             Platform::Tg16 => Core::Pce,
             Platform::Nes => Core::Fceumm,
             Platform::Snes => Core::Snes9x,
+            Platform::N64 => Core::ArqN64,
             Platform::Pm => Core::Pokemini,
             Platform::PdGba => Core::PokedaisyGba,
             Platform::PdGb | Platform::PdGbc => Core::PokedaisyGbc,

@@ -150,6 +150,7 @@ pub fn default_shell(cart: &Cart) -> Shell {
             crate::bitmaps::Mould::Pack => PACK_SHELL,
             _ => SFC_SHELL,
         },
+        Platform::N64 => N64_SHELL,
         Platform::Nds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
         Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,
@@ -168,6 +169,8 @@ pub const SNES_SHELL: Shell = shell([0x96, 0x92, 0xa8], Finish::Solid);
 pub const SFC_SHELL: Shell = shell([0xc6, 0xc6, 0xca], Finish::Solid);
 /// slotPlus (GKD): the Satellaview memory pack's darker grey.
 pub const PACK_SHELL: Shell = shell([0x8c, 0x8e, 0x94], Finish::Solid);
+/// slotPlus (GKD): the N64 cart's charcoal grey.
+pub const N64_SHELL: Shell = shell([0x4c, 0x4c, 0x52], Finish::Solid);
 pub const NES_SHELL: Shell = shell([0x8c, 0x8c, 0x8e], Finish::Solid);
 pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
 pub const FAMICOM_SHELL: Shell = shell([0xf2, 0xa9, 0x1c], Finish::Solid);

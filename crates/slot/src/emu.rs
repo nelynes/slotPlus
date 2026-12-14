@@ -257,6 +257,8 @@ struct Shared {
     skip_slow: AtomicBool,
     /// The touch screen's pointer, packed by `pack_pointer`; 0 is none.
     pointer: AtomicU64,
+    /// slotPlus (GKD): the left stick for a core that reads one, X low and Y high.
+    analog: AtomicU32,
     recording: AtomicBool,
     stop: AtomicBool,
     volume: AtomicU8,
@@ -366,6 +368,7 @@ impl EmuHandle {
             turbo: std::sync::atomic::AtomicU16::new(0),
             skip_slow: AtomicBool::new(false),
             pointer: AtomicU64::new(0),
+            analog: AtomicU32::new(0),
             recording: AtomicBool::new(true),
             stop: AtomicBool::new(false),
             volume: AtomicU8::new(100),
@@ -605,6 +608,14 @@ impl EmuHandle {
     }
 
     /// Where the stylus points, for a core with a touch screen.
+    /// slotPlus (GKD): the left stick, for a core that reads one (arqN64).
+    pub fn set_analog(&self, (x, y): (i16, i16)) {
+        self.shared.analog.store(
+            u32::from(x as u16) | (u32::from(y as u16) << 16),
+            Ordering::Relaxed,
+        );
+    }
+
     pub fn set_pointer(&self, pointer: Option<Pointer>) {
         self.shared
             .pointer
@@ -1063,6 +1074,8 @@ impl Worker {
                             core.set_pointer(unpack_pointer(
                                 self.shared.pointer.load(Ordering::Relaxed),
                             ));
+                            let stick = self.shared.analog.load(Ordering::Relaxed);
+                            core.set_analog(stick as u16 as i16, (stick >> 16) as u16 as i16);
                             core.run_frame(input)
                         }
                     }
@@ -1367,7 +1380,6 @@ impl Worker {
             .unwrap_or_else(|e| e.into_inner())
             .tick
     }
-
 
     fn publish(&self, video: &[u8], shown: (u32, u32), game_rect: Option<[u32; 4]>) {
         self.frames.set_shown(shown);
@@ -1966,7 +1978,10 @@ mod tests {
     #[test]
     fn a_game_s_pace_is_said_once_it_has_run() {
         let mut pace = Pace::default();
-        assert!(pace.said(75.47, Some(75.4)).is_none(), "nothing ran, nothing to say");
+        assert!(
+            pace.said(75.47, Some(75.4)).is_none(),
+            "nothing ran, nothing to say"
+        );
         pace.ran(1, Duration::from_millis(8));
         pace.ran(2, Duration::from_millis(18));
         pace.late = 1;

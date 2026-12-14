@@ -149,12 +149,21 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Pokémon mini",
             "PICO-8",
             "NES",
-            "SNES"
+            "SNES",
+            "Nintendo 64"
         ]
     );
     assert_eq!(QuickRow::SCREEN_PICO8.map(QuickRow::label), ["Shader"]);
     assert_eq!(
         QuickRow::SCREEN_NES.map(QuickRow::label),
+        ["Shader", "Scale", "Aspect"]
+    );
+    assert_eq!(
+        QuickRow::SCREEN_SNES.map(QuickRow::label),
+        ["Shader", "Scale", "Aspect"]
+    );
+    assert_eq!(
+        QuickRow::SCREEN_N64.map(QuickRow::label),
         ["Shader", "Scale"]
     );
     assert_eq!(
@@ -230,7 +239,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Rewind",
             "Rumble",
             "Left Stick as D-Pad",
-            "Resume"
+            "Resume",
+            "Default Cores"
         ]
     );
     let opens: Vec<QuickRow> = QuickRow::ALL.into_iter().filter(|r| r.opens()).collect();
@@ -260,6 +270,9 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::ScreenNds,
             QuickRow::ScreenPm,
             QuickRow::ScreenPico8,
+            QuickRow::ScreenNes,
+            QuickRow::ScreenSnes,
+            QuickRow::ScreenN64,
             QuickRow::General,
             QuickRow::PlayControls,
             QuickRow::Shortcuts,
@@ -294,7 +307,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::ShelfLife,
             QuickRow::CleanAllCarts,
             QuickRow::Online,
-            QuickRow::Kid
+            QuickRow::Kid,
+            QuickRow::DefaultCores
         ]
     );
     for page in [
@@ -367,6 +381,9 @@ fn the_values_read_as_the_menu_prints_them() {
             "45%",
             "65%",
             "Transparent",
+            "Scanlines",
+            "CRT",
+            "Curved CRT",
             "1 min",
             "3 min",
             "5 min",
@@ -393,9 +410,12 @@ fn the_values_read_as_the_menu_prints_them() {
             "15",
             "SP Screen",
             "Integer",
+            "Integer+",
             "Fit",
             "Classic",
             "Full Screen",
+            "Uncorrected",
+            "4:3",
             "Mix",
             "Ghosting",
             "HTTPS",
@@ -423,6 +443,12 @@ fn the_values_read_as_the_menu_prints_them() {
             "Power On",
             "Clean",
             "Retro",
+            "mGBA",
+            "armGBA",
+            "gpSP",
+            "Gambatte",
+            "fake-08",
+            "PICO-8"
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);
@@ -531,6 +557,7 @@ fn the_in_game_pages_hold_their_rows_in_order() {
             QuickRow::Overlay,
             QuickRow::Bezel,
             QuickRow::Scale,
+            QuickRow::Aspect,
             QuickRow::Stretch,
             QuickRow::Palette,
             QuickRow::ColourCorrection,
@@ -602,7 +629,12 @@ fn in_game_rows_read_as_the_menu_shows_them() {
 
 #[test]
 fn a_hidden_palette_and_bezel_leave_nine_screen_rows() {
-    let hidden = [QuickRow::Palette, QuickRow::Bezel, QuickRow::Overlay];
+    let hidden = [
+        QuickRow::Palette,
+        QuickRow::Bezel,
+        QuickRow::Overlay,
+        QuickRow::Aspect,
+    ];
     assert_eq!(
         QuickRow::Shader.shown(&hidden),
         vec![
@@ -626,7 +658,7 @@ fn the_in_game_screen_panel_shows_three_rows_and_scrolls_the_rest() {
         slot_ui::quick_window(
             slot_ui::Canvas::FRAMED,
             QuickRow::Shader,
-            &[QuickRow::Overlay]
+            &[QuickRow::Overlay, QuickRow::Aspect]
         ),
         (0, 3)
     );
@@ -634,7 +666,7 @@ fn the_in_game_screen_panel_shows_three_rows_and_scrolls_the_rest() {
         slot_ui::quick_window(
             slot_ui::Canvas::FRAMED,
             QuickRow::Bezel,
-            &[QuickRow::Overlay]
+            &[QuickRow::Overlay, QuickRow::Aspect]
         ),
         (0, 3)
     );
@@ -642,7 +674,7 @@ fn the_in_game_screen_panel_shows_three_rows_and_scrolls_the_rest() {
         slot_ui::quick_window(
             slot_ui::Canvas::FRAMED,
             QuickRow::Scale,
-            &[QuickRow::Overlay]
+            &[QuickRow::Overlay, QuickRow::Aspect]
         ),
         (1, 3)
     );
@@ -650,7 +682,7 @@ fn the_in_game_screen_panel_shows_three_rows_and_scrolls_the_rest() {
         slot_ui::quick_window(
             slot_ui::Canvas::FRAMED,
             QuickRow::Stretch,
-            &[QuickRow::Overlay]
+            &[QuickRow::Overlay, QuickRow::Aspect]
         ),
         (2, 3)
     );
@@ -658,11 +690,16 @@ fn the_in_game_screen_panel_shows_three_rows_and_scrolls_the_rest() {
         slot_ui::quick_window(
             slot_ui::Canvas::FRAMED,
             QuickRow::PlayContrast,
-            &[QuickRow::Overlay]
+            &[QuickRow::Overlay, QuickRow::Aspect]
         ),
         (8, 3)
     );
-    let hidden = [QuickRow::Palette, QuickRow::Bezel, QuickRow::Overlay];
+    let hidden = [
+        QuickRow::Palette,
+        QuickRow::Bezel,
+        QuickRow::Overlay,
+        QuickRow::Aspect,
+    ];
     assert_eq!(
         slot_ui::quick_window(slot_ui::Canvas::FRAMED, QuickRow::PlayContrast, &hidden),
         (6, 3)
@@ -674,7 +711,7 @@ fn a_scroll_bar_shows_only_on_a_page_with_rows_out_of_sight() {
     let top = slot_ui::quick_scroll(
         slot_ui::Canvas::FRAMED,
         QuickRow::Shader,
-        &[QuickRow::Overlay],
+        &[QuickRow::Overlay, QuickRow::Aspect],
     )
     .expect("eleven rows in three");
     assert!(
@@ -688,7 +725,7 @@ fn a_scroll_bar_shows_only_on_a_page_with_rows_out_of_sight() {
     let end = slot_ui::quick_scroll(
         slot_ui::Canvas::FRAMED,
         QuickRow::PlayContrast,
-        &[QuickRow::Overlay],
+        &[QuickRow::Overlay, QuickRow::Aspect],
     )
     .expect("eleven rows in three");
     assert!(

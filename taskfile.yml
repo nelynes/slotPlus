@@ -54,6 +54,10 @@ vars:
   FCEUMM_COMMIT: e0f3086a8104f8fbbe49a2615b10401504a9533f
   SNES9X_COMMIT: f79edacc82d318420d463403b02bd7f4c2582566
   SNES9X2010_COMMIT: 82904a95e9bab2c3e63395e4b9ece8fdca8b785d
+  # Nintendo 64 (GKD): arqN64, and the Arqulators library it takes as a submodule (its pin there).
+  ARQN64_COMMIT: ea725c3bd335ccb7499c8f236aa777894ce00e90
+  ARQULATORS_COMMIT: cea14fe8882a6c5d5ed61a9ebdb3c0958df8944c
+  ARQN64_COMMITS: '{{.ARQN64_COMMIT}}:{{.ARQULATORS_COMMIT}}'
   # Nintendo DS: DSperate's libretro wrapper, and DSperate itself (v3.4.1; the wrapper pins v3.3.0).
   # v4.x is slower on the RG SP (Mario Kart DS's races ~52 fps, even with 3.4.1's DS_FAST
   # constants), so stay on v3.4.1 until a newer one is measured on the handheld.
@@ -800,6 +804,36 @@ tasks:
       - cp vendor/snes9x_libretro.so.meta vendor/snes9x-src.meta
       - 'echo "built vendor/snes9x_libretro.so from vendor/snes9x-src.tar.gz @ {{.SNES9X_COMMIT}}"'
 
+  core:arqn64:
+    desc: >-
+        Build the aarch64 linux arqN64 (Nintendo 64) core from its pinned source and Arqulators,
+        put together as one tarball, which ships beside it as its GPL-2.0 corresponding source
+    status:
+      - test -f vendor/arqn64_libretro.so
+      - test -f vendor/arqn64-src.tar.gz
+      - test "$(cat vendor/arqn64-src.sha 2>/dev/null)" = "{{.ARQN64_COMMIT}}"
+      - test "$(cat vendor/arqn64_libretro.so.meta 2>/dev/null)" = "$(sh cores/arqn64/build.sh stamp {{.ARQN64_COMMITS}})"
+      - test "$(cat vendor/arqn64-src.meta 2>/dev/null)" = "$(sh cores/arqn64/build.sh stamp {{.ARQN64_COMMITS}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor target-device/arqn64-archives
+        rm -f vendor/arqn64_libretro.so vendor/arqn64_libretro.so.meta \
+              vendor/arqn64-src.tar.gz vendor/arqn64-src.sha vendor/arqn64-src.meta
+        a=target-device/arqn64-archives
+        curl -fsSL -o $a/arqn64.tar.gz "https://github.com/Arqulation/arqN64/archive/{{.ARQN64_COMMIT}}.tar.gz"
+        curl -fsSL -o $a/arqulators.tar.gz "https://github.com/Arqulation/Arqulators/archive/{{.ARQULATORS_COMMIT}}.tar.gz"
+        sh cores/arqn64/build.sh assemble {{.ARQN64_COMMITS}} $a/arqn64.tar.gz $a/arqulators.tar.gz vendor/arqn64-src.tar.gz
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/arqn64/build.sh build {{.ARQN64_COMMITS}} vendor/arqn64-src.tar.gz
+            target-device/arqn64 vendor/arqn64_libretro.so
+      - file vendor/arqn64_libretro.so | grep -q aarch64
+      - echo "{{.ARQN64_COMMIT}}" > vendor/arqn64-src.sha
+      - cp vendor/arqn64_libretro.so.meta vendor/arqn64-src.meta
+      - 'echo "built vendor/arqn64_libretro.so from vendor/arqn64-src.tar.gz @ {{.ARQN64_COMMIT}}"'
+
   core:snes9x2010:
     desc: >-
         Build the aarch64 linux snes9x2010 (SNES, Satellaview) core from its pinned source archive,
@@ -1068,6 +1102,7 @@ tasks:
       - core:fceumm
       - core:snes9x
       - core:snes9x2010
+      - core:arqn64
       - core:pokemini
       - core:pokedaisy
       - core:fake08
@@ -1106,6 +1141,7 @@ tasks:
       - file vendor/fceumm_libretro.so | grep -q aarch64
       - file vendor/snes9x_libretro.so | grep -q aarch64
       - file vendor/snes9x2010_libretro.so | grep -q aarch64
+      - file vendor/arqn64_libretro.so | grep -q aarch64
       - file vendor/dsperate_libretro.so | grep -q aarch64
       - file vendor/dsperate_next_libretro.so | grep -q aarch64
       - file vendor/pokemini_libretro.so | grep -q aarch64
@@ -1124,6 +1160,7 @@ tasks:
       - cp vendor/fceumm_libretro.so {{.OUT}}/System/
       - cp vendor/snes9x_libretro.so {{.OUT}}/System/
       - cp vendor/snes9x2010_libretro.so {{.OUT}}/System/
+      - cp vendor/arqn64_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_next_libretro.so {{.OUT}}/System/
       - cp vendor/pokemini_libretro.so {{.OUT}}/System/
@@ -1200,7 +1237,7 @@ tasks:
         sha="$(cat vendor/fceumm-src.sha)"
         cp vendor/fceumm-src.tar.gz "{{.OUT}}/System/licenses/fceumm-${sha}.tar.gz"
         cp vendor/fceumm-src.meta "{{.OUT}}/System/licenses/fceumm-${sha}.meta"
-        for name in snes9x snes9x2010; do
+        for name in snes9x snes9x2010 arqn64; do
           sha="$(cat vendor/${name}-src.sha)"
           cp vendor/${name}-src.tar.gz "{{.OUT}}/System/licenses/${name}-${sha}.tar.gz"
           cp vendor/${name}-src.meta "{{.OUT}}/System/licenses/${name}-${sha}.meta"

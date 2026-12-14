@@ -146,6 +146,8 @@ pub fn shows_board_alone(platform: slot_store::Platform) -> bool {
             | slot_store::Platform::Pico8
             // slotPlus (GKD): and the NES shelf's on FCEUmm alone.
             | slot_store::Platform::Nes
+            // slotPlus (GKD): and the N64 shelf's on arqN64 alone.
+            | slot_store::Platform::N64
     )
 }
 
@@ -205,20 +207,26 @@ pub fn board_face(cart: &Cart) -> CartFace {
             bitmaps::Mould::Disk,
             (DISK_NAME_X, DISK_NAME_Y, DISK_NAME_W, DISK_NAME_H),
         )),
-        slot_store::Platform::Nes if crate::cart::mould_of(cart) == bitmaps::Mould::Fc => Some((
-            bitmaps::Mould::Fc,
-            (FC_ROM_X, FC_ROM_Y, FC_ROM_W, FC_ROM_H),
-        )),
+        slot_store::Platform::Nes if crate::cart::mould_of(cart) == bitmaps::Mould::Fc => {
+            Some((bitmaps::Mould::Fc, (FC_ROM_X, FC_ROM_Y, FC_ROM_W, FC_ROM_H)))
+        }
         slot_store::Platform::Nes => Some((
             bitmaps::Mould::Nes,
             (NES_ROM_X, NES_ROM_Y, NES_ROM_W, NES_ROM_H),
         )),
-        slot_store::Platform::Snes if crate::cart::mould_of(cart) == bitmaps::Mould::Pack => Some((
-            bitmaps::Mould::Pack,
-            (PACK_ROM_X, PACK_ROM_Y, PACK_ROM_W, PACK_ROM_H),
-        )),
+        slot_store::Platform::Snes if crate::cart::mould_of(cart) == bitmaps::Mould::Pack => {
+            Some((
+                bitmaps::Mould::Pack,
+                (PACK_ROM_X, PACK_ROM_Y, PACK_ROM_W, PACK_ROM_H),
+            ))
+        }
         slot_store::Platform::Snes => Some((
             crate::cart::mould_of(cart),
+            (SNES_ROM_X, SNES_ROM_Y, SNES_ROM_W, SNES_ROM_H),
+        )),
+        // slotPlus (GKD): the N64's stand-in, the US SNES cart's board, until its own is drawn.
+        slot_store::Platform::N64 => Some((
+            bitmaps::Mould::Snes,
             (SNES_ROM_X, SNES_ROM_Y, SNES_ROM_W, SNES_ROM_H),
         )),
         slot_store::Platform::Nds => Some((
@@ -249,11 +257,12 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::Sfc
                 | bitmaps::Mould::Pack
         ) {
-            let board = std::mem::replace(
-                &mut face.rgba,
-                bitmaps::extra_interior(mould).to_vec(),
-            );
-            let board = CartFace { rgba: board, w: fw, h: fh };
+            let board = std::mem::replace(&mut face.rgba, bitmaps::extra_interior(mould).to_vec());
+            let board = CartFace {
+                rgba: board,
+                w: fw,
+                h: fh,
+            };
             over(&mut face, &board, 0, 0);
         }
         // slotPlus 3.3: a PICO-8 chip carries the name the cart's code gives.
@@ -1302,15 +1311,19 @@ mod lid_lifted_tests {
 
     #[test]
     fn a_lid_lifted_off_keeps_its_size_and_clears_the_cart() {
-        let shelf = Placed { x: 210.0, y: 200.0, w: 380.0, h: 422.0 };
+        let shelf = Placed {
+            x: 210.0,
+            y: 200.0,
+            w: 380.0,
+            h: 422.0,
+        };
         let (shut, turn) = lid_lifted(shelf, 1.0, 0.0);
         assert_eq!((shut, turn), (shelf, 0.0));
         let (off, turn) = lid_lifted(shelf, 1.0, 1.0);
         assert_eq!((off.w, off.h, off.x), (shelf.w, shelf.h, shelf.x));
         assert_eq!(turn, LID_OFF_TURN);
         // Its lowest corner, turned, is still a gap above the cart's top.
-        let low = off.y + off.h / 2.0
-            + (off.h * turn.cos() + off.w * turn.abs().sin()) / 2.0;
+        let low = off.y + off.h / 2.0 + (off.h * turn.cos() + off.w * turn.abs().sin()) / 2.0;
         assert!(low <= shelf.y - LID_OFF_GAP + 1.0, "{low}");
         // A cassette that fills half its box travels half as far, less the fixed part.
         let (half, _) = lid_lifted(shelf, 0.5, 1.0);

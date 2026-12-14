@@ -108,6 +108,12 @@ pub fn ensure(root: &Path) {
             let _ = std::fs::create_dir_all(root.join(sub));
         }
     }
+    // slotPlus (GKD): and the Nintendo 64 shelf's.
+    if slot_store::Platform::N64.offered() {
+        for sub in ["Games/N64", "Labels/N64", "Saves/N64", "States/N64"] {
+            let _ = std::fs::create_dir_all(root.join(sub));
+        }
+    }
     move_label_cache(root);
     crate::romm::install::sweep(root);
     if let Err(e) = slot_store::move_config(root) {

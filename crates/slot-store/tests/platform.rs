@@ -18,6 +18,7 @@ fn every_platform_has_a_directory() {
             "TG16",
             "NES",
             "SNES",
+            "N64",
             "NDS",
             "PokeMini",
             "PokeDaisy",
@@ -45,6 +46,7 @@ fn every_platform_is_a_shelf_of_its_own() {
             Platform::Tg16,
             Platform::Nes,
             Platform::Snes,
+            Platform::N64,
             Platform::Nds,
             Platform::Pm,
             Platform::PdGba,
@@ -247,11 +249,18 @@ fn the_nes_shelf_is_offered_only_where_home_consoles_are() {
     // snes9x and snes9x2010 on its board (in the same test: the switch is global).
     let snes = d.path().join("Games").join("SNES");
     std::fs::create_dir_all(&snes).unwrap();
-    for name in ["Super Metroid (Japan, USA) (En).sfc", "BS Zelda (Japan).bs", "F-Zero.smc", "a.txt"] {
+    for name in [
+        "Super Metroid (Japan, USA) (En).sfc",
+        "BS Zelda (Japan).bs",
+        "F-Zero.smc",
+        "a.txt",
+    ] {
         std::fs::write(snes.join(name), [0u8; 32]).unwrap();
     }
     assert!(!Platform::Snes.offered());
-    assert!(slot_store::scan_platform(d.path(), Platform::Snes).unwrap().is_empty());
+    assert!(slot_store::scan_platform(d.path(), Platform::Snes)
+        .unwrap()
+        .is_empty());
     slot_store::set_home_consoles(true);
     let carts = slot_store::scan_platform(d.path(), Platform::Snes).unwrap();
     slot_store::set_home_consoles(false);
@@ -260,5 +269,8 @@ fn the_nes_shelf_is_offered_only_where_home_consoles_are() {
         slot_store::Core::board(Platform::Snes),
         [slot_store::Core::Snes9x, slot_store::Core::Snes9x2010]
     );
-    assert_eq!(slot_store::Core::default_for(Platform::Snes), slot_store::Core::Snes9x);
+    assert_eq!(
+        slot_store::Core::default_for(Platform::Snes),
+        slot_store::Core::Snes9x
+    );
 }

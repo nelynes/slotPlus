@@ -61,6 +61,16 @@ impl Pad {
         ButtonMask(self.mask(controls).0 | own)
     }
 
+    /// slotPlus (GKD): `mask_with_own_xy` for a core that also takes L2 and R2 as its own
+    /// buttons (arqN64: Z, and the C buttons on the face buttons while held).
+    pub fn mask_with_own_xy_and_triggers(&self, controls: &Controls) -> ButtonMask {
+        let triggers = [(Btn::L2, ButtonMask::L2), (Btn::R2, ButtonMask::R2)]
+            .into_iter()
+            .filter(|(b, _)| self.held.contains(b))
+            .fold(0, |bits, (_, bit)| bits | bit);
+        ButtonMask(self.mask_with_own_xy(controls).0 | triggers)
+    }
+
     pub fn clear(&mut self) {
         self.held.clear();
         self.chorded.clear();

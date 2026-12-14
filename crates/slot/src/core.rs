@@ -194,6 +194,7 @@ fn open_named(
                     Core::Pce => Some(Platform::Tg16),
                     Core::Fceumm => Some(Platform::Nes),
                     Core::Snes9x | Core::Snes9x2010 => Some(Platform::Snes),
+                    Core::ArqN64 => Some(Platform::N64),
                     Core::Dsperate => Some(Platform::Nds),
                     _ => None,
                 };
@@ -206,7 +207,8 @@ fn open_named(
                 }
                 // slotPlus (GKD): the SNES pad has X and Y of its own: they reach the game as
                 // themselves, not as turbo A and B.
-                if matches!(core, Core::Snes9x | Core::Snes9x2010) {
+                // slotPlus (GKD): and the N64's face buttons are A, B and two C buttons.
+                if matches!(core, Core::Snes9x | Core::Snes9x2010 | Core::ArqN64) {
                     opened.set_takes_xy(true);
                 }
                 eprintln!("slot: core {}", path.display());
@@ -319,6 +321,7 @@ pub fn colour_option(
         | Core::Fceumm
         | Core::Snes9x
         | Core::Snes9x2010
+        | Core::ArqN64
         | Core::Dsperate
         | Core::Pokemini
         | Core::Fake08
@@ -454,6 +457,9 @@ pub fn option_prefix(which: Core) -> &'static str {
     match which {
         Core::Cygne => "wswan",
         Core::Pce => "pce_fast",
+        // slotPlus (GKD): arqN64's keys start `arq_n64_`, snes9x2010's `snes9x_2010_`.
+        Core::ArqN64 => "arq_n64",
+        Core::Snes9x2010 => "snes9x_2010",
         other => other.as_str(),
     }
 }
@@ -474,6 +480,11 @@ fn has_frameskip(which: Core) -> bool {
             | Core::Music
             // slotPlus 3.3: armGBA's is `armgba_frame_skip`, set with its other options.
             | Core::Armgba
+            // slotPlus (GKD): FCEUmm and today's snes9x have none; arqN64's is set with its
+            // other options.
+            | Core::Fceumm
+            | Core::Snes9x
+            | Core::ArqN64
             // slotPlus 3.3: fake-08 has none, and the player's own PICO-8 isn't a core.
             | Core::Fake08
             | Core::Pico8
@@ -625,7 +636,10 @@ fn armgba_options(core: &mut dyn RetroCore, bios: bool) {
         ("armgba_hd_affine", "disabled"),
         ("armgba_clock_source", "real"),
         ("armgba_bios", if bios { "nintendo" } else { "open-source" }),
-        ("armgba_skip_bios", if bios { "disabled" } else { "enabled" }),
+        (
+            "armgba_skip_bios",
+            if bios { "disabled" } else { "enabled" },
+        ),
     ];
     for (key, value) in options {
         core.set_option(key, value);
@@ -732,6 +746,18 @@ pub fn apply_core_options(
         core.set_option("fceumm_overscan_v_bottom", "8");
         core.set_option("fceumm_overscan_h_left", "0");
         core.set_option("fceumm_overscan_h_right", "0");
+    }
+    if which == Core::ArqN64 {
+        // slotPlus (GKD): the exact software renderer arqN64 recommends for handhelds, whose
+        // frames slot shows as every core's (slot offers no GPU context), at its default Fast
+        // accuracy, drawing on up to three more cores. R2 held makes the face buttons the C
+        // buttons. No frame skip, so the Pace line tells how fast it really runs.
+        core.set_option("arq_n64_renderer", "cpu");
+        core.set_option("arq_n64_accuracy", "hle");
+        core.set_option("arq_n64_rdp_threads", "auto");
+        core.set_option("arq_n64_frameskip", "disabled");
+        core.set_option("arq_n64_face_c", "enabled");
+        core.set_option("arq_n64_expansion", "auto");
     }
     if which == Core::Ngp {
         // Games that speak both languages run in English.
@@ -895,7 +921,10 @@ mod tests {
         }
         let root = Path::new("/sd");
         assert_eq!(save_dir_for(root, Core::Ngp), Path::new("/sd/Saves/NGP"));
-        assert_eq!(save_dir_for(root, Core::Fake08), Path::new("/sd/Saves/PICO8"));
+        assert_eq!(
+            save_dir_for(root, Core::Fake08),
+            Path::new("/sd/Saves/PICO8")
+        );
         assert_eq!(save_dir_for(root, Core::Mgba), Path::new("/sd/Saves"));
         assert_eq!(save_dir_for(root, Core::Gearsystem), Path::new("/sd/Saves"));
     }
@@ -965,7 +994,8 @@ mod tests {
     #[test]
     fn gambatte_spells_blending_off_and_color_correction() {
         assert_eq!(
-            blending_off(Core::Gambatte), Some(("gambatte_mix_frames", "disabled"))
+            blending_off(Core::Gambatte),
+            Some(("gambatte_mix_frames", "disabled"))
         );
         assert_eq!(
             colour_option(Core::Gambatte, Platform::Gbc, true),
@@ -984,9 +1014,13 @@ mod tests {
     #[test]
     fn each_core_spells_frame_blending_off_its_own_way() {
         assert_eq!(
-            blending_off(Core::Mgba), Some(("mgba_interframe_blending", "OFF"))
+            blending_off(Core::Mgba),
+            Some(("mgba_interframe_blending", "OFF"))
         );
-        assert_eq!(blending_off(Core::Gpsp), Some(("gpsp_frame_mixing", "disabled")));
+        assert_eq!(
+            blending_off(Core::Gpsp),
+            Some(("gpsp_frame_mixing", "disabled"))
+        );
     }
 
     #[test]

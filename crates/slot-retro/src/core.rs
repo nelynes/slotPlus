@@ -240,6 +240,8 @@ pub trait RetroCore: Send {
     /// The pointer for the next frames, or none at all. Only a core with a
     /// touch screen reads it.
     fn set_pointer(&mut self, _pointer: Option<Pointer>) {}
+    /// slotPlus (GKD): the left stick, -32768 to 32767 each way, for a core that reads one.
+    fn set_analog(&mut self, _x: i16, _y: i16) {}
     fn run_frame(&mut self, input: ButtonMask);
     fn reset(&mut self) {}
     fn run_frame_linked(&mut self, p1: ButtonMask, _p2: ButtonMask) {

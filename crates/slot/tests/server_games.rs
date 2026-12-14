@@ -85,13 +85,16 @@ fn tags_are_the_four_platforms() {
             "GBC",
             "GG",
             "Lynx",
+            "N64",
             "NDS",
+            "NES",
             "NGP",
             "PICO8",
             "PokeDaisy",
             "PokeMini",
+            "SNES",
             "TG16",
-            "WS"
+            "WS",
         ]
     );
     server.stop();
