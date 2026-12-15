@@ -38,7 +38,7 @@ static float smooth(float a, float b, float x) {
  * the front half only: past the lid it falls away to a low, flat deck the height of the
  * shoulders, and the cartridge slot is in that deck. */
 static float ridge_h(float y) {
-    return 66 + 6 * smooth(0, 50, y) - 6 * smooth(60, 112, y) - (66 - DECK) * smooth(116, 146, y);
+    return 61 + 11 * smooth(0, 62, y) - 6 * smooth(66, 112, y) - (66 - DECK) * smooth(116, 146, y);
 }
 
 /* The top's height. A dome stands over the front half, a bell from the front about 135 mm

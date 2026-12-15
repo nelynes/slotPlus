@@ -45,7 +45,7 @@ SHAPE = dict(
     POWER_X=-56.0, POWER_Y=64.0, RESET_X=56.0, RESET_Y=64.0,
     FOOT_X=104.0, FOOT_Y=28.0, FOOT_R=26.0,
     PORT_IN=38.0, PORT_OUT=67.0, PORT_Z=28.0, PORT_R=10.5,
-    PLATE_HX=25.0, PLATE_Z0=31.5, PLATE_Z1=53.0,
+    PLATE_HX=25.0, PLATE_Z0=30.0, PLATE_Z1=50.5,
 )
 P = 8                 # the painted details' pixels per millimetre
 FRONT_TALL = 72.0     # how much of the front its picture covers, from the ground up
