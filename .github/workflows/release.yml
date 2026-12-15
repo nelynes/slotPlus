@@ -91,6 +91,9 @@ jobs:
         # The version slot reports, and compares with versions.json to offer an update.
         env:
           SLOT_VERSION: ${{ github.ref_name }}
+          # slotPlus 3.4: the id RetroShelf gave slotPlus; without it, RetroShelf's page
+          # stays hidden.
+          SLOTPLUS_RETROSHELF_CLIENT_ID: ${{ secrets.RETROSHELF_CLIENT_ID }}
         run: task dist:device OUT="slot-${GITHUB_REF_NAME}${{ matrix.suffix }}" EDITION=${{ matrix.edition }}
 
       - name: Check what is about to ship

@@ -24,6 +24,11 @@ use slot_ui::{
 };
 
 use crate::art::jobs::{no_art_jobs, ArtEvent, ArtJob, ArtJobs};
+
+// slotPlus 3.4: RetroShelf's part of the app.
+#[path = "app_shelf.rs"]
+mod shelf;
+pub use shelf::PairFor;
 use crate::art::make::Kind as ArtKind;
 use crate::audio::Sfx;
 use crate::ble::{Ble, BleWant, Heard};
@@ -926,7 +931,7 @@ pub struct App {
     quick_clock_faces: Option<[(TexId, u32, u32); 2]>,
     quick_wallpaper_faces: Option<[(TexId, u32, u32); 2]>,
     quick_network_faces: Option<[(TexId, u32, u32); 2]>,
-    quick_romm_faces: [Option<[(TexId, u32, u32); 2]>; 4],
+    quick_romm_faces: [Option<[(TexId, u32, u32); 2]>; 6],
     quick_kid_shelf_faces: Option<[(TexId, u32, u32); 2]>,
     quick_nickname_faces: Option<[(TexId, u32, u32); 2]>,
     kid_faces: Vec<(TexId, u32, u32)>,
@@ -1035,6 +1040,11 @@ pub struct App {
     update_jobs: Box<dyn UpdateJobs>,
     art_jobs: Box<dyn ArtJobs>,
     romm_jobs: Box<dyn RommJobs>,
+    /// slotPlus 3.4: RetroShelf's worker, settings, session and queue.
+    shelf_jobs: crate::retroshelf::ShelfJobs,
+    shelf: shelf::Shelf,
+    /// Which service the pairing screen is linking.
+    pair_for: PairFor,
     romm_poll_at: Millis,
     romm_open: bool,
     romm_carts: Option<Vec<Cart>>,
@@ -1467,6 +1477,9 @@ impl App {
             update_jobs: no_update_jobs(),
             art_jobs: no_art_jobs(),
             romm_jobs: no_romm_jobs(),
+            shelf_jobs: crate::retroshelf::no_shelf_jobs(),
+            shelf: shelf::Shelf::default(),
+            pair_for: PairFor::Romm,
             romm_poll_at: 0,
             romm_open: false,
             romm_carts: None,
@@ -1749,7 +1762,7 @@ impl App {
             quick_clock_faces: None,
             quick_wallpaper_faces: None,
             quick_network_faces: None,
-            quick_romm_faces: [None; 4],
+            quick_romm_faces: [None; 6],
             quick_kid_shelf_faces: None,
             quick_nickname_faces: None,
             kid_faces: Vec::new(),
@@ -1862,6 +1875,7 @@ impl App {
         app.give_wallpapers(root);
         tell_libc_the_zone(app.state.zone);
         app.romm = crate::romm::RommConf::load(root);
+        app.shelf_boot(root);
         app.gifts = crate::romm::Gifts::load(root);
         app.carousel = read_carousel(root);
         app.shortcuts = read_shortcuts(root);
@@ -3782,6 +3796,11 @@ impl App {
                 crate::romm::Protocol::Http => QuickValue::Http,
             }),
             QuickRow::RommSelfSigned => Some(QuickValue::flag(self.romm.self_signed)),
+            QuickRow::ShelfSend => Some(QuickValue::flag(!self.shelf.conf.paused)),
+            QuickRow::RetroShelf
+            | QuickRow::ShelfLink
+            | QuickRow::ShelfStatus
+            | QuickRow::ShelfUnlink => None,
             QuickRow::Achievements
             | QuickRow::RaUsername
             | QuickRow::RaPassword
@@ -3922,7 +3941,7 @@ impl App {
         self.quick_network_faces = Some([dim, lit]);
     }
 
-    pub fn set_quick_romm_faces(&mut self, faces: [Option<[(TexId, u32, u32); 2]>; 4]) {
+    pub fn set_quick_romm_faces(&mut self, faces: [Option<[(TexId, u32, u32); 2]>; 6]) {
         self.quick_romm_faces = faces;
     }
 
@@ -4211,7 +4230,8 @@ impl App {
         self.land_for_kid();
     }
 
-    pub fn romm_texts(&self) -> [String; 4] {
+    /// RomM's values, then (slotPlus 3.4) RetroShelf's two.
+    pub fn romm_texts(&self) -> [String; 6] {
         let host = self.romm.host();
         let server = match host.is_empty() {
             true => "Not Set".to_string(),
@@ -4229,7 +4249,8 @@ impl App {
         .to_string();
         let port = self.romm.port.map(|p| p.to_string()).unwrap_or_default();
         let status = self.romm_note.clone().unwrap_or("Paired".to_string());
-        [row, server, port, status]
+        let [shelf, shelf_status] = self.shelf_texts();
+        [row, server, port, status, shelf, shelf_status]
     }
 
     pub fn set_quick_bezel_faces(
@@ -4861,6 +4882,7 @@ impl App {
                 QuickRow::Server,
                 QuickRow::Romm,
                 QuickRow::FetchArt,
+                QuickRow::RetroShelf,
             ]);
             #[cfg(feature = "nds")]
             hidden.push(QuickRow::FetchBoxArt);
@@ -4911,6 +4933,7 @@ impl App {
         if self.romm.protocol == crate::romm::Protocol::Http {
             hidden.push(QuickRow::RommSelfSigned);
         }
+        self.shelf_hidden(&mut hidden);
         match crate::edition::is_core() {
             true => {
                 hidden.extend(CORE_HIDDEN);
@@ -6670,6 +6693,8 @@ impl App {
         let before = self.look_of(platform, stem);
         let now = self.unix_now();
         self.play_log.add_play(platform, stem, seconds, now);
+        // slotPlus 3.4: and toward the session RetroShelf will be sent.
+        self.shelf_played(platform, stem, seconds);
         // slotPlus: and toward this month, for the monthly summary, once the clock is set.
         if self.state.clock_set {
             let month = slot_store::month_key(self.wall_secs());
@@ -9702,7 +9727,9 @@ impl App {
 
     fn open_quick_row(&mut self, row: QuickRow) {
         match row {
-            QuickRow::Server | QuickRow::Romm | QuickRow::FetchArt if !self.wifi_up() => {
+            QuickRow::Server | QuickRow::Romm | QuickRow::FetchArt | QuickRow::ShelfLink
+                if !self.wifi_up() =>
+            {
                 self.set_update(Some(UpdateState::Notice(NetNotice::NoNetwork)));
             }
             #[cfg(feature = "nds")]
@@ -9791,6 +9818,10 @@ impl App {
                 self.romm_jobs.ask(RommJob::Disconnect(self.romm.clone()));
             }
             QuickRow::RommStatus | QuickRow::RommPairedServer => {}
+            QuickRow::ShelfLink | QuickRow::ShelfSend | QuickRow::ShelfUnlink => {
+                self.shelf_row(row)
+            }
+            QuickRow::ShelfStatus => {}
             QuickRow::Screen
             | QuickRow::ScreenGeneral
             | QuickRow::Game
@@ -9814,6 +9845,7 @@ impl App {
             | QuickRow::Kid
             | QuickRow::Network
             | QuickRow::Romm
+            | QuickRow::RetroShelf
             | QuickRow::Wifi
             | QuickRow::Controls
             | QuickRow::ControlsShelf
@@ -9996,6 +10028,7 @@ impl App {
                 self.romm.self_signed = !self.romm.self_signed;
                 return self.save_romm();
             }
+            QuickRow::ShelfSend => return self.shelf_row(row),
             _ => {}
         }
         if row == QuickRow::WifiPower {
@@ -10484,6 +10517,11 @@ impl App {
             | QuickRow::RommStatus
             | QuickRow::RommPairedServer
             | QuickRow::RommDisconnect
+            | QuickRow::RetroShelf
+            | QuickRow::ShelfLink
+            | QuickRow::ShelfSend
+            | QuickRow::ShelfStatus
+            | QuickRow::ShelfUnlink
             | QuickRow::Nickname
             | QuickRow::Server => return,
             #[cfg(feature = "nds")]
@@ -11235,6 +11273,7 @@ impl App {
         self.take_art_events();
         self.take_romm_events();
         self.romm_tick(self.now());
+        self.shelf_tick(self.now());
         self.take_update_events();
         self.play_hold();
         self.wipe_hold();
@@ -12359,7 +12398,7 @@ impl App {
                 clock: None,
                 wallpaper: None,
                 networks: None,
-                romm: [None; 4],
+                romm: [None; 6],
                 kid_shelf: None,
                 nickname: None,
                 faces: self.quick_menu_faces.as_ref(),
@@ -15967,10 +16006,17 @@ impl App {
             }
         }
         if matches!(self.phase, Phase::RommPair) && self.update.is_none() && !self.wifi_up() {
-            self.romm_jobs.ask(RommJob::CancelPair);
-            self.phase = Phase::QuickMenu {
-                row: QuickRow::Romm,
+            let row = match self.pair_for {
+                PairFor::Romm => {
+                    self.romm_jobs.ask(RommJob::CancelPair);
+                    QuickRow::Romm
+                }
+                PairFor::RetroShelf => {
+                    self.shelf_jobs.ask(crate::retroshelf::ShelfJob::CancelPair);
+                    QuickRow::ShelfLink
+                }
             };
+            self.phase = Phase::QuickMenu { row };
             self.set_update(Some(UpdateState::Notice(NetNotice::NoNetwork)));
         }
     }
@@ -18532,6 +18578,7 @@ impl App {
                 self.romm = crate::romm::RommConf::load(root);
             }
         }
+        self.pair_for = PairFor::Romm;
         self.pair_screen = PairScreen::Starting;
         self.phase = Phase::RommPair;
         self.romm_jobs.ask(RommJob::Pair(self.romm.clone()));
@@ -18552,6 +18599,9 @@ impl App {
     }
 
     fn pair_input(&mut self, action: Action) {
+        if self.shelf_pair_input(action) {
+            return;
+        }
         match action {
             Action::GbaDown(Btn::B) | Action::QuickMenu => self.leave_pairing(),
             Action::GbaDown(Btn::A) if self.pair_retryable() => self.start_pairing(),
@@ -18759,10 +18809,14 @@ impl App {
                 RommEvent::Note(note) => self.romm_note = Some(note),
                 RommEvent::NoteCleared => self.romm_note = None,
                 RommEvent::Online(up) => self.romm_online = up,
-                RommEvent::PairShow { url, code } if matches!(self.phase, Phase::RommPair) => {
+                RommEvent::PairShow { url, code }
+                    if matches!(self.phase, Phase::RommPair) && self.pair_for == PairFor::Romm =>
+                {
                     self.pair_screen = PairScreen::Show { url, code };
                 }
-                RommEvent::PairFailed(fail) if matches!(self.phase, Phase::RommPair) => {
+                RommEvent::PairFailed(fail)
+                    if matches!(self.phase, Phase::RommPair) && self.pair_for == PairFor::Romm =>
+                {
                     self.pair_screen = PairScreen::Failed(fail);
                 }
                 RommEvent::PairShow { .. } | RommEvent::PairFailed(_) => {}

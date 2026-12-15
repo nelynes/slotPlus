@@ -89,6 +89,7 @@ pub mod prefetch;
 pub mod print_scene;
 pub mod resample;
 pub mod rewind;
+pub mod retroshelf;
 pub mod romm;
 pub mod rom_patch;
 pub mod root;

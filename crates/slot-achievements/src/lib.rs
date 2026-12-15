@@ -1152,3 +1152,20 @@ pub fn set_list(root: &std::path::Path, rom: &std::path::Path) -> Option<SetList
         entries,
     })
 }
+
+/// slotPlus 3.4: the MD5 of a whole file, as hex, for services that name a game by it
+/// (RetroShelf). Unlike RetroAchievements' hash, nothing is left out.
+pub fn file_md5(path: &std::path::Path) -> std::io::Result<String> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let mut buffer = vec![0u8; 64 * 1024];
+    let mut md5 = md5::Context::new();
+    loop {
+        let n = file.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        md5.consume(&buffer[..n]);
+    }
+    Ok(format!("{:x}", md5.compute()))
+}

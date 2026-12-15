@@ -2569,20 +2569,21 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
         .into_iter()
         .filter(|r| r.marked_new(&hidden, &[]))
         .collect();
-    // 3.3: Play leads to Default Cores, Screen to the Game Boy page's Palette (its Super
-    // Game Boy); PICO-8's page shows only with PICO-8 games, and none are on this card.
-    let want = vec![QuickRow::Game, QuickRow::Screen];
+    // 3.4: Controls leads to Double-Tap MENU, System to Kid Mode's new rows and Mono Sound;
+    // RetroShelf shows only with a client id, and this build has none.
+    let want = vec![QuickRow::Controls, QuickRow::System];
     assert_eq!(marked, want);
     assert_eq!(dots(&frame(&a)).len(), want.len());
 
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::DefaultCores);
+    open_at(&mut a, QuickRow::Mono);
     let out = frame(&a);
     let on_page = dots(&out);
-    assert_eq!(on_page.len(), 1, "Default Cores is new");
+    // Kid Mode's new rows show only once it's on, so its page has no dot here.
+    assert_eq!(on_page.len(), 1, "Mono Sound is new");
     let [px, _, pw, _] = placed(&out, 700).expect("the pointer");
-    let [lx, ly, _, lh] = placed(&out, label(QuickRow::DefaultCores, true)).unwrap();
+    let [lx, ly, _, lh] = placed(&out, label(QuickRow::Mono, true)).unwrap();
     let [dx, dy, dw, dh] = on_page[0];
     assert!(px + pw <= dx, "the dot clears the pointer");
     assert!(dx + dw <= lx + MENU_PAD as f32, "the dot clears the label");
@@ -2590,16 +2591,16 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
 
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::SYSTEM[0]);
+    open_at(&mut a, QuickRow::ONLINE[0]);
     assert!(
         dots(&frame(&a)).is_empty(),
-        "nothing new on the System page"
+        "nothing new on the Online page"
     );
 
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::GbPalette);
-    assert_eq!(dots(&frame(&a)).len(), 1, "the Palette, for its Super Game Boy");
+    open_at(&mut a, QuickRow::ScDoubleTap);
+    assert_eq!(dots(&frame(&a)).len(), 1, "Double-Tap MENU");
 }
 
 /// slotPlus: Controls → Swap A/B and X/Y shows only while a wired controller is plugged in,
@@ -2648,14 +2649,14 @@ fn new_dots(a: &App) -> usize {
 fn pressing_a_dotted_row_clears_its_dot_for_good() {
     let (d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::Game);
-    assert_eq!(new_dots(&a), 2, "Play and Screen");
+    open_at(&mut a, QuickRow::System);
+    assert_eq!(new_dots(&a), 2, "Controls and System");
     press(&mut a, Btn::A);
-    assert_eq!(new_dots(&a), 1, "Default Cores still wears its dot");
+    assert_eq!(new_dots(&a), 1, "Mono Sound");
     press(&mut a, Btn::B);
-    assert_eq!(new_dots(&a), 1, "Play's dot is gone");
+    assert_eq!(new_dots(&a), 1, "System's dot is gone");
     press(&mut a, Btn::B);
-    open_at(&mut a, QuickRow::GbPalette);
+    open_at(&mut a, QuickRow::Mono);
     assert_eq!(new_dots(&a), 1);
     press(&mut a, Btn::Right);
     assert_eq!(new_dots(&a), 0, "changing it counts as pressing it");
@@ -2663,15 +2664,15 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
     // Kept on the card.
     let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut b);
-    open_at(&mut b, QuickRow::GbPalette);
-    assert_eq!(new_dots(&b), 0, "the Palette's dot stays gone after a restart");
+    open_at(&mut b, QuickRow::Mono);
+    assert_eq!(new_dots(&b), 0, "Mono's dot stays gone after a restart");
     let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut b);
-    open_at(&mut b, QuickRow::DefaultCores);
-    assert_eq!(new_dots(&b), 1, "Default Cores, never pressed, keeps its dot");
+    b.apply(Action::QuickMenu);
+    assert_eq!(new_dots(&b), 1, "Controls, never pressed, keeps its dot");
 
     // A card whose cleared dots were for another version's list gets them all back.
-    std::fs::write(d.path().join("Config/new-seen"), "3.2\nGame\nGbPalette\n").unwrap();
+    std::fs::write(d.path().join("Config/new-seen"), "3.3\nSystem\nMono\n").unwrap();
     let (mut c, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut c);
     c.apply(Action::QuickMenu);
@@ -2684,7 +2685,7 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
 fn resting_on_a_dotted_row_for_five_seconds_clears_its_dot() {
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::Game);
+    open_at(&mut a, QuickRow::Controls);
     a.tick_ms(a.now() + 1);
     a.tick_ms(a.now() + 4_000);
     press(&mut a, Btn::Down);
@@ -2694,7 +2695,7 @@ fn resting_on_a_dotted_row_for_five_seconds_clears_its_dot() {
     a.tick_ms(a.now() + 4_900);
     assert_eq!(new_dots(&a), 2, "the clock starts again on coming back to it");
     a.tick_ms(a.now() + slot::app::NEW_HOVER_MS);
-    assert_eq!(new_dots(&a), 1, "Play's dot is gone");
+    assert_eq!(new_dots(&a), 1, "Controls' dot is gone");
 }
 
 #[test]

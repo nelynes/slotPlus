@@ -110,7 +110,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     assert_eq!(
         QuickRow::ONLINE.map(QuickRow::label),
-        ["Wi-Fi", "RetroAchievements", "Check for Updates"]
+        ["Wi-Fi", "RetroAchievements", "RetroShelf", "Check for Updates"]
     );
     assert_eq!(
         QuickRow::KID.map(QuickRow::label),

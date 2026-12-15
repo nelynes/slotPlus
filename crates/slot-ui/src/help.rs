@@ -194,6 +194,11 @@ impl QuickRow {
             QuickRow::RaSetsFound => "Sets found for your games, new and already on the card.",
             QuickRow::RaSetsNone => "Games that RetroAchievements has no set for.",
             QuickRow::RaSetsBadges => "New achievement badges downloaded.",
+            QuickRow::RetroShelf => "Sends what you play to your RetroShelf account.",
+            QuickRow::ShelfLink => "Links the handheld to your RetroShelf account.",
+            QuickRow::ShelfSend => "Sends each game you play, and for how long.",
+            QuickRow::ShelfStatus => "What's waiting to be sent to RetroShelf.",
+            QuickRow::ShelfUnlink => "Stops sending, and signs the handheld out.",
 
             // System.
             QuickRow::Kid => "Locks the handheld to chosen shelves, with a play limit.",

@@ -80,7 +80,7 @@ pub struct Frontend {
     quick_clock: QuickClock,
     quick_network: QuickClock,
     quick_achievements: [QuickClock; 8],
-    quick_romm: [QuickClock; 4],
+    quick_romm: [QuickClock; 6],
     quick_kid_shelf: QuickClock,
     quick_nickname: QuickClock,
     invite: InviteSync,
@@ -643,6 +643,16 @@ impl Frontend {
             platform.root().to_path_buf(),
             crate::romm::http_api,
         ));
+        // slotPlus 3.4: RetroShelf, which sends what's played to the player's account.
+        session
+            .app_mut()
+            .set_shelf_jobs(crate::retroshelf::shelf_jobs(
+                Box::new(crate::retroshelf::api::http_api),
+                crate::retroshelf::fingerprint(std::path::Path::new(
+                    crate::retroshelf::WIFI_ADDRESS,
+                )),
+                crate::retroshelf::device_hint(),
+            ));
         session.app_mut().set_wifi(wifi_worker(platform.root()));
         #[cfg(feature = "device")]
         session
@@ -2882,7 +2892,7 @@ fn sync_invite(app: &mut App, compositor: &mut Compositor, state: &mut InviteSyn
     state.shown = Some(key);
 }
 
-fn sync_quick_romm(app: &mut App, compositor: &mut Compositor, state: &mut [QuickClock; 4]) {
+fn sync_quick_romm(app: &mut App, compositor: &mut Compositor, state: &mut [QuickClock; 6]) {
     if app.quick_menu().is_none() {
         return;
     }
@@ -2890,7 +2900,7 @@ fn sync_quick_romm(app: &mut App, compositor: &mut Compositor, state: &mut [Quic
     if texts.iter().zip(state.iter()).all(|(t, s)| *t == s.shown) {
         return;
     }
-    let mut faces = [None; 4];
+    let mut faces = [None; 6];
     for ((text, slot), face) in texts
         .into_iter()
         .zip(state.iter_mut())

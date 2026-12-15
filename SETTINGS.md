@@ -21,6 +21,7 @@ Both editions play every system slotPlus has: Game Boy Advance, Game Boy and Gam
 | **Setup** | Each system comes set up for you. Most rows are a plain On or Off. | Every option, set the way Slot sets it. |
 | **RetroAchievements** | No | Yes |
 | **RomM and Gamebit** | No | Yes |
+| **RetroShelf** | No | Yes |
 | **Save states, screenshots, guides in a game** | The save, load and screenshot shortcuts only | The full in-game menu, with undo |
 | **Picture** | One Shader row per system: Clean or Retro | Shaders, overlays, frame blending, bezels, scale, stretch, blue light, saturation and contrast |
 | **Download** | `slot-core.zip` | `slot-plusultra.zip` |
@@ -122,6 +123,7 @@ Everything that needs the network.
 
 - **Wi-Fi:** on or off, and the network to join
 - **RetroAchievements:** Username, Password, Cheevo Mode, Encore, and Download Achievement Sets (X there refreshes them all). See [the RetroAchievements notes](crates/slot-achievements/README.md).
+- **RetroShelf:** Link Account shows a code and a QR code; approve it on [RetroShelf](https://www.retroshelf.org) from your phone or computer. Once linked, each game you play (from going in to coming out, counting only the time it's running, a minute or more) is kept on the card and sent from the shelf whenever Wi-Fi is on. Send Play turns sending off and on, Status shows what's waiting, and Unlink signs the handheld out.
 - **Check for Updates:** updates to the newest slotPlus, and offers the other edition
 
 ### System

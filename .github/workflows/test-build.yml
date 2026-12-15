@@ -83,6 +83,9 @@ jobs:
       - name: Build the tree
         env:
           SLOT_VERSION: ${{ github.ref_name }}
+          # slotPlus 3.4: the id RetroShelf gave slotPlus; without it, RetroShelf's page
+          # stays hidden.
+          SLOTPLUS_RETROSHELF_CLIENT_ID: ${{ secrets.RETROSHELF_CLIENT_ID }}
         run: task dist:device OUT=slot-test EDITION=ultra
 
       - name: Keep only System

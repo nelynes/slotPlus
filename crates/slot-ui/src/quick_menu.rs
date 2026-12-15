@@ -224,6 +224,12 @@ pub enum QuickRow {
     KidWake,
     /// slotPlus 3.4: System → Mono Sound.
     Mono,
+    /// slotPlus 3.4: Online → RetroShelf, and its page.
+    RetroShelf,
+    ShelfLink,
+    ShelfSend,
+    ShelfStatus,
+    ShelfUnlink,
     /// slotPlus 3.4: the in-game menu's Swap Cart (the cart switcher), and what a double tap
     /// of MENU opens in a game (Controls → Shortcuts).
     SwapCart,
@@ -231,7 +237,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 198 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 203 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -400,6 +406,11 @@ impl QuickRow {
         QuickRow::RommStatus,
         QuickRow::RommPairedServer,
         QuickRow::RommDisconnect,
+        QuickRow::RetroShelf,
+        QuickRow::ShelfLink,
+        QuickRow::ShelfSend,
+        QuickRow::ShelfStatus,
+        QuickRow::ShelfUnlink,
         QuickRow::GbaOverlay,
         QuickRow::GbOverlay,
         QuickRow::GbcOverlay,
@@ -447,10 +458,19 @@ impl QuickRow {
         QuickRow::System,
     ];
 
-    pub const ONLINE: [QuickRow; 3] = [
+    pub const ONLINE: [QuickRow; 4] = [
         QuickRow::Wifi,
         QuickRow::Achievements,
+        QuickRow::RetroShelf,
         QuickRow::CheckUpdates,
+    ];
+
+    /// slotPlus 3.4: the RetroShelf page. Not linked: Link Account; linked, the rest.
+    pub const RETROSHELF: [QuickRow; 4] = [
+        QuickRow::ShelfLink,
+        QuickRow::ShelfSend,
+        QuickRow::ShelfStatus,
+        QuickRow::ShelfUnlink,
     ];
 
     pub const KID: [QuickRow; 6] = [
@@ -848,7 +868,14 @@ impl QuickRow {
             | QuickRow::About
             | QuickRow::Mono
             | QuickRow::Nickname => &QuickRow::SYSTEM,
-            QuickRow::Wifi | QuickRow::Achievements | QuickRow::CheckUpdates => &QuickRow::ONLINE,
+            QuickRow::Wifi
+            | QuickRow::Achievements
+            | QuickRow::RetroShelf
+            | QuickRow::CheckUpdates => &QuickRow::ONLINE,
+            QuickRow::ShelfLink
+            | QuickRow::ShelfSend
+            | QuickRow::ShelfStatus
+            | QuickRow::ShelfUnlink => &QuickRow::RETROSHELF,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
             QuickRow::ShelfMode
             | QuickRow::Recents
@@ -939,6 +966,7 @@ impl QuickRow {
             QuickRow::RommProtocol => Some(QuickRow::Romm),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
             QuickRow::RaUsername => Some(QuickRow::Achievements),
+            QuickRow::ShelfLink => Some(QuickRow::RetroShelf),
             QuickRow::ShrinkWrap => Some(QuickRow::ShelfLife),
             QuickRow::DefaultCoreGba => Some(QuickRow::DefaultCores),
             QuickRow::RaSetsStatus => Some(QuickRow::RaDownload),
@@ -989,6 +1017,7 @@ impl QuickRow {
             QuickRow::Achievements => Some(QuickRow::ACHIEVEMENTS[0]),
             QuickRow::RaDownload => Some(QuickRow::ACHIEVEMENT_SETS[0]),
             QuickRow::Romm => Some(QuickRow::ROMM[0]),
+            QuickRow::RetroShelf => Some(QuickRow::RETROSHELF[0]),
             QuickRow::Wifi => Some(QuickRow::WIFI[0]),
             QuickRow::Controls => Some(QuickRow::CONTROL_PAGES[0]),
             QuickRow::ControlsShelf => Some(QuickRow::SHELF_KEYS[0]),
@@ -1014,9 +1043,10 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 6] = [
-        // 3.4: Kid Mode's volume limit and bedtime, mono sound, and the cart switcher (in a
-        // game, and its double tap of MENU).
+    pub const NEW: [QuickRow; 7] = [
+        // 3.4: Kid Mode's volume limit and bedtime, mono sound, the cart switcher (in a
+        // game, and its double tap of MENU), and RetroShelf.
+        QuickRow::RetroShelf,
         QuickRow::KidVolumeCap,
         QuickRow::KidBedtime,
         QuickRow::KidWake,
@@ -1109,6 +1139,11 @@ impl QuickRow {
             QuickRow::KidBedtime => "Bedtime",
             QuickRow::KidWake => "Wake-Up",
             QuickRow::Mono => "Mono Sound",
+            QuickRow::RetroShelf => "RetroShelf",
+            QuickRow::ShelfLink => "Link Account",
+            QuickRow::ShelfSend => "Send Play",
+            QuickRow::ShelfStatus => "Status",
+            QuickRow::ShelfUnlink => "Unlink",
             QuickRow::SwapCart => "Swap Cart",
             QuickRow::ScDoubleTap => "Double-Tap MENU",
             QuickRow::Kid => "Kid Mode",
@@ -1315,6 +1350,9 @@ impl QuickRow {
                 | QuickRow::RommPort
                 | QuickRow::RommPair
                 | QuickRow::RommDisconnect
+                | QuickRow::RetroShelf
+                | QuickRow::ShelfLink
+                | QuickRow::ShelfUnlink
         )
     }
 
@@ -2864,7 +2902,8 @@ pub struct QuickMenu<'a> {
     /// slotPlus: the RetroAchievements page's Username, Password and Cheevo Mode values, then
     /// Download Achievement Sets' five.
     pub achievements: [Option<[(TexId, u32, u32); 2]>; 8],
-    pub romm: [Option<[(TexId, u32, u32); 2]>; 4],
+    /// RomM's four values, then (slotPlus 3.4) RetroShelf's own row and its Status.
+    pub romm: [Option<[(TexId, u32, u32); 2]>; 6],
     pub kid_shelf: Option<[(TexId, u32, u32); 2]>,
     pub nickname: Option<[(TexId, u32, u32); 2]>,
     pub faces: Option<&'a QuickMenuFaces>,
@@ -2982,6 +3021,8 @@ impl QuickMenu<'_> {
                 }
                 QuickRow::RommPort => self.romm[2].map(|c| c[lit as usize]),
                 QuickRow::RommStatus => self.romm[3].map(|c| c[lit as usize]),
+                QuickRow::RetroShelf => self.romm[4].map(|c| c[lit as usize]),
+                QuickRow::ShelfStatus => self.romm[5].map(|c| c[lit as usize]),
                 QuickRow::RaUsername => self.achievements[0].map(|c| c[lit as usize]),
                 QuickRow::RaPassword => self.achievements[1].map(|c| c[lit as usize]),
                 // Casual is the only mode, so its value stays dim even when lit.
