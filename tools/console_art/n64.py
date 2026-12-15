@@ -45,7 +45,7 @@ SHAPE = dict(
     POWER_X=-56.0, POWER_Y=64.0, RESET_X=56.0, RESET_Y=64.0,
     FOOT_X=104.0, FOOT_Y=28.0, FOOT_R=26.0,
     PORT_IN=38.0, PORT_OUT=67.0, PORT_Z=28.0, PORT_R=10.5,
-    PLATE_HX=27.0, PLATE_Z0=38.0, PLATE_Z1=61.0,
+    PLATE_HX=25.0, PLATE_Z0=31.5, PLATE_Z1=53.0,
 )
 P = 8                 # the painted details' pixels per millimetre
 FRONT_TALL = 72.0     # how much of the front its picture covers, from the ground up
@@ -152,22 +152,22 @@ def front_details():
         for j in range(n):
             x = px + (j - (n - 1) / 2) * 1.9
             d.ellipse(box(x - 0.5, pz - 6.6 * k, x + 0.5, pz - 6.6 * k + 1.0), fill=(70, 70, 76))
-    # The gloss black panel, all of it on the front: wider at its top than its foot, its
+    # The gloss black panel, all of it on the front, a band of the case above it: wider at its top than its foot, its
     # top edge arched as the dome over it, its lower corners well rounded. slotPlus where
     # the maker's name was, and four dots in the buttons' colours where its mark was.
     hx, z0, z1 = s['PLATE_HX'], s['PLATE_Z0'], s['PLATE_Z1']
-    top = [(x, z1 + 2.2 * (1 - (x / hx) ** 2)) for x in np.linspace(-hx, hx, 40)]
-    shape = top + [(hx - 4.0, z0), (-hx + 4.0, z0)]
+    top = [(x, z1 + 2.0 * (1 - (x / hx) ** 2)) for x in np.linspace(-hx, hx, 40)]
+    shape = top + [(hx - 2.5, z0), (-hx + 2.5, z0)]
     mask = Image.new('L', img.size, 0)
     ImageDraw.Draw(mask).polygon([(X(x), Z(z)) for x, z in shape], fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(2.6 * P)).point(lambda v: 255 if v > 128 else 0)
+    mask = mask.filter(ImageFilter.GaussianBlur(2.2 * P)).point(lambda v: 255 if v > 128 else 0)
     mask = mask.filter(ImageFilter.GaussianBlur(P / 6))
     img.paste(Image.new('RGBA', img.size, (10, 10, 13, 255)), (0, 0), mask)
     d = ImageDraw.Draw(img)
-    d.text((X(0), Z(z1 - 6.5)), 'slotPlus', font=font('bold', 7.6), fill=(232, 232, 236), anchor='mm')
+    d.text((X(0), Z(z1 - 5.5)), 'slotPlus', font=font('bold', 7.0), fill=(232, 232, 236), anchor='mm')
     for j, c in enumerate(((214, 48, 44), (40, 150, 70), (44, 84, 200), (236, 190, 40))):
         x = (j - 1.5) * 7.0
-        d.ellipse(box(x - 2.3, z0 + 4.5, x + 2.3, z0 + 9.1), fill=c)
+        d.ellipse(box(x - 2.2, z0 + 4.0, x + 2.2, z0 + 8.4), fill=c)
     # The power light, under the plate.
     d.rounded_rectangle(box(-3.4, 21.0, 3.4, 23.6), radius=1.3 * P, fill=(40, 10, 10))
     d.rounded_rectangle(box(-2.8, 21.4, 2.8, 23.2), radius=1.0 * P, fill=(226, 44, 36))
