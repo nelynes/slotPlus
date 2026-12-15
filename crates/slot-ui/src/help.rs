@@ -44,7 +44,7 @@ impl QuickRow {
             | QuickRow::PlaySysPdGb
             | QuickRow::PlaySysPdGbc
             | QuickRow::PlaySysPico8 => {
-                "Fast forward, rewind, rumble and resuming for these games."
+                "Fast forward, rewind and resume for this system."
             }
             QuickRow::SysFastForward => QuickRow::FastForward.help(),
             QuickRow::SysRewind => QuickRow::Rewind.help(),

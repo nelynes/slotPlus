@@ -164,7 +164,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     assert_eq!(
         QuickRow::SCREEN_N64.map(QuickRow::label),
-        ["Shader", "Scale", "Overclock"]
+        ["Shader", "Scale"]
     );
     assert_eq!(
         QuickRow::SCREEN_WS.map(QuickRow::label),
@@ -232,8 +232,22 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Stretch"
         ]
     );
+    // slotPlus (GKD): the systems follow, for the GKD's Play by system.
+    assert_eq!(QuickRow::GAME[6..].len(), 18);
     assert_eq!(
-        QuickRow::GAME.map(QuickRow::label),
+        QuickRow::PLAY_SYSTEM.map(QuickRow::label),
+        [
+            "Fast Forward",
+            "Rewind",
+            "Rumble",
+            "Left Stick as D-Pad",
+            "Resume",
+            "Default Core",
+            "Overclock"
+        ]
+    );
+    assert_eq!(
+        [0, 1, 2, 3, 4, 5].map(|i| QuickRow::GAME[i].label()),
         [
             "Fast Forward",
             "Rewind",
@@ -308,7 +322,25 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::CleanAllCarts,
             QuickRow::Online,
             QuickRow::Kid,
-            QuickRow::DefaultCores
+            QuickRow::DefaultCores,
+            QuickRow::PlaySysGba,
+            QuickRow::PlaySysGbav,
+            QuickRow::PlaySysGbc,
+            QuickRow::PlaySysGb,
+            QuickRow::PlaySysWs,
+            QuickRow::PlaySysLynx,
+            QuickRow::PlaySysGg,
+            QuickRow::PlaySysNgp,
+            QuickRow::PlaySysTg16,
+            QuickRow::PlaySysNes,
+            QuickRow::PlaySysSnes,
+            QuickRow::PlaySysN64,
+            QuickRow::PlaySysNds,
+            QuickRow::PlaySysPm,
+            QuickRow::PlaySysPdGba,
+            QuickRow::PlaySysPdGb,
+            QuickRow::PlaySysPdGbc,
+            QuickRow::PlaySysPico8,
         ]
     );
     for page in [
@@ -448,7 +480,9 @@ fn the_values_read_as_the_menu_prints_them() {
             "gpSP",
             "Gambatte",
             "fake-08",
-            "PICO-8"
+            "PICO-8",
+            "Snes9x",
+            "Snes9x 2010"
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);
@@ -742,7 +776,8 @@ fn a_scroll_bar_shows_only_on_a_page_with_rows_out_of_sight() {
         "nine rows in three still scroll"
     );
     assert_eq!(
-        slot_ui::quick_scroll(slot_ui::Canvas::FRAMED, QuickRow::Rumble, &[]),
+        // The Play page with its systems hidden, as off the GKD.
+        slot_ui::quick_scroll(slot_ui::Canvas::FRAMED, QuickRow::Rumble, &QuickRow::GAME[6..]),
         None
     );
     assert!(slot_ui::quick_scroll(slot_ui::Canvas::FRAMED, QuickRow::GameUp, &[]).is_some());
