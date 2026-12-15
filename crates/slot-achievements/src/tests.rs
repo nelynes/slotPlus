@@ -2011,3 +2011,63 @@ fn an_arrival_waits_for_the_network() {
     assert_eq!(service.arrivals_waiting(), 1);
     assert_eq!(crate::scan::read_arrivals(&store.dir), [rom]);
 }
+
+/// slotPlus (GKD): N64 games get their sets, both when they arrive and from Download
+/// Achievement Sets: the shelf is scanned where it is offered, the set is looked up by the
+/// ROM's hash in .z64 order (here a byte-swapped .v64 dump), and console 2's set is kept.
+#[test]
+fn n64_games_get_their_sets_on_arrival_and_from_a_scan() {
+    struct N64Server {
+        calls: mpsc::Sender<String>,
+    }
+    impl network::Transport for N64Server {
+        fn badge(&mut self, _name: &str) -> Result<Vec<u8>, network::Failure> {
+            Ok(badge_png())
+        }
+        fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, network::Failure> {
+            let field = |k: &str| fields.iter().find(|(f, _)| *f == k).map(|(_, v)| v.clone());
+            let request = field("r").unwrap();
+            let _ = self.calls.send(match request.as_str() {
+                "gameid" => format!("gameid:{}", field("m").unwrap()),
+                other => other.into(),
+            });
+            Ok(match request.as_str() {
+                "login2" => json!({"Success":true,"User":"Player","Token":"fixture-token"}),
+                "gameid" => json!({"Success":true,"GameID":1}),
+                "patch" => json!({"Success":true,"PatchData":Game { console: 2, ..game() }}),
+                "unlocks" => json!({"Success":true,"UserUnlocks":[]}),
+                other => panic!("unexpected API {other}"),
+            })
+        }
+    }
+    slot_store::set_home_consoles(true);
+    let root = configured();
+    let n64 = root.path().join("Games/N64");
+    std::fs::create_dir_all(&n64).unwrap();
+    let mut z64 = vec![0x80u8, 0x37, 0x12, 0x40];
+    z64.extend((0..4096u32).map(|i| (i * 31) as u8));
+    let v64: Vec<u8> = z64.chunks(2).flat_map(|p| [p[1], p[0]]).collect();
+    let rom = n64.join("Kart.v64");
+    std::fs::write(&rom, &v64).unwrap();
+    let want = format!("{:x}", md5::compute(&z64));
+
+    // Download Achievement Sets walks the N64 shelf.
+    let systems: Vec<_> = library::roms(root.path()).into_iter().map(|(p, _)| p).collect();
+    assert_eq!(systems, [slot_store::Platform::N64]);
+    assert!(scan::tracked(root.path(), &rom));
+
+    // And a game that has just arrived is fetched quietly, by its .z64 hash.
+    let (calls, requests) = mpsc::channel();
+    let service = Service::start_with(root.path().into(), N64Server { calls });
+    wait_for(|| service.enabled.load(Ordering::Acquire));
+    service.fetch_arrivals([rom.clone()]);
+    wait_for(|| service.achievement_sets().1.contains(&rom));
+    let asked: Vec<String> = requests.try_iter().collect();
+    assert!(asked.contains(&format!("gameid:{want}")), "{asked:?}");
+    let store = Store::open(root.path(), "Player").unwrap();
+    let (kept, _) =
+        storage::read::<(Game, std::collections::BTreeSet<u32>)>(&store.dir.join(format!("{want}.json")))
+            .unwrap();
+    assert_eq!(kept.console, 2);
+    assert!(kept.supported_console());
+}
