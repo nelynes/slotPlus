@@ -7922,7 +7922,7 @@ impl App {
             hidden.push(QuickRow::SysRewind);
         }
         // The systems with carts that rumble: the Game Boy family's rumble carts, the
-        // Pokémon mini's motor, the N64's Rumble Pak.
+        // Pokémon mini's motor, the DS's and the N64's Rumble Paks.
         if !matches!(
             system,
             Platform::Gba
@@ -7931,6 +7931,7 @@ impl App {
                 | Platform::Pm
                 | Platform::PdGb
                 | Platform::PdGbc
+                | Platform::Nds
                 | Platform::N64
         ) {
             hidden.push(QuickRow::SysRumble);

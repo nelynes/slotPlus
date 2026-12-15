@@ -43,7 +43,11 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
     std::env::set_var("BASEOS_TARGET", "gkd350hultra");
     slot_store::set_home_consoles(true);
     let d = tmp_root_with_carts(&["Emerald"]);
-    for (dir, file) in [("N64", "Mario.z64"), ("SNES", "Zelda.sfc")] {
+    for (dir, file) in [
+        ("N64", "Mario.z64"),
+        ("SNES", "Zelda.sfc"),
+        ("NDS", "Kirby.nds"),
+    ] {
         let dir = d.path().join("Games").join(dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(file), vec![0u8; 0x8000]).unwrap();
@@ -64,7 +68,12 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
     open_play(&mut a);
     assert_eq!(
         shown(&a),
-        [QuickRow::PlaySysGba, QuickRow::PlaySysSnes, QuickRow::PlaySysN64],
+        [
+            QuickRow::PlaySysGba,
+            QuickRow::PlaySysSnes,
+            QuickRow::PlaySysN64,
+            QuickRow::PlaySysNds,
+        ],
         "the systems with games, and nothing else"
     );
 
@@ -81,12 +90,22 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
         ]
     );
     // It starts where the card was.
-    assert_eq!(a.quick_value(QuickRow::SysFastForward), Some(QuickValue::Speed2));
+    assert_eq!(
+        a.quick_value(QuickRow::SysFastForward),
+        Some(QuickValue::Speed2)
+    );
     press(&mut a, Btn::Left);
     // The step below 2× is 1.5× with sound, as on the card-wide row.
-    assert_eq!(a.quick_value(QuickRow::SysFastForward), Some(QuickValue::Speed1_5Sound));
+    assert_eq!(
+        a.quick_value(QuickRow::SysFastForward),
+        Some(QuickValue::Speed1_5Sound)
+    );
     press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::PlaySysN64), "Back lands on its row");
+    assert_eq!(
+        a.quick_menu(),
+        Some(QuickRow::PlaySysN64),
+        "Back lands on its row"
+    );
 
     // The SNES's page: rewind and the stick, its two cores, no rumble or overclock; its fast
     // forward is still the card's.
@@ -102,8 +121,14 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
             QuickRow::SysDefaultCore,
         ]
     );
-    assert_eq!(a.quick_value(QuickRow::SysFastForward), Some(QuickValue::Speed2));
-    assert_eq!(a.quick_value(QuickRow::SysDefaultCore), Some(QuickValue::CoreSnes9x));
+    assert_eq!(
+        a.quick_value(QuickRow::SysFastForward),
+        Some(QuickValue::Speed2)
+    );
+    assert_eq!(
+        a.quick_value(QuickRow::SysDefaultCore),
+        Some(QuickValue::CoreSnes9x)
+    );
     open_row(&mut a, QuickRow::SysRewind);
     press(&mut a, Btn::Right);
     assert_eq!(a.quick_value(QuickRow::SysRewind), Some(QuickValue::Off));
@@ -124,6 +149,34 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
     assert!(s.play_for(Platform::Gba).rewind);
     assert_eq!(s.play_for(Platform::Gba).ff_speed, 8);
 
+    // The DS's page: no rewind; Rumble (DSperate's Rumble Pak), off though the card's is on,
+    // as the pak slows games that poll slot 2.
+    press(&mut a, Btn::B);
+    press(&mut a, Btn::Down);
+    press(&mut a, Btn::Down);
+    assert_eq!(a.quick_menu(), Some(QuickRow::PlaySysNds));
+    press(&mut a, Btn::A);
+    assert_eq!(
+        shown(&a),
+        [
+            QuickRow::SysFastForward,
+            QuickRow::SysRumble,
+            QuickRow::SysLeftStick,
+            QuickRow::SysResume,
+        ]
+    );
+    assert_eq!(a.quick_value(QuickRow::SysRumble), Some(QuickValue::Off));
+    assert_eq!(
+        a.quick_value(QuickRow::SysFastForward),
+        Some(QuickValue::Speed2)
+    );
+    open_row(&mut a, QuickRow::SysRumble);
+    press(&mut a, Btn::Right);
+    assert!(read_slot_state(d.path()).play_for(Platform::Nds).rumble);
+
     // Screen → Nintendo 64 keeps only how it looks.
-    assert_eq!(QuickRow::SCREEN_N64, [QuickRow::N64Shader, QuickRow::N64Scale]);
+    assert_eq!(
+        QuickRow::SCREEN_N64,
+        [QuickRow::N64Shader, QuickRow::N64Scale]
+    );
 }

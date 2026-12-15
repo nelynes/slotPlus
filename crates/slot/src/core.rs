@@ -442,6 +442,14 @@ fn apply_ds_console(core: &mut LibretroCore, root: &Path) {
     for (key, value) in ds_console_options(&state.nickname, state.zone, utc) {
         core.set_option(key, &value);
     }
+    // slotPlus (GKD): the DS's Rumble (Settings → Play → Nintendo DS) puts DSperate's Rumble
+    // Pak in slot 2 when no GBA game is there. Off unless asked for: the pak costs games
+    // that poll the slot real time.
+    let pak = state.play_for(slot_store::Platform::Nds).rumble;
+    core.set_option("dsperate_slot2", if pak { "rumble pak" } else { "empty" });
+    if pak {
+        eprintln!("slot: core: DS Rumble Pak in slot 2");
+    }
 }
 
 /// slotPlus (GKD): the N64 page's Overclock, read from the card as the game opens.

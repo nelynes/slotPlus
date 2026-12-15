@@ -602,7 +602,9 @@ impl SlotState {
                 ff_speed: self.ff_speed,
                 ff_sound: self.ff_sound,
                 rewind: self.rewind,
-                rumble: self.rumble,
+                // The DS's rumble is DSperate's Rumble Pak in slot 2, which costs games that
+                // poll the slot real time: only where it's asked for on the DS's own page.
+                rumble: self.rumble && p != Platform::Nds,
                 left_stick_dpad: self.left_stick_dpad,
                 resume_insert: self.resume_insert,
                 resume_power_on: self.resume_power_on,
