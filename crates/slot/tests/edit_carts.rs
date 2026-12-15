@@ -184,3 +184,29 @@ fn letting_go_early_deletes_nothing() {
     assert!(!a.delete_asking());
     assert!(rom_path(&d, "Fusion").exists());
 }
+
+/// X Rename is unseen until the cart in front has been left alone two seconds, then fades
+/// in (at the top right), and goes at the next press.
+#[test]
+fn the_rename_hint_waits_and_goes_at_a_press() {
+    let (_d, mut a) = card(true);
+    a.tick_ms(a.now() + 1);
+    assert_eq!(a.rename_hint_alpha(), 0.0);
+    a.tick_ms(a.now() + 1900);
+    assert_eq!(a.rename_hint_alpha(), 0.0, "not before two seconds");
+    a.tick_ms(a.now() + 500);
+    assert_eq!(a.rename_hint_alpha(), 1.0);
+    press(&mut a, Btn::Left);
+    a.tick_ms(a.now() + 16);
+    assert_eq!(a.rename_hint_alpha(), 0.0, "gone as the shelf moves");
+    a.tick_ms(a.now() + 2500);
+    assert_eq!(
+        a.rename_hint_alpha(),
+        1.0,
+        "and back on the next cart, in its time"
+    );
+
+    let (_d, mut b) = card(false);
+    b.tick_ms(b.now() + 5000);
+    assert_eq!(b.rename_hint_alpha(), 0.0, "Rename & Delete off");
+}

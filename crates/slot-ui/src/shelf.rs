@@ -132,6 +132,20 @@ impl Shelf {
         }
     }
 
+    /// slotPlus 3.4: put the row at `pos` carts along, between carts if it's between, with
+    /// the nearest cart in front: Pick for Me's reel, which moves faster than the shelf's own
+    /// easing can follow. `pos` counts on from cart 0 past the end and round again.
+    pub fn set_reel(&mut self, pos: f32) {
+        let n = self.carts.len();
+        if n == 0 {
+            return;
+        }
+        self.index = (pos.round().rem_euclid(n as f32) as usize).min(n - 1);
+        self.ride = pos;
+        self.scroll = pos - self.lead;
+        self.vel = 0.0;
+    }
+
     /// slotPlus 3.4: a clear cart's back plastic, for a row that shows another's carts.
     pub fn interior(&self, i: usize) -> Option<TexId> {
         self.interiors.get(i).copied().flatten()

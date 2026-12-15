@@ -80,7 +80,7 @@ How the shelf looks.
 How games are arranged on the shelf, and how they and their art reach the card.
 
 - **Shelf Mode** and **Recents**
-- **Rename & Delete** (off until you turn it on): on a system's own shelf, tap X to rename the cart in front, or hold X for three seconds to delete it. A new name changes only what the cart is called on the shelf and where it sorts; the game's file and its save keep their names. Clear the name to give the cart its own back. Deleting asks first (A to delete, B to keep), then takes the game and its save states off the card; its save stays. Not in Kid Mode, or on Recents, Favorites or a collection.
+- **Rename & Delete** (off until you turn it on): on a system's own shelf, tap X to rename the cart in front, or hold X for three seconds to delete it (a reminder fades in at the top right when you rest on a cart). A new name changes only what the cart is called on the shelf and where it sorts; the game's file and its save keep their names. Clear the name to give the cart its own back. Deleting asks first (A to delete, B to keep), then takes the game and its save states off the card; its save stays. Not in Kid Mode, or on Recents, Favorites or a collection.
 - **Fetch Missing Art** (labels), and **Fetch Box Art** for the DS
 - **Gamebit:** manage the card from a browser
 - **RomM:** pair with a RomM server

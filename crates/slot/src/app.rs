@@ -163,6 +163,10 @@ enum Deleting {
 
 /// slotPlus 3.4: an X let go sooner than this is a tap, which renames the cart.
 const RENAME_TAP_MS: Millis = 400;
+/// slotPlus 3.4: X Rename shows only once the cart in front has been left this long with no
+/// press, fading in over the next.
+const RENAME_HINT_AFTER_MS: Millis = 2000;
+const RENAME_HINT_FADE_MS: Millis = 300;
 
 /// slotPlus Shelf Life: a cart being wiped clean.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1064,6 +1068,9 @@ pub struct App {
     pair_for: PairFor,
     /// slotPlus 3.4: Pick for Me's spin, and its generator.
     spin: Option<pick::Spin>,
+    /// slotPlus 3.4: when the last press came, and the cart in front since, for X Rename.
+    rested_at: Millis,
+    rested_on: Option<(Platform, String)>,
     pick_seed: u64,
     romm_poll_at: Millis,
     romm_open: bool,
@@ -1503,6 +1510,8 @@ impl App {
             shelf: shelf::Shelf::default(),
             pair_for: PairFor::Romm,
             spin: None,
+            rested_at: 0,
+            rested_on: None,
             pick_seed: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos() as u64)
@@ -9217,6 +9226,7 @@ impl App {
         if self.external_display && matches!(action, Action::LidClose | Action::LidOpen) {
             return;
         }
+        self.rested_at = self.now();
         self.track_held_dir(action);
         // slotPlus: with the lid shut on the music cart, only the screen is off. The lid
         // lights it again, and the volume buttons still work; nothing else is in reach.
@@ -11336,6 +11346,11 @@ impl App {
 
     fn timers(&mut self) {
         self.spin_tick();
+        let on = self.selected_cart().map(|c| (c.platform, c.stem.clone()));
+        if on != self.rested_on {
+            self.rested_on = on;
+            self.rested_at = self.now();
+        }
         self.game_screen_tick();
         self.new_hover_tick();
         self.step_ra_scan();
@@ -13145,13 +13160,10 @@ impl App {
         let Some(faces) = self.delete_hint_faces else {
             return;
         };
-        // slotPlus 3.4: with Rename & Delete on, X Rename until it's held.
-        let which = match (holding, self.can_edit_selected()) {
-            (true, _) => 1,
-            (false, true) => 2,
-            (false, false) => 0,
-        };
-        let (tex, w) = faces[usize::from(self.band_light())][which];
+        if self.can_edit_selected() {
+            return self.draw_rename_hint(faces, holding, out);
+        }
+        let (tex, w) = faces[usize::from(self.band_light())][usize::from(holding)];
         let canvas = self.canvas();
         let right = canvas.w - slot_ui::FOOTER_MARGIN - self.shelf_clock.w as f32 - DELETE_GAP;
         let left = canvas.w / 2.0 + slot_ui::MOUTH_W / 2.0 + DELETE_GAP;
@@ -13167,6 +13179,46 @@ impl App {
             tex,
             alpha: 1.0,
         });
+    }
+
+    /// slotPlus 3.4: with Rename & Delete on, X Rename at the top right, over the wallpaper:
+    /// unseen until the cart in front has been left alone a while, then fading in, and gone
+    /// at the next press. X Deleting... shows there in full while X is held.
+    fn draw_rename_hint(
+        &self,
+        faces: [[(TexId, u32); 3]; 2],
+        holding: bool,
+        out: &mut Vec<Draw>,
+    ) {
+        let alpha = match holding {
+            true => 1.0,
+            false => self.rename_hint_alpha(),
+        };
+        if alpha <= 0.0 {
+            return;
+        }
+        let (tex, w) = faces[usize::from(self.light())][if holding { 1 } else { 2 }];
+        let canvas = self.canvas();
+        let (dw, dh) = (w as f32, slot_ui::HINT_H as f32);
+        out.push(Draw::Tex {
+            x: (canvas.w - slot_ui::FOOTER_MARGIN - dw).round(),
+            y: slot_ui::FOOTER_MARGIN.round(),
+            w: dw,
+            h: dh,
+            tex,
+            alpha,
+        });
+    }
+
+    /// How far X Rename has faded in: 0 until the cart in front has had no press for
+    /// `RENAME_HINT_AFTER_MS`.
+    pub fn rename_hint_alpha(&self) -> f32 {
+        if !self.can_edit_selected() || self.deleting.is_some() || self.spin.is_some() {
+            return 0.0;
+        }
+        let rested = self.now().saturating_sub(self.rested_at);
+        let shown = rested.saturating_sub(RENAME_HINT_AFTER_MS);
+        (shown as f32 / RENAME_HINT_FADE_MS as f32).min(1.0)
     }
 
     fn draw_dim_at(&self, amount: f32, out: &mut Vec<Draw>) {

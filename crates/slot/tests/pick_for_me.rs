@@ -193,3 +193,30 @@ fn on_a_long_shelf_the_reel_only_passes_carts_it_has_pictures_for() {
         );
     }
 }
+
+/// The reel moves on one cart at a time, never back, going past the shelf's end and round
+/// smoothly: on the handheld it trailed and then jumped about there.
+#[test]
+fn the_reel_only_ever_moves_forward_a_cart_at_a_time_even_round_the_end() {
+    for seed in 1..25u64 {
+        let (_d, mut a) = card();
+        bring(&mut a, "Minish Cap");
+        a.set_pick_seed(seed);
+        a.apply(Action::PickForMe);
+        let index = |a: &App| {
+            let stem = a.selected_stem().unwrap();
+            CARTS.iter().position(|s| *s == stem).unwrap()
+        };
+        let mut at = index(&a);
+        let mut went_round = false;
+        for _ in 0..(SPIN_MS / 16 + 4) {
+            a.tick_ms(a.now() + 16);
+            let now = index(&a);
+            let step = (now + CARTS.len() - at) % CARTS.len();
+            assert!(step <= 1, "seed {seed}: jumped {step} carts at once");
+            went_round |= step == 1 && now == 0;
+            at = now;
+        }
+        assert!(went_round, "seed {seed}: a dozen carts on five goes round");
+    }
+}

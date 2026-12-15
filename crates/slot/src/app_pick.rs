@@ -101,10 +101,11 @@ impl App {
         if steps > MOST_STEPS {
             steps = MOST_STEPS;
             from = (to + n * MOST_STEPS - MOST_STEPS) % n;
-            // The jump, made at once (a slide there would pass every cart on the way). The
-            // reel is fastest at its start, so it isn't seen as one.
-            self.shelf_mut().select(from);
         }
+        // The reel starts from the cart it starts on, at rest: on a long shelf that's a jump
+        // (a slide there would pass every cart on the way), made while the reel is at its
+        // fastest so it isn't seen as one.
+        self.shelf_mut().select(from);
         let pick = &self.shelf().carts[to];
         eprintln!("slot: pick for me: {} ({steps} carts on)", pick.stem);
         let started = self.now();
@@ -116,8 +117,9 @@ impl App {
         });
     }
 
-    /// Each frame: the reel's place, fast then slow (an ease-out), one cart at a time once
-    /// it's slow enough to see them pass.
+    /// Each frame: the reel's place, fast then slow (an ease-out), set on the shelf itself.
+    /// The shelf's own easing can't follow a reel this fast (it trailed, and only the last
+    /// few carts were seen); and it counts on past the shelf's end, so going round is smooth.
     pub(super) fn spin_tick(&mut self) {
         let Some(spin) = &self.spin else {
             return;
@@ -130,15 +132,11 @@ impl App {
             return;
         }
         let along = steps as f32 * (1.0 - (1.0 - t).powi(3));
-        let at = match t >= 1.0 {
-            true => to,
-            false => (from + along.floor() as usize) % n,
-        };
-        if at != self.shelf().index {
-            self.shelf_mut().glide_to(at);
-        }
         if t >= 1.0 {
             self.spin = None;
+            self.shelf_mut().select(to);
+        } else {
+            self.shelf_mut().set_reel(from as f32 + along);
         }
     }
 
