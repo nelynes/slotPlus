@@ -5,7 +5,12 @@
  * n64.py paints the details (sockets, the plate, vents, the lid, words) as two flat
  * pictures, laid on from above and from the front.
  *
- *   n64_render W H SS YAW PITCH SCALE OX OY DIST LX LY LZ TOP.rgba TW TH FRONT.rgba FW FH OUT.rgba
+ *   n64_render W H SS YAW PITCH SCALE OX OY DIST LX LY LZ TOP.rgba TW TH FRONT.rgba FW FH OUT.rgba [Y0 YS SPLIT Y1]
+ *
+ * With the last four, the picture is the cart slot's strip instead (tools/slot_art/n64.py):
+ * straight down on the top, the whole width across, rows 0..SPLIT running from Y0 to YS
+ * front to back and the rest from YS to Y1, so the slot fills most of it and what is in
+ * front of the slot is drawn in closer together.
  *
  * Millimetres: x across from the middle, y from the front to the back, z up.
  * The shared sizes (HUMP_A and the rest) come from n64.py as -D flags.
@@ -18,6 +23,7 @@
 #define WIDE 260.0f
 #define DEEP 190.0f
 #define FRONT_Y 6.0f
+#define STRIP_WIDE 236.0f /* how much of the width the slot's strip shows: the top, inside its edges */
 #define ROUND 3.5f   /* where the sides turn into the top: a tight edge */
 #define TAPER 0.10f  /* and the sides lean in a little as they rise */
 
@@ -60,7 +66,8 @@ static float top_h(float x, float y) {
     float dy = fmaxf(DISH_Y - y, 0);
     float e = 1 - sqrtf(x * x / (DISH_A * DISH_A) + dy * dy / (DISH_B * DISH_B));
     float floor_ = DECK - 1.0f + 0.24f * dy;
-    float in = smooth(0, 0.10f, e);
+    /* It ends at the deck: nothing is cut behind it. */
+    float in = smooth(0, 0.10f, e) * (1 - smooth(DISH_Y - 1, DISH_Y + 3, y));
     h = fminf(h, h + (floor_ - h) * in);
     return h;
 }
@@ -165,7 +172,7 @@ static void sample(const Tex *t, float u, float w, float out[4]) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 20) { fprintf(stderr, "n64_render: 19 arguments (see the file's head)\n"); return 2; }
+    if (argc != 20 && argc != 24) { fprintf(stderr, "n64_render: 19 arguments (see the file's head)\n"); return 2; }
     int W = atoi(argv[1]), H = atoi(argv[2]), SS = atoi(argv[3]);
     float yaw = atof(argv[4]) * (float)M_PI / 180, pitch = atof(argv[5]) * (float)M_PI / 180;
     float scale = atof(argv[6]), ox = atof(argv[7]), oy = atof(argv[8]), dist = atof(argv[9]);
@@ -180,13 +187,23 @@ int main(int argc, char **argv) {
     /* nes.py's View, run backwards: a pinhole `dist` in front of the picture plane. */
     #define WORLD(xr, dp, up) ({ float y1 = (dp) * cp + (up) * sp, z1 = -(dp) * sp + (up) * cp; \
         v((xr) * cy + y1 * sy, -(xr) * sy + y1 * cy + DEEP / 2, z1); })
-    V eye = WORLD(0.0f, -dist, 0.0f);
+    V eye0 = WORLD(0.0f, -dist, 0.0f);
+    int strip = argc == 24;
+    float sy0 = strip ? atof(argv[20]) : 0, sys = strip ? atof(argv[21]) : 0;
+    float split = strip ? atof(argv[22]) : 1, sy1 = strip ? atof(argv[23]) : 0;
     #pragma omp parallel for schedule(dynamic, 8)
     for (int j = 0; j < h; j++) {
         for (int i = 0; i < w; i++) {
             float xr = ((i + 0.5f) / SS - ox) / scale, up = (oy - (j + 0.5f) / SS) / scale;
             V on = WORLD(xr, 0.0f, up);
+            V eye = eye0;
             V rd = norm(add(on, mul(eye, -1)));
+            if (strip) {
+                float r = (j + 0.5f) / SS;
+                float wy = r < split ? sy0 + (sys - sy0) * r / split : sys + (sy1 - sys) * (r - split) / (H - split);
+                eye = v(((i + 0.5f) / SS / W - 0.5f) * STRIP_WIDE, wy, 100.0f);
+                rd = v(0, 0.0001f, -1);
+            }
             /* March from just outside the case's box. */
             float t = 0, hit = -1;
             {
