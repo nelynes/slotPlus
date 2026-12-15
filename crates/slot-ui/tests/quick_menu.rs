@@ -150,7 +150,10 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "PICO-8",
             "NES",
             "SNES",
-            "Nintendo 64"
+            "Nintendo 64",
+            "Master System",
+            "Genesis",
+            "32X"
         ]
     );
     assert_eq!(QuickRow::SCREEN_PICO8.map(QuickRow::label), ["Shader"]);
@@ -233,7 +236,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
         ]
     );
     // slotPlus (GKD): the systems follow, for the GKD's Play by system.
-    assert_eq!(QuickRow::GAME[6..].len(), 18);
+    assert_eq!(QuickRow::GAME[6..].len(), 21);
     assert_eq!(
         QuickRow::PLAY_SYSTEM.map(QuickRow::label),
         [
@@ -243,7 +246,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Left Stick as D-Pad",
             "Resume",
             "Default Core",
-            "Overclock"
+            "Overclock",
+            "Frame Skip"
         ]
     );
     assert_eq!(
@@ -287,6 +291,9 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::ScreenNes,
             QuickRow::ScreenSnes,
             QuickRow::ScreenN64,
+            QuickRow::ScreenSms,
+            QuickRow::ScreenMd,
+            QuickRow::ScreenSega32x,
             QuickRow::General,
             QuickRow::PlayControls,
             QuickRow::Shortcuts,
@@ -335,6 +342,9 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::PlaySysNes,
             QuickRow::PlaySysSnes,
             QuickRow::PlaySysN64,
+            QuickRow::PlaySysSms,
+            QuickRow::PlaySysMd,
+            QuickRow::PlaySysSega32x,
             QuickRow::PlaySysNds,
             QuickRow::PlaySysPm,
             QuickRow::PlaySysPdGba,
@@ -482,7 +492,8 @@ fn the_values_read_as_the_menu_prints_them() {
             "fake-08",
             "PICO-8",
             "Snes9x",
-            "Snes9x 2010"
+            "Snes9x 2010",
+            "Auto"
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);
@@ -777,7 +788,11 @@ fn a_scroll_bar_shows_only_on_a_page_with_rows_out_of_sight() {
     );
     assert_eq!(
         // The Play page with its systems hidden, as off the GKD.
-        slot_ui::quick_scroll(slot_ui::Canvas::FRAMED, QuickRow::Rumble, &QuickRow::GAME[6..]),
+        slot_ui::quick_scroll(
+            slot_ui::Canvas::FRAMED,
+            QuickRow::Rumble,
+            &QuickRow::GAME[6..]
+        ),
         None
     );
     assert!(slot_ui::quick_scroll(slot_ui::Canvas::FRAMED, QuickRow::GameUp, &[]).is_some());

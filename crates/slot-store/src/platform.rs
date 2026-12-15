@@ -52,10 +52,18 @@ pub enum Platform {
     /// slotPlus (GKD): the Nintendo 64 shelf, `Games/N64/`: carts in any byte order (`.z64`,
     /// `.n64`, `.v64`), run by arqN64.
     N64,
+    /// slotPlus (GKD): the Master System shelf, `Games/SMS/`: Master System and Mark III carts
+    /// (`.sms`), run by PicoDrive or Gearsystem.
+    Sms,
+    /// slotPlus (GKD): the Genesis shelf, `Games/Genesis/`: Genesis and Mega Drive carts (`.md`,
+    /// `.gen`, `.bin`, `.smd`), run by PicoDrive.
+    Md,
+    /// slotPlus (GKD): the 32X shelf, `Games/32X/`: 32X carts (`.32x`), run by PicoDrive.
+    Sega32x,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 18] = [
+    pub const ALL: [Platform; 21] = [
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
@@ -68,6 +76,9 @@ impl Platform {
         Platform::Nes,
         Platform::Snes,
         Platform::N64,
+        Platform::Sms,
+        Platform::Md,
+        Platform::Sega32x,
         Platform::Nds,
         Platform::Pm,
         Platform::PdGba,
@@ -89,8 +100,15 @@ impl Platform {
     /// slotPlus (GKD): whether this handheld offers the platform at all: a home console only
     /// where `set_home_consoles` turned them on.
     pub fn offered(self) -> bool {
-        !matches!(self, Platform::Nes | Platform::Snes | Platform::N64)
-            || HOME_CONSOLES.load(Ordering::Relaxed)
+        !matches!(
+            self,
+            Platform::Nes
+                | Platform::Snes
+                | Platform::N64
+                | Platform::Sms
+                | Platform::Md
+                | Platform::Sega32x
+        ) || HOME_CONSOLES.load(Ordering::Relaxed)
     }
 
     pub fn name(self) -> &'static str {
@@ -106,6 +124,9 @@ impl Platform {
             Platform::Nes => "NES",
             Platform::Snes => "SNES",
             Platform::N64 => "Nintendo 64",
+            Platform::Sms => "Master System",
+            Platform::Md => "Genesis",
+            Platform::Sega32x => "32X",
             Platform::Nds => "Nintendo DS",
             Platform::Gbav => "Game Boy Advance Video",
             Platform::Pm => "Pokémon mini",
@@ -129,6 +150,9 @@ impl Platform {
             Platform::Nes => "NES",
             Platform::Snes => "SNES",
             Platform::N64 => "N64",
+            Platform::Sms => "SMS",
+            Platform::Md => "Genesis",
+            Platform::Sega32x => "32X",
             Platform::Nds => "NDS",
             Platform::Gbav => "GBAV",
             Platform::Pm => "PokeMini",
@@ -205,6 +229,11 @@ impl Platform {
             Platform::Snes => &["sfc", "smc", "bs"],
             // Nintendo 64 carts in each byte order dumpers left them in.
             Platform::N64 => &["z64", "n64", "v64"],
+            // Master System and Mark III carts.
+            Platform::Sms => &["sms"],
+            // Genesis and Mega Drive carts, in each form dumpers left them in.
+            Platform::Md => &["md", "gen", "bin", "smd"],
+            Platform::Sega32x => &["32x"],
             Platform::Pm => &["min"],
             // A `.p8.png` reads as `png`: `accepts` asks for the `.p8` before it.
             Platform::Pico8 => &["p8", "png"],
@@ -228,6 +257,10 @@ impl Platform {
             // 320x240 most of the time (arqN64 cuts a little overscan); 640x480 in high
             // resolution, when the frame's own size is used.
             Platform::N64 => (320, 240),
+            // 256x192 most of the time; 224 or 240 lines in a few games.
+            Platform::Sms => (256, 192),
+            // 320x224 most of the time; 256 wide in some games, 240 lines on PAL.
+            Platform::Md | Platform::Sega32x => (320, 224),
             // Both screens, stacked, as DSperate draws them.
             Platform::Nds => (256, 384),
             Platform::Ws => (224, 144),
@@ -245,7 +278,13 @@ impl Platform {
         match self {
             Platform::Lynx => (180, 120),
             // The canvas at 2x: a 256 to 352 wide picture lands at 2x.
-            Platform::Tg16 | Platform::Nes | Platform::Snes | Platform::N64 => (360, 240),
+            Platform::Tg16
+            | Platform::Nes
+            | Platform::Snes
+            | Platform::N64
+            | Platform::Sms
+            | Platform::Md
+            | Platform::Sega32x => (360, 240),
             // 96x64 lands at 6x (576x384) in a 120x80 window.
             Platform::Pm => (120, 80),
             _ => (240, 160),
@@ -291,6 +330,8 @@ impl Platform {
             Platform::Snes => (512, 480),
             // Room for a 640x480 high resolution picture.
             Platform::N64 => (640, 480),
+            // PicoDrive's frames: up to 320x240 (Gearsystem's Master System ones are smaller).
+            Platform::Sms | Platform::Md | Platform::Sega32x => (360, 240),
             // The canvas at 1x: the two screens, 256x384 stacked, sit in the
             // middle, and each view of them is a window onto this buffer.
             Platform::Nds => (720, 480),

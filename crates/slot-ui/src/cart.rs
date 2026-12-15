@@ -408,6 +408,10 @@ pub fn mould_for(platform: Platform) -> Mould {
         Platform::Snes => Mould::Snes,
         // slotPlus (GKD): the N64 Game Pak, the same in every region.
         Platform::N64 => Mould::N64,
+        // slotPlus (GKD): stand-ins until the Sega carts are drawn: the NES pak's tall shape
+        // for the Master System, the SNES cart's for the Genesis and 32X.
+        Platform::Sms => Mould::Nes,
+        Platform::Md | Platform::Sega32x => Mould::Snes,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
@@ -483,6 +487,9 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
         | Platform::Nes
         | Platform::Snes
         | Platform::N64
+        | Platform::Sms
+        | Platform::Md
+        | Platform::Sega32x
         | Platform::Nds
         | Platform::Pm
         | Platform::Pico8

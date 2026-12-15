@@ -81,10 +81,16 @@ pub enum QuickRow {
     ScreenSnes,
     /// slotPlus (GKD): the Nintendo 64 shelf's page under Screen.
     ScreenN64,
+    ScreenSms,
+    ScreenMd,
+    ScreenSega32x,
     Pico8Shader,
     NesShader,
     SnesShader,
     N64Shader,
+    SmsShader,
+    MdShader,
+    Sega32xShader,
     General,
     ShelfPrev,
     ShelfNext,
@@ -161,6 +167,9 @@ pub enum QuickRow {
     /// slotPlus (GKD): the SNES picture's shape, as the NES's.
     SnesAspect,
     N64Scale,
+    SmsScale,
+    MdScale,
+    Sega32xScale,
     /// slotPlus (GKD): arqN64's Overclock, for less slowdown in the game itself.
     N64Overclock,
     /// slotPlus (GKD): arqN64's Frame Skip, Off or Auto (the N64's Play page).
@@ -257,6 +266,9 @@ pub enum QuickRow {
     PlaySysNes,
     PlaySysSnes,
     PlaySysN64,
+    PlaySysSms,
+    PlaySysMd,
+    PlaySysSega32x,
     PlaySysNds,
     PlaySysPm,
     PlaySysPdGba,
@@ -273,7 +285,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 235 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 247 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -343,10 +355,16 @@ impl QuickRow {
         QuickRow::ScreenNes,
         QuickRow::ScreenSnes,
         QuickRow::ScreenN64,
+        QuickRow::ScreenSms,
+        QuickRow::ScreenMd,
+        QuickRow::ScreenSega32x,
         QuickRow::Pico8Shader,
         QuickRow::NesShader,
         QuickRow::SnesShader,
         QuickRow::N64Shader,
+        QuickRow::SmsShader,
+        QuickRow::MdShader,
+        QuickRow::Sega32xShader,
         QuickRow::General,
         QuickRow::ShelfPrev,
         QuickRow::ShelfNext,
@@ -420,6 +438,9 @@ impl QuickRow {
         QuickRow::SnesScale,
         QuickRow::SnesAspect,
         QuickRow::N64Scale,
+        QuickRow::SmsScale,
+        QuickRow::MdScale,
+        QuickRow::Sega32xScale,
         QuickRow::N64Overclock,
         QuickRow::N64FrameSkip,
         QuickRow::Aspect,
@@ -499,6 +520,9 @@ impl QuickRow {
         QuickRow::PlaySysNes,
         QuickRow::PlaySysSnes,
         QuickRow::PlaySysN64,
+        QuickRow::PlaySysSms,
+        QuickRow::PlaySysMd,
+        QuickRow::PlaySysSega32x,
         QuickRow::PlaySysNds,
         QuickRow::PlaySysPm,
         QuickRow::PlaySysPdGba,
@@ -683,7 +707,7 @@ impl QuickRow {
         QuickRow::ScSunlightUp,
     ];
 
-    pub const SCREEN: [QuickRow; 15] = [
+    pub const SCREEN: [QuickRow; 18] = [
         QuickRow::ScreenGeneral,
         QuickRow::ScreenGba,
         QuickRow::ScreenGbc,
@@ -699,6 +723,9 @@ impl QuickRow {
         QuickRow::ScreenNes,
         QuickRow::ScreenSnes,
         QuickRow::ScreenN64,
+        QuickRow::ScreenSms,
+        QuickRow::ScreenMd,
+        QuickRow::ScreenSega32x,
     ];
 
     pub const SCREEN_GENERAL: [QuickRow; 4] = [
@@ -751,6 +778,9 @@ impl QuickRow {
     ];
     /// slotPlus (GKD): the Nintendo 64 shelf's page. Its 320x240 is already a TV's shape.
     pub const SCREEN_N64: [QuickRow; 2] = [QuickRow::N64Shader, QuickRow::N64Scale];
+    pub const SCREEN_SMS: [QuickRow; 2] = [QuickRow::SmsShader, QuickRow::SmsScale];
+    pub const SCREEN_MD: [QuickRow; 2] = [QuickRow::MdShader, QuickRow::MdScale];
+    pub const SCREEN_32X: [QuickRow; 2] = [QuickRow::Sega32xShader, QuickRow::Sega32xScale];
 
     pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
@@ -786,7 +816,7 @@ impl QuickRow {
     /// in and the handheld starting up.
     /// Settings → Play. slotPlus (GKD): the systems with games instead, each opening its own
     /// page (`PLAY_SYSTEM`); the first six rows are hidden there, the systems elsewhere.
-    pub const GAME: [QuickRow; 24] = [
+    pub const GAME: [QuickRow; 27] = [
         QuickRow::FastForward,
         QuickRow::Rewind,
         QuickRow::Rumble,
@@ -805,6 +835,9 @@ impl QuickRow {
         QuickRow::PlaySysNes,
         QuickRow::PlaySysSnes,
         QuickRow::PlaySysN64,
+        QuickRow::PlaySysSms,
+        QuickRow::PlaySysMd,
+        QuickRow::PlaySysSega32x,
         QuickRow::PlaySysNds,
         QuickRow::PlaySysPm,
         QuickRow::PlaySysPdGba,
@@ -841,6 +874,9 @@ impl QuickRow {
             QuickRow::PlaySysNes => Platform::Nes,
             QuickRow::PlaySysSnes => Platform::Snes,
             QuickRow::PlaySysN64 => Platform::N64,
+            QuickRow::PlaySysSms => Platform::Sms,
+            QuickRow::PlaySysMd => Platform::Md,
+            QuickRow::PlaySysSega32x => Platform::Sega32x,
             QuickRow::PlaySysNds => Platform::Nds,
             QuickRow::PlaySysPm => Platform::Pm,
             QuickRow::PlaySysPdGba => Platform::PdGba,
@@ -935,7 +971,12 @@ impl QuickRow {
             | QuickRow::ScreenNds
             | QuickRow::ScreenPm
             | QuickRow::ScreenPico8 => &QuickRow::SCREEN,
-            QuickRow::ScreenNes | QuickRow::ScreenSnes | QuickRow::ScreenN64 => &QuickRow::SCREEN,
+            QuickRow::ScreenNes
+            | QuickRow::ScreenSnes
+            | QuickRow::ScreenN64
+            | QuickRow::ScreenSms
+            | QuickRow::ScreenMd
+            | QuickRow::ScreenSega32x => &QuickRow::SCREEN,
             QuickRow::Brightness
             | QuickRow::BlueLight
             | QuickRow::Saturation
@@ -961,6 +1002,9 @@ impl QuickRow {
                 &QuickRow::SCREEN_SNES
             }
             QuickRow::N64Shader | QuickRow::N64Scale => &QuickRow::SCREEN_N64,
+            QuickRow::SmsShader | QuickRow::SmsScale => &QuickRow::SCREEN_SMS,
+            QuickRow::MdShader | QuickRow::MdScale => &QuickRow::SCREEN_MD,
+            QuickRow::Sega32xShader | QuickRow::Sega32xScale => &QuickRow::SCREEN_32X,
             QuickRow::GbaShader
             | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
@@ -1002,6 +1046,9 @@ impl QuickRow {
             | QuickRow::PlaySysNes
             | QuickRow::PlaySysSnes
             | QuickRow::PlaySysN64
+            | QuickRow::PlaySysSms
+            | QuickRow::PlaySysMd
+            | QuickRow::PlaySysSega32x
             | QuickRow::PlaySysNds
             | QuickRow::PlaySysPm
             | QuickRow::PlaySysPdGba
@@ -1123,6 +1170,9 @@ impl QuickRow {
             QuickRow::NesShader => Some(QuickRow::ScreenNes),
             QuickRow::SnesShader => Some(QuickRow::ScreenSnes),
             QuickRow::N64Shader => Some(QuickRow::ScreenN64),
+            QuickRow::SmsShader => Some(QuickRow::ScreenSms),
+            QuickRow::MdShader => Some(QuickRow::ScreenMd),
+            QuickRow::Sega32xShader => Some(QuickRow::ScreenSega32x),
             QuickRow::FastForward => Some(QuickRow::Game),
             // slotPlus (GKD): a system's Play page goes back to its row (see App).
             QuickRow::SysFastForward => Some(QuickRow::Game),
@@ -1193,6 +1243,9 @@ impl QuickRow {
             | QuickRow::PlaySysNes
             | QuickRow::PlaySysSnes
             | QuickRow::PlaySysN64
+            | QuickRow::PlaySysSms
+            | QuickRow::PlaySysMd
+            | QuickRow::PlaySysSega32x
             | QuickRow::PlaySysNds
             | QuickRow::PlaySysPm
             | QuickRow::PlaySysPdGba
@@ -1226,6 +1279,9 @@ impl QuickRow {
             QuickRow::ScreenNes => Some(QuickRow::SCREEN_NES[0]),
             QuickRow::ScreenSnes => Some(QuickRow::SCREEN_SNES[0]),
             QuickRow::ScreenN64 => Some(QuickRow::SCREEN_N64[0]),
+            QuickRow::ScreenSms => Some(QuickRow::SCREEN_SMS[0]),
+            QuickRow::ScreenMd => Some(QuickRow::SCREEN_MD[0]),
+            QuickRow::ScreenSega32x => Some(QuickRow::SCREEN_32X[0]),
             _ => None,
         }
     }
@@ -1293,6 +1349,9 @@ impl QuickRow {
             QuickRow::PlaySysNes => "NES",
             QuickRow::PlaySysSnes => "SNES",
             QuickRow::PlaySysN64 => "Nintendo 64",
+            QuickRow::PlaySysSms => "Master System",
+            QuickRow::PlaySysMd => "Genesis",
+            QuickRow::PlaySysSega32x => "32X",
             QuickRow::PlaySysNds => "Nintendo DS",
             QuickRow::PlaySysPm => "Pokémon mini",
             QuickRow::PlaySysPdGba => "PokeDaisy (GBA)",
@@ -1459,6 +1518,9 @@ impl QuickRow {
             | QuickRow::NesScale
             | QuickRow::SnesScale
             | QuickRow::N64Scale
+            | QuickRow::SmsScale
+            | QuickRow::MdScale
+            | QuickRow::Sega32xScale
             | QuickRow::Tg16Scale
             | QuickRow::Scale => "Scale",
             QuickRow::NesAspect | QuickRow::SnesAspect | QuickRow::Aspect => "Aspect",
@@ -1497,8 +1559,16 @@ impl QuickRow {
             QuickRow::ScreenNes => "NES",
             QuickRow::ScreenSnes => "SNES",
             QuickRow::ScreenN64 => "Nintendo 64",
+            QuickRow::ScreenSms => "Master System",
+            QuickRow::ScreenMd => "Genesis",
+            QuickRow::ScreenSega32x => "32X",
             QuickRow::Pico8Shader => "Shader",
-            QuickRow::NesShader | QuickRow::SnesShader | QuickRow::N64Shader => "Shader",
+            QuickRow::NesShader
+            | QuickRow::SnesShader
+            | QuickRow::N64Shader
+            | QuickRow::SmsShader
+            | QuickRow::MdShader
+            | QuickRow::Sega32xShader => "Shader",
             QuickRow::GbaOverlay
             | QuickRow::GbOverlay
             | QuickRow::GbcOverlay
@@ -1545,6 +1615,9 @@ impl QuickRow {
                 | QuickRow::PlaySysNes
                 | QuickRow::PlaySysSnes
                 | QuickRow::PlaySysN64
+                | QuickRow::PlaySysSms
+                | QuickRow::PlaySysMd
+                | QuickRow::PlaySysSega32x
                 | QuickRow::PlaySysNds
                 | QuickRow::PlaySysPm
                 | QuickRow::PlaySysPdGba
@@ -1575,6 +1648,9 @@ impl QuickRow {
                 | QuickRow::ScreenNes
                 | QuickRow::ScreenSnes
                 | QuickRow::ScreenN64
+                | QuickRow::ScreenSms
+                | QuickRow::ScreenMd
+                | QuickRow::ScreenSega32x
                 | QuickRow::ScreenGeneral
                 | QuickRow::Network
                 | QuickRow::Wifi

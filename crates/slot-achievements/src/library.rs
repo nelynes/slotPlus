@@ -210,6 +210,10 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         // slotPlus (GKD): a Satellaview game is a SNES game to RetroAchievements too.
         Platform::Snes => 3,
         Platform::N64 => slot_retro::N64_CONSOLE,
+        // slotPlus (GKD): not tracked yet (no SYSTEMS entry).
+        Platform::Md => 1,
+        Platform::Sega32x => 10,
+        Platform::Sms => 11,
         Platform::Tg16 => 8,
         Platform::Lynx => 13,
         Platform::Ngp => 14,

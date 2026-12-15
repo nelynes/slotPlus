@@ -151,6 +151,8 @@ pub fn default_shell(cart: &Cart) -> Shell {
             _ => SFC_SHELL,
         },
         Platform::N64 => n64_shell_for(&cart.rom),
+        // slotPlus (GKD): black plastic, as most Sega carts were; stand-ins until they're drawn.
+        Platform::Sms | Platform::Md | Platform::Sega32x => N64_BLACK_SHELL,
         Platform::Nds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
         Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,

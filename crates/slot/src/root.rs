@@ -108,10 +108,18 @@ pub fn ensure(root: &Path) {
             let _ = std::fs::create_dir_all(root.join(sub));
         }
     }
-    // slotPlus (GKD): and the Nintendo 64 shelf's.
-    if slot_store::Platform::N64.offered() {
-        for sub in ["Games/N64", "Labels/N64", "Saves/N64", "States/N64"] {
-            let _ = std::fs::create_dir_all(root.join(sub));
+    // slotPlus (GKD): and the Nintendo 64, Master System, Genesis and 32X shelves'.
+    for platform in [
+        slot_store::Platform::N64,
+        slot_store::Platform::Sms,
+        slot_store::Platform::Md,
+        slot_store::Platform::Sega32x,
+    ] {
+        if platform.offered() {
+            let dir = platform.dir_name();
+            for top in ["Games", "Labels", "Saves", "States"] {
+                let _ = std::fs::create_dir_all(root.join(top).join(dir));
+            }
         }
     }
     move_label_cache(root);

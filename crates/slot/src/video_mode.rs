@@ -67,7 +67,13 @@ pub fn picture_of(platform: Platform, shown: (u32, u32)) -> (u32, u32) {
         // slotPlus (GKD): an NES picture is 240 lines, or fewer with the core's overscan cut.
         // slotPlus (GKD): an SNES picture is 256 wide or 512 in high resolution, 224 or 239
         // lines (448 or 478 interlaced).
-        Platform::Tg16 | Platform::Nes | Platform::Snes | Platform::N64
+        Platform::Tg16
+        | Platform::Nes
+        | Platform::Snes
+        | Platform::N64
+        | Platform::Sms
+        | Platform::Md
+        | Platform::Sega32x
             if shown.0 >= 64 && shown.1 >= 64 =>
         {
             (shown.0.min(bw), shown.1.min(bh))
@@ -160,6 +166,9 @@ pub fn gkd_whole(platform: Platform) -> bool {
                 | Platform::Nes
                 | Platform::Snes
                 | Platform::N64
+                | Platform::Sms
+                | Platform::Md
+                | Platform::Sega32x
         )
 }
 

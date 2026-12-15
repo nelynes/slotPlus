@@ -298,6 +298,12 @@ impl GameButton {
             // slotPlus (GKD): the N64's L, R and Z are L1, R1 and L2, and R2 turns the face
             // buttons into the C buttons, so every button is the game's.
             Platform::N64 => &GameButton::ALL,
+            // slotPlus (GKD): a six-button Genesis pad: A, B and C on the face's bottom row
+            // (PicoDrive's Y, B and A), X and Z on L1 and R1, Y on X, Mode on SELECT.
+            Platform::Md | Platform::Sega32x => &GameButton::ALL,
+            // slotPlus (GKD): the Master System's buttons 1 and 2, and Start (the console's Pause);
+            // L1 and R1 stay slot's, as the Game Gear's.
+            Platform::Sms => &GameButton::GAME_BOY,
             // The Game Gear, NeoGeo Pocket and TurboGrafx-16 have no L or R, so
             // L1 and R1 stay slot's, to stretch the picture.
             Platform::Gb | Platform::Gbc | Platform::Gg | Platform::Ngp | Platform::Tg16 => {

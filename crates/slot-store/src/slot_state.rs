@@ -660,6 +660,9 @@ pub struct SlotState {
     pub shader_snes: Shader,
     /// slotPlus (GKD): the Nintendo 64 shelf's, from the NES and SNES's list.
     pub shader_n64: Shader,
+    pub shader_sms: Shader,
+    pub shader_md: Shader,
+    pub shader_32x: Shader,
     /// A Pokémon mini game fills the screen (7.5x) instead of sitting at 6x.
     pub pm_full_screen: bool,
     pub resume_insert: bool,
@@ -734,6 +737,9 @@ pub struct SlotState {
     /// slotPlus (GKD): the SNES shelf's Scale and Aspect, as the NES's.
     pub scale_snes: Scale,
     pub scale_n64: Scale,
+    pub scale_sms: Scale,
+    pub scale_md: Scale,
+    pub scale_32x: Scale,
     pub overclock_n64: N64Overclock,
     /// slotPlus (GKD): arqN64's Frame Skip on Auto, drawing fewer frames only when it falls
     /// behind (the N64's Play page). Off by default.
@@ -980,6 +986,9 @@ impl Default for SlotState {
             shader_nes: Shader::Shimmerless,
             shader_snes: Shader::Shimmerless,
             shader_n64: Shader::Shimmerless,
+            shader_sms: Shader::Shimmerless,
+            shader_md: Shader::Shimmerless,
+            shader_32x: Shader::Shimmerless,
             pm_full_screen: false,
             resume_insert: true,
             resume_power_on: true,
@@ -1035,6 +1044,9 @@ impl Default for SlotState {
             nes_tv_aspect: false,
             scale_snes: Scale::Integer,
             scale_n64: Scale::Integer,
+            scale_sms: Scale::Integer,
+            scale_md: Scale::Integer,
+            scale_32x: Scale::Integer,
             overclock_n64: N64Overclock::Off,
             frameskip_n64: false,
             play: Vec::new(),
@@ -1140,6 +1152,9 @@ pub fn screen_keys(platform: Platform) -> Vec<String> {
         Platform::Nes => "nes",
         Platform::Snes => "snes",
         Platform::N64 => "n64",
+        Platform::Sms => "sms",
+        Platform::Md => "md",
+        Platform::Sega32x => "32x",
         _ => return Vec::new(),
     };
     let mut keys: Vec<String> = [
@@ -1242,6 +1257,9 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("shader_nes={}\n", s.shader_nes.name()));
     text.push_str(&format!("shader_snes={}\n", s.shader_snes.name()));
     text.push_str(&format!("shader_n64={}\n", s.shader_n64.name()));
+    text.push_str(&format!("shader_sms={}\n", s.shader_sms.name()));
+    text.push_str(&format!("shader_md={}\n", s.shader_md.name()));
+    text.push_str(&format!("shader_32x={}\n", s.shader_32x.name()));
     text.push_str(&format!("pm_full_screen={}\n", u8::from(s.pm_full_screen)));
     if s.gb_sgb {
         text.push_str("gb_sgb=1\n");
@@ -1317,6 +1335,9 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("nes_tv_aspect={}\n", u8::from(s.nes_tv_aspect)));
     text.push_str(&format!("scale_snes={}\n", s.scale_snes.name()));
     text.push_str(&format!("scale_n64={}\n", s.scale_n64.name()));
+    text.push_str(&format!("scale_sms={}\n", s.scale_sms.name()));
+    text.push_str(&format!("scale_md={}\n", s.scale_md.name()));
+    text.push_str(&format!("scale_32x={}\n", s.scale_32x.name()));
     text.push_str(&format!("overclock_n64={}\n", s.overclock_n64.name()));
     text.push_str(&format!("frameskip_n64={}\n", u8::from(s.frameskip_n64)));
     for (p, prefs) in &s.play {
@@ -1399,6 +1420,9 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shader_nes = None;
     let mut shader_snes = None;
     let mut shader_n64 = None;
+    let mut shader_sms = None;
+    let mut shader_md = None;
+    let mut shader_32x = None;
     let mut pm_full_screen = None;
     let mut gb_sgb = None;
     let mut auto_load = None;
@@ -1454,6 +1478,9 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut nes_tv_aspect = None;
     let mut scale_snes = None;
     let mut scale_n64 = None;
+    let mut scale_sms = None;
+    let mut scale_md = None;
+    let mut scale_32x = None;
     let mut overclock_n64 = None;
     let mut frameskip_n64 = None;
     let mut play: Vec<(Platform, PlayPrefs)> = Vec::new();
@@ -1556,6 +1583,9 @@ fn parse(text: &str) -> Option<SlotState> {
             "nes_tv_aspect" => nes_tv_aspect = flag(value),
             "scale_snes" => scale_snes = Scale::parse(value),
             "scale_n64" => scale_n64 = Scale::parse(value),
+            "scale_sms" => scale_sms = Scale::parse(value),
+            "scale_md" => scale_md = Scale::parse(value),
+            "scale_32x" => scale_32x = Scale::parse(value),
             "overclock_n64" => overclock_n64 = N64Overclock::parse(value),
             "frameskip_n64" => frameskip_n64 = flag(value),
             key if key.starts_with("play_") => {
@@ -1597,6 +1627,9 @@ fn parse(text: &str) -> Option<SlotState> {
             }
             "shader_nes" => shader_nes = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
             "shader_n64" => shader_n64 = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
+            "shader_sms" => shader_sms = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
+            "shader_md" => shader_md = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
+            "shader_32x" => shader_32x = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
             "shader_snes" => shader_snes = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
             "pm_full_screen" => pm_full_screen = flag(value),
             "gb_sgb" => gb_sgb = flag(value),
@@ -1662,6 +1695,9 @@ fn parse(text: &str) -> Option<SlotState> {
         shader_nes: shader_nes.unwrap_or(fallback.shader_nes),
         shader_snes: shader_snes.unwrap_or(fallback.shader_snes),
         shader_n64: shader_n64.unwrap_or(fallback.shader_n64),
+        shader_sms: shader_sms.unwrap_or(fallback.shader_sms),
+        shader_md: shader_md.unwrap_or(fallback.shader_md),
+        shader_32x: shader_32x.unwrap_or(fallback.shader_32x),
         pm_full_screen: pm_full_screen.unwrap_or(fallback.pm_full_screen),
         resume_insert: resume_insert
             .or(auto_load.map(|(insert, _)| insert))
@@ -1720,6 +1756,9 @@ fn parse(text: &str) -> Option<SlotState> {
         nes_tv_aspect: nes_tv_aspect.unwrap_or(fallback.nes_tv_aspect),
         scale_snes: scale_snes.unwrap_or(fallback.scale_snes),
         scale_n64: scale_n64.unwrap_or(fallback.scale_n64),
+        scale_sms: scale_sms.unwrap_or(fallback.scale_sms),
+        scale_md: scale_md.unwrap_or(fallback.scale_md),
+        scale_32x: scale_32x.unwrap_or(fallback.scale_32x),
         overclock_n64: overclock_n64.unwrap_or(fallback.overclock_n64),
         frameskip_n64: frameskip_n64.unwrap_or(fallback.frameskip_n64),
         play,

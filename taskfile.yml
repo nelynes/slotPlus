@@ -58,6 +58,10 @@ vars:
   ARQN64_COMMIT: ea725c3bd335ccb7499c8f236aa777894ce00e90
   ARQULATORS_COMMIT: cea14fe8882a6c5d5ed61a9ebdb3c0958df8944c
   ARQN64_COMMITS: '{{.ARQN64_COMMIT}}:{{.ARQULATORS_COMMIT}}'
+  # slotPlus (GKD): Master System, Genesis and 32X: PicoDrive and its five submodules, pinned as
+  # plorpOS pins them (picodrive:cyclone68000:libchdr:emu2413:dr_libs:libpicofe).
+  PICODRIVE_COMMIT: 1890c2932234c9d30f4cd3851d02228baae8f09e
+  PICODRIVE_COMMITS: '{{.PICODRIVE_COMMIT}}:3ac7cf1bdeecb60e2414980e8dc72ff092f69769:e62ac5995b1c7ef65ece35293914843b8ee57d49:a2dfc20ff507e4fd075cd325620bcea655e2c1f7:dd762b861ecadf5ddd5fb03e9ca1db6707b54fbb:9ed5822606dd7ff20a782a882e8fd611cb53ba88'
   # Nintendo DS: DSperate's libretro wrapper, and DSperate itself (v3.4.1; the wrapper pins v3.3.0).
   # v4.x is slower on the RG SP (Mario Kart DS's races ~52 fps, even with 3.4.1's DS_FAST
   # constants), so stay on v3.4.1 until a newer one is measured on the handheld.
@@ -834,6 +838,38 @@ tasks:
       - cp vendor/arqn64_libretro.so.meta vendor/arqn64-src.meta
       - 'echo "built vendor/arqn64_libretro.so from vendor/arqn64-src.tar.gz @ {{.ARQN64_COMMIT}}"'
 
+  core:picodrive:
+    desc: >-
+        Build the aarch64 linux PicoDrive (Master System, Genesis, 32X) core from its pinned
+        source and submodules, put together as one tarball, which ships beside it as its
+        corresponding source
+    status:
+      - test -f vendor/picodrive_libretro.so
+      - test -f vendor/picodrive-src.tar.gz
+      - test "$(cat vendor/picodrive-src.sha 2>/dev/null)" = "{{.PICODRIVE_COMMIT}}"
+      - test "$(cat vendor/picodrive_libretro.so.meta 2>/dev/null)" = "$(sh cores/picodrive/build.sh stamp {{.PICODRIVE_COMMITS}})"
+      - test "$(cat vendor/picodrive-src.meta 2>/dev/null)" = "$(sh cores/picodrive/build.sh stamp {{.PICODRIVE_COMMITS}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor target-device/picodrive-archives
+        rm -f vendor/picodrive_libretro.so vendor/picodrive_libretro.so.meta \
+              vendor/picodrive-src.tar.gz vendor/picodrive-src.sha vendor/picodrive-src.meta
+        a=target-device/picodrive-archives
+        sh cores/picodrive/build.sh urls {{.PICODRIVE_COMMITS}} | while read -r file url; do
+          curl -fsSL -o "$a/$file" "$url"
+        done
+        sh cores/picodrive/build.sh assemble {{.PICODRIVE_COMMITS}} $a vendor/picodrive-src.tar.gz
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/picodrive/build.sh build {{.PICODRIVE_COMMITS}} vendor/picodrive-src.tar.gz
+            target-device/picodrive vendor/picodrive_libretro.so
+      - file vendor/picodrive_libretro.so | grep -q aarch64
+      - echo "{{.PICODRIVE_COMMIT}}" > vendor/picodrive-src.sha
+      - cp vendor/picodrive_libretro.so.meta vendor/picodrive-src.meta
+      - 'echo "built vendor/picodrive_libretro.so from vendor/picodrive-src.tar.gz @ {{.PICODRIVE_COMMIT}}"'
+
   core:snes9x2010:
     desc: >-
         Build the aarch64 linux snes9x2010 (SNES, Satellaview) core from its pinned source archive,
@@ -1103,6 +1139,7 @@ tasks:
       - core:snes9x
       - core:snes9x2010
       - core:arqn64
+      - core:picodrive
       - core:pokemini
       - core:pokedaisy
       - core:fake08
@@ -1142,6 +1179,7 @@ tasks:
       - file vendor/snes9x_libretro.so | grep -q aarch64
       - file vendor/snes9x2010_libretro.so | grep -q aarch64
       - file vendor/arqn64_libretro.so | grep -q aarch64
+      - file vendor/picodrive_libretro.so | grep -q aarch64
       - file vendor/dsperate_libretro.so | grep -q aarch64
       - file vendor/dsperate_next_libretro.so | grep -q aarch64
       - file vendor/pokemini_libretro.so | grep -q aarch64
@@ -1161,6 +1199,7 @@ tasks:
       - cp vendor/snes9x_libretro.so {{.OUT}}/System/
       - cp vendor/snes9x2010_libretro.so {{.OUT}}/System/
       - cp vendor/arqn64_libretro.so {{.OUT}}/System/
+      - cp vendor/picodrive_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_next_libretro.so {{.OUT}}/System/
       - cp vendor/pokemini_libretro.so {{.OUT}}/System/
@@ -1237,7 +1276,7 @@ tasks:
         sha="$(cat vendor/fceumm-src.sha)"
         cp vendor/fceumm-src.tar.gz "{{.OUT}}/System/licenses/fceumm-${sha}.tar.gz"
         cp vendor/fceumm-src.meta "{{.OUT}}/System/licenses/fceumm-${sha}.meta"
-        for name in snes9x snes9x2010 arqn64; do
+        for name in snes9x snes9x2010 arqn64 picodrive; do
           sha="$(cat vendor/${name}-src.sha)"
           cp vendor/${name}-src.tar.gz "{{.OUT}}/System/licenses/${name}-${sha}.tar.gz"
           cp vendor/${name}-src.meta "{{.OUT}}/System/licenses/${name}-${sha}.meta"

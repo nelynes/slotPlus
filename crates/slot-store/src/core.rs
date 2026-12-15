@@ -42,10 +42,12 @@ pub enum Core {
     Snes9x2010,
     /// slotPlus (GKD): arqN64, the Nintendo 64 shelf's core.
     ArqN64,
+    /// slotPlus (GKD): PicoDrive, for the Master System, Genesis and 32X shelves.
+    PicoDrive,
 }
 
 impl Core {
-    pub const ALL: [Core; 19] = [
+    pub const ALL: [Core; 20] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Armgba,
@@ -59,6 +61,7 @@ impl Core {
         Core::Snes9x,
         Core::Snes9x2010,
         Core::ArqN64,
+        Core::PicoDrive,
         Core::Dsperate,
         Core::Pokemini,
         Core::PokedaisyGba,
@@ -70,7 +73,7 @@ impl Core {
     /// slotPlus 3.3: every core in the order of its number (`index`), for lists looked up
     /// by it. `ALL` is in the picker's order, which no longer matches since armGBA came in
     /// last with a number of its own and sits beside gpSP.
-    pub const BY_INDEX: [Core; 20] = [
+    pub const BY_INDEX: [Core; 21] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
@@ -91,6 +94,7 @@ impl Core {
         Core::Snes9x,
         Core::Snes9x2010,
         Core::ArqN64,
+        Core::PicoDrive,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -115,6 +119,7 @@ impl Core {
             Core::Snes9x => "snes9x",
             Core::Snes9x2010 => "snes9x2010",
             Core::ArqN64 => "arqn64",
+            Core::PicoDrive => "picodrive",
         }
     }
 
@@ -143,6 +148,7 @@ impl Core {
             Core::Snes9x => "Snes9x",
             Core::Snes9x2010 => "Snes9x 2010",
             Core::ArqN64 => "arqN64",
+            Core::PicoDrive => "PicoDrive",
         }
     }
 
@@ -168,6 +174,7 @@ impl Core {
             "snes9x" => Some(Core::Snes9x),
             "snes9x2010" => Some(Core::Snes9x2010),
             "arqn64" => Some(Core::ArqN64),
+            "picodrive" => Some(Core::PicoDrive),
             _ => None,
         }
     }
@@ -189,12 +196,14 @@ impl Core {
             Core::Gambatte => matches!(platform, Platform::Gb | Platform::Gbc),
             Core::Cygne => platform == Platform::Ws,
             Core::Lynx => platform == Platform::Lynx,
-            Core::Gearsystem => platform == Platform::Gg,
+            // slotPlus (GKD): and the Master System, beside PicoDrive.
+            Core::Gearsystem => matches!(platform, Platform::Gg | Platform::Sms),
             Core::Ngp => platform == Platform::Ngp,
             Core::Pce => platform == Platform::Tg16,
             Core::Fceumm => platform == Platform::Nes,
             Core::Snes9x | Core::Snes9x2010 => platform == Platform::Snes,
             Core::ArqN64 => platform == Platform::N64,
+            Core::PicoDrive => matches!(platform, Platform::Sms | Platform::Md | Platform::Sega32x),
             Core::Dsperate => platform == Platform::Nds,
             Core::Pokemini => platform == Platform::Pm,
             Core::PokedaisyGba => platform == Platform::PdGba,
@@ -218,6 +227,8 @@ impl Core {
             Platform::Pico8 => [Core::Fake08, Core::Pico8],
             // slotPlus (GKD): snes9x and the lighter snes9x2010.
             Platform::Snes => [Core::Snes9x, Core::Snes9x2010],
+            // slotPlus (GKD): the Master System on PicoDrive (as plorpOS) or Gearsystem.
+            Platform::Sms => [Core::PicoDrive, Core::Gearsystem],
             // slotPlus: one core, so both sockets hold it.
             other => [Core::default_for(other); 2],
         }
@@ -253,6 +264,7 @@ impl Core {
             Platform::Nes => Core::Fceumm,
             Platform::Snes => Core::Snes9x,
             Platform::N64 => Core::ArqN64,
+            Platform::Sms | Platform::Md | Platform::Sega32x => Core::PicoDrive,
             Platform::Pm => Core::Pokemini,
             Platform::PdGba => Core::PokedaisyGba,
             Platform::PdGb | Platform::PdGbc => Core::PokedaisyGbc,

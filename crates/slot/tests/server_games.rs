@@ -79,11 +79,13 @@ fn tags_are_the_four_platforms() {
     assert_eq!(
         tags,
         [
+            "32X",
             "GB",
             "GBA",
             "GBAV",
             "GBC",
             "GG",
+            "Genesis",
             "Lynx",
             "N64",
             "NDS",
@@ -92,6 +94,7 @@ fn tags_are_the_four_platforms() {
             "PICO8",
             "PokeDaisy",
             "PokeMini",
+            "SMS",
             "SNES",
             "TG16",
             "WS",

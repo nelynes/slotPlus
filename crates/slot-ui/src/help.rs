@@ -38,6 +38,9 @@ impl QuickRow {
             | QuickRow::PlaySysNes
             | QuickRow::PlaySysSnes
             | QuickRow::PlaySysN64
+            | QuickRow::PlaySysSms
+            | QuickRow::PlaySysMd
+            | QuickRow::PlaySysSega32x
             | QuickRow::PlaySysNds
             | QuickRow::PlaySysPm
             | QuickRow::PlaySysPdGba
@@ -117,8 +120,16 @@ impl QuickRow {
             QuickRow::ScreenNes => "How NES, Famicom and Disk System games look.",
             QuickRow::ScreenSnes => "How SNES, Super Famicom and Satellaview games look.",
             QuickRow::ScreenN64 => "How Nintendo 64 games look.",
+            QuickRow::ScreenSms => "How Master System and Mark III games look.",
+            QuickRow::ScreenMd => "How Genesis and Mega Drive games look.",
+            QuickRow::ScreenSega32x => "How 32X games look.",
             QuickRow::Pico8Shader => "Shimmerless keeps pixels even when L1 fills the screen.",
-            QuickRow::NesShader | QuickRow::SnesShader | QuickRow::N64Shader => {
+            QuickRow::NesShader
+            | QuickRow::SnesShader
+            | QuickRow::N64Shader
+            | QuickRow::SmsShader
+            | QuickRow::MdShader
+            | QuickRow::Sega32xShader => {
                 "Shimmerless keeps pixels even; the others look like a TV."
             }
             QuickRow::Shader
@@ -160,11 +171,12 @@ impl QuickRow {
             | QuickRow::NesScale
             | QuickRow::SnesScale
             | QuickRow::N64Scale
+            | QuickRow::SmsScale
+            | QuickRow::MdScale
+            | QuickRow::Sega32xScale
             | QuickRow::Tg16Scale => "Integer keeps pixels sharp; Fit fills more of the screen.",
             QuickRow::N64Overclock => "A faster N64 for less slowdown. From the next start.",
-            QuickRow::N64FrameSkip => {
-                "Auto skips drawing frames when it falls behind. From the next start."
-            }
+            QuickRow::N64FrameSkip => "Auto skips frames when the N64 falls behind. Next start.",
             QuickRow::NesAspect | QuickRow::SnesAspect | QuickRow::Aspect => {
                 "Uncorrected keeps pixels square; 4:3 is a TV's shape."
             }
@@ -299,6 +311,9 @@ impl QuickRow {
             | QuickRow::NesShader
             | QuickRow::SnesShader
             | QuickRow::N64Shader
+            | QuickRow::SmsShader
+            | QuickRow::MdShader
+            | QuickRow::Sega32xShader
             | QuickRow::Shader => "Clean for sharp pixels, Retro for the old screen's look.",
             QuickRow::CheckUpdates => "Looks for a newer slotPlus, or switches to Ultra.",
             row => row.help(),

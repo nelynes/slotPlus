@@ -198,6 +198,10 @@ fn open_named(
                     Core::Fceumm => Some(Platform::Nes),
                     Core::Snes9x | Core::Snes9x2010 => Some(Platform::Snes),
                     Core::ArqN64 => Some(Platform::N64),
+                    // slotPlus (GKD): a Genesis, 32X or Master System frame (to 320x240), and a
+                    // Master System one on Gearsystem (256x192, more than a Game Gear's buffer).
+                    Core::PicoDrive => Some(Platform::Md),
+                    Core::Gearsystem if platform == Platform::Sms => Some(Platform::Sms),
                     Core::Dsperate => Some(Platform::Nds),
                     _ => None,
                 };
@@ -212,6 +216,10 @@ fn open_named(
                 // themselves, not as turbo A and B.
                 // slotPlus (GKD): and the N64's face buttons are A, B and two C buttons.
                 if matches!(core, Core::Snes9x | Core::Snes9x2010 | Core::ArqN64) {
+                    opened.set_takes_xy(true);
+                }
+                // slotPlus (GKD): a six-button Genesis pad's A (PicoDrive's Y) and Y (its X).
+                if core == Core::PicoDrive && matches!(platform, Platform::Md | Platform::Sega32x) {
                     opened.set_takes_xy(true);
                 }
                 eprintln!("slot: core {}", path.display());
@@ -325,6 +333,7 @@ pub fn colour_option(
         | Core::Snes9x
         | Core::Snes9x2010
         | Core::ArqN64
+        | Core::PicoDrive
         | Core::Dsperate
         | Core::Pokemini
         | Core::Fake08
@@ -514,6 +523,8 @@ fn has_frameskip(which: Core) -> bool {
             | Core::Fceumm
             | Core::Snes9x
             | Core::ArqN64
+            // slotPlus (GKD): PicoDrive runs every frame; no frame skip asked of it.
+            | Core::PicoDrive
             // slotPlus 3.3: fake-08 has none, and the player's own PICO-8 isn't a core.
             | Core::Fake08
             | Core::Pico8
@@ -775,6 +786,22 @@ pub fn apply_core_options(
         core.set_option("fceumm_overscan_v_bottom", "8");
         core.set_option("fceumm_overscan_h_left", "0");
         core.set_option("fceumm_overscan_h_right", "0");
+    }
+    if which == Core::PicoDrive {
+        // slotPlus (GKD): slot answers only the options it sets, so the ones that matter are
+        // set here. A six-button pad (PicoDrive's own default is three, which leaves X, Y, Z and
+        // Mode dead in the games that use them); its accurate renderer; its recompiler for the
+        // 32X's SH-2s; 44.1 kHz sound; region, Master System type and mapper found per game.
+        core.set_option("picodrive_input1", "6 button pad");
+        core.set_option("picodrive_input2", "None");
+        core.set_option("picodrive_renderer", "accurate");
+        core.set_option("picodrive_drc", "enabled");
+        core.set_option("picodrive_sound_rate", "44100");
+        core.set_option("picodrive_region", "Auto");
+        core.set_option("picodrive_smstype", "Auto");
+        core.set_option("picodrive_smsmapper", "Auto");
+        core.set_option("picodrive_ramcart", "disabled");
+        core.set_option("picodrive_frameskip", "disabled");
     }
     if which == Core::ArqN64 {
         // slotPlus (GKD): the exact software renderer arqN64 recommends for handhelds, whose
