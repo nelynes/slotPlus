@@ -261,14 +261,10 @@ impl Session {
         // slotPlus 3.3: a DS game on the RG SP runs a frame ahead too, as on the RG DS: its frame
         // is started as the last one goes on screen, so it has the whole of a present to run
         // in, not what's left of the step timeout (Mario Kart DS's races take 11-13 ms a frame).
-        // slotPlus (GKD): an N64 game too. Its frames take 6-11 ms; waited for, then drawn
-        // (2-3 ms) and swapped onto the 1600x1440 panel (5 ms), that left no room: F-Zero X ran
-        // 50-55 fps with no frame over budget (2026-12-15). Run ahead, the frame runs while the
-        // last is drawn, for one frame more of input delay.
-        let playing = matches!(self.app.phase(), Phase::Playing { .. });
         let ahead = crate::ds_view::playing(self)
-            || (self.app.core() == Core::Dsperate && playing && crate::ds_tune::ahead())
-            || (self.app.core() == Core::ArqN64 && playing);
+            || (self.app.core() == Core::Dsperate
+                && matches!(self.app.phase(), Phase::Playing { .. })
+                && crate::ds_tune::ahead());
         self.emu.as_ref().is_some_and(|emu| match ahead {
             true => emu.step_ahead(present, timeout),
             false => {
