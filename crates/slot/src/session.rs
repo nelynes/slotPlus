@@ -341,6 +341,15 @@ impl Session {
                 });
             }
         }
+        // slotPlus 3.4: SELECT + X spins the shelf to a cart picked at random.
+        entries.push(Entry {
+            chord: Chord {
+                modifier: Some(Mod::Select),
+                button: Btn::X,
+            },
+            action: Action::PickForMe,
+            contexts: Contexts::SHELF,
+        });
         if self.app.repair_offered() {
             let chord = Chord {
                 modifier: Some(Mod::Select),

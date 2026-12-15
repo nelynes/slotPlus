@@ -29,6 +29,11 @@ use crate::art::jobs::{no_art_jobs, ArtEvent, ArtJob, ArtJobs};
 #[path = "app_shelf.rs"]
 mod shelf;
 pub use shelf::PairFor;
+
+// slotPlus 3.4: Pick for Me.
+#[path = "app_pick.rs"]
+mod pick;
+pub use pick::SPIN_MS;
 use crate::art::make::Kind as ArtKind;
 use crate::audio::Sfx;
 use crate::ble::{Ble, BleWant, Heard};
@@ -1057,6 +1062,9 @@ pub struct App {
     shelf: shelf::Shelf,
     /// Which service the pairing screen is linking.
     pair_for: PairFor,
+    /// slotPlus 3.4: Pick for Me's spin, and its generator.
+    spin: Option<pick::Spin>,
+    pick_seed: u64,
     romm_poll_at: Millis,
     romm_open: bool,
     romm_carts: Option<Vec<Cart>>,
@@ -1494,6 +1502,12 @@ impl App {
             shelf_jobs: crate::retroshelf::no_shelf_jobs(),
             shelf: shelf::Shelf::default(),
             pair_for: PairFor::Romm,
+            spin: None,
+            pick_seed: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos() as u64)
+                .unwrap_or(1)
+                | 1,
             romm_poll_at: 0,
             romm_open: false,
             romm_carts: None,
@@ -9435,6 +9449,11 @@ impl App {
                     self.open_moving(now)
                 }
                 _ if self.shelf_picker.is_some() => self.shelf_picker_input(action),
+                // slotPlus 3.4: Pick for Me, and its spin, which takes no other press.
+                _ if self.spin_holds_input() => {}
+                Action::PickForMe if !self.picker_open() && self.edit.is_none() => {
+                    self.pick_for_me()
+                }
                 Action::ShelfPicker if self.shelf_picker_offered() => self.open_shelf_picker(),
                 _ if self.edit.is_some() && !self.picker_open() => self.edit_input(action, now),
                 Action::SelectTap if !self.picker_open() => self.open_studio(),
@@ -11306,6 +11325,7 @@ impl App {
     }
 
     fn timers(&mut self) {
+        self.spin_tick();
         self.game_screen_tick();
         self.new_hover_tick();
         self.step_ra_scan();
