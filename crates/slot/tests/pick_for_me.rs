@@ -1,4 +1,4 @@
-//! slotPlus 3.4: Pick for Me. SELECT + X on a shelf spins it like a slot machine's reel and
+//! slotPlus 3.4: Pick for Me. SELECT + Y on a shelf spins it like a slot machine's reel and
 //! lands on a cart picked at random: never the one in front, and one never played on this
 //! card while there are any.
 
@@ -132,10 +132,10 @@ fn a_shelf_of_one_has_nothing_to_pick() {
     assert!(!a.spinning());
 }
 
-/// SELECT and X together on the shelf spin it, and open neither Cart Studio (a tap of
-/// SELECT) nor anything X does alone.
+/// SELECT and Y together on the shelf spin it, and open neither Cart Studio (a tap of
+/// SELECT) nor anything Y does alone: no favorite, no collections.
 #[test]
-fn select_and_x_spin_the_shelf() {
+fn select_and_y_spin_the_shelf() {
     let (d, _) = card();
     let (mut s, _motor) = common::session_with_platform(d.path());
     let mut now = 1_000;
@@ -144,10 +144,20 @@ fn select_and_x_spin_the_shelf() {
         s.update(0.016);
     }
     s.feed([slot_input::RawEvent::Down(Btn::Select)], now);
-    s.feed([slot_input::RawEvent::Down(Btn::X)], now + 40);
-    s.feed([slot_input::RawEvent::Up(Btn::X)], now + 120);
+    s.feed([slot_input::RawEvent::Down(Btn::Y)], now + 40);
+    s.feed([slot_input::RawEvent::Up(Btn::Y)], now + 120);
     s.feed([slot_input::RawEvent::Up(Btn::Select)], now + 160);
     assert!(s.app().spinning());
     assert!(s.app().studio().is_none());
-    assert!(s.app().keyboard().is_none());
+    assert!(s.app().edit().is_none(), "no collections");
+    for _ in 0..(SPIN_MS / 16 + 4) {
+        now += 16;
+        s.update(0.016);
+    }
+    for stem in CARTS {
+        assert!(
+            !s.app().is_favorite(Platform::Gba, stem),
+            "{stem} favorited"
+        );
+    }
 }

@@ -1,4 +1,4 @@
-//! slotPlus 3.4: Pick for Me. SELECT + X on a shelf spins it like a slot machine's reel and
+//! slotPlus 3.4: Pick for Me. SELECT + Y on a shelf spins it like a slot machine's reel and
 //! lands on a cart picked at random: one never played on this card if there is any, and
 //! never the one already in front.
 
@@ -61,7 +61,7 @@ impl App {
         }
     }
 
-    /// SELECT + X on the shelf.
+    /// SELECT + Y on the shelf.
     pub(super) fn pick_for_me(&mut self) {
         if self.spin.is_some() || !matches!(self.phase, Phase::Shelf) {
             return;

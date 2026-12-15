@@ -341,11 +341,11 @@ impl Session {
                 });
             }
         }
-        // slotPlus 3.4: SELECT + X spins the shelf to a cart picked at random.
+        // slotPlus 3.4: SELECT + Y spins the shelf to a cart picked at random.
         entries.push(Entry {
             chord: Chord {
                 modifier: Some(Mod::Select),
-                button: Btn::X,
+                button: Btn::Y,
             },
             action: Action::PickForMe,
             contexts: Contexts::SHELF,
