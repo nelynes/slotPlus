@@ -530,10 +530,9 @@ pub fn shelf_cart_shaped(
     scale: f32,
 ) -> Placed {
     if shell.is_none() {
-        if !opens_wide(size) {
-            return shelf_cart_sized(canvas, size, x, scale);
-        }
-        return shelf_cart_at(canvas, x, scale);
+        // At its own size, wide or not: a SNES or N64 cart opens the GBA's way but is
+        // narrower than a GBA cart, and drawn as one it grew and stood off centre.
+        return shelf_cart_sized(canvas, size, x, scale);
     }
     let (w, h) = (GB_CART_W as f32 * scale, GB_CART_H as f32 * scale);
     Placed {

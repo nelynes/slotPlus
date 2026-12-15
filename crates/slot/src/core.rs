@@ -775,6 +775,10 @@ pub fn apply_core_options(
         core.set_option("arq_n64_rdp_threads", "auto");
         core.set_option("arq_n64_frameskip", "disabled");
         core.set_option("arq_n64_face_c", "enabled");
+        // No Control Swap, and no Start + D-pad hotkeys for it: held, START would hold the d-pad
+        // back and reach the game only as a short press.
+        core.set_option("arq_n64_control_swap", "disabled");
+        core.set_option("arq_n64_swap_hotkeys", "disabled");
         core.set_option("arq_n64_expansion", "auto");
     }
     if which == Core::Ngp {

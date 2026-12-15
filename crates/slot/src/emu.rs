@@ -145,9 +145,34 @@ struct Pace {
     core: Duration,
     worst: Duration,
     late: u64,
+    /// slotPlus (GKD): the frames the core was handed the stick off centre, and how far it went.
+    stick_frames: u64,
+    stick_far: (u16, u16),
 }
 
 impl Pace {
+    /// slotPlus (GKD): the stick as this frame handed it to the core.
+    fn stick(&mut self, x: i16, y: i16) {
+        if x != 0 || y != 0 {
+            self.stick_frames += 1;
+            self.stick_far = (
+                self.stick_far.0.max(x.unsigned_abs()),
+                self.stick_far.1.max(y.unsigned_abs()),
+            );
+        }
+    }
+
+    /// slotPlus (GKD): said when the game stops, if the stick was ever moved, so a log shows
+    /// whether a stick that seemed dead reached the core.
+    fn said_stick(&self) -> Option<String> {
+        (self.stick_frames > 0).then(|| {
+            format!(
+                "the stick reached the core off centre in {} frames, as far as x {} y {}",
+                self.stick_frames, self.stick_far.0, self.stick_far.1
+            )
+        })
+    }
+
     fn ran(&mut self, frames: u32, core: Duration) {
         self.presents += 1;
         self.frames += u64::from(frames);
@@ -1075,7 +1100,9 @@ impl Worker {
                                 self.shared.pointer.load(Ordering::Relaxed),
                             ));
                             let stick = self.shared.analog.load(Ordering::Relaxed);
-                            core.set_analog(stick as u16 as i16, (stick >> 16) as u16 as i16);
+                            let (x, y) = (stick as u16 as i16, (stick >> 16) as u16 as i16);
+                            pace.stick(x, y);
+                            core.set_analog(x, y);
                             core.run_frame(input)
                         }
                     }
@@ -1256,6 +1283,9 @@ impl Worker {
         ring.set_muted(false);
         ring.set_idle(false);
         if let Some(said) = pace.said(av.fps, owed.implied_fps()) {
+            eprintln!("slot: emu: {said}");
+        }
+        if let Some(said) = pace.said_stick() {
             eprintln!("slot: emu: {said}");
         }
         let (dropped, starved, xruns) = (ring.overruns(), ring.underruns(), ring.xruns());

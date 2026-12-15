@@ -189,6 +189,10 @@ fn read_node(
                     events.extend(hat.feed(ev));
                     if ev.kind == EV_ABS {
                         let (x, y) = hat.analog();
+                        // slotPlus (GKD): once, so a log shows the stick is read at all.
+                        if (x != 0 || y != 0) && !STICK_SEEN.swap(true, Ordering::Relaxed) {
+                            eprintln!("slot: input: {label}: the stick moved (x {x} y {y})");
+                        }
                         analog.store(
                             u32::from(x as u16) | (u32::from(y as u16) << 16),
                             Ordering::Relaxed,
@@ -207,6 +211,9 @@ fn read_node(
             .extend(events);
     }
 }
+
+/// slotPlus (GKD): the stick has been seen off centre since slot started.
+static STICK_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 struct Trace {
     keymap: Keymap,
