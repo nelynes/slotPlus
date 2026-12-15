@@ -43,6 +43,8 @@ pub struct Frontend {
     achievements: crate::achievement_ui::Notifications,
     session: Session,
     write_gaps: Option<(Instant, Vec<f32>)>,
+    /// slotPlus (GKD): the screen effect last logged, so a log shows when it changed.
+    effect_said: Option<slot_gfx::ScreenEffect>,
     grounds: Option<(TexId, Option<TexId>, (u32, u32))>,
     start: Instant,
     last: Instant,
@@ -660,6 +662,7 @@ impl Frontend {
             achievements: crate::achievement_ui::Notifications::new(),
             session,
             write_gaps: None,
+            effect_said: None,
             start: now,
             last: now,
             draws: Vec::new(),
@@ -1372,7 +1375,13 @@ impl Frontend {
         compositor.set_saturation(self.session.app().saturation());
         compositor.set_contrast(self.session.app().contrast());
         compositor.set_picture(self.session.app().picture_rect());
-        compositor.set_screen_effect(self.session.app().screen_effect());
+        let effect = self.session.app().screen_effect();
+        // slotPlus (GKD): a line when the effect changes, so a slowdown in the log can be set
+        // against the shader that was on.
+        if self.effect_said.replace(effect) != Some(effect) {
+            eprintln!("slot: screen: effect {effect:?}");
+        }
+        compositor.set_screen_effect(effect);
         compositor.set_lcd(self.session.app().lcd());
         compositor.set_frame_blend(self.session.app().frame_blend());
         compositor.set_shake(self.session.app().screen_shake());

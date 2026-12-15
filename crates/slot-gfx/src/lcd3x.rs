@@ -68,6 +68,11 @@ mod tests {
         assert_eq!(ScreenEffect::Crt.mode(), 9.0);
         assert_eq!(ScreenEffect::CurvedCrt.mode(), 10.0);
         assert!(crate::shaders::GAME_FRAG.contains("u_mode > 9.5"));
+        // Outside the picture the Curved CRT is black, so no straight row shows over the curve.
+        let frag = crate::shaders::GAME_FRAG;
+        let outside = &frag[frag.find("if (!inside) {").unwrap()
+            ..frag.find("} else if (u_mode > 9.5) {").unwrap()];
+        assert!(outside.contains("u_mode > 9.5") && outside.contains("c = vec3(0.0);"));
         assert!(crate::shaders::GAME_FRAG.contains("u_mode > 8.5"));
         assert!(crate::shaders::GAME_FRAG.contains("u_mode > 7.5"));
         assert!(crate::shaders::GAME_FRAG.contains("u_mode > 6.5"));

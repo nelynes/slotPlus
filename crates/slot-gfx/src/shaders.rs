@@ -141,6 +141,12 @@ void main() {
     vec3 c = u_sharp > 0.5 ? sharp_sample(uv) : texture2D(u_game, uv).rgb;
     bool inside = all(greaterThanEqual(uv, u_pic.xy)) && all(lessThan(uv, u_pic.zw));
     if (!inside) {
+        // slotPlus (GKD): the Curved CRT draws its own black round the bowed picture, so a
+        // row of the drawn area outside the picture (N64's cropped 300x223 reaches one above
+        // it) is black too, not a straight line over the curve.
+        if (u_mode > 9.5) {
+            c = vec3(0.0);
+        }
     } else if (u_mode > 9.5) {
         // slotPlus (GKD): Curved CRT, after Cannoli's CRT Lite (CannoliHQ/cannoli,
         // GPL-3.0): the picture bowed as a tube's face, triangle scanlines, an aperture
