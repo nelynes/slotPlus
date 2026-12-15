@@ -89,6 +89,13 @@ achievements; for a version it doesn't support it sends a stand-in, which isn't 
 A gold trophy on the shelf marks a game with a downloaded set, and **Achievements Ready**
 shows with it for three seconds when that game starts.
 
+## On the Game Boy Printer
+
+With a game's cart open, SELECT prints its set: every achievement with its badge, title, points
+and description. The sheet comes back half as large again, in the middle of the screen, and Up
+and Down scroll it. **Y (Easy Read)** swaps the paper for a plain list in large type on a dark
+screen, with the badges in colour; Y again brings the paper back, and B puts it away.
+
 ## Wi-Fi and offline play
 
 slotPlus uses Slot's Wi-Fi, which is up on the shelf and off while a game runs (but for its badges, above), and nothing is

@@ -2617,6 +2617,21 @@ pub fn print_list_legends(ink: [u8; 3]) -> [UndoFace; 2] {
     ]
 }
 
+/// slotPlus 3.4: Y Easy Read, on an achievement list's sheet.
+pub fn print_easy_legend(ink: [u8; 3]) -> UndoFace {
+    with_hint(small_button(ButtonLegend::Y), "Easy Read", Some(ink), true)
+}
+
+/// slotPlus 3.4: the readable list's legends: Scroll, Y Paper, B Done.
+pub fn print_easy_back_legends(ink: [u8; 3]) -> Vec<UndoFace> {
+    let [scroll, done] = print_list_legends(ink);
+    vec![
+        scroll,
+        with_hint(small_button(ButtonLegend::Y), "Paper", Some(ink), true),
+        done,
+    ]
+}
+
 pub fn small_prompt_legends(ink: [u8; 3], no: &str, yes: &str) -> [UndoFace; 2] {
     [
         with_hint(small_button(ButtonLegend::B), no, Some(ink), true),

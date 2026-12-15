@@ -19,6 +19,13 @@ use crate::text;
 const VIEW_TOP: usize = 10;
 const VIEW_BOTTOM: usize = STOP_Y - 10;
 pub const VIEW_H: usize = VIEW_BOTTOM - VIEW_TOP;
+/// slotPlus 3.4: an achievement list's sheet is shown half as large again, so only its top
+/// 320 rows fit the screen: its window and legends sit higher. Its legends are printed
+/// smaller, to come out their usual size, in two rows.
+const SHORT_STOP_Y: usize = 272;
+const SHORT_LEGEND_H: u32 = 18;
+const SHORT_ROW: usize = 22;
+const SHORT_VIEW_BOTTOM: usize = SHORT_STOP_Y - 10;
 /// How far the list fades out where it runs past the window.
 const FADE: usize = 10;
 const SIDE: usize = 12;
@@ -461,9 +468,14 @@ fn wrap(text: &str, px: f32, width: f32, most: usize) -> Vec<String> {
 pub struct Printout {
     strip: Strip,
     paper: Paper,
-    legends: Vec<(UndoFace, usize)>,
+    /// Each with where it goes across, and how far below the legends' top.
+    legends: Vec<(UndoFace, usize, usize)>,
     /// Kept with the teeth of the tear bar at both ends, as a strip torn off the printer.
     torn: bool,
+    /// slotPlus 3.4: the window and legends raised, for the larger sheet.
+    short: bool,
+    /// slotPlus 3.4: the list again, for the readable view.
+    readable: Option<crate::readable::Readable>,
 }
 
 impl Printout {
@@ -679,7 +691,7 @@ impl Printout {
         let mut x = PW.saturating_sub(width) / 2;
         for legend in row {
             let w = legend.w as usize;
-            placed.push((legend, x));
+            placed.push((legend, x, 0));
             x += w + gap;
         }
         Printout {
@@ -687,7 +699,71 @@ impl Printout {
             paper: Paper::new(),
             legends: placed,
             torn,
+            short: false,
+            readable: None,
         }
+    }
+
+    /// slotPlus 3.4: shown on the larger sheet, with the readable view behind Y: the
+    /// window and legends sit higher, and Y Easy Read joins the legends.
+    pub fn larger(mut self, readable: crate::readable::Readable) -> Printout {
+        self.short = true;
+        self.readable = Some(readable);
+        let small = |f: UndoFace| {
+            let w = (f.w as f32 * SHORT_LEGEND_H as f32 / f.h as f32).round() as u32;
+            let rgba = crate::art::cover_rgba(&f.rgba, f.w, f.h, w, SHORT_LEGEND_H)
+                .unwrap_or_else(|| vec![0; (w * SHORT_LEGEND_H * 4) as usize]);
+            UndoFace {
+                rgba,
+                w,
+                h: SHORT_LEGEND_H,
+            }
+        };
+        let [scroll, done] = print_list_legends([0, 0, 0]).map(small);
+        let easy = small(crate::quick_menu::print_easy_legend([0, 0, 0]));
+        let rows: Vec<Vec<UndoFace>> = match self.strip.h > self.view_h() {
+            true => vec![vec![scroll, done], vec![easy]],
+            false => vec![vec![easy, done]],
+        };
+        self.legends.clear();
+        for (i, row) in rows.into_iter().enumerate() {
+            let gap = 12;
+            let width: usize =
+                row.iter().map(|l| l.w as usize).sum::<usize>() + gap * (row.len() - 1);
+            let mut x = PW.saturating_sub(width) / 2;
+            for legend in row {
+                let w = legend.w as usize;
+                self.legends.push((legend, x, i * SHORT_ROW));
+                x += w + gap;
+            }
+        }
+        self
+    }
+
+    pub fn readable(&self) -> Option<&crate::readable::Readable> {
+        self.readable.as_ref()
+    }
+
+    pub fn is_larger(&self) -> bool {
+        self.short
+    }
+
+    fn view_bottom(&self) -> usize {
+        match self.short {
+            true => SHORT_VIEW_BOTTOM,
+            false => VIEW_BOTTOM,
+        }
+    }
+
+    fn stop_y(&self) -> usize {
+        match self.short {
+            true => SHORT_STOP_Y,
+            false => STOP_Y,
+        }
+    }
+
+    fn view_h(&self) -> usize {
+        self.view_bottom() - VIEW_TOP
     }
 
     /// How tall the whole list is.
@@ -697,21 +773,22 @@ impl Printout {
 
     /// How far the list can scroll.
     pub fn max_scroll(&self) -> usize {
-        self.strip.h.saturating_sub(VIEW_H)
+        self.strip.h.saturating_sub(self.view_h())
     }
 
     /// The printer's sheet with the list `scroll` pixels down showing through it.
     pub fn window(&self, scroll: usize) -> UndoFace {
         let scroll = scroll.min(self.max_scroll());
         let mut ink = vec![0.0f32; PW * PH];
-        for wy in VIEW_TOP..VIEW_BOTTOM {
+        let (view_bottom, view_h) = (self.view_bottom(), self.view_h());
+        for wy in VIEW_TOP..view_bottom {
             let sy = scroll + wy - VIEW_TOP;
             if sy >= self.strip.h {
                 break;
             }
             // Fade where the list runs on past the window.
             let from_top = wy - VIEW_TOP;
-            let from_bottom = VIEW_BOTTOM - 1 - wy;
+            let from_bottom = view_bottom - 1 - wy;
             let mut fade = 1.0f32;
             if scroll > 0 && from_top < FADE {
                 fade = fade.min(from_top as f32 / FADE as f32);
@@ -726,8 +803,8 @@ impl Printout {
         }
         if self.max_scroll() > 0 {
             // Where the window is in the list: a thin track and a heavier thumb.
-            let track = VIEW_BOTTOM - VIEW_TOP - 8;
-            let thumb = (track * VIEW_H / self.strip.h).max(14);
+            let track = view_bottom - VIEW_TOP - 8;
+            let thumb = (track * view_h / self.strip.h).max(14);
             let at = VIEW_TOP + 4 + (track - thumb) * scroll / self.max_scroll();
             for y in VIEW_TOP + 4..VIEW_TOP + 4 + track {
                 ink[y * PW + TRACK_X] = 0.25;
@@ -738,8 +815,8 @@ impl Printout {
                 }
             }
         }
-        for (legend, x) in &self.legends {
-            stamp(&mut ink, legend, *x, STOP_Y);
+        for (legend, x, below) in &self.legends {
+            stamp(&mut ink, legend, *x, self.stop_y() + below);
         }
         let mut rgba = vec![0u8; PW * PH * 4];
         let across = across();

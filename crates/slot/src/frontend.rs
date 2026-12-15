@@ -395,6 +395,9 @@ fn sync_set_print(
     if let Some(sheet) = print.take_sheet() {
         have.set_paper_face(compositor, &sheet);
     }
+    if let Some(easy) = print.take_easy() {
+        have.set_easy_face(compositor, &easy);
+    }
 }
 
 fn sync_fetch_art(app: &mut App, compositor: &mut Compositor, st: &mut FetchSync) {

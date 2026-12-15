@@ -37,6 +37,7 @@ mod quick_menu;
 mod rebuild;
 mod receipt;
 pub mod printout;
+pub mod readable;
 mod refusal;
 mod shelf;
 mod shell;

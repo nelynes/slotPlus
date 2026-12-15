@@ -14652,6 +14652,8 @@ impl App {
         match action {
             Action::GbaDown(Btn::B) => print.stop(now),
             Action::GbaDown(Btn::A) => print.skip(now),
+            // slotPlus 3.4: Y swaps an achievement list's paper for the readable list.
+            Action::GbaDown(Btn::Y) => print.toggle_easy(now),
             Action::GbaDown(Btn::Up) => print.hold(Some(-1.0), now),
             Action::GbaDown(Btn::Down) => print.hold(Some(1.0), now),
             Action::GbaUp(Btn::Up | Btn::Down) => print.hold(None, now),
@@ -18662,6 +18664,13 @@ impl App {
             return print_draws(frame, tex, self.canvas(), out);
         }
         print_draws(frame, tex, self.canvas(), out);
+        // slotPlus 3.4: the readable achievement list, over the paper.
+        if self.server.is_none() {
+            let alpha = self.set_print.as_ref().map_or(0.0, |p| p.easy_alpha(self.now()));
+            if alpha > 0.0 {
+                out.push(tex.easy_draw(self.canvas(), alpha));
+            }
+        }
         self.hud.draw(self.canvas(), self.now(), out);
     }
 

@@ -2961,6 +2961,37 @@ fn the_printer_takes_the_buttons_while_it_prints() {
     );
 }
 
+/// slotPlus 3.4: Y on a laid-down achievement list brings up the readable list, and Y
+/// again takes it away; B from there puts it all away.
+#[test]
+fn y_on_an_achievement_list_brings_up_the_readable_list() {
+    let (_d, mut app) = on_shelf(&["Emerald", "Zzz"]);
+    fake_picker_faces(&mut app);
+    app.apply(Action::GbaDown(Btn::Start));
+    let list = slot_ui::printout::PrintList {
+        game: "Emerald".into(),
+        printed: "16 NOV 2026".into(),
+        rows: Vec::new(),
+    };
+    let readable = slot_ui::readable::Readable::new(&list);
+    app.print_set_with(slot_ui::printout::Printout::new(&list).larger(readable));
+    for _ in 0..200 {
+        app.update(0.05);
+        // The frontend puts each sheet on the paper; the printer waits for the first.
+        app.set_print_mut().unwrap().take_sheet();
+    }
+    app.apply(Action::GbaDown(Btn::Y));
+    assert!(app.set_print().unwrap().easy_on());
+    app.apply(Action::GbaDown(Btn::Y));
+    assert!(!app.set_print().unwrap().easy_on());
+    app.apply(Action::GbaDown(Btn::Y));
+    app.apply(Action::GbaDown(Btn::B));
+    for _ in 0..200 {
+        app.update(0.05);
+    }
+    assert!(app.set_print().is_none(), "B put it all away");
+}
+
 /// slotPlus 3.3: armGBA is the Game Boy board's middle chip, and keeping it writes it.
 #[test]
 fn choosing_armgba_on_a_game_boy_cart_writes_it() {
