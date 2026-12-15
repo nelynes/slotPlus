@@ -18,7 +18,8 @@
 #define WIDE 260.0f
 #define DEEP 190.0f
 #define FRONT_Y 6.0f
-#define ROUND 12.0f
+#define ROUND 3.5f   /* where the sides turn into the top: a tight edge */
+#define TAPER 0.10f  /* and the sides lean in a little as they rise */
 
 typedef struct { float x, y, z; } V;
 static V v(float x, float y, float z) { V r = {x, y, z}; return r; }
@@ -79,7 +80,8 @@ static float rounded(float a, float b, float r) {
 static const float PORTS[4] = {-PORT_OUT, -PORT_IN, PORT_IN, PORT_OUT};
 
 static float sdf(V p) {
-    float pl = plan(p.x, p.y);
+    float pl0 = plan(p.x, p.y);
+    float pl = pl0 + TAPER * fmaxf(p.z - 20.0f, 0);
     float th = top_h(p.x, p.y);
     /* The upper shell, its top edge rounded all the way round. */
     float d = fmaxf(rounded(pl, p.z - th, ROUND), 19.6f - p.z);
@@ -105,8 +107,8 @@ static float sdf(V p) {
         d = fminf(d, knob);
     }
     /* The base, set in under the shell, and the block that fills the seam between them. */
-    d = fminf(d, fmaxf(pl + 3.5f, fmaxf(p.z - 18.6f, 1.0f - p.z)));
-    d = fminf(d, fmaxf(pl + 5.0f, fmaxf(p.z - 40.0f, 1.0f - p.z)));
+    d = fminf(d, fmaxf(pl0 + 3.5f, fmaxf(p.z - 18.6f, 1.0f - p.z)));
+    d = fminf(d, fmaxf(pl0 + 5.0f, fmaxf(p.z - 40.0f, 1.0f - p.z)));
     /* The bay at the back, low down, where the power and picture leads go. */
     {
         float bx = fabsf(p.x - 8.0f) - 62.0f, by = 176.0f - p.y, bz = fabsf(p.z - 15.0f) - 11.0f;
@@ -116,7 +118,7 @@ static float sdf(V p) {
     /* The two round pods at the front corners, a seam round each high and low. */
     for (int s = -1; s <= 1; s += 2) {
         float rr = hypotf(p.x - s * FOOT_X, p.y - FOOT_Y) - FOOT_R;
-        float f = fmaxf(rounded(rr, p.z - 41.5f, 6.0f), -p.z);
+        float f = fmaxf(rounded(rr + TAPER * fmaxf(p.z - 30.0f, 0), p.z - 41.5f, 3.0f), -p.z);
         float hi = fmaxf(fabsf(p.z - 30.0f) - 0.5f, -(rr + 1.4f));
         float lo = fmaxf(fabsf(p.z - 10.0f) - 0.5f, -(rr + 1.4f));
         d = fminf(d, fmaxf(f, -fminf(hi, lo)));
@@ -125,7 +127,7 @@ static float sdf(V p) {
     for (int i = 0; i < 4; i++) {
         float q = hypotf(p.x - PORTS[i], p.z - PORT_Z);
         float ring = fmaxf(q - PORT_R, fmaxf(FRONT_Y - 2.6f - p.y, p.y - 16.0f));
-        ring = fmaxf(ring, -fmaxf(q - PORT_R + 3.0f, p.y - FRONT_Y + 1.2f));
+        ring = fmaxf(ring, -fmaxf(q - PORT_R + 2.5f, p.y - FRONT_Y + 1.2f));
         d = fminf(d, ring);
     }
     return d;
@@ -225,9 +227,9 @@ int main(int argc, char **argv) {
             if (p.y < 30 && n.y < -0.12f && p.z < front_tall) {
                 sample(&front, (p.x + WIDE / 2) * fpm, (front_tall - p.z) * fpm, s);
                 /* Fading out where the face turns up into the top. */
-                s[3] *= smooth(0.12f, 0.34f, -n.y);
+                s[3] *= smooth(0.12f, 0.30f, -n.y);
                 for (int c = 0; c < 3; c++) col[c] = col[c] * (1 - s[3]) + s[c] * s[3];
-                if (fabsf(p.x) < PLATE_HX && p.z > PLATE_Z0 && p.z < PLATE_Z1 && s[3] > 0.5f) { gloss = 0.55f; shine = 60; }
+                if (fabsf(p.x) < PLATE_HX && p.z > PLATE_Z0 && p.z < PLATE_Z1 + 3 && s[3] > 0.5f) { gloss = 0.9f; shine = 90; }
             }
             /* Light: the key with its shadow, the sky, a little from the other side. */
             float ao = 1;

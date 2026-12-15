@@ -44,8 +44,8 @@ SHAPE = dict(
     SLOT_HX=60.0, SLOT_Y=154.0, SLOT_HY=10.0,
     POWER_X=-56.0, POWER_Y=64.0, RESET_X=56.0, RESET_Y=64.0,
     FOOT_X=104.0, FOOT_Y=28.0, FOOT_R=26.0,
-    PORT_IN=38.0, PORT_OUT=67.0, PORT_Z=28.5, PORT_R=12.5,
-    PLATE_HX=26.0, PLATE_Z0=37.0, PLATE_Z1=59.0,
+    PORT_IN=38.0, PORT_OUT=67.0, PORT_Z=28.0, PORT_R=10.5,
+    PLATE_HX=27.0, PLATE_Z0=38.0, PLATE_Z1=61.0,
 )
 P = 8                 # the painted details' pixels per millimetre
 FRONT_TALL = 72.0     # how much of the front its picture covers, from the ground up
@@ -141,24 +141,33 @@ def front_details():
     # The four controller sockets: a light grey ring and face, the mouth with its three
     # pins, and the player's dots under it.
     r, pz = s['PORT_R'], s['PORT_Z']
+    k = r / 13.0
     for n, px in enumerate((-s['PORT_OUT'], -s['PORT_IN'], s['PORT_IN'], s['PORT_OUT']), 1):
         d.ellipse(box(px - r - 0.4, pz - r - 0.4, px + r + 0.4, pz + r + 0.4), fill=SOCKET)
-        d.ellipse(box(px - r + 3.0, pz - r + 3.0, px + r - 3.0, pz + r - 3.0), fill=(142, 142, 148))
-        d.rounded_rectangle(box(px - 7.2, pz - 2.4, px + 7.2, pz + 5.0), radius=2.4 * P, fill=(26, 26, 30))
-        d.rounded_rectangle(box(px - 6.2, pz - 1.6, px + 6.2, pz + 1.2), radius=1.2 * P, fill=(60, 60, 66))
-        for k in (-3.6, 0.0, 3.6):
-            d.ellipse(box(px + k - 1.1, pz - 1.3, px + k + 1.1, pz + 0.9), fill=(18, 18, 22))
-        for k in range(n):
-            x = px + (k - (n - 1) / 2) * 2.2
-            d.ellipse(box(x - 0.55, pz - 6.6, x + 0.55, pz - 5.5), fill=(70, 70, 76))
-    # The black plate: slotPlus where the maker's name was, and four dots in the buttons'
-    # colours where its mark was.
+        d.ellipse(box(px - r + 2.5, pz - r + 2.5, px + r - 2.5, pz + r - 2.5), fill=(142, 142, 148))
+        d.rounded_rectangle(box(px - 7.2 * k, pz - 2.4 * k, px + 7.2 * k, pz + 5.0 * k), radius=2.4 * k * P, fill=(26, 26, 30))
+        d.rounded_rectangle(box(px - 6.2 * k, pz - 1.6 * k, px + 6.2 * k, pz + 1.2 * k), radius=1.2 * k * P, fill=(60, 60, 66))
+        for j in (-3.6 * k, 0.0, 3.6 * k):
+            d.ellipse(box(px + j - 1.1 * k, pz - 1.3 * k, px + j + 1.1 * k, pz + 0.9 * k), fill=(18, 18, 22))
+        for j in range(n):
+            x = px + (j - (n - 1) / 2) * 1.9
+            d.ellipse(box(x - 0.5, pz - 6.6 * k, x + 0.5, pz - 6.6 * k + 1.0), fill=(70, 70, 76))
+    # The gloss black panel, all of it on the front: wider at its top than its foot, its
+    # top edge arched as the dome over it, its lower corners well rounded. slotPlus where
+    # the maker's name was, and four dots in the buttons' colours where its mark was.
     hx, z0, z1 = s['PLATE_HX'], s['PLATE_Z0'], s['PLATE_Z1']
-    d.rounded_rectangle(box(-hx, z0, hx, z1), radius=3.5 * P, fill=(12, 12, 16))
-    d.text((X(0), Z(z1 - 8.0)), 'slotPlus', font=font('bold', 7.4), fill=(232, 232, 236), anchor='mm')
-    for k, c in enumerate(((214, 48, 44), (40, 150, 70), (44, 84, 200), (236, 190, 40))):
-        x = (k - 1.5) * 7.0
-        d.ellipse(box(x - 2.3, z0 + 4.0, x + 2.3, z0 + 8.6), fill=c)
+    top = [(x, z1 + 2.2 * (1 - (x / hx) ** 2)) for x in np.linspace(-hx, hx, 40)]
+    shape = top + [(hx - 4.0, z0), (-hx + 4.0, z0)]
+    mask = Image.new('L', img.size, 0)
+    ImageDraw.Draw(mask).polygon([(X(x), Z(z)) for x, z in shape], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(2.6 * P)).point(lambda v: 255 if v > 128 else 0)
+    mask = mask.filter(ImageFilter.GaussianBlur(P / 6))
+    img.paste(Image.new('RGBA', img.size, (10, 10, 13, 255)), (0, 0), mask)
+    d = ImageDraw.Draw(img)
+    d.text((X(0), Z(z1 - 6.5)), 'slotPlus', font=font('bold', 7.6), fill=(232, 232, 236), anchor='mm')
+    for j, c in enumerate(((214, 48, 44), (40, 150, 70), (44, 84, 200), (236, 190, 40))):
+        x = (j - 1.5) * 7.0
+        d.ellipse(box(x - 2.3, z0 + 4.5, x + 2.3, z0 + 9.1), fill=c)
     # The power light, under the plate.
     d.rounded_rectangle(box(-3.4, 21.0, 3.4, 23.6), radius=1.3 * P, fill=(40, 10, 10))
     d.rounded_rectangle(box(-2.8, 21.4, 2.8, 23.2), radius=1.0 * P, fill=(226, 44, 36))
