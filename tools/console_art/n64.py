@@ -42,7 +42,7 @@ SHAPE = dict(
     DECK=51.0,                               # the shoulders and the flat deck at the back
     DISH_A=57.0, DISH_B=47.0, DISH_Y=141.0,   # the scoop in the dome's back: half its width, its depth, where it ends
     SLOT_HX=60.0, SLOT_Y=154.0, SLOT_HY=10.0,
-    POWER_X=-56.0, POWER_Y=52.0, RESET_X=56.0, RESET_Y=52.0,
+    POWER_X=-56.0, POWER_Y=52.0, RESET_X=56.0, RESET_Y=52.0, SWITCH=0.8,
     FOOT_X=104.0, FOOT_Y=28.0, FOOT_R=26.0,
     PORT_IN=38.0, PORT_OUT=67.0, PORT_Z=28.0, PORT_R=10.5,
     PLATE_HX=25.0, PLATE_Z0=28.5, PLATE_Z1=46.5,
@@ -98,7 +98,7 @@ def top_details():
         d.rounded_rectangle(box(x - 1.3, y0, x + 1.3, y1), radius=1.2 * P, fill=DARK)
         d.line([X(x + 1.5), Y(y0 + 1), X(x + 1.5), Y(y1 - 1)], fill=(96, 94, 102, 200), width=max(1, P // 4))
     # The expansion lid between POWER and RESET, a rectangle: its seam, the latch at its back, four dots.
-    lid = [(-30, 26), (30, 26), (30, 66), (-30, 66)]
+    lid = [(-24, 30), (24, 30), (24, 62), (-24, 62)]
     pts = [(X(x), Y(y)) for x, y in lid]
     seam = Image.new('L', img.size, 0)
     ImageDraw.Draw(seam).polygon(pts, fill=255)
@@ -108,22 +108,22 @@ def top_details():
     line = Image.fromarray(np.where(np.array(seam) > 0, 0, np.array(line)).astype(np.uint8))
     img.paste(Image.new('RGBA', img.size, DARK + (235,)), (0, 0), line)
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle(box(-5.5, 62.5, 5.5, 68.5), radius=1.2 * P, fill=(30, 30, 34), outline=DARK)
-    d.rounded_rectangle(box(-4.3, 63.6, 4.3, 67.4), radius=0.9 * P, fill=(74, 72, 78))
-    for x in (-9.0, -3.0, 3.0, 9.0):
-        d.ellipse(box(x - 0.6, 57.4, x + 0.6, 58.6), fill=DARK)
-    pressed(d, (X(0), Y(32.0)), 'EXPANSION', 'caps', 2.6)
+    d.rounded_rectangle(box(-4.4, 59.2, 4.4, 64.0), radius=1.2 * P, fill=(30, 30, 34), outline=DARK)
+    d.rounded_rectangle(box(-3.4, 60.1, 3.4, 63.1), radius=0.9 * P, fill=(74, 72, 78))
+    for x in (-7.2, -2.4, 2.4, 7.2):
+        d.ellipse(box(x - 0.5, 55.0, x + 0.5, 56.0), fill=DARK)
+    pressed(d, (X(0), Y(34.8)), 'EXPANSION', 'caps', 2.1)
     # POWER's and RESET's words.
     # POWER: the ridged track behind the slider, its word on the slider's front, and ON and
     # OFF with their dots beside the well. RESET's word on its button.
-    px, py = s['POWER_X'], s['POWER_Y']
-    for k in np.arange(-6.0, 6.1, 1.5):
-        d.rectangle(box(px + k - 0.25, py + 3.5, px + k + 0.25, py + 17.0), fill=(20, 20, 24, 170))
-    pressed(d, (X(px), Y(py - 9.5)), 'POWER', 'caps', 3.0)
-    for word, y in (('ON', py + 3.0), ('OFF', py - 2.0)):
-        pressed(d, (X(px - 16.5), Y(y)), word, 'caps', 2.2, anchor='rm')
-        d.ellipse(box(px - 15.4, y - 0.7, px - 14.0, y + 0.7), fill=INK + (215,))
-    pressed(d, (X(s['RESET_X']), Y(s['RESET_Y'])), 'RESET', 'caps', 3.0)
+    px, py, k = s['POWER_X'], s['POWER_Y'], s['SWITCH']
+    for j in np.arange(-6.0, 6.1, 1.5):
+        d.rectangle(box(px + (j - 0.25) * k, py + 3.5 * k, px + (j + 0.25) * k, py + 17.0 * k), fill=(20, 20, 24, 170))
+    pressed(d, (X(px), Y(py - 9.5 * k)), 'POWER', 'caps', 3.0 * k)
+    for word, y in (('ON', py + 3.0 * k), ('OFF', py - 2.0 * k)):
+        pressed(d, (X(px - 16.5 * k), Y(y)), word, 'caps', 2.2 * k, anchor='rm')
+        d.ellipse(box(px - 15.4 * k, y - 0.7 * k, px - 14.0 * k, y + 0.7 * k), fill=INK + (215,))
+    pressed(d, (X(s['RESET_X']), Y(s['RESET_Y'])), 'RESET', 'caps', 3.0 * k)
     # slotPlus in an oval behind the slot, where the maker's name was.
     d.rounded_rectangle(box(-19, 172.5, 19, 181.5), radius=4.5 * P, outline=INK + (215,), width=int(0.6 * P))
     pressed(d, (X(0), Y(177.0)), 'slotPlus', 'bold', 4.6)

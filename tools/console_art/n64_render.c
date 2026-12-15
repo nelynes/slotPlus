@@ -92,16 +92,17 @@ static float sdf(V p) {
      * an oval a little shorter than the well and pushed to the front, a bar standing across
      * it for the thumb; RESET's is filled by its button. */
     for (int k = 0; k < 2; k++) {
-        float u = p.x - (k ? RESET_X : POWER_X), w = p.y - (k ? RESET_Y : POWER_Y);
-        float well = hypotf(u, fmaxf(fabsf(w) - 9.5f, 0)) - 10.5f;
+        /* Drawn at SWITCH of the size they were first measured. */
+        float u = (p.x - (k ? RESET_X : POWER_X)) / SWITCH, w = (p.y - (k ? RESET_Y : POWER_Y)) / SWITCH;
+        float well = (hypotf(u, fmaxf(fabsf(w) - 9.5f, 0)) - 10.5f) * SWITCH;
         d = fmaxf(d, -fmaxf(well, th - 3.0f - p.z));
         float half = k ? 8.5f : 5.5f, at = k ? 0.0f : -4.0f;
-        float k2 = hypotf(u, fmaxf(fabsf(w - at) - half, 0)) - 9.4f;
+        float k2 = (hypotf(u, fmaxf(fabsf(w - at) - half, 0)) - 9.4f) * SWITCH;
         float ktop = th - 0.5f - 0.012f * u * u;
         float knob = rounded(k2, p.z - ktop, 1.6f);
         if (!k) {
             float bx = fabsf(u) - 6.5f, by = fabsf(w + 1.5f) - 0.6f;
-            float bar = hypotf(fmaxf(bx, 0), fmaxf(by, 0)) + fminf(fmaxf(bx, by), 0) - 1.2f;
+            float bar = (hypotf(fmaxf(bx, 0), fmaxf(by, 0)) + fminf(fmaxf(bx, by), 0) - 1.2f) * SWITCH;
             knob = fminf(knob, rounded(bar, p.z - ktop - 2.0f, 1.0f));
         }
         d = fminf(d, knob);
