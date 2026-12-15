@@ -87,8 +87,23 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
             QuickRow::SysRumble,
             QuickRow::SysResume,
             QuickRow::N64Overclock,
+            QuickRow::N64FrameSkip,
         ]
     );
+    // Frame Skip: Off until asked, then Auto, kept on the card.
+    assert_eq!(a.quick_value(QuickRow::N64FrameSkip), Some(QuickValue::Off));
+    while a.quick_menu() != Some(QuickRow::N64FrameSkip) {
+        press(&mut a, Btn::Down);
+    }
+    press(&mut a, Btn::Right);
+    assert_eq!(
+        a.quick_value(QuickRow::N64FrameSkip),
+        Some(QuickValue::Auto)
+    );
+    assert!(read_slot_state(d.path()).frameskip_n64);
+    while a.quick_menu() != Some(QuickRow::SysFastForward) {
+        press(&mut a, Btn::Up);
+    }
     // It starts where the card was.
     assert_eq!(
         a.quick_value(QuickRow::SysFastForward),

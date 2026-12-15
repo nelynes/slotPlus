@@ -1286,7 +1286,7 @@ struct GameScreen {
 /// slotPlus (GKD): how long the Disk System drive takes to slide up or down.
 const DRIVE_SLIDE_MS: f32 = 260.0;
 
-const CORE_HIDDEN: [QuickRow; 83] = [
+const CORE_HIDDEN: [QuickRow; 84] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
     // Look: only the one Shelf Life switch.
@@ -1348,6 +1348,7 @@ const CORE_HIDDEN: [QuickRow; 83] = [
     QuickRow::SnesAspect,
     QuickRow::N64Scale,
     QuickRow::N64Overclock,
+    QuickRow::N64FrameSkip,
     QuickRow::Aspect,
     QuickRow::Tg16Scale,
     QuickRow::Scale,
@@ -3703,6 +3704,11 @@ impl App {
                 N64Overclock::Off => QuickValue::Off,
                 N64Overclock::X1_5 => QuickValue::Speed1_5,
                 N64Overclock::X2 => QuickValue::Speed2,
+            }),
+            QuickRow::N64FrameSkip => Some(if self.state.frameskip_n64 {
+                QuickValue::Auto
+            } else {
+                QuickValue::Off
             }),
             QuickRow::SnesAspect => Some(match self.state.snes_tv_aspect {
                 true => QuickValue::FourByThree,
@@ -7947,6 +7953,7 @@ impl App {
         }
         if system != Platform::N64 {
             hidden.push(QuickRow::N64Overclock);
+            hidden.push(QuickRow::N64FrameSkip);
         }
     }
 
@@ -10061,6 +10068,7 @@ impl App {
             | QuickRow::SnesAspect
             | QuickRow::N64Scale
             | QuickRow::N64Overclock
+            | QuickRow::N64FrameSkip
             | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch
@@ -10145,7 +10153,9 @@ impl App {
 
     fn change_setting(&mut self, row: QuickRow, right: bool) {
         // slotPlus (GKD): a system's Play page.
-        if row.page() == QuickRow::PLAY_SYSTEM && row != QuickRow::N64Overclock {
+        if row.page() == QuickRow::PLAY_SYSTEM
+            && !matches!(row, QuickRow::N64Overclock | QuickRow::N64FrameSkip)
+        {
             self.change_play(row, right);
             return;
         }
@@ -10268,6 +10278,11 @@ impl App {
             let n = all.len();
             let i = all.iter().position(|o| *o == self.state.overclock_n64).unwrap_or(0);
             self.state.overclock_n64 = all[if right { (i + 1) % n } else { (i + n - 1) % n }];
+            self.persist();
+            return;
+        }
+        if row == QuickRow::N64FrameSkip {
+            self.state.frameskip_n64 = !self.state.frameskip_n64;
             self.persist();
             return;
         }
@@ -10619,6 +10634,7 @@ impl App {
             | QuickRow::SnesAspect
             | QuickRow::N64Scale
             | QuickRow::N64Overclock
+            | QuickRow::N64FrameSkip
             | QuickRow::Tg16Scale
             | QuickRow::GbStretch
             | QuickRow::GbcStretch

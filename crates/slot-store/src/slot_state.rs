@@ -735,6 +735,9 @@ pub struct SlotState {
     pub scale_snes: Scale,
     pub scale_n64: Scale,
     pub overclock_n64: N64Overclock,
+    /// slotPlus (GKD): arqN64's Frame Skip on Auto, drawing fewer frames only when it falls
+    /// behind (the N64's Play page). Off by default.
+    pub frameskip_n64: bool,
     /// slotPlus (GKD): the systems with Play settings of their own (see `play_for`).
     pub play: Vec<(Platform, PlayPrefs)>,
     pub snes_tv_aspect: bool,
@@ -1033,6 +1036,7 @@ impl Default for SlotState {
             scale_snes: Scale::Integer,
             scale_n64: Scale::Integer,
             overclock_n64: N64Overclock::Off,
+            frameskip_n64: false,
             play: Vec::new(),
             snes_tv_aspect: false,
             scale_tg16: Scale::Integer,
@@ -1314,6 +1318,7 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("scale_snes={}\n", s.scale_snes.name()));
     text.push_str(&format!("scale_n64={}\n", s.scale_n64.name()));
     text.push_str(&format!("overclock_n64={}\n", s.overclock_n64.name()));
+    text.push_str(&format!("frameskip_n64={}\n", u8::from(s.frameskip_n64)));
     for (p, prefs) in &s.play {
         text.push_str(&format!("{}={}\n", play_key(*p), prefs.line()));
     }
@@ -1450,6 +1455,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut scale_snes = None;
     let mut scale_n64 = None;
     let mut overclock_n64 = None;
+    let mut frameskip_n64 = None;
     let mut play: Vec<(Platform, PlayPrefs)> = Vec::new();
     let mut snes_tv_aspect = None;
     let mut scale_tg16 = None;
@@ -1551,6 +1557,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "scale_snes" => scale_snes = Scale::parse(value),
             "scale_n64" => scale_n64 = Scale::parse(value),
             "overclock_n64" => overclock_n64 = N64Overclock::parse(value),
+            "frameskip_n64" => frameskip_n64 = flag(value),
             key if key.starts_with("play_") => {
                 let system = Platform::ALL.into_iter().find(|p| play_key(*p) == key);
                 if let (Some(p), Some(prefs)) = (system, PlayPrefs::parse(value)) {
@@ -1714,6 +1721,7 @@ fn parse(text: &str) -> Option<SlotState> {
         scale_snes: scale_snes.unwrap_or(fallback.scale_snes),
         scale_n64: scale_n64.unwrap_or(fallback.scale_n64),
         overclock_n64: overclock_n64.unwrap_or(fallback.overclock_n64),
+        frameskip_n64: frameskip_n64.unwrap_or(fallback.frameskip_n64),
         play,
         snes_tv_aspect: snes_tv_aspect.unwrap_or(fallback.snes_tv_aspect),
         scale_tg16: scale_tg16.unwrap_or(fallback.scale_tg16),

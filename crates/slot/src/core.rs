@@ -452,11 +452,22 @@ fn apply_ds_console(core: &mut LibretroCore, root: &Path) {
     }
 }
 
-/// slotPlus (GKD): the N64 page's Overclock, read from the card as the game opens.
+/// slotPlus (GKD): the N64 page's Overclock and Frame Skip, read from the card as the game
+/// opens.
 fn apply_n64_overclock(core: &mut LibretroCore, root: &Path) {
-    let overclock = slot_store::read_slot_state(root).overclock_n64;
+    let state = slot_store::read_slot_state(root);
+    let overclock = state.overclock_n64;
     core.set_option("arq_n64_overclock", overclock.name());
-    eprintln!("slot: core: N64 overclock {}x", overclock.name());
+    let skip = if state.frameskip_n64 {
+        "auto"
+    } else {
+        "disabled"
+    };
+    core.set_option("arq_n64_frameskip", skip);
+    eprintln!(
+        "slot: core: N64 overclock {}x, frame skip {skip}",
+        overclock.name()
+    );
 }
 
 pub fn apply_link_options(core: &mut LibretroCore, which: Core, player: u8) {

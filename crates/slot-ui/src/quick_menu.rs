@@ -163,6 +163,8 @@ pub enum QuickRow {
     N64Scale,
     /// slotPlus (GKD): arqN64's Overclock, for less slowdown in the game itself.
     N64Overclock,
+    /// slotPlus (GKD): arqN64's Frame Skip, Off or Auto (the N64's Play page).
+    N64FrameSkip,
     Aspect,
     Tg16Scale,
     Scale,
@@ -271,7 +273,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 234 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 235 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -419,6 +421,7 @@ impl QuickRow {
         QuickRow::SnesAspect,
         QuickRow::N64Scale,
         QuickRow::N64Overclock,
+        QuickRow::N64FrameSkip,
         QuickRow::Aspect,
         QuickRow::Tg16Scale,
         QuickRow::Scale,
@@ -811,7 +814,7 @@ impl QuickRow {
     ];
 
     /// slotPlus (GKD): a system's Play page, the rows that apply to it shown.
-    pub const PLAY_SYSTEM: [QuickRow; 7] = [
+    pub const PLAY_SYSTEM: [QuickRow; 8] = [
         QuickRow::SysFastForward,
         QuickRow::SysRewind,
         QuickRow::SysRumble,
@@ -819,6 +822,7 @@ impl QuickRow {
         QuickRow::SysResume,
         QuickRow::SysDefaultCore,
         QuickRow::N64Overclock,
+        QuickRow::N64FrameSkip,
     ];
 
     /// slotPlus (GKD): the system a Play list row opens.
@@ -1010,7 +1014,8 @@ impl QuickRow {
             | QuickRow::SysLeftStick
             | QuickRow::SysResume
             | QuickRow::SysDefaultCore
-            | QuickRow::N64Overclock => &QuickRow::PLAY_SYSTEM,
+            | QuickRow::N64Overclock
+            | QuickRow::N64FrameSkip => &QuickRow::PLAY_SYSTEM,
             QuickRow::DefaultCoreGba
             | QuickRow::DefaultCoreGbav
             | QuickRow::DefaultCoreGb
@@ -1458,6 +1463,7 @@ impl QuickRow {
             | QuickRow::Scale => "Scale",
             QuickRow::NesAspect | QuickRow::SnesAspect | QuickRow::Aspect => "Aspect",
             QuickRow::N64Overclock => "Overclock",
+            QuickRow::N64FrameSkip => "Frame Skip",
             QuickRow::GbStretch | QuickRow::GbcStretch | QuickRow::Stretch => "Stretch",
             QuickRow::GbaBlending
             | QuickRow::GbcBlending
@@ -1762,10 +1768,12 @@ pub enum QuickValue {
     /// slotPlus (GKD): the SNES's two cores, for its Default Core.
     CoreSnes9x,
     CoreSnes9x2010,
+    /// slotPlus (GKD): N64 Frame Skip's Auto.
+    Auto,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 90] = [
+    pub const ALL: [QuickValue; 91] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1856,6 +1864,7 @@ impl QuickValue {
         QuickValue::CorePico8,
         QuickValue::CoreSnes9x,
         QuickValue::CoreSnes9x2010,
+        QuickValue::Auto,
     ];
 
     /// slotPlus: a day's play in a locked Kid Mode.
@@ -1925,6 +1934,7 @@ impl QuickValue {
             QuickValue::Speed4 => "4×",
             QuickValue::Speed6 => "6×",
             QuickValue::On => "On",
+            QuickValue::Auto => "Auto",
             QuickValue::Off => "Off",
             QuickValue::Speed1_5Sound => "1.5× Sound",
             QuickValue::Speed2Sound => "2× Sound",

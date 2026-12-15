@@ -162,6 +162,9 @@ impl QuickRow {
             | QuickRow::N64Scale
             | QuickRow::Tg16Scale => "Integer keeps pixels sharp; Fit fills more of the screen.",
             QuickRow::N64Overclock => "A faster N64 for less slowdown. From the next start.",
+            QuickRow::N64FrameSkip => {
+                "Auto skips drawing frames when it falls behind. From the next start."
+            }
             QuickRow::NesAspect | QuickRow::SnesAspect | QuickRow::Aspect => {
                 "Uncorrected keeps pixels square; 4:3 is a TV's shape."
             }
