@@ -768,11 +768,15 @@ pub fn apply_core_options(
     if which == Core::ArqN64 {
         // slotPlus (GKD): the exact software renderer arqN64 recommends for handhelds, whose
         // frames slot shows as every core's (slot offers no GPU context), at its default Fast
-        // accuracy, drawing on up to three more cores. R2 held makes the face buttons the C
-        // buttons. No frame skip, so the Pace line tells how fast it really runs.
+        // accuracy. R2 held makes the face buttons the C buttons. No frame skip, so the Pace
+        // line tells how fast it really runs.
+        // The RSP on a core of its own and two cores drawing beside the emulation: the GKD's
+        // four A72s, one thread each. With the RSP on the emulator's thread, Super Mario 64's
+        // heavier levels ran every third frame at 20-28 ms (2026-12-15).
         core.set_option("arq_n64_renderer", "cpu");
         core.set_option("arq_n64_accuracy", "hle");
-        core.set_option("arq_n64_rdp_threads", "auto");
+        core.set_option("arq_n64_rsp_thread", "enabled");
+        core.set_option("arq_n64_rdp_threads", "2");
         core.set_option("arq_n64_frameskip", "disabled");
         core.set_option("arq_n64_face_c", "enabled");
         // No Control Swap, and no Start + D-pad hotkeys for it: held, START would hold the d-pad
