@@ -989,11 +989,40 @@ def md(choice="a"):
     return inside, K.rgba_colour(rgb, alpha)
 
 
+# --------------------------------------------------------------------------
+# Japan's Mega Drive: the Genesis board (the user, 2026-12-15) in its own shell.
+
+def mdj(choice="a"):
+    from PIL import Image
+    c = Canvas(K.MD_W, K.MD_H)
+    body = K.mdj_body(c)
+    rgb, alpha = md_pcb(c)
+    alpha = alpha * body
+    w, h = K.MD_W, K.MD_H
+    e = K.MDJ_EAR
+    # The tray is the body between the ears; the ears are solid.
+    tray = f(c.rrect(c.layer(), e - 2, 0, w - e + 2, h, 6)) * body
+    wall = 7.0
+    ribs = [((w / 2, wall), (w / 2, wall + 9), 2.0)]
+    for x in (92, 182):
+        ribs.append(((x, wall), (x, wall + 5), 1.6))
+    for y in (62, 74, 118):
+        ribs.append(((e - 2 + wall, y), (e + 7 + wall, y), 1.6))
+        ribs.append(((w - e + 2 - wall, y), (w - e - 7 - wall, y), 1.6))
+    bosses = [(hx, hy, 4.6) for (hx, hy) in K.MD_POSTS]
+    pins = [(137, 66, 2.6)]
+    inside = moulded(c, tray, 183, wall=wall, bosses=bosses, ribs=ribs, pins=pins,
+                     board=alpha, soft_wall=True, deep=True)
+    # The ears, flat on their backs, round the tray.
+    flat = moulded(c, body, 184, wall=3.0, soft_wall=True)
+    return Image.alpha_composite(flat, inside), K.rgba_colour(rgb, alpha)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "snes"
     out = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
     for choice in (("a", "b") if what == "snes" else ("a",)):
-        inside, board = {"snes": snes, "n64": n64, "sfc": sfc, "nes": nes, "fc": fc, "sms": sms, "md": md}[what](choice)
+        inside, board = {"snes": snes, "n64": n64, "sfc": sfc, "nes": nes, "fc": fc, "sms": sms, "md": md, "mdj": mdj}[what](choice)
         inside.save(os.path.join(out, f"{what}_{choice}_interior.png"))
         board.save(os.path.join(out, f"{what}_{choice}_board.png"))
         print("drew", what, choice)

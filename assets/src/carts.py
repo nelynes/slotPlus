@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board|mdj|mdj_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -2765,6 +2765,90 @@ MD_POSTS = ((44, 102), (230, 102))
 MD_HOLES = ((44, 130), (230, 130))
 
 
+# --------------------------------------------------------------------------
+# Japan's Mega Drive cartridge (slotPlus, GKD), after the user's reference photographs
+# (2026-12-15), on the Genesis cart's canvas: a black body with rounded top corners and a
+# square foot, and a narrow ear down each side, shorter than the body, round at its ends,
+# ribbed for the fingers and notched low down. The label fills the front and runs over the
+# top edge. The board is the Genesis cart's (the user). No makers' names or marks.
+
+# The label, as slot-ui's MDJ_LABEL_*: x0, y0, x1, y1. 204 by 153, the shape of the art
+# set's scans (600x450, the user's sample).
+MDJ_LABEL = (35, 0, 239, 153)
+MDJ_LABEL_R = 5
+MDJ_EAR = 15  # how wide each ear is
+MDJ_EAR_Y = (9, 150)  # the ears' top and bottom
+MDJ_NOTCH_Y = (108, 118)
+MDJ_RIBS = ((30, 102), (124, 144))  # the two ribbed runs on each ear
+
+
+def mdj_body(c):
+    w, h = MD_W, MD_H
+    e = MDJ_EAR
+    top = c.rrect(c.layer(), e - 2, 0, w - e + 2, h - 12, 9)
+    foot = c.rrect(c.layer(), e - 2, 30, w - e + 2, h, 2)
+    body = np.maximum(f(top), f(foot))
+    ears = c.layer()
+    y0, y1 = MDJ_EAR_Y
+    c.rrect(ears, 0, y0, e + 6, y1, 7)
+    c.rrect(ears, w - e - 6, y0, w, y1, 7)
+    notch = c.layer()
+    n0, n1 = MDJ_NOTCH_Y
+    c.rrect(notch, -2, n0, 5, n1, 1.5)
+    c.rrect(notch, w - 5, n0, w + 2, n1, 1.5)
+    return np.clip(np.maximum(body, f(ears)) - f(notch) * (1 - body), 0, 1)
+
+
+def mega_drive_cart():
+    w, h = MD_W, MD_H
+    c = Canvas(w, h)
+    body = mdj_body(c)
+    e = MDJ_EAR
+    lx0, ly0, lx1, ly1 = MDJ_LABEL
+    well = np.maximum(f(c.rrect(c.layer(), lx0, ly0 - 8, lx1, ly1, MDJ_LABEL_R)),
+                      f(c.rrect(c.layer(), lx0, ly0 - 8, lx1, ly0 + 12, 0))) * body
+    xs = np.linspace(0, w, c.W)[None, :]
+    # The ears sit lower than the body and round off to the sides.
+    ear = np.clip(np.where(xs < w / 2, (e - 2 - xs) / 2.0, (xs - (w - e + 2)) / 2.0), 0, 1) * body
+    t = np.clip(np.where(xs < w / 2, (e - xs) / e, (xs - (w - e)) / e), 0, 1)
+    # The body's shoulders slope from the label's edge down to the ears.
+    slope = np.clip(np.where(xs < w / 2, (lx0 - 2 - xs) / (lx0 - e), (xs - lx1 - 2) / (w - e - lx1)), 0, 1)
+    slope = slope * (1 - ear) * body
+    ribs = c.layer()
+    for (r0, r1) in MDJ_RIBS:
+        y = r0
+        while y < r1:
+            c.rrect(ribs, 0, y, e - 4, y + 1.6, 0.5)
+            c.rrect(ribs, w - e + 4, y, w, y + 1.6, 0.5)
+            y += 4.0
+    ys = np.linspace(0, h, c.H)[:, None]
+    roll = np.clip((6 - ys) / 6, 0, 1) ** 2
+    seam = f(c.rrect(c.layer(), e + 4, h - 4.6, w - e - 4, h - 3.4, 0.4))
+
+    height = bevel(body, 3.0) * 2.2
+    height -= ear * 1.6
+    height -= (t ** 2) * 2.4 * ear
+    height -= slope * 1.0
+    height -= roll * 1.0 * body
+    height -= soft(f(ribs), 0.3) * 1.8 * ear
+    height -= soft(well, 0.7) * 1.0
+    height -= soft(seam, 0.3) * 0.8
+    occl = soft(well, 2.0) * 4 + soft(f(ribs), 0.5) * 12 * ear + soft(seam, 0.6) * 4 + ear * 5
+    # The gloss down each ear, as in the photographs.
+    occl -= np.exp(-((t - 0.5) / 0.2) ** 2) * ear * 12
+
+    neutral = shade(height, body, well, seed=181, occlusion=occl)
+    rgba(neutral, body).save(os.path.join(ASSETS, "mdj_neutral.png"))
+    rgba(clear_from(neutral, body, 182), body).save(os.path.join(ASSETS, "mdj_clear.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "mdj_cart.png"))
+    mdj_board(c)
+
+
+def mdj_board(c=None):
+    """The Genesis board in the Mega Drive shell's inside, as insides.py draws them."""
+    insides_save("mdj")
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -2796,6 +2880,8 @@ MOULDS = {
     "sms_board": sms_board,
     "md": genesis_cart,
     "md_board": md_board,
+    "mdj": mega_drive_cart,
+    "mdj_board": mdj_board,
 }
 
 if __name__ == "__main__":

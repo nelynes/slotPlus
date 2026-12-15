@@ -224,6 +224,8 @@ fn row_choice(s: &Studio, row: Row) -> Option<(&'static str, usize)> {
             Outline::Famicom => ("Famicom", 2),
             Outline::Snes => ("SNES", 1),
             Outline::SuperFamicom => ("Super Famicom", 2),
+            Outline::Genesis => ("Genesis", 1),
+            Outline::MegaDrive => ("Mega Drive", 2),
         }),
         Row::Label | Row::LabelColor | Row::Color => None,
     }

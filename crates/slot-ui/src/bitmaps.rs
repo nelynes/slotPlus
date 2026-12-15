@@ -38,12 +38,15 @@ pub enum Mould {
     Sms,
     /// slotPlus (GKD): the Genesis and Mega Drive cartridge, one shape for every region.
     Md,
+    /// slotPlus (GKD): Japan's Mega Drive cartridge, with its ribbed ears, on the Genesis
+    /// cart's canvas.
+    Mdj,
     #[cfg(feature = "nds")]
     Ds,
 }
 
 impl Mould {
-    pub const ALL: [Mould; 20] = [
+    pub const ALL: [Mould; 21] = [
         Mould::Gba,
         Mould::Notched,
         Mould::Rounded,
@@ -64,10 +67,11 @@ impl Mould {
         Mould::N64,
         Mould::Sms,
         Mould::Md,
+        Mould::Mdj,
     ];
 
     /// The shapes slotPlus adds to Slot's three, each its own set of art.
-    pub const EXTRA: [Mould; 17] = [
+    pub const EXTRA: [Mould; 18] = [
         Mould::Ws,
         Mould::Lynx,
         Mould::Gg,
@@ -85,6 +89,7 @@ impl Mould {
         Mould::N64,
         Mould::Sms,
         Mould::Md,
+        Mould::Mdj,
     ];
 
     pub fn index(self) -> usize {
@@ -108,7 +113,7 @@ impl Mould {
             Mould::Snes | Mould::Sfc | Mould::Pack => (SNES_CART_W, SNES_CART_H),
             Mould::N64 => (N64_CART_W, N64_CART_H),
             Mould::Sms => (SMS_CART_W, SMS_CART_H),
-            Mould::Md => (MD_CART_W, MD_CART_H),
+            Mould::Md | Mould::Mdj => (MD_CART_W, MD_CART_H),
         }
     }
 }
@@ -284,6 +289,11 @@ const MD_SHELL_PNG: &[u8] = include_bytes!("../../../assets/md_neutral.png");
 const MD_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/md_clear.png");
 const MD_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/md_interior.png");
 const MD_BOARD_PNG: &[u8] = include_bytes!("../../../assets/md_board.png");
+const MDJ_CART_PNG: &[u8] = include_bytes!("../../../assets/mdj_cart.png");
+const MDJ_SHELL_PNG: &[u8] = include_bytes!("../../../assets/mdj_neutral.png");
+const MDJ_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/mdj_clear.png");
+const MDJ_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/mdj_interior.png");
+const MDJ_BOARD_PNG: &[u8] = include_bytes!("../../../assets/mdj_board.png");
 const PACK_CART_PNG: &[u8] = include_bytes!("../../../assets/pack_cart.png");
 const PACK_SHELL_PNG: &[u8] = include_bytes!("../../../assets/pack_neutral.png");
 const PACK_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/pack_clear.png");
@@ -411,6 +421,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
     static N64: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS: OnceLock<Vec<u8>> = OnceLock::new();
     static MD: OnceLock<Vec<u8>> = OnceLock::new();
+    static MDJ: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
@@ -429,6 +440,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
         Mould::N64 => (N64_CART_PNG, &N64),
         Mould::Sms => (SMS_CART_PNG, &SMS),
         Mould::Md => (MD_CART_PNG, &MD),
+        Mould::Mdj => (MDJ_CART_PNG, &MDJ),
         Mould::Pack => (PACK_CART_PNG, &PACK),
         Mould::Ngp => (NGP_CART_PNG, &NGP),
         Mould::Tg16 => (TG16_CART_PNG, &TG16),
@@ -454,6 +466,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
     static N64: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS: OnceLock<Vec<u8>> = OnceLock::new();
     static MD: OnceLock<Vec<u8>> = OnceLock::new();
+    static MDJ: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
@@ -472,6 +485,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
         Mould::N64 => (N64_INTERIOR_PNG, &N64),
         Mould::Sms => (SMS_INTERIOR_PNG, &SMS),
         Mould::Md => (MD_INTERIOR_PNG, &MD),
+        Mould::Mdj => (MDJ_INTERIOR_PNG, &MDJ),
         Mould::Pack => (PACK_INTERIOR_PNG, &PACK),
         Mould::Ngp => (NGP_INTERIOR_PNG, &NGP),
         Mould::Tg16 => (TG16_INTERIOR_PNG, &TG16),
@@ -497,6 +511,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
     static N64: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS: OnceLock<Vec<u8>> = OnceLock::new();
     static MD: OnceLock<Vec<u8>> = OnceLock::new();
+    static MDJ: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
@@ -515,6 +530,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
         Mould::N64 => (N64_BOARD_PNG, &N64),
         Mould::Sms => (SMS_BOARD_PNG, &SMS),
         Mould::Md => (MD_BOARD_PNG, &MD),
+        Mould::Mdj => (MDJ_BOARD_PNG, &MDJ),
         Mould::Pack => (PACK_BOARD_PNG, &PACK),
         Mould::Ngp => (NGP_BOARD_PNG, &NGP),
         Mould::Tg16 => (TG16_BOARD_PNG, &TG16),
@@ -1054,12 +1070,14 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
     static N64: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS: OnceLock<Vec<u8>> = OnceLock::new();
     static MD: OnceLock<Vec<u8>> = OnceLock::new();
+    static MDJ: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static N64_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static MD_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MDJ_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
@@ -1099,6 +1117,8 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Sms, true) => (SMS_CLEAR_PNG, SMS_CART_W, SMS_CART_H, &SMS_CLEAR),
         (Mould::Md, false) => (MD_SHELL_PNG, MD_CART_W, MD_CART_H, &MD),
         (Mould::Md, true) => (MD_CLEAR_PNG, MD_CART_W, MD_CART_H, &MD_CLEAR),
+        (Mould::Mdj, false) => (MDJ_SHELL_PNG, MD_CART_W, MD_CART_H, &MDJ),
+        (Mould::Mdj, true) => (MDJ_CLEAR_PNG, MD_CART_W, MD_CART_H, &MDJ_CLEAR),
         (Mould::Pack, false) => (PACK_SHELL_PNG, SNES_CART_W, SNES_CART_H, &PACK),
         (Mould::Pack, true) => (PACK_CLEAR_PNG, SNES_CART_W, SNES_CART_H, &PACK_CLEAR),
         (Mould::Ngp, false) => (NGP_SHELL_PNG, NGP_CART_W, NGP_CART_H, &NGP),

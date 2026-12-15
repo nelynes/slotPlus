@@ -250,10 +250,12 @@ pub fn board_face(cart: &Cart) -> CartFace {
             bitmaps::Mould::Sms,
             (SMS_ROM_X, SMS_ROM_Y, SMS_ROM_W, SMS_ROM_H),
         )),
-        // The 32X wears the Genesis cart until its own is drawn.
-        slot_store::Platform::Md | slot_store::Platform::Sega32x => {
-            Some((bitmaps::Mould::Md, (MD_ROM_X, MD_ROM_Y, MD_ROM_W, MD_ROM_H)))
-        }
+        // The 32X wears the Genesis cart until its own is drawn. A Mega Drive cart has the
+        // same board in its own shell.
+        slot_store::Platform::Md | slot_store::Platform::Sega32x => Some((
+            crate::cart::mould_of(cart),
+            (MD_ROM_X, MD_ROM_Y, MD_ROM_W, MD_ROM_H),
+        )),
         slot_store::Platform::Nds => Some((
             bitmaps::Mould::Nds,
             (NDS_ROM_X, NDS_ROM_Y, NDS_ROM_W, NDS_ROM_H),
@@ -284,11 +286,15 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::N64
                 | bitmaps::Mould::Sms
                 | bitmaps::Mould::Md
+                | bitmaps::Mould::Mdj
         ) {
             let mut inside = bitmaps::extra_interior(mould).to_vec();
             // A Master System or Genesis shell is black inside as well as out (the user's
             // photographs): its back half takes the cart's colour, as the front does.
-            if matches!(mould, bitmaps::Mould::Sms | bitmaps::Mould::Md) {
+            if matches!(
+                mould,
+                bitmaps::Mould::Sms | bitmaps::Mould::Md | bitmaps::Mould::Mdj
+            ) {
                 let colour = crate::shell::shell_for(cart).colour;
                 for px in inside.chunks_exact_mut(4) {
                     for c in 0..3 {

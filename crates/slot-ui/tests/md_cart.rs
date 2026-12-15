@@ -69,3 +69,49 @@ fn both_stickers_fit_on_the_back_above_the_board() {
     let h = slot_ui::shelf_life::STICKER_H;
     assert!(play.1 + h <= 80 && gold.1 + h <= 80);
 }
+
+#[test]
+fn a_japanese_game_comes_in_the_mega_drive_cart() {
+    use slot_ui::{MDJ_LABEL_H, MDJ_LABEL_W, MDJ_LABEL_X, MDJ_LABEL_Y};
+    let c = cart(Platform::Md, "Neon Courier (Japan).md");
+    assert_eq!(mould_of(&c), Mould::Mdj);
+    assert_eq!(
+        mould_of(&cart(Platform::Md, "Neon Courier (USA, Europe).md")),
+        Mould::Md
+    );
+    // The label scans are 600x450; the label runs over the top edge, in the middle.
+    assert_eq!(MDJ_LABEL_W * 450 / MDJ_LABEL_H, 600);
+    assert_eq!(MDJ_LABEL_Y, 0);
+    assert_eq!(MDJ_LABEL_X + MDJ_LABEL_W, 274 - MDJ_LABEL_X);
+    // The same box and board as the Genesis cart.
+    let face = slot_ui::cart_face(&c);
+    assert_eq!((face.w, face.h), (274, 172));
+    let back = slot_ui::board_face(&c);
+    assert_eq!((back.w, back.h), (274, 172));
+}
+
+#[test]
+fn cart_studio_offers_both_shapes_and_the_choice_wins() {
+    use slot_store::{Outline, ShellChoice};
+    let mut c = cart(Platform::Md, "Neon Courier (Japan).md");
+    assert_eq!(
+        slot_ui::shape_choices(&c),
+        Some([Outline::Genesis, Outline::MegaDrive])
+    );
+    let auto = ShellChoice::parse("auto 242427 solid").expect("a shell");
+    c.shell = Some(ShellChoice {
+        outline: Outline::Genesis,
+        ..auto
+    });
+    assert_eq!(mould_of(&c), Mould::Md);
+    let mut us = cart(Platform::Md, "Neon Courier (USA).md");
+    us.shell = Some(ShellChoice {
+        outline: Outline::MegaDrive,
+        ..auto
+    });
+    assert_eq!(mould_of(&us), Mould::Mdj);
+    assert_eq!(
+        slot_ui::shape_choices(&cart(Platform::Sega32x, "A.32x")),
+        None
+    );
+}
