@@ -91,6 +91,12 @@ pub const N64_LABEL_X: u32 = 82;
 pub const N64_LABEL_Y: u32 = 18;
 pub const N64_LABEL_W: u32 = 140;
 pub const N64_LABEL_H: u32 = 161;
+/// slotPlus (GKD): the Master System cartridge's label, a strip along its top edge,
+/// `SMS_LABEL` in carts.py: 256 by 37, the shape of the label scans (600x87).
+pub const SMS_LABEL_X: u32 = 8;
+pub const SMS_LABEL_Y: u32 = 4;
+pub const SMS_LABEL_W: u32 = 256;
+pub const SMS_LABEL_H: u32 = 37;
 pub const FC_CASSETTE_H: u32 = 172;
 /// slotPlus (GKD): the Satellaview memory pack's label, `PACK_LABEL` in carts.py scaled to
 /// the pack's true size and moved to where it stands on the SNES cart's canvas (`PACK_AT`,
@@ -363,6 +369,8 @@ pub fn mould_of(cart: &Cart) -> Mould {
         },
         // slotPlus (GKD): the N64 Game Pak, the same in every region.
         Platform::N64 => Mould::N64,
+        // slotPlus (GKD): the Master System cartridge.
+        Platform::Sms => Mould::Sms,
         _ => match gb_shell_of(cart) {
             None => Mould::Gba,
             Some(GbShell::Notched) => Mould::Notched,
@@ -408,9 +416,9 @@ pub fn mould_for(platform: Platform) -> Mould {
         Platform::Snes => Mould::Snes,
         // slotPlus (GKD): the N64 Game Pak, the same in every region.
         Platform::N64 => Mould::N64,
-        // slotPlus (GKD): stand-ins until the Sega carts are drawn: the NES pak's tall shape
-        // for the Master System, the SNES cart's for the Genesis and 32X.
-        Platform::Sms => Mould::Nes,
+        // slotPlus (GKD): the Master System cartridge. The Genesis and 32X wear the SNES
+        // cart's shape until theirs are drawn.
+        Platform::Sms => Mould::Sms,
         Platform::Md | Platform::Sega32x => Mould::Snes,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
@@ -592,6 +600,7 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Sfc => (SFC_LABEL_X, SFC_LABEL_Y, SFC_LABEL_W, SFC_LABEL_H),
                     Mould::Pack => (PACK_LABEL_X, PACK_LABEL_Y, PACK_LABEL_W, PACK_LABEL_H),
                     Mould::N64 => (N64_LABEL_X, N64_LABEL_Y, N64_LABEL_W, N64_LABEL_H),
+                    Mould::Sms => (SMS_LABEL_X, SMS_LABEL_Y, SMS_LABEL_W, SMS_LABEL_H),
                     _ => (LYNX_LABEL_X, LYNX_LABEL_Y, LYNX_LABEL_W, LYNX_LABEL_H),
                 },
                 mask: extra_mask(mould),
@@ -1186,7 +1195,8 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::Snes
         | Mould::Sfc
         | Mould::Pack
-        | Mould::N64 => return,
+        | Mould::N64
+        | Mould::Sms => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
     };
@@ -1255,7 +1265,7 @@ const NEUTRAL: u8 = 128;
 /// colour the blend layer. A base of 50% grey gives the colour exactly, a darker base darkens it
 /// toward black and a lighter base lightens it toward white, so the shell's highlights, shadows
 /// and embossed console name all follow whatever colour the game sets.
-fn overlay(base: u8, colour: u8) -> u8 {
+pub(crate) fn overlay(base: u8, colour: u8) -> u8 {
     let (base, colour) = (i32::from(base), i32::from(colour));
     let out = if base >= i32::from(NEUTRAL) {
         colour + ((255 - colour) * (base - i32::from(NEUTRAL)) + 63) / 127
@@ -1376,6 +1386,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Sfc
             | Mould::Pack
             | Mould::N64 => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
+            // A strip one line tall: the title fills most of its height.
+            Mould::Sms => (lh as f32 * 0.62, f32::INFINITY),
             Mould::Notched | Mould::Rounded => {
                 let room = (lh - 2 * PAD) as f32;
                 (room / MAX_LINES as f32, room)

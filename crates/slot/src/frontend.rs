@@ -1899,8 +1899,11 @@ impl UiFaces {
             // (slotPlus 3.3) the Splore cart's Integer and Fill (`Seat::face`).
             sockets: slot_store::Core::BY_INDEX
                 .iter()
-                // slotPlus (GKD): the SNES's two, on its stand-in GBA-shaped board.
-                .map(|c| match c.runs(slot_store::Platform::Gba) || c.runs(slot_store::Platform::Snes) {
+                // slotPlus (GKD): the SNES's two and the Master System's two as well.
+                .map(|c| match c.runs(slot_store::Platform::Gba)
+                    || c.runs(slot_store::Platform::Snes)
+                    || c.runs(slot_store::Platform::Sms)
+                {
                     true => socket_face(*c),
                     // slotPlus 3.3: a PICO-8 cart's fake-08 and PICO-8, named as Splore's are.
                     false if c.runs(slot_store::Platform::Pico8) => {
@@ -1912,8 +1915,11 @@ impl UiFaces {
                 .collect(),
             chips: slot_store::Core::BY_INDEX
                 .iter()
-                // slotPlus (GKD): the SNES's two, on its stand-in GBA-shaped board.
-                .map(|c| match c.runs(slot_store::Platform::Gba) || c.runs(slot_store::Platform::Snes) {
+                // slotPlus (GKD): the SNES's two and the Master System's two as well.
+                .map(|c| match c.runs(slot_store::Platform::Gba)
+                    || c.runs(slot_store::Platform::Snes)
+                    || c.runs(slot_store::Platform::Sms)
+                {
                     true => chip_face(Some(*c)),
                     // slotPlus 3.3: a PICO-8 cart's fake-08 and PICO-8, named as Splore's are.
                     false if c.runs(slot_store::Platform::Pico8) => {

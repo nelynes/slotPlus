@@ -827,11 +827,98 @@ def fc(choice="a"):
     return inside, K.rgba_colour(rgb * body[..., None], alpha)
 
 
+# --------------------------------------------------------------------------
+# Master System, after the user's photograph of one opened (2026-12-15): a plain board
+# across the lower part of the shell, the shell's two posts through its top corners, one
+# row of contacts along the whole foot; the shell a tray with a thin wall and a few tabs.
+
+def sms_pcb(c):
+    x0, y0, x1, y1 = K.SMS_BOARD
+    region = f(c.rrect(c.layer(), x0, y0, x1, y1 + 4, 2)) * K.sms_body(c)
+    b = Board(c, region, 164)
+    for (hx, hy) in K.SMS_HOLES:
+        b.hole(hx, hy, 5.0)
+
+    count = 25
+    pitch = (x1 - x0 - 10) / count
+    fxs = [x0 + 5 + pitch * (k + 0.5) for k in range(count)]
+    gy0, gy1 = 158, 176
+    rx0, ry0, rx1, ry1 = K.SMS_ROM
+    legs = 16
+    lp = (rx1 - rx0) / legs
+    for i in range(legs):
+        lx = rx0 + lp * (i + 0.5)
+        vy = ry0 - 5 - (i % 2) * 2.5
+        b.run([(lx, ry0 - 3), (lx, vy)], 0.7)
+        b.via(lx, vy - 1.0, 1.2)
+        b.run([(lx, ry1 + 3), (lx, ry1 + 6 + (i % 2) * 1.6)], 0.7)
+    # The ROM's outer legs, round the sockets and down to the contacts.
+    for n in range(5):
+        x = 62 - n * 2.6
+        b.run([(rx0 - 4 - n * 0.0, ry1 + 5.5 + n * 0.0), (x, ry1 + 5.5), (x, 146), (fxs[n + 1], 152), (fxs[n + 1], gy0)], 0.6)
+        x = 210 + n * 2.6
+        b.run([(rx1 + 4, ry1 + 5.5), (x, ry1 + 5.5), (x, 146), (fxs[count - 2 - n], 152), (fxs[count - 2 - n], gy0)], 0.6)
+    # The sockets' pins, and their lines down to the contacts.
+    for (sx, sy) in K.SMS_SOCKETS:
+        for k in range(6):
+            px = sx + 6 + k * 10.4
+            b.via(px, sy - 3.0, 1.1)
+            kf = int(np.clip(round((px - x0 - 5) / pitch - 0.5), 0, count - 1))
+            b.run([(px, sy + 48), (px, 150), (fxs[kf], 153), (fxs[kf], gy0)], 0.6)
+    # The ground rail round the top, as in the photo, and the small chip's lines.
+    b.run([(35, 150), (35, 74), (62, 74), (62, 60)], 0.9)
+    b.run([(237, 150), (237, 74), (210, 74), (210, 60)], 0.9)
+    for n in range(3):
+        b.run([(40 + n * 4, 120), (40 + n * 4, 140 + n * 2), (fxs[0], 150 + n), (fxs[0], gy0)], 0.6)
+    keep = [(rx0 - 6, ry0 - 12, rx1 + 6, ry1 + 9), (64, 90, 208, 156), (x0, 150, x1, 180),
+            (34, 50, 56, 72), (216, 50, 238, 72), (38, 96, 60, 122), (214, 96, 234, 112),
+            (60, 44, 226, 54), (214, 122, 230, 140), (56, 54, 76, 92), (196, 54, 216, 92)]
+    b.wander(26, (32, 46, 240, 150), keep, width=0.6)
+    b.fill_traces()
+
+    b.fingers(fxs, pitch, gy0, gy1)
+    b.chip(*K.SMS_ROM, "tb", lp, leg=3.2, seed=166)
+    b.chip(41, 100, 57, 120, "lr", 5.0, leg=2.6, seed=167)
+    b.smd(218, 100, False, kind="c", label="C1", label_at=(221, 96))
+    b.smd(220, 126, True, label="R1", label_at=(221.7, 138))
+    for (sx, sy) in K.SMS_SOCKETS:
+        b.silk(sx - 1, sy - 1, sx + 65, sy + 47, 0.6, 2.0)
+    b.text(rx1 + 11, ry0 + 12, "U1", 6)
+    b.text(49, 92, "U2", 6)
+    b.text(98, 145.5, "CORE 1", 6)
+    b.text(174, 145.5, "CORE 2", 6)
+    b.text(92, 49, "SP-2026M", 7)
+    b.mark(222, 48.5, year_px=7, name_px=9)
+    b.fill_vias()
+    return b.finish()
+
+
+def sms(choice="a"):
+    c = Canvas(K.SMS_W, K.SMS_H)
+    body = K.sms_body(c)
+    rgb, alpha = sms_pcb(c)
+    w, h = K.SMS_W, K.SMS_H
+    wall = 7.0
+    ribs = []
+    # The short tabs off the walls that hold the board and the lid, as in the photo.
+    for x in (30, 136, 242):
+        ribs.append(((x, wall), (x, wall + 7), 1.6))
+    for y in (78, 132):
+        ribs.append(((K.SMS_HEAD_OUT + wall, y), (K.SMS_HEAD_OUT + wall + 9, y), 1.6))
+        ribs.append(((w - K.SMS_HEAD_OUT - wall, y), (w - K.SMS_HEAD_OUT - wall - 9, y), 1.6))
+    bosses = [(hx, hy, 4.6) for (hx, hy) in K.SMS_HOLES]
+    # The back plastic above the board is left plain: the stickers go there.
+    pins = [(136, 27, 2.6)]
+    inside = moulded(c, body, 163, wall=wall, bosses=bosses, ribs=ribs, pins=pins,
+                     board=alpha, soft_wall=True, deep=True)
+    return inside, K.rgba_colour(rgb, alpha)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "snes"
     out = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
     for choice in (("a", "b") if what == "snes" else ("a",)):
-        inside, board = {"snes": snes, "n64": n64, "sfc": sfc, "nes": nes, "fc": fc}[what](choice)
+        inside, board = {"snes": snes, "n64": n64, "sfc": sfc, "nes": nes, "fc": fc, "sms": sms}[what](choice)
         inside.save(os.path.join(out, f"{what}_{choice}_interior.png"))
         board.save(os.path.join(out, f"{what}_{choice}_board.png"))
         print("drew", what, choice)

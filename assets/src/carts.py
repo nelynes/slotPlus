@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1506,7 +1506,7 @@ NES_SCOOP_Y = 40  # the scoop's floor ends here
 
 
 def insides_save(what):
-    """The NES, Famicom, SNES, Super Famicom and N64 insides are drawn by insides.py, after
+    """The NES, Famicom, SNES, Super Famicom, N64 and Master System insides are drawn by insides.py, after
     the user's photographs (2026-12-15); it writes <mould>_interior.png and _board.png."""
     import insides
 
@@ -2617,6 +2617,78 @@ def n64_pcb(c):
     return rgb * region[..., None], region
 
 
+# --------------------------------------------------------------------------
+# Master System cartridge (slotPlus, GKD), after the user's reference photographs
+# (2026-12-15): a square-cornered black box, 107 mm by 70 at the NES pak's scale. The
+# label is a strip along the top edge; under it three ridges run from side to side; the
+# rest of the front is plain, set in a little from the head's sides. The contacts are
+# inside the open foot, so there is no decal. No makers' names or marks.
+
+SMS_W, SMS_H = 272, 178
+# The label, as slot-ui's SMS_LABEL_*: x0, y0, x1, y1. 256 by 37, the shape of the art
+# set's scans (600x87, 25 of a sample of 32).
+SMS_LABEL = (8, 4, 264, 41)
+SMS_LABEL_R = 1
+SMS_HEAD_Y = 62  # the head (label and ridges) ends here
+SMS_HEAD_OUT = 3  # how far the head stands out past the body's sides
+SMS_RIDGES = (46.5, 51.5, 56.5)  # the grooves between the ridges
+
+
+def sms_body(c):
+    w, h = SMS_W, SMS_H
+    head = c.poly(c.layer(), [(2, 0), (w - 2, 0), (w, 2), (w, SMS_HEAD_Y), (0, SMS_HEAD_Y), (0, 2)])
+    lower = c.rrect(c.layer(), SMS_HEAD_OUT, SMS_HEAD_Y - 4, w - SMS_HEAD_OUT, h, 2)
+    return np.maximum(f(head), f(lower))
+
+
+def master_system_cart():
+    w, h = SMS_W, SMS_H
+    c = Canvas(w, h)
+    body = sms_body(c)
+    lx0, ly0, lx1, ly1 = SMS_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, SMS_LABEL_R)) * body
+    grooves = c.layer()
+    for y in SMS_RIDGES:
+        c.rrect(grooves, 0, y - 1.3, w, y + 1.3, 0.4)
+    # The plain front sits a little lower than the head, and leans back to the foot.
+    lower = f(c.rrect(c.layer(), 0, SMS_HEAD_Y, w, h + 4, 0))
+    ys = np.linspace(0, h, c.H)[:, None]
+    lean = np.clip((ys - SMS_HEAD_Y) / (h - SMS_HEAD_Y), 0, 1)
+    # The lip along the foot, where the shell opens onto the contacts.
+    lip = f(c.rrect(c.layer(), SMS_HEAD_OUT, h - 5, w - SMS_HEAD_OUT, h - 3.6, 0.4))
+
+    height = bevel(body, 3.0) * 2.2
+    height -= soft(well, 0.6) * 0.9
+    height -= soft(f(grooves), 0.3) * 2.6
+    height -= soft(lower, 0.7) * 1.3
+    height -= lean * 0.5 * body
+    height -= soft(lip, 0.3) * 0.9
+    occl = soft(well, 2.0) * 4 + soft(f(grooves), 0.6) * 14 + soft(lip, 0.6) * 4
+
+    neutral = shade(height, body, well, seed=161, occlusion=occl)
+    rgba(neutral, body).save(os.path.join(ASSETS, "sms_neutral.png"))
+    rgba(clear_from(neutral, body, 162), body).save(os.path.join(ASSETS, "sms_clear.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "sms_cart.png"))
+    sms_board(c)
+
+
+def sms_board(c=None):
+    """The board and the shell's inside, as insides.py draws them."""
+    insides_save("sms")
+
+
+# The Master System board, after the user's photograph of one opened: a plain rectangle
+# across the lower part of the shell, a post through a hole in each top corner, and one
+# row of contacts along the whole foot. Ours shows the parts' side: the program ROM across
+# the top (the game's name goes on it) and slotPlus's two core sockets under it, PicoDrive
+# and Gearsystem (`SMS_SEATS` in slot-ui).
+SMS_BOARD = (30, 42, 242, 178)
+SMS_ROM = (76, 60, 196, 84)
+SMS_HOLES = ((44, 60), (228, 60))
+# The two sockets' top left corners, in the board's own pixels, as SMS_SOCKET_* in slot-ui.
+SMS_SOCKETS = ((66, 94), (142, 94))
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -2644,6 +2716,8 @@ MOULDS = {
     "bsx": bsx_adapter,
     "n64": n64_cart,
     "n64_board": n64_board,
+    "sms": master_system_cart,
+    "sms_board": sms_board,
 }
 
 if __name__ == "__main__":

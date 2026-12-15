@@ -102,9 +102,11 @@ pub use cart::{NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y};
 pub use cart::{SNES_LABEL_H, SNES_LABEL_W, SNES_LABEL_X, SNES_LABEL_Y};
 pub use cart::{SFC_LABEL_H, SFC_LABEL_W, SFC_LABEL_X, SFC_LABEL_Y};
 pub use cart::{N64_LABEL_H, N64_LABEL_W, N64_LABEL_X, N64_LABEL_Y};
+pub use cart::{SMS_LABEL_H, SMS_LABEL_W, SMS_LABEL_X, SMS_LABEL_Y};
 pub use cart::{PACK_H, PACK_LABEL_H, PACK_LABEL_W, PACK_LABEL_X, PACK_LABEL_Y};
 pub use board::{SNES_ROM_H, SNES_ROM_W, SNES_ROM_X, SNES_ROM_Y, SNES_SEATS};
 pub use board::{N64_ROM_H, N64_ROM_W, N64_ROM_X, N64_ROM_Y};
+pub use board::{SMS_ROM_H, SMS_ROM_W, SMS_ROM_X, SMS_ROM_Y, SMS_SEATS};
 pub use cart::{
     gg_label_panel, inserts_turned, label_art, label_on_card, GG_CART_H, GG_CART_W, GG_LABEL_H, GG_LABEL_W, GG_LABEL_X, GG_LABEL_Y,
 };

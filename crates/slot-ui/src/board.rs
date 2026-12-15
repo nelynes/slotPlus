@@ -98,6 +98,11 @@ pub const N64_ROM_X: u32 = 116;
 pub const N64_ROM_Y: u32 = 118;
 pub const N64_ROM_W: u32 = 132;
 pub const N64_ROM_H: u32 = 28;
+/// slotPlus (GKD): the program ROM on the Master System board, as `SMS_ROM` in carts.py.
+pub const SMS_ROM_X: u32 = 76;
+pub const SMS_ROM_Y: u32 = 60;
+pub const SMS_ROM_W: u32 = 120;
+pub const SMS_ROM_H: u32 = 24;
 /// slotPlus (GKD): the program ROM on the SNES board, as `SNES_ROM` in carts.py.
 pub const SNES_ROM_X: u32 = 128;
 pub const SNES_ROM_Y: u32 = 66;
@@ -233,6 +238,10 @@ pub fn board_face(cart: &Cart) -> CartFace {
             bitmaps::Mould::N64,
             (N64_ROM_X, N64_ROM_Y, N64_ROM_W, N64_ROM_H),
         )),
+        slot_store::Platform::Sms => Some((
+            bitmaps::Mould::Sms,
+            (SMS_ROM_X, SMS_ROM_Y, SMS_ROM_W, SMS_ROM_H),
+        )),
         slot_store::Platform::Nds => Some((
             bitmaps::Mould::Nds,
             (NDS_ROM_X, NDS_ROM_Y, NDS_ROM_W, NDS_ROM_H),
@@ -261,8 +270,20 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::Sfc
                 | bitmaps::Mould::Pack
                 | bitmaps::Mould::N64
+                | bitmaps::Mould::Sms
         ) {
-            let board = std::mem::replace(&mut face.rgba, bitmaps::extra_interior(mould).to_vec());
+            let mut inside = bitmaps::extra_interior(mould).to_vec();
+            // A Master System shell is black inside as well as out (the user's photograph):
+            // its back half takes the cart's colour, as the front does.
+            if mould == bitmaps::Mould::Sms {
+                let colour = crate::shell::shell_for(cart).colour;
+                for px in inside.chunks_exact_mut(4) {
+                    for c in 0..3 {
+                        px[c] = crate::cart::overlay(px[c], colour[c]);
+                    }
+                }
+            }
+            let board = std::mem::replace(&mut face.rgba, inside);
             let board = CartFace {
                 rgba: board,
                 w: fw,
@@ -753,6 +774,25 @@ pub const SNES_SEATS: Seats = Seats {
     bitmap_w: bitmaps::SNES_CART_W as f32,
 };
 
+/// slotPlus (GKD): the Master System board's two sockets, PicoDrive and Gearsystem, side by
+/// side under the ROM (`SMS_SOCKETS` in assets/src/carts.py).
+const SMS_SOCKET_U: [f32; 2] = [66.0, 142.0];
+const SMS_SOCKET_V: f32 = 94.0;
+
+pub const SMS_SEATS: Seats = Seats {
+    socket_u: SMS_SOCKET_U,
+    socket_v: SMS_SOCKET_V,
+    chip_u: [
+        SMS_SOCKET_U[0] + PICO8_IN_SOCKET.0,
+        SMS_SOCKET_U[1] + PICO8_IN_SOCKET.0,
+    ],
+    chip_v: SMS_SOCKET_V + PICO8_IN_SOCKET.1,
+    units_w: bitmaps::SMS_CART_W as f32,
+    units_h: bitmaps::SMS_CART_H as f32,
+    bitmap_w: bitmaps::SMS_CART_W as f32,
+    ..SNES_SEATS
+};
+
 /// slotPlus (GKD): the memory pack's two sockets, under its flash chip (`PACK_SOCKETS` in
 /// assets/src/carts.py), on the SNES cart's canvas.
 const PACK_SOCKET_U: [f32; 2] = [86.0, 154.0];
@@ -784,6 +824,7 @@ pub fn seats_for(platform: slot_store::Platform, shell: Option<GbShell>) -> Seat
     match platform {
         slot_store::Platform::Pico8 => PICO8_SEATS,
         slot_store::Platform::Snes => SNES_SEATS,
+        slot_store::Platform::Sms => SMS_SEATS,
         _ => seats(shell),
     }
 }

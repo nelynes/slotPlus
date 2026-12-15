@@ -152,7 +152,8 @@ pub fn default_shell(cart: &Cart) -> Shell {
         },
         Platform::N64 => n64_shell_for(&cart.rom),
         // slotPlus (GKD): black plastic, as most Sega carts were; stand-ins until they're drawn.
-        Platform::Sms | Platform::Md | Platform::Sega32x => N64_BLACK_SHELL,
+        Platform::Sms => SMS_SHELL,
+        Platform::Md | Platform::Sega32x => N64_BLACK_SHELL,
         Platform::Nds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
         Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,
@@ -174,6 +175,8 @@ pub const PACK_SHELL: Shell = shell([0x8c, 0x8e, 0x94], Finish::Solid);
 /// slotPlus (GKD): the N64 Game Pak's cool grey, as the user's photographs.
 pub const N64_SHELL: Shell = shell([0x9a, 0x9c, 0xa2], Finish::Solid);
 pub const N64_BLACK_SHELL: Shell = shell([0x2a, 0x2a, 0x2e], Finish::Solid);
+/// slotPlus (GKD): the Master System cartridge's black.
+pub const SMS_SHELL: Shell = shell([0x26, 0x26, 0x2a], Finish::Solid);
 
 /// Most N64 games came on grey carts. Some came in their own colours, by the game's name
 /// (the English names; Japan's carts were grey): the two Zeldas' gold carts, and Turok 2's
