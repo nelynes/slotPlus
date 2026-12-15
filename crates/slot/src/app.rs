@@ -5963,40 +5963,29 @@ impl App {
             h: canvas.h,
             colour: [0.0, 0.0, 0.0, 0.72],
         });
-        // Where the chosen cart would pick up, fading in over the paused game once it has
-        // been chosen a moment, fitted above the slot and dimmed a little under the carts.
-        let fade = self.peek_alpha();
-        if let (Some((tex, w, h)), true) = (self.switcher_peek, fade > 0.0) {
-            let room = slot_ui::band_y(canvas);
-            let k = (canvas.w / w as f32).min(room / h as f32);
+        // Where the chosen cart would pick up, once it has been chosen a moment: the cart
+        // fades out and the picture fades in in its place, as big as the cart.
+        let playing = self.seated_cart().map(|c| c.stem.as_str());
+        let recents = &self.shelves[RECENTS_AT].1;
+        let fade = match self.switcher_peek {
+            Some(_) => self.peek_alpha(),
+            None => 0.0,
+        };
+        recents.draw_row_fading_chosen(canvas, playing, 1.0 - fade, out);
+        if let (Some((tex, w, h)), Some([x, y, cw, ch]), true) =
+            (self.switcher_peek, recents.chosen_rect(canvas), fade > 0.0)
+        {
+            let k = (cw / w as f32).min(ch / h as f32);
             let (w, h) = (w as f32 * k, h as f32 * k);
-            out.push(Draw::Rect {
-                x: 0.0,
-                y: 0.0,
-                w: canvas.w,
-                h: room,
-                colour: [0.0, 0.0, 0.0, fade],
-            });
             out.push(Draw::Tex {
-                x: canvas.centred(w).round(),
-                y: ((room - h) / 2.0).round(),
+                x: (x + (cw - w) / 2.0).round(),
+                y: (y + (ch - h) / 2.0).round(),
                 w,
                 h,
                 tex,
                 alpha: fade,
             });
-            out.push(Draw::Rect {
-                x: 0.0,
-                y: 0.0,
-                w: canvas.w,
-                h: room,
-                colour: [0.0, 0.0, 0.0, 0.3 * fade],
-            });
         }
-        let playing = self.seated_cart().map(|c| c.stem.as_str());
-        self.shelves[RECENTS_AT]
-            .1
-            .draw_row(canvas, playing, 0.0, 0.0, 1.0, out);
         draw_empty_slot(canvas, self.slot_now(), out);
         if let Some((tex, w, _)) = self.switcher_title {
             slot_ui::draw_slot_title(canvas, slot_ui::Printed::new(tex, w), 1.0, out);

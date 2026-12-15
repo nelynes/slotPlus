@@ -484,3 +484,52 @@ fn a_swap_stays_in_the_dark_until_the_new_game_plays() {
     assert!(seen_shelf);
     assert_eq!(playing_cart(&a).as_deref(), Some("Fusion"));
 }
+
+/// The user, 2026-12-15: the picture takes the chosen cart's place, in front, rather than
+/// filling the screen behind the shelf.
+#[test]
+fn the_picture_takes_the_chosen_carts_place() {
+    use slot_store::{Core, StateRing};
+    let d = card();
+    let fusion = StateRing::new(d.path(), Platform::Gba, Core::Mgba, "Fusion");
+    fusion.write_resume(b"state").unwrap();
+    fusion.write_resume_thumb(b"png").unwrap();
+    let mut a = playing(
+        &d,
+        &["Emerald", "Fusion", "Minish Cap"],
+        SlotState::default(),
+    );
+    a.apply(Action::Polaroids);
+    let picture = slot_ui::TexId::from_raw(901);
+    a.set_switcher_peek_face(Some((picture, 240, 160)));
+    let draws = |a: &App| {
+        let mut out = Vec::new();
+        a.draw(&mut out);
+        out
+    };
+    let shown = |out: &[slot_ui::Draw]| {
+        out.iter().find_map(|d| match d {
+            slot_ui::Draw::Tex {
+                tex,
+                x,
+                y,
+                w,
+                h,
+                alpha,
+            } if *tex == picture => Some((*x, *y, *w, *h, *alpha)),
+            _ => None,
+        })
+    };
+    assert!(shown(&draws(&a)).is_none(), "not before a moment");
+    wait(&mut a, 2000);
+    let out = draws(&a);
+    let (x, y, w, h, alpha) = shown(&out).expect("the picture");
+    assert_eq!(alpha, 1.0);
+    let canvas = a.canvas();
+    assert!(w < canvas.w * 0.6, "as big as a cart, not the screen: {w}");
+    assert!(
+        (x + w / 2.0 - canvas.w / 2.0).abs() < 2.0,
+        "where the chosen cart is"
+    );
+    assert!(y > 0.0 && y + h < slot_ui::band_y(canvas));
+}

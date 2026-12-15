@@ -675,7 +675,7 @@ impl Shelf {
         shift: &dyn Fn(usize) -> (f32, f32, f32),
         out: &mut Vec<Draw>,
     ) {
-        self.row(canvas, hidden, 0.0, 0.0, 0.0, dim, turn, shift, out);
+        self.row(canvas, hidden, 0.0, 0.0, 0.0, dim, turn, shift, &|_| 1.0, out);
     }
 
     pub fn draw_row_parted(
@@ -696,6 +696,7 @@ impl Shelf {
             1.0,
             &|_| 0.0,
             &|_| still,
+            &|_| 1.0,
             out,
         );
     }
@@ -718,8 +719,45 @@ impl Shelf {
             dim,
             &|_| 0.0,
             &|_| (0.0, 0.0, 1.0),
+            &|_| 1.0,
             out,
         );
+    }
+
+    /// slotPlus 3.4: the row with the chosen cart faded by `alpha` (the cart switcher's
+    /// resume picture takes its place).
+    pub fn draw_row_fading_chosen(
+        &self,
+        canvas: Canvas,
+        hidden: Option<&str>,
+        alpha: f32,
+        out: &mut Vec<Draw>,
+    ) {
+        let chosen = self.index;
+        self.row(
+            canvas,
+            hidden,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            &|_| 0.0,
+            &|_| (0.0, 0.0, 1.0),
+            &|i| if i == chosen { alpha } else { 1.0 },
+            out,
+        );
+    }
+
+    /// slotPlus 3.4: where the chosen cart sits once the row is still: x, y, w, h.
+    pub fn chosen_rect(&self, canvas: Canvas) -> Option<[f32; 4]> {
+        let cart = self.carts.get(self.index)?;
+        let offset = self.placed() - self.scroll;
+        let scale = shrink(offset);
+        let (cw, ch) = cart_box(cart.platform);
+        let (w, h) = (cw as f32 * scale, ch as f32 * scale);
+        let x = self.centre(canvas, 0) - w / 2.0;
+        let y = foot_y(canvas, ch as f32) - h;
+        Some([x, y, w, h])
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -733,6 +771,7 @@ impl Shelf {
         dim: f32,
         turn: &dyn Fn(usize) -> f32,
         shift: &dyn Fn(usize) -> (f32, f32, f32),
+        fade: &dyn Fn(usize) -> f32,
         out: &mut Vec<Draw>,
     ) {
         let recede = recede.clamp(0.0, 1.0);
@@ -754,7 +793,7 @@ impl Shelf {
             let offset = target + slot as f32 + dx - self.scroll;
             let t = offset.abs().min(1.0);
             let scale = shrink(offset) * grow;
-            let mut alpha = (1.0 + (SIDE_ALPHA - 1.0) * t) * (1.0 - recede);
+            let mut alpha = (1.0 + (SIDE_ALPHA - 1.0) * t) * (1.0 - recede) * fade(i);
             let (cw, ch) = cart_box(cart.platform);
             let (w, h) = (cw as f32 * scale, ch as f32 * scale);
             let away = offset.signum() * (1.0 + offset.abs());
