@@ -4728,7 +4728,22 @@ impl App {
         }
     }
 
+    /// slotPlus 3.4: a cart swap is under way, from the old cart coming out to the new one
+    /// playing. It stays in the switcher's dark, with none of the shelf's own dressing.
+    fn swapping(&self) -> bool {
+        self.swap.is_some() || self.swap_home
+    }
+
     fn draw_background(&self, out: &mut Vec<Draw>) {
+        if self.swapping() {
+            return out.push(Draw::Rect {
+                x: 0.0,
+                y: 0.0,
+                w: self.canvas().w,
+                h: self.canvas().h,
+                colour: [0.0, 0.0, 0.0, 1.0],
+            });
+        }
         let [ground, blur, own] = self.grounds();
         let face = match &self.wallpaper_pick() {
             _ if self.collection_wallpaper.is_some() => own,
@@ -6386,7 +6401,9 @@ impl App {
                 .map(|i| (self.shelf_at, i)),
         );
         wants.extend(self.bundle_seats());
-        if self.switcher.is_some() {
+        // slotPlus 3.4: the cart switcher shows Recents over a game, whatever shelf is behind.
+        let switching = self.switcher.is_some();
+        if switching {
             let recents = &self.shelves[RECENTS_AT].1;
             wants.extend(recents.on_screen().into_iter().map(|i| (RECENTS_AT, i)));
         }
@@ -6396,7 +6413,8 @@ impl App {
             .map(|(shelf, index)| FaceWant {
                 shelf,
                 index,
-                on_screen: shelf == self.shelf_at && screen.contains(&index),
+                on_screen: (shelf == self.shelf_at && screen.contains(&index))
+                    || (switching && shelf == RECENTS_AT),
             })
             .collect()
     }
@@ -6718,6 +6736,11 @@ impl App {
                 Vec::new()
             };
             keep.extend(bundle.iter().filter(|(s, _)| *s == at).map(|(_, i)| *i));
+            // slotPlus 3.4: the cart switcher's carts are kept while it shows. They were
+            // shed every frame, so their pictures were handed to other carts as it drew.
+            if at == RECENTS_AT && self.switcher.is_some() {
+                keep.extend(shelf.on_screen());
+            }
             for i in 0..shelf.carts.len() {
                 if !keep.contains(&i) {
                     shed.extend(shelf.take_face(i));
@@ -12180,7 +12203,7 @@ impl App {
                     slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, 1.0, out);
                     self.draw_picking_legends(out);
                     self.draw_heading(out);
-                } else {
+                } else if !self.swapping() {
                     draw_footer(
                         self.canvas(),
                         self.gauge(),
@@ -12198,7 +12221,10 @@ impl App {
                 if let Some(icon) = self.achievement_sync {
                     slot_ui::draw_footer_sync(self.canvas(), self.shelf_clock, icon, out);
                 }
-                if self.core_picker_shown().is_none() && self.hold_picker_shown().is_none() {
+                if self.core_picker_shown().is_none()
+                    && self.hold_picker_shown().is_none()
+                    && !self.swapping()
+                {
                     self.draw_trophy(out);
                 }
                 if let Some(picker) = self.core_picker_shown() {

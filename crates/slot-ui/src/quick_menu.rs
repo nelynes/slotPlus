@@ -2390,6 +2390,14 @@ pub fn picking_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
     ]
 }
 
+/// slotPlus 3.4: B Back and A Swap, under the cart switcher.
+pub fn swap_legend_faces(ink: [u8; 3]) -> [UndoFace; 2] {
+    [
+        with_hint(button_face(ButtonLegend::B), "Back", Some(ink), true),
+        with_hint(button_face(ButtonLegend::A), "Swap", Some(ink), false),
+    ]
+}
+
 pub fn add_legend(ink: [u8; 3], n: usize) -> UndoFace {
     with_hint(
         button_face(ButtonLegend::Start),

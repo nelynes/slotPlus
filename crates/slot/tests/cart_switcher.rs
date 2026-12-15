@@ -331,7 +331,11 @@ fn ejecting_keeps_a_picture_with_the_resume_state_and_a_new_state_drops_it() {
     // Swapping ejects Emerald; its writes happen on a thread of their own.
     a.apply(Action::Polaroids);
     press(&mut a, Btn::A);
-    assert!(matches!(a.phase(), Phase::Ejecting { .. }), "{:?}", a.phase());
+    assert!(
+        matches!(a.phase(), Phase::Ejecting { .. }),
+        "{:?}",
+        a.phase()
+    );
     std::thread::sleep(std::time::Duration::from_millis(300));
     let ring = StateRing::new(d.path(), Platform::Gba, Core::Mgba, "Emerald");
     let thumb = ring
@@ -395,4 +399,88 @@ fn no_picture_when_a_cart_going_in_starts_fresh() {
     a.apply(Action::Polaroids);
     wait(&mut a, 2000);
     assert_eq!(a.switcher_peek_path(), None);
+}
+
+/// On the handheld the switcher's carts flickered in each other's colours: Recents isn't
+/// the shelf behind the game, so its pictures were shed every frame and handed on.
+#[test]
+fn the_switchers_carts_keep_their_pictures_while_it_shows() {
+    let d = card();
+    // Other systems' shelves either side of the game's, as on a real card, so Recents
+    // isn't next to it.
+    common::write_gb_cart(&d, "Tetris", "TETRIS");
+    for (dir, name) in [
+        ("GBC", "Shantae.gbc"),
+        ("NDS", "Tetris DS.nds"),
+        ("GG", "Sonic.gg"),
+    ] {
+        let dir = d.path().join("Games").join(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(name), vec![0u8; 0x200]).unwrap();
+    }
+    let state = SlotState {
+        favorites: vec![recent("Fusion")],
+        ..SlotState::default()
+    };
+    let mut a = playing(&d, &["Emerald", "Fusion", "Minish Cap"], state);
+    a.apply(Action::Polaroids);
+    assert!(a.switcher_open());
+    let wants = a.face_wants();
+    let recents: Vec<_> = wants.iter().filter(|w| w.shelf == 0).collect();
+    assert!(!recents.is_empty());
+    assert!(recents.iter().all(|w| w.on_screen), "built before it draws");
+    let face = slot_ui::TexId::from_raw(900);
+    a.set_cart_face(0, 1, face);
+    for _ in 0..3 {
+        assert!(!a.shed_faces().contains(&face));
+        a.update(1.0 / 60.0);
+    }
+    assert!(a.face_wants().iter().all(|w| (w.shelf, w.index) != (0, 1)));
+}
+
+/// The legends are drawn as tall as the slot's band; a shorter face was stretched.
+#[test]
+fn the_switchers_legends_are_made_as_tall_as_they_are_drawn() {
+    for face in slot_ui::swap_legend_faces([0; 3]) {
+        assert_eq!(face.h as f32, slot_ui::MOUTH_H);
+    }
+}
+
+/// A swap stays in the switcher's dark from A until the new game plays: no wallpaper, and
+/// none of the shelf's clock and battery.
+#[test]
+fn a_swap_stays_in_the_dark_until_the_new_game_plays() {
+    let d = card();
+    let mut a = playing(
+        &d,
+        &["Emerald", "Fusion", "Minish Cap"],
+        SlotState::default(),
+    );
+    let dark = |a: &App| {
+        let mut out = Vec::new();
+        a.draw(&mut out);
+        matches!(
+            out.first(),
+            Some(slot_ui::Draw::Rect { colour: [r, g, b, al], .. })
+                if *r == 0.0 && *g == 0.0 && *b == 0.0 && *al == 1.0
+        )
+    };
+    a.apply(Action::Polaroids);
+    press(&mut a, Btn::A);
+    let mut seen_shelf = false;
+    for _ in 0..600 {
+        if matches!(a.phase(), Phase::Playing { .. }) {
+            break;
+        }
+        if matches!(a.phase(), Phase::Inserting { .. }) {
+            a.on_core_ready();
+        }
+        seen_shelf |= matches!(a.phase(), Phase::Shelf);
+        if matches!(a.phase(), Phase::Shelf | Phase::Ejecting { .. }) {
+            assert!(dark(&a), "{:?}", a.phase());
+        }
+        a.update(1.0 / 60.0);
+    }
+    assert!(seen_shelf);
+    assert_eq!(playing_cart(&a).as_deref(), Some("Fusion"));
 }

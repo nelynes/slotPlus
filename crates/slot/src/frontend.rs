@@ -837,10 +837,8 @@ impl Frontend {
         self.session.app_mut().set_delete_hint_faces(delete);
         // slotPlus 3.4: B Back / A Swap under the cart switcher.
         let swap = [false, true].map(|light| {
-            [("B", "Back"), ("A", "Swap")].map(|(button, label)| {
-                let f = slot_ui::hint_coloured(button, label, footer_ink(light));
-                (compositor.create_texture(f.w, f.h, &f.rgba), f.w)
-            })
+            slot_ui::swap_legend_faces(footer_ink(light))
+                .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
         });
         self.session.app_mut().set_switcher_legend_faces(swap);
         let heart = slot_ui::heart_face(slot_ui::HEART_SCALE, slot_ui::HEART_INK);
