@@ -42,7 +42,7 @@ SHAPE = dict(
     DECK=51.0,                               # the shoulders and the flat deck at the back
     DISH_A=57.0, DISH_B=47.0, DISH_Y=141.0,   # the scoop in the dome's back: half its width, its depth, where it ends
     SLOT_HX=60.0, SLOT_Y=154.0, SLOT_HY=10.0,
-    POWER_X=-56.0, POWER_Y=64.0, RESET_X=56.0, RESET_Y=64.0,
+    POWER_X=-56.0, POWER_Y=52.0, RESET_X=56.0, RESET_Y=52.0,
     FOOT_X=104.0, FOOT_Y=28.0, FOOT_R=26.0,
     PORT_IN=38.0, PORT_OUT=67.0, PORT_Z=28.0, PORT_R=10.5,
     PLATE_HX=25.0, PLATE_Z0=30.0, PLATE_Z1=50.5,
@@ -98,7 +98,7 @@ def top_details():
         d.rounded_rectangle(box(x - 1.3, y0, x + 1.3, y1), radius=1.2 * P, fill=DARK)
         d.line([X(x + 1.5), Y(y0 + 1), X(x + 1.5), Y(y1 - 1)], fill=(96, 94, 102, 200), width=max(1, P // 4))
     # The expansion lid between POWER and RESET: its seam, the latch at its back, four dots.
-    lid = [(-27, 44), (27, 44), (30, 84), (-30, 84)]
+    lid = [(-27, 33), (27, 33), (30, 73), (-30, 73)]
     pts = [(X(x), Y(y)) for x, y in lid]
     seam = Image.new('L', img.size, 0)
     ImageDraw.Draw(seam).polygon(pts, fill=255)
@@ -108,11 +108,11 @@ def top_details():
     line = Image.fromarray(np.where(np.array(seam) > 0, 0, np.array(line)).astype(np.uint8))
     img.paste(Image.new('RGBA', img.size, DARK + (235,)), (0, 0), line)
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle(box(-5.5, 80.5, 5.5, 86.5), radius=1.2 * P, fill=(30, 30, 34), outline=DARK)
-    d.rounded_rectangle(box(-4.3, 81.6, 4.3, 85.4), radius=0.9 * P, fill=(74, 72, 78))
+    d.rounded_rectangle(box(-5.5, 69.5, 5.5, 75.5), radius=1.2 * P, fill=(30, 30, 34), outline=DARK)
+    d.rounded_rectangle(box(-4.3, 70.6, 4.3, 74.4), radius=0.9 * P, fill=(74, 72, 78))
     for x in (-9.0, -3.0, 3.0, 9.0):
-        d.ellipse(box(x - 0.6, 75.4, x + 0.6, 76.6), fill=DARK)
-    pressed(d, (X(0), Y(50.0)), 'EXPANSION', 'caps', 2.6)
+        d.ellipse(box(x - 0.6, 64.4, x + 0.6, 65.6), fill=DARK)
+    pressed(d, (X(0), Y(39.0)), 'EXPANSION', 'caps', 2.6)
     # POWER's and RESET's words.
     # POWER: the ridged track behind the slider, its word on the slider's front, and ON and
     # OFF with their dots beside the well. RESET's word on its button.
