@@ -1,6 +1,6 @@
 /* The N64's shape, ray-marched (slotPlus, GKD). tools/console_art/n64.py builds and runs
  * this: it cannot be drawn as boxes, as the NES and SNES are, so the case is a signed
- * distance field: a rounded slab under a curved top, the dome down its middle,
+ * distance field: a rounded slab under a curved top, the dome over its front half,
  * the two round feet at the front, the four controller sockets, POWER's well and RESET.
  * n64.py paints the details (sockets, the plate, vents, the lid, words) as two flat
  * pictures, laid on from above and from the front.
@@ -32,32 +32,35 @@ static float smooth(float a, float b, float x) {
     return t * t * (3 - 2 * t);
 }
 
-/* The dome's height along the console's middle, measured from the user's photograph from
- * straight in front (72 mm at its crest, the shoulders 51): the nose over the plate, the
- * crest by the lid, lower again where the cartridge stands, and down a little at the back. */
+/* The dome's height along the console's middle. From the user's photograph from straight
+ * in front, 72 mm at its crest and the shoulders 51; from the one from behind, the dome is
+ * the front half only: past the lid it falls away to a low, flat deck the height of the
+ * shoulders, and the cartridge slot is in that deck. */
 static float ridge_h(float y) {
-    return 66 + 6 * smooth(0, 55, y) - 6 * smooth(95, 140, y) - 4 * smooth(165, 192, y);
+    return 66 + 6 * smooth(0, 50, y) - 6 * smooth(60, 112, y) - (66 - DECK) * smooth(116, 146, y);
 }
 
-/* The top's height. Down the middle runs a dome, like a car's bonnet: a bell from the
- * front, about 135 mm across at its foot, its nose carrying the plate; toward the back it
- * widens and its top flattens to hold the slot. Either side are the flat shoulders
- * (POWER's and RESET's), which stay low all the way back and fall to the pods at the front
- * corners. A shallow dish in the dome holds the vents and the slot. */
+/* The top's height. A dome stands over the front half, a bell from the front about 135 mm
+ * across at its foot: its nose carries the plate, the lid lies on its crown, and POWER and
+ * RESET sit low on its flanks either side of the lid. Its back is scooped out in a round
+ * arch, the vents on the scoop's slope, running down to the flat deck behind, where the
+ * slot is. The shoulders either side are the deck's height, and fall to the pods at the
+ * front corners. */
 static float top_h(float x, float y) {
     float ax = fabsf(x);
     float zc = ridge_h(y);
-    float zs = 43 + 8 * smooth(18, 70, y) - 3 * smooth(170, 192, y);
-    float flat = 66 * smooth(70, 125, y);
-    float foot = 68 + 44 * smooth(60, 130, y);
-    float u = clampf((ax - flat) / (foot - flat), 0, 1);
+    float zs = DECK - 8 * (1 - smooth(18, 70, y)) - 3 * smooth(172, 192, y);
+    /* Fuller toward the back, where the arch is cut into it. */
+    float flat = 30 * smooth(55, 105, y);
+    float u = clampf((ax - flat) / (70 - flat), 0, 1);
     float bell = 0.5f * (1 + cosf((float)M_PI * u));
     float h = zs + (zc - zs) * bell;
-    /* The dish: round at the front, running back to the slot. */
+    /* The scoop: round at the front, open to the deck at the back. */
     float dy = fmaxf(DISH_Y - y, 0);
     float e = 1 - sqrtf(x * x / (DISH_A * DISH_A) + dy * dy / (DISH_B * DISH_B));
-    float back = smooth(SLOT_Y + SLOT_HY + 5, SLOT_Y + SLOT_HY, y);
-    h -= 3.0f * smooth(0, 0.14f, e) * back;
+    float floor_ = DECK - 1.0f + 0.24f * dy;
+    float in = smooth(0, 0.10f, e);
+    h = fminf(h, h + (floor_ - h) * in);
     return h;
 }
 

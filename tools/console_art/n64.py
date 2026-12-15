@@ -10,7 +10,7 @@ photographs (2026-12-14). Nothing in slot uses them yet.
 
 The N64 is all curves, so it isn't boxes as the NES and SNES are: n64_render.c (beside
 this file, built with gcc as this runs) ray-marches the case as one smooth solid: the
-charcoal shell under its curved top, the dome down its middle, between the flat shoulders, the two round feet
+charcoal shell under its curved top, the dome over its front half, its back scooped out round the vents, and the low deck behind, the two round feet
 at the front, the four controller sockets, POWER's well and the RESET button. This file
 paints the details as two flat pictures that the renderer lays on from above and from the
 front: the slot's lighter grey flaps, the vents in front of it, the expansion lid between
@@ -39,9 +39,10 @@ ROOT, TAG_LINE = nes.ROOT, nes.TAG_LINE
 # renderer shares with the painted details; they go to n64_render.c as -D flags.
 WIDE, DEEP = 260.0, 190.0
 SHAPE = dict(
-    DISH_A=70.0, DISH_B=68.0, DISH_Y=165.0,   # the vents' dish: half its width, its depth, where it is round from
-    SLOT_HX=60.0, SLOT_Y=150.0, SLOT_HY=11.0,
-    POWER_X=-90.0, POWER_Y=52.0, RESET_X=90.0, RESET_Y=52.0,
+    DECK=51.0,                               # the shoulders and the flat deck at the back
+    DISH_A=57.0, DISH_B=47.0, DISH_Y=141.0,   # the scoop in the dome's back: half its width, its depth, where it ends
+    SLOT_HX=60.0, SLOT_Y=154.0, SLOT_HY=10.0,
+    POWER_X=-56.0, POWER_Y=64.0, RESET_X=56.0, RESET_Y=64.0,
     FOOT_X=104.0, FOOT_Y=28.0, FOOT_R=26.0,
     PORT_IN=38.0, PORT_OUT=67.0, PORT_Z=28.5, PORT_R=12.5,
     PLATE_HX=26.0, PLATE_Z0=37.0, PLATE_Z1=59.0,
@@ -89,9 +90,9 @@ def top_details():
         d.rectangle(box(x - 0.3, sy - hy + 1, x + 0.3, sy + hy - 1), fill=(120, 120, 126))
     # The vents in front of the slot: slits whose near ends follow the hump's curve.
     a, b = s['DISH_A'] * 0.84, s['DISH_B'] * 0.84
-    for x in np.linspace(-44.8, 44.8, 15):
+    for x in np.linspace(-41.6, 41.6, 14):
         y0 = s['DISH_Y'] - b * math.sqrt(max(0.0, 1 - (x / a) ** 2))
-        y1 = sy - hy - 5.0
+        y1 = s['DISH_Y'] - 3.0
         if y1 - y0 < 3.0:
             continue
         d.rounded_rectangle(box(x - 1.3, y0, x + 1.3, y1), radius=1.2 * P, fill=DARK)
@@ -120,12 +121,12 @@ def top_details():
         d.rectangle(box(px + k - 0.25, py + 3.5, px + k + 0.25, py + 17.0), fill=(20, 20, 24, 170))
     pressed(d, (X(px), Y(py - 9.5)), 'POWER', 'caps', 3.0)
     for word, y in (('ON', py + 3.0), ('OFF', py - 2.0)):
-        pressed(d, (X(px - 15.5), Y(y)), word, 'caps', 2.2, anchor='rm')
-        d.ellipse(box(px - 14.6, y - 0.7, px - 13.2, y + 0.7), fill=INK + (215,))
+        pressed(d, (X(px - 16.5), Y(y)), word, 'caps', 2.2, anchor='rm')
+        d.ellipse(box(px - 15.4, y - 0.7, px - 14.0, y + 0.7), fill=INK + (215,))
     pressed(d, (X(s['RESET_X']), Y(s['RESET_Y'])), 'RESET', 'caps', 3.0)
     # slotPlus in an oval behind the slot, where the maker's name was.
-    d.rounded_rectangle(box(-19, 170.5, 19, 179.5), radius=4.5 * P, outline=INK + (215,), width=int(0.6 * P))
-    pressed(d, (X(0), Y(175.0)), 'slotPlus', 'bold', 4.6)
+    d.rounded_rectangle(box(-19, 172.5, 19, 181.5), radius=4.5 * P, outline=INK + (215,), width=int(0.6 * P))
+    pressed(d, (X(0), Y(177.0)), 'slotPlus', 'bold', 4.6)
     return img
 
 
