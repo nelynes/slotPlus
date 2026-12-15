@@ -6463,13 +6463,19 @@ impl App {
             let recents = &self.shelves[RECENTS_AT].1;
             wants.extend(recents.on_screen().into_iter().map(|i| (RECENTS_AT, i)));
         }
+        // slotPlus 3.4: Pick for Me's reel, all of it, before it passes.
+        let path = self.spin_path();
+        wants.splice(0..0, path.iter().map(|i| (self.shelf_at, *i)));
+        let mut seen = std::collections::HashSet::new();
+        wants.retain(|w| seen.insert(*w));
         wants
             .into_iter()
             .filter(|(at, i)| self.shelves[*at].1.face(*i).is_none())
             .map(|(shelf, index)| FaceWant {
                 shelf,
                 index,
-                on_screen: (shelf == self.shelf_at && screen.contains(&index))
+                on_screen: (shelf == self.shelf_at
+                    && (screen.contains(&index) || path.contains(&index)))
                     || (switching && shelf == RECENTS_AT),
             })
             .collect()
@@ -6784,6 +6790,7 @@ impl App {
     pub fn shed_faces(&mut self) -> Vec<TexId> {
         let neighbours = self.neighbour_shelves();
         let bundle = self.bundle_seats();
+        let spin_path = self.spin_path();
         let mut shed = std::mem::take(&mut self.orphaned);
         for (at, (_, shelf)) in self.shelves.iter_mut().enumerate() {
             let mut keep = if at == self.shelf_at {
@@ -6794,6 +6801,9 @@ impl App {
                 Vec::new()
             };
             keep.extend(bundle.iter().filter(|(s, _)| *s == at).map(|(_, i)| *i));
+            if at == self.shelf_at {
+                keep.extend(spin_path.iter().copied());
+            }
             // slotPlus 3.4: the cart switcher's carts are kept while it shows. They were
             // shed every frame, so their pictures were handed to other carts as it drew.
             if at == RECENTS_AT && self.switcher.is_some() {

@@ -124,10 +124,16 @@ fn the_reel_spins_past_a_dozen_carts_and_takes_no_other_press() {
 #[test]
 fn a_shelf_of_one_has_nothing_to_pick() {
     let d = tmp_root_with_carts(&["Fusion"]);
+    let clock = SlotState {
+        clock_set: true,
+        ..SlotState::default()
+    };
+    write_slot_state(d.path(), &clock).unwrap();
     let mut a = App::boot(d.path());
     for _ in 0..30 {
         a.update(1.0 / 60.0);
     }
+    assert!(matches!(a.phase(), Phase::Shelf));
     a.apply(Action::PickForMe);
     assert!(!a.spinning());
 }
@@ -158,6 +164,50 @@ fn select_and_y_spin_the_shelf() {
         assert!(
             !s.app().is_favorite(Platform::Gba, stem),
             "{stem} favorited"
+        );
+    }
+}
+
+/// On a long shelf the reel starts sixteen carts before the pick (a jump, at its fastest),
+/// and asks for those carts' pictures as it starts, keeping them till it stops: too many to
+/// load at speed left the shelf blank on the handheld until the reel stopped.
+#[test]
+fn on_a_long_shelf_the_reel_only_passes_carts_it_has_pictures_for() {
+    let names: Vec<String> = (0..120).map(|i| format!("Game {i:03}")).collect();
+    let stems: Vec<&str> = names.iter().map(String::as_str).collect();
+    let d = tmp_root_with_carts(&stems);
+    let clock = SlotState {
+        clock_set: true,
+        ..SlotState::default()
+    };
+    write_slot_state(d.path(), &clock).unwrap();
+    let mut a = App::boot(d.path());
+    for _ in 0..30 {
+        a.update(1.0 / 60.0);
+    }
+    a.set_pick_seed(3);
+    a.apply(Action::PickForMe);
+    assert!(a.spinning());
+    let wants: Vec<usize> = a
+        .face_wants()
+        .iter()
+        .filter(|w| w.on_screen)
+        .map(|w| w.index)
+        .collect();
+    let index = |a: &App| {
+        let stem = a.selected_stem().unwrap().to_string();
+        stems.iter().position(|s| *s == stem).unwrap()
+    };
+    let start = index(&a);
+    let moves = spin(&mut a);
+    let end = index(&a);
+    assert!(moves <= 16, "{moves} carts passed");
+    let passed = (end + 120 - start) % 120;
+    assert_eq!(passed, 16, "it starts sixteen before the pick");
+    for k in 0..=16 {
+        assert!(
+            wants.contains(&((start + k) % 120)),
+            "cart {k} on the way wasn't asked for"
         );
     }
 }

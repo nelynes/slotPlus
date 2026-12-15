@@ -8,6 +8,10 @@ use super::{App, Millis, Phase};
 pub const SPIN_MS: Millis = 1400;
 /// A spin passes at least this many carts, going round a short shelf more than once.
 const FEWEST_STEPS: usize = 12;
+/// And at most this many: on a long shelf it starts with a jump to this many carts before
+/// the pick, so the reel only passes carts whose pictures it has (too many to load at speed
+/// left the shelf blank until it stopped).
+const MOST_STEPS: usize = 16;
 
 pub(super) struct Spin {
     from: usize,
@@ -24,6 +28,23 @@ impl App {
 
     pub fn spinning(&self) -> bool {
         self.spin.is_some()
+    }
+
+    /// The carts the reel passes on its way to the pick, and the pick: their pictures are
+    /// loaded as it starts, and kept until it stops.
+    pub(super) fn spin_path(&self) -> Vec<usize> {
+        let Some(spin) = &self.spin else {
+            return Vec::new();
+        };
+        let n = self.shelf().carts.len().max(1);
+        let mut path = Vec::new();
+        for k in 0..=spin.steps + 3 {
+            let i = (spin.from + k) % n;
+            if !path.contains(&i) {
+                path.push(i);
+            }
+        }
+        path
     }
 
     fn next_random(&mut self) -> u64 {
@@ -72,12 +93,19 @@ impl App {
         }
         let to = pool[(self.next_random() % pool.len() as u64) as usize];
         let shelf = self.shelf();
-        let (from, n) = (shelf.index, shelf.carts.len());
+        let (mut from, n) = (shelf.index, shelf.carts.len());
         let mut steps = (to + n - from) % n;
         while steps < FEWEST_STEPS {
             steps += n;
         }
-        let pick = &shelf.carts[to];
+        if steps > MOST_STEPS {
+            steps = MOST_STEPS;
+            from = (to + n * MOST_STEPS - MOST_STEPS) % n;
+            // The jump, made at once (a slide there would pass every cart on the way). The
+            // reel is fastest at its start, so it isn't seen as one.
+            self.shelf_mut().select(from);
+        }
+        let pick = &self.shelf().carts[to];
         eprintln!("slot: pick for me: {} ({steps} carts on)", pick.stem);
         let started = self.now();
         self.spin = Some(Spin {
