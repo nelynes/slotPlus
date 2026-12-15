@@ -5854,6 +5854,8 @@ impl App {
         if self.now().saturating_sub(landed) >= SWAP_GLIDE_MS {
             self.swap = None;
             self.shelves[RECENTS_AT].1.set_linear(None);
+            // Set before it goes in, so the cart's going in leaves Recents as it is.
+            self.swap_home = true;
             self.insert(!self.state.resume_insert);
             self.swap_home = matches!(self.phase, Phase::Inserting { .. });
         }
@@ -5870,7 +5872,7 @@ impl App {
             Phase::Playing { .. } => {}
             _ => {
                 self.swap_home = false;
-                return;
+                return self.restock_recents();
             }
         }
         self.swap_home = false;
@@ -5885,13 +5887,13 @@ impl App {
                 .position(|c| c.platform == cart.platform && c.stem == cart.stem)?;
             Some((at, i))
         });
-        if !self.state.show_recents {
-            self.restock_recents();
-        }
         if let Some((at, i)) = home {
             self.land_on(at);
             self.shelves[at].1.select(i);
         }
+        // Recents, held as it was through the swap, is put in play order (or emptied, when
+        // it isn't shown) once the game is on its own shelf.
+        self.restock_recents();
     }
 
     /// A system's own slot when Cart Slot is Bespoke and it has one, Slot's otherwise.
@@ -11470,7 +11472,12 @@ impl App {
             if first.is_none_or(|r| r.platform != platform || r.stem != *stem) {
                 let stem = stem.clone();
                 self.state.played(platform, &stem);
-                self.restock_recents();
+                // slotPlus 3.4: during a cart swap the shelf behind is Recents, and a hidden
+                // one emptied now would leave it on another system's shelf without the game;
+                // `swap_home_tick` restocks it once the game is on its own shelf.
+                if !self.swap_home {
+                    self.restock_recents();
+                }
                 self.persist();
             }
         }

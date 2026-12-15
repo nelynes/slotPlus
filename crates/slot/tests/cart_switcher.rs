@@ -533,3 +533,119 @@ fn the_picture_takes_the_chosen_carts_place() {
     );
     assert!(y > 0.0 && y + h < slot_ui::band_y(canvas));
 }
+
+/// On the handheld, after a swap the switcher wouldn't open again, and taking the game out
+/// left the shelf lost: with Recents hidden (the default) it was emptied before the game
+/// was found on its own shelf.
+#[test]
+fn after_a_swap_the_game_sits_on_its_own_shelf_and_can_swap_again() {
+    let d = card();
+    let mut a = playing(
+        &d,
+        &["Emerald", "Fusion", "Minish Cap"],
+        SlotState::default(),
+    );
+    a.apply(Action::Polaroids);
+    press(&mut a, Btn::A);
+    settle(&mut a);
+    a.on_core_ready();
+    settle(&mut a);
+    assert_eq!(playing_cart(&a).as_deref(), Some("Fusion"));
+    assert_eq!(
+        a.seated_cart().map(|c| c.stem.as_str()),
+        Some("Fusion"),
+        "found on the shelf behind it"
+    );
+    assert_eq!(a.selected_cart().map(|c| c.stem.as_str()), Some("Fusion"));
+    a.apply(Action::Polaroids);
+    assert!(a.switcher_open(), "a second swap");
+    assert_eq!(a.switcher_title().as_deref(), Some("Emerald"));
+    press(&mut a, Btn::A);
+    settle(&mut a);
+    a.on_core_ready();
+    settle(&mut a);
+    assert_eq!(playing_cart(&a).as_deref(), Some("Emerald"));
+    assert_eq!(a.selected_cart().map(|c| c.stem.as_str()), Some("Emerald"));
+}
+
+/// The same, swapping between systems, as on the handheld (a Game Boy game and a DS one).
+#[test]
+fn after_a_swap_between_systems_the_game_sits_on_its_own_shelf_and_can_swap_again() {
+    let d = card();
+    common::write_gb_cart(&d, "Donkey Kong", "DONKEY KONG");
+    let dir = d.path().join("Games").join("NDS");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Tetris DS.nds"), vec![0u8; 0x200]).unwrap();
+    write_slot_state(
+        d.path(),
+        &SlotState {
+            cart: Some("Donkey Kong".into()),
+            cart_platform: Some(Platform::Gb),
+            clock_set: true,
+            recents: vec![
+                Recent {
+                    platform: Platform::Gb,
+                    stem: "Donkey Kong".into(),
+                },
+                Recent {
+                    platform: Platform::Nds,
+                    stem: "Tetris DS".into(),
+                },
+                recent("Emerald"),
+            ],
+            ..SlotState::default()
+        },
+    )
+    .unwrap();
+    let mut a = App::boot(d.path());
+    a.set_snapshot(common::StubSnapshot::boxed());
+    a.on_core_ready();
+    settle(&mut a);
+    assert_eq!(
+        playing_cart(&a).as_deref(),
+        Some("Donkey Kong"),
+        "{:?}",
+        a.phase()
+    );
+    for (to, back) in [("Tetris DS", "Donkey Kong"), ("Donkey Kong", "Tetris DS")] {
+        a.apply(Action::Polaroids);
+        assert!(a.switcher_open(), "swap to {to}");
+        assert_eq!(a.switcher_title().as_deref(), Some(to));
+        press(&mut a, Btn::A);
+        settle(&mut a);
+        a.on_core_ready();
+        settle(&mut a);
+        assert_eq!(playing_cart(&a).as_deref(), Some(to));
+        assert_eq!(a.seated_cart().map(|c| c.stem.as_str()), Some(to));
+        assert_eq!(a.selected_cart().map(|c| c.stem.as_str()), Some(to));
+        let _ = back;
+    }
+}
+
+/// With Recents shown, a swap leaves it in play order, the new game first.
+#[test]
+fn a_swap_puts_the_new_game_first_on_a_shown_recents() {
+    let d = card();
+    let state = SlotState {
+        show_recents: true,
+        ..SlotState::default()
+    };
+    let mut a = playing(&d, &["Emerald", "Fusion", "Minish Cap"], state);
+    a.apply(Action::Polaroids);
+    press(&mut a, Btn::Right);
+    press(&mut a, Btn::A);
+    settle(&mut a);
+    a.on_core_ready();
+    settle(&mut a);
+    assert_eq!(playing_cart(&a).as_deref(), Some("Minish Cap"));
+    assert_eq!(
+        a.selected_cart().map(|c| c.stem.as_str()),
+        Some("Minish Cap")
+    );
+    a.apply(Action::Polaroids);
+    assert_eq!(
+        a.switcher_title().as_deref(),
+        Some("Emerald"),
+        "the one played before"
+    );
+}
