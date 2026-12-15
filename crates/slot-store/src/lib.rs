@@ -23,6 +23,7 @@ pub mod game_screen;
 pub mod overlay;
 mod platform;
 pub mod music;
+pub mod names;
 pub mod pico8;
 pub mod play_log;
 mod ring;
@@ -66,7 +67,7 @@ pub use play_log::{
 pub use ring::{is_stamp, StateEntry, StateRing, RING_MAX};
 pub use scan::{
     clean_label, initial, is_hidden, label_tags, listing, scan, scan_platform, scan_shelf,
-    sort_key, Cart, StoreError,
+    sort_carts, sort_key, sort_name, Cart, StoreError,
 };
 pub use scan::{folder_game, in_own_folder};
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};

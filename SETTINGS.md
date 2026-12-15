@@ -80,6 +80,7 @@ How the shelf looks.
 How games are arranged on the shelf, and how they and their art reach the card.
 
 - **Shelf Mode** and **Recents**
+- **Rename & Delete** (off until you turn it on): on a system's own shelf, tap X to rename the cart in front, or hold X for three seconds to delete it. A new name changes only what the cart is called on the shelf and where it sorts; the game's file and its save keep their names. Clear the name to give the cart its own back. Deleting asks first (A to delete, B to keep), then takes the game and its save states off the card; its save stays. Not in Kid Mode, or on Recents, Favorites or a collection.
 - **Fetch Missing Art** (labels), and **Fetch Box Art** for the DS
 - **Gamebit:** manage the card from a browser
 - **RomM:** pair with a RomM server
@@ -124,7 +125,7 @@ Everything that needs the network.
 - **Wi-Fi:** on or off, and the network to join
 - **RetroAchievements:** Username, Password, Cheevo Mode, Encore, and Download Achievement Sets (X there refreshes them all). See [the RetroAchievements notes](crates/slot-achievements/README.md).
 - **RetroShelf:** Link Account shows a code and a QR code; approve it on [RetroShelf](https://www.retroshelf.org) from your phone or computer. Once linked, each game you play (from going in to coming out, counting only the time it's running, a minute or more) is kept on the card and sent from the shelf whenever Wi-Fi is on. Send Play turns sending off and on, Status shows what's waiting, and Unlink signs the handheld out.
-- **Check for Updates:** updates to the newest slotPlus, and offers the other edition
+- **Check for Updates:** updates to the newest slotPlus, and offers the other edition. The version it replaces stays on the card in `System.previous`; if the new one doesn't get as far as the shelf in three starts, slotPlus puts the previous version back and says so.
 
 ### System
 

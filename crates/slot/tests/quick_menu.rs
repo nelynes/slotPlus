@@ -652,6 +652,7 @@ fn library_holds_how_games_are_arranged_and_how_they_arrive() {
         [
             QuickRow::ShelfMode,
             QuickRow::Recents,
+            QuickRow::EditCarts,
             QuickRow::FetchArt,
             QuickRow::Server,
             QuickRow::Romm,
@@ -664,6 +665,7 @@ fn library_holds_how_games_are_arranged_and_how_they_arrive() {
         [
             "Shelf Mode",
             "Recents",
+            "Rename & Delete",
             "Fetch Missing Art",
             "Gamebit",
             "RomM",
@@ -2569,9 +2571,10 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
         .into_iter()
         .filter(|r| r.marked_new(&hidden, &[]))
         .collect();
-    // 3.4: Controls leads to Double-Tap MENU, System to Kid Mode's new rows and Mono Sound;
-    // RetroShelf shows only with a client id, and this build has none.
-    let want = vec![QuickRow::Controls, QuickRow::System];
+    // 3.4: Library leads to Rename & Delete, Controls to Double-Tap MENU, System to Kid
+    // Mode's new rows and Mono Sound; RetroShelf shows only with a client id, and this build
+    // has none.
+    let want = vec![QuickRow::Network, QuickRow::Controls, QuickRow::System];
     assert_eq!(marked, want);
     assert_eq!(dots(&frame(&a)).len(), want.len());
 
@@ -2650,11 +2653,11 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
     let (d, mut a, _) = on_carousel();
     fake_faces(&mut a);
     open_at(&mut a, QuickRow::System);
-    assert_eq!(new_dots(&a), 2, "Controls and System");
+    assert_eq!(new_dots(&a), 3, "Library, Controls and System");
     press(&mut a, Btn::A);
     assert_eq!(new_dots(&a), 1, "Mono Sound");
     press(&mut a, Btn::B);
-    assert_eq!(new_dots(&a), 1, "System's dot is gone");
+    assert_eq!(new_dots(&a), 2, "System's dot is gone");
     press(&mut a, Btn::B);
     open_at(&mut a, QuickRow::Mono);
     assert_eq!(new_dots(&a), 1);
@@ -2669,14 +2672,14 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
     let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut b);
     b.apply(Action::QuickMenu);
-    assert_eq!(new_dots(&b), 1, "Controls, never pressed, keeps its dot");
+    assert_eq!(new_dots(&b), 2, "Library and Controls, never pressed, keep theirs");
 
     // A card whose cleared dots were for another version's list gets them all back.
     std::fs::write(d.path().join("Config/new-seen"), "3.3\nSystem\nMono\n").unwrap();
     let (mut c, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut c);
     c.apply(Action::QuickMenu);
-    assert_eq!(new_dots(&c), 2);
+    assert_eq!(new_dots(&c), 3);
 }
 
 /// slotPlus: resting the pointer on a dotted row for five seconds clears its dot too; passing
@@ -2693,9 +2696,9 @@ fn resting_on_a_dotted_row_for_five_seconds_clears_its_dot() {
     press(&mut a, Btn::Up);
     a.tick_ms(a.now() + 1);
     a.tick_ms(a.now() + 4_900);
-    assert_eq!(new_dots(&a), 2, "the clock starts again on coming back to it");
+    assert_eq!(new_dots(&a), 3, "the clock starts again on coming back to it");
     a.tick_ms(a.now() + slot::app::NEW_HOVER_MS);
-    assert_eq!(new_dots(&a), 1, "Controls' dot is gone");
+    assert_eq!(new_dots(&a), 2, "Controls' dot is gone");
 }
 
 #[test]

@@ -564,6 +564,8 @@ struct Clocks {
     title_tex: Option<TexId>,
     /// slotPlus 3.4: the cart switcher's title, the chosen game's name.
     swap_title: String,
+    delete_ask: String,
+    delete_ask_tex: Option<TexId>,
     swap_title_tex: Option<TexId>,
     /// slotPlus 3.4: the picture behind the cart switcher, and the file it came from.
     swap_peek: Option<std::path::PathBuf>,
@@ -839,12 +841,18 @@ impl Frontend {
         self.session.app_mut().set_picking_faces(picking);
         // slotPlus 3.3: X Delete / X Deleting... beside the clock on the PICO-8 shelf.
         let delete = [false, true].map(|light| {
-            ["Delete", "Deleting..."].map(|label| {
+            ["Delete", "Deleting...", "Rename"].map(|label| {
                 let f = slot_ui::hint_coloured("X", label, footer_ink(light));
                 (compositor.create_texture(f.w, f.h, &f.rgba), f.w)
             })
         });
         self.session.app_mut().set_delete_hint_faces(delete);
+        // slotPlus 3.4: B Keep / A Delete under "Delete <name>?".
+        let ask = [false, true].map(|light| {
+            slot_ui::pick_legend_faces(footer_ink(light), "Keep", "Delete")
+                .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
+        });
+        self.session.app_mut().set_delete_ask_legend_faces(ask);
         // slotPlus 3.4: B Back / A Swap under the cart switcher.
         let swap = [false, true].map(|light| {
             slot_ui::swap_legend_faces(footer_ink(light))
@@ -2322,6 +2330,17 @@ fn sync_clock(app: &mut App, compositor: &mut Compositor, clocks: &mut Clocks) {
             let id = upload(compositor, &mut clocks.title_tex, face);
             app.set_shelf_title_face(id, w);
         }
+    }
+    // slotPlus 3.4: "Delete <name>?", printed under the cart.
+    let ask_shown = app.delete_ask_text().unwrap_or_default();
+    if ask_shown != clocks.delete_ask {
+        clocks.delete_ask = ask_shown.clone();
+        let face = (!ask_shown.is_empty()).then(|| {
+            let face = slot_ui::title_line_face(&ask_shown);
+            let (w, h) = (face.w, face.h);
+            (upload(compositor, &mut clocks.delete_ask_tex, face), w, h)
+        });
+        app.set_delete_ask_face(face);
     }
     // slotPlus 3.4: the cart switcher's chosen game, printed under its carts.
     let swap_shown = app.switcher_title().unwrap_or_default();

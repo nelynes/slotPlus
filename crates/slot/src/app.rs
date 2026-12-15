@@ -148,9 +148,16 @@ const CRUMBLE_CELL: f32 = 6.0;
 /// as the hold goes on), then falling apart into pixels, then gone from the card.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Deleting {
-    Holding { since: Millis, stem: String },
+    /// X held on the cart. `asks` (slotPlus 3.4, Rename & Delete on): a tap renames it, and
+    /// a full hold asks first.
+    Holding { since: Millis, stem: String, asks: bool },
+    /// slotPlus 3.4: "Delete <name>?", waiting for A or B.
+    Asking { stem: String },
     Crumbling { since: Millis, stem: String },
 }
+
+/// slotPlus 3.4: an X let go sooner than this is a tap, which renames the cart.
+const RENAME_TAP_MS: Millis = 400;
 
 /// slotPlus Shelf Life: a cart being wiped clean.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -550,6 +557,8 @@ pub enum KeyboardFor {
     RommServer,
     RommPort,
     Nickname,
+    /// slotPlus 3.4: a cart's name on the shelf.
+    CartName { platform: Platform, stem: String },
 }
 
 pub struct NetLegends {
@@ -747,7 +756,10 @@ pub struct App {
     /// slotPlus 3.3: a PICO-8 cart being deleted (X held), and the X Delete / Deleting...
     /// hints for the footer, dark and light ink.
     deleting: Option<Deleting>,
-    delete_hint_faces: Option<[[(TexId, u32); 2]; 2]>,
+    delete_hint_faces: Option<[[(TexId, u32); 3]; 2]>,
+    /// slotPlus 3.4: "Delete <name>?", and B Keep / A Delete in dark and light ink.
+    delete_ask: Option<(TexId, u32, u32)>,
+    delete_ask_legends: Option<[[(TexId, u32); 2]; 2]>,
     tear: Option<Tear>,
     /// Whether anything is drawing cart faces, so a tear can be shown at all.
     shows_tears: bool,
@@ -1290,9 +1302,11 @@ struct GameScreen {
     shelf: Vec<(String, String)>,
 }
 
-const CORE_HIDDEN: [QuickRow; 68] = [
+const CORE_HIDDEN: [QuickRow; 69] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
+    // slotPlus 3.4: renaming and deleting carts on the handheld.
+    QuickRow::EditCarts,
     // Look: only the one Shelf Life switch.
     // No RetroAchievements in Core, so nothing to stamp.
     QuickRow::Stamps,
@@ -1613,6 +1627,8 @@ impl App {
             wipe: None,
             deleting: None,
             delete_hint_faces: None,
+            delete_ask: None,
+            delete_ask_legends: None,
             tear: None,
             shows_tears: false,
             kid_frac: 0.0,
@@ -2244,7 +2260,10 @@ impl App {
         if self.shelf().index == before {
             return;
         }
-        let Some(letter) = self.selected_stem().map(slot_store::initial) else {
+        let Some(letter) = self
+            .selected_cart()
+            .map(|c| slot_store::initial(&slot_store::sort_name(c)))
+        else {
             return;
         };
         if self.slot_letter != Some(letter) {
@@ -3774,6 +3793,7 @@ impl App {
             ),
             QuickRow::KidWake => QuickValue::clock(self.state.kid_wake, self.state.clock_24h),
             QuickRow::Mono => Some(QuickValue::flag(self.state.mono)),
+            QuickRow::EditCarts => Some(QuickValue::flag(self.state.edit_carts)),
             QuickRow::ScDoubleTap => Some(match self.state.double_tap_states {
                 true => QuickValue::TapStates,
                 false => QuickValue::TapSwitcher,
@@ -6320,6 +6340,10 @@ impl App {
     }
 
     fn title_alpha(&self) -> f32 {
+        // slotPlus 3.4: "Delete <name>?" is printed there instead.
+        if self.delete_asking() {
+            return 0.0;
+        }
         if !self.state.show_titles || (self.name_pending && self.slot_text().is_some()) {
             return 0.0;
         }
@@ -9432,14 +9456,26 @@ impl App {
                     self.shelf_mut().hold_right(now)
                 }
                 Action::QuickMenu => self.open_quick_menu(),
-                // slotPlus 3.3: X held three seconds deletes a PICO-8 cart.
+                // slotPlus 3.4: "Delete <name>?" takes A and B.
+                _ if matches!(self.deleting, Some(Deleting::Asking { .. })) => {
+                    self.delete_ask_input(action)
+                }
+                // slotPlus 3.3: X held three seconds deletes a PICO-8 cart. 3.4: with Rename &
+                // Delete on, on any shelf, a tap renames it and a full hold asks first.
                 Action::GbaDown(Btn::X) if self.can_delete_selected() => {
                     let stem = self.selected_stem().unwrap_or_default().to_string();
-                    self.deleting = Some(Deleting::Holding { since: now, stem });
+                    let asks = self.can_edit_selected();
+                    self.deleting = Some(Deleting::Holding { since: now, stem, asks });
                 }
                 Action::GbaUp(Btn::X)
                     if matches!(self.deleting, Some(Deleting::Holding { .. })) =>
                 {
+                    if let Some(Deleting::Holding { since, asks: true, .. }) = self.deleting {
+                        if now.saturating_sub(since) < RENAME_TAP_MS {
+                            self.deleting = None;
+                            return self.open_rename();
+                        }
+                    }
                     self.deleting = None
                 }
                 Action::GbaDown(Btn::A) => self.play_held = Some(now),
@@ -9903,6 +9939,7 @@ impl App {
             | QuickRow::KidBedtime
             | QuickRow::KidWake
             | QuickRow::Mono
+            | QuickRow::EditCarts
             | QuickRow::ScDoubleTap
             | QuickRow::ShrinkWrap
             | QuickRow::ShelfLifeSwitch
@@ -10371,6 +10408,7 @@ impl App {
                 s.kid_wake = step_among(&QuickValue::WAKE_TIMES, s.kid_wake, right);
             }
             QuickRow::Mono => s.mono = !s.mono,
+            QuickRow::EditCarts => s.edit_carts = !s.edit_carts,
             QuickRow::ScDoubleTap => s.double_tap_states = !s.double_tap_states,
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
             QuickRow::ScreenGeneral
@@ -12242,7 +12280,7 @@ impl App {
                     slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, 1.0, out);
                     self.draw_picking_legends(out);
                     self.draw_heading(out);
-                } else if !self.swapping() {
+                } else if !self.swapping() && !self.delete_asking() {
                     draw_footer(
                         self.canvas(),
                         self.gauge(),
@@ -13021,7 +13059,9 @@ impl App {
             return false;
         };
         let stem = match deleting {
-            Deleting::Holding { stem, .. } | Deleting::Crumbling { stem, .. } => stem,
+            Deleting::Holding { stem, .. }
+            | Deleting::Asking { stem }
+            | Deleting::Crumbling { stem, .. } => stem,
         };
         let shelf = self.shelf();
         let Some(i) = shelf.carts.iter().position(|c| &c.stem == stem) else {
@@ -13038,6 +13078,20 @@ impl App {
         let (w, h) = (cw as f32 * scale, ch as f32 * scale);
         let rect = [x, slot_ui::foot_y(canvas, ch as f32) - h, w, h];
         let mut layers = Vec::new();
+        if matches!(deleting, Deleting::Asking { .. }) {
+            // slotPlus 3.4: the cart in the light, the rest dimmed, and the question.
+            self.draw_dim_at(1.0, out);
+            shelf.draw_cart_at(i, rect, out);
+            draw_empty_slot(canvas, self.slot_now(), out);
+            if let Some((tex, w, _)) = self.delete_ask {
+                slot_ui::draw_slot_title(canvas, slot_ui::Printed::new(tex, w), 1.0, out);
+            }
+            if let Some(faces) = self.delete_ask_legends {
+                let ink = usize::from(self.band_light());
+                self.draw_spread_legends(&faces[ink], self.legend_y(), 1.0, out);
+            }
+            return true;
+        }
         if t < 1.0 {
             let (dx, dy, turn) = delete_shake(t, self.now());
             shelf.draw_cart_at(i, [rect[0] + dx, rect[1] + dy, w, h], &mut layers);
@@ -13061,7 +13115,13 @@ impl App {
         let Some(faces) = self.delete_hint_faces else {
             return;
         };
-        let (tex, w) = faces[usize::from(self.band_light())][usize::from(holding)];
+        // slotPlus 3.4: with Rename & Delete on, X Rename until it's held.
+        let which = match (holding, self.can_edit_selected()) {
+            (true, _) => 1,
+            (false, true) => 2,
+            (false, false) => 0,
+        };
+        let (tex, w) = faces[usize::from(self.band_light())][which];
         let canvas = self.canvas();
         let right = canvas.w - slot_ui::FOOTER_MARGIN - self.shelf_clock.w as f32 - DELETE_GAP;
         let left = canvas.w / 2.0 + slot_ui::MOUTH_W / 2.0 + DELETE_GAP;
@@ -14025,14 +14085,133 @@ impl App {
         self.picking_faces = Some(faces);
     }
 
-    /// slotPlus 3.3: X Delete and X Deleting..., in dark and in light ink.
-    pub fn set_delete_hint_faces(&mut self, faces: [[(TexId, u32); 2]; 2]) {
+    /// slotPlus 3.3: X Delete and X Deleting... (and, 3.4, X Rename), in dark and in light
+    /// ink.
+    pub fn set_delete_hint_faces(&mut self, faces: [[(TexId, u32); 3]; 2]) {
         self.delete_hint_faces = Some(faces);
+    }
+
+    /// slotPlus 3.4: what "Delete <name>?" asks, while it asks.
+    pub fn delete_ask_text(&self) -> Option<String> {
+        let Some(Deleting::Asking { stem }) = &self.deleting else {
+            return None;
+        };
+        let cart = self.shelf().carts.iter().find(|c| &c.stem == stem)?;
+        Some(format!("Delete {}?", slot_ui::label_text(cart)))
+    }
+
+    pub fn set_delete_ask_face(&mut self, face: Option<(TexId, u32, u32)>) {
+        self.delete_ask = face;
+    }
+
+    pub fn set_delete_ask_legend_faces(&mut self, faces: [[(TexId, u32); 2]; 2]) {
+        self.delete_ask_legends = Some(faces);
+    }
+
+    pub fn delete_asking(&self) -> bool {
+        matches!(self.deleting, Some(Deleting::Asking { .. }))
+    }
+
+    /// slotPlus 3.4: A deletes the cart; B, X or anything else that isn't a press keeps it.
+    fn delete_ask_input(&mut self, action: Action) {
+        let Some(Deleting::Asking { stem }) = self.deleting.clone() else {
+            return;
+        };
+        match action {
+            Action::GbaDown(Btn::A) => {
+                self.deleting = Some(Deleting::Crumbling {
+                    since: self.now(),
+                    stem,
+                });
+            }
+            Action::GbaDown(_) | Action::QuickMenu => self.deleting = None,
+            _ => {}
+        }
+    }
+
+    /// slotPlus 3.4: the keyboard, holding the cart's name on the shelf.
+    fn open_rename(&mut self) {
+        let Some(cart) = self.selected_cart().cloned() else {
+            return;
+        };
+        let original = slot_ui::clean_label(&cart.stem);
+        self.open_keyboard(
+            "Rename",
+            Some(&original),
+            KeyboardFor::CartName {
+                platform: cart.platform,
+                stem: cart.stem.clone(),
+            },
+            slot_ui::Layout::General,
+            &slot_ui::label_text(&cart),
+        );
+    }
+
+    /// slotPlus 3.4: the cart's new name, or its own again when the name is cleared or
+    /// typed back as it was. Only the shelf's name and order change; its file stays.
+    fn rename_cart(&mut self, platform: Platform, stem: &str, name: &str) {
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        let Some(cart) = self
+            .carts()
+            .find(|c| c.platform == platform && c.stem == stem)
+            .cloned()
+        else {
+            return;
+        };
+        let name = name.trim();
+        let own = name.is_empty() || name == slot_ui::clean_label(stem);
+        if let Err(e) = slot_store::names::set(&root, &cart.rom, (!own).then_some(name)) {
+            eprintln!("slot: rename {}: {e}", cart.rom.display());
+            return self.refuse();
+        }
+        eprintln!("slot: renamed {} on the shelf", cart.rom.display());
+        // Its printed label is drawn again under the new name, and it moves to its place.
+        for (_, shelf) in &mut self.shelves {
+            let at: Vec<usize> = (0..shelf.carts.len())
+                .filter(|&i| shelf.carts[i].platform == platform && shelf.carts[i].stem == stem)
+                .collect();
+            for i in at {
+                self.orphaned.extend(shelf.take_face(i));
+            }
+        }
+        let mut carts: Vec<Cart> = self
+            .shelves
+            .iter()
+            .filter(|(rack, _)| matches!(rack, Rack::Of(_)))
+            .flat_map(|(_, shelf)| shelf.carts.iter())
+            .cloned()
+            .collect();
+        slot_store::sort_carts(&mut carts);
+        self.adopt_rescan(carts);
     }
 
     /// slotPlus 3.3: whether X held now would delete the cart in front: a PICO-8 cart (not
     /// Splore) on the PICO-8 shelf itself, with nothing else open, and not in Kid Mode.
     pub fn can_delete_selected(&self) -> bool {
+        self.can_edit_selected() || self.can_delete_pico8()
+    }
+
+    /// slotPlus 3.4: whether X renames or deletes the cart in front: Rename & Delete on, a
+    /// game on its own system's shelf (not Recents, Favorites, All Games or a collection),
+    /// nothing else open, and not in Kid Mode. Splore and Play-On aren't games to rename.
+    pub fn can_edit_selected(&self) -> bool {
+        self.state.edit_carts
+            && matches!(self.phase, Phase::Shelf)
+            && matches!(self.shelves[self.shelf_at].0, Rack::Of(_))
+            && self.edit.is_none()
+            && !self.picker_open()
+            && self.studio.is_none()
+            && self.keyboard.is_none()
+            && !self.kid_locked()
+            && self.root.is_some()
+            && self.selected_cart().is_some_and(|c| {
+                !slot_store::pico8::is_splore(c) && !slot_store::music::is_music(c)
+            })
+    }
+
+    fn can_delete_pico8(&self) -> bool {
         matches!(self.phase, Phase::Shelf)
             && self.shelves[self.shelf_at].0 == Rack::Of(Platform::Pico8)
             && self.edit.is_none()
@@ -14054,6 +14233,7 @@ impl App {
             Deleting::Holding { since, .. } => {
                 Some((now.saturating_sub(*since) as f32 / DELETE_HOLD_MS as f32).min(1.0))
             }
+            Deleting::Asking { .. } => Some(1.0),
             Deleting::Crumbling { since, .. } => {
                 Some(1.0 + (now.saturating_sub(*since) as f32 / CRUMBLE_MS as f32).min(1.0))
             }
@@ -14063,39 +14243,51 @@ impl App {
     fn delete_hold(&mut self) {
         let now = self.now();
         match self.deleting.clone() {
-            Some(Deleting::Holding { since, stem }) => {
+            Some(Deleting::Holding { since, stem, asks }) => {
                 if !self.can_delete_selected() || self.selected_stem() != Some(stem.as_str()) {
                     self.deleting = None;
                 } else if now.saturating_sub(since) >= DELETE_HOLD_MS {
-                    self.deleting = Some(Deleting::Crumbling { since: now, stem });
+                    self.deleting = Some(match asks {
+                        true => Deleting::Asking { stem },
+                        false => Deleting::Crumbling { since: now, stem },
+                    });
+                }
+            }
+            Some(Deleting::Asking { stem }) => {
+                if !self.can_delete_selected() || self.selected_stem() != Some(stem.as_str()) {
+                    self.deleting = None;
                 }
             }
             Some(Deleting::Crumbling { since, stem })
                 if now.saturating_sub(since) >= CRUMBLE_MS =>
             {
                 self.deleting = None;
-                self.delete_pico8_cart(&stem);
+                self.delete_cart(&stem);
             }
             _ => {}
         }
     }
 
-    /// The PICO-8 cart off the card and off the shelf, the shelf's other carts kept as they
-    /// are, the one beside it in front.
-    fn delete_pico8_cart(&mut self, stem: &str) {
+    /// The cart off the card and off the shelf (its save states too, its save kept), the
+    /// shelf's other carts kept as they are, the one beside it in front.
+    fn delete_cart(&mut self, stem: &str) {
         let Some(root) = self.root.clone() else {
             return;
         };
-        let is_it = |c: &Cart| c.platform == Platform::Pico8 && c.stem == stem;
-        let Some(cart) = self.shelf().carts.iter().find(|c| is_it(c)).cloned() else {
+        let Some(cart) = self.shelf().carts.iter().find(|c| c.stem == stem).cloned() else {
             return;
         };
+        let platform = cart.platform;
+        let is_it = |c: &Cart| c.platform == platform && c.stem == stem;
         if let Err(e) = crate::server::delete_from_shelf(&root, &cart) {
             eprintln!("slot: delete {}: {e}", cart.rom.display());
             self.refuse();
             return;
         }
         eprintln!("slot: deleted {}", cart.rom.display());
+        if slot_store::names::name_of(&cart.rom).is_some() {
+            let _ = slot_store::names::set(&root, &cart.rom, None);
+        }
         let carts: Vec<Cart> = self
             .shelves
             .iter()
@@ -18940,6 +19132,10 @@ impl App {
                 "",
             ),
             KeyboardFor::CollectionName => self.name_collection(text),
+            KeyboardFor::CartName { platform, stem } => {
+                self.keyboard = None;
+                self.rename_cart(platform, &stem, &text);
+            }
             KeyboardFor::RommServer => {
                 self.romm.server = text.trim().to_string();
                 self.keyboard = None;

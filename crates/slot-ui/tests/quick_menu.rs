@@ -110,7 +110,12 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     assert_eq!(
         QuickRow::ONLINE.map(QuickRow::label),
-        ["Wi-Fi", "RetroAchievements", "RetroShelf", "Check for Updates"]
+        [
+            "Wi-Fi",
+            "RetroAchievements",
+            "RetroShelf",
+            "Check for Updates"
+        ]
     );
     assert_eq!(
         QuickRow::KID.map(QuickRow::label),
@@ -948,7 +953,9 @@ fn fetch_legends_are_built_like_the_other_prompts() {
 #[test]
 fn fetch_art_sits_below_recents_on_the_library_page() {
     assert!(!slot_ui::QuickRow::NETWORK.contains(&slot_ui::QuickRow::CheckUpdates));
-    assert_eq!(slot_ui::QuickRow::NETWORK[2], slot_ui::QuickRow::FetchArt);
+    // slotPlus 3.4: Rename & Delete between them, with the other ways games are arranged.
+    assert_eq!(slot_ui::QuickRow::NETWORK[2], slot_ui::QuickRow::EditCarts);
+    assert_eq!(slot_ui::QuickRow::NETWORK[3], slot_ui::QuickRow::FetchArt);
     assert_eq!(slot_ui::QuickRow::FetchArt.label(), "Fetch Missing Art");
     assert!(slot_ui::QuickRow::FetchArt.opens());
 }
@@ -973,7 +980,7 @@ fn skip_keeps_its_button_on_the_outer_edge() {
 
 #[test]
 fn server_sits_on_the_library_page() {
-    assert_eq!(QuickRow::NETWORK[3], QuickRow::Server);
+    assert_eq!(QuickRow::NETWORK[4], QuickRow::Server);
     assert_eq!(QuickRow::Network.child(), Some(QuickRow::ShelfMode));
     assert!(!QuickRow::MAIN.contains(&QuickRow::Server));
     assert_eq!(QuickRow::Server.parent(), Some(QuickRow::Network));
@@ -1065,6 +1072,7 @@ fn tools_labels() -> Vec<&'static str> {
     let mut labels = vec![
         "Shelf Mode",
         "Recents",
+        "Rename & Delete",
         "Fetch Missing Art",
         "Gamebit",
         "RomM",
@@ -1108,5 +1116,21 @@ fn shelf_life_is_a_page_at_the_foot_of_the_look_page() {
         assert_eq!(row.parent(), Some(QuickRow::ShelfLife), "{row:?}");
         // Clean All Carts asks before it does anything; the rest are settings.
         assert_eq!(row.opens(), row == QuickRow::CleanAllCarts, "{row:?}");
+    }
+}
+
+/// Every row on a page says that page is its own, or the menu loses its place on it (a new
+/// row left out of `page()` sent Down back to the top level).
+#[test]
+fn every_row_belongs_to_the_page_that_lists_it() {
+    for row in QuickRow::ALL {
+        let page = row.page();
+        for other in page {
+            assert_eq!(
+                other.page(),
+                page,
+                "{other:?} is listed with {row:?} but names another page"
+            );
+        }
     }
 }

@@ -821,6 +821,10 @@ pub fn label_text(cart: &Cart) -> String {
     if slot_store::pico8::is_splore(cart) {
         return slot_store::pico8::SPLORE_STEM.to_string();
     }
+    // slotPlus 3.4: the name the player gave it on the handheld.
+    if let Some(name) = slot_store::names::name_of(&cart.rom) {
+        return name;
+    }
     if cart.platform == Platform::Pico8 {
         if let Some(title) = crate::pico8::cached(&cart.rom).title.clone() {
             return title;

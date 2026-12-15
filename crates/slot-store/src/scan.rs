@@ -78,6 +78,8 @@ pub fn scan_shelf(root: &Path, platform: Platform) -> Result<Vec<Cart>, StoreErr
 }
 
 fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError> {
+    // slotPlus 3.4: the names the player gave carts, which sort them too.
+    crate::names::load(root);
     let read = |file: &str| std::fs::read_to_string(root.join(file)).unwrap_or_default();
     let shells = crate::cart_shell::layered(
         &read(crate::CART_SHELL_FILE),
@@ -158,16 +160,7 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
             cart
         }));
     }
-    // By shelf, then by name: the PokeDaisy shelf's three systems' carts sort together. Splore
-    // leads its shelf.
-    carts.sort_by_key(|c| {
-        (
-            c.platform.shelf() as u8,
-            !crate::pico8::is_splore(c),
-            sort_key(&c.stem),
-            c.platform as u8,
-        )
-    });
+    sort_carts(&mut carts);
     tell_twins_apart(&mut carts);
     Ok(carts)
 }
@@ -238,6 +231,25 @@ fn is_file(entry: &std::fs::DirEntry) -> bool {
         Ok(t) => t.is_file(),
         Err(_) => false,
     }
+}
+
+/// By shelf, then by name: the PokeDaisy shelf's three systems' carts sort together. Splore
+/// leads its shelf. slotPlus 3.4: a cart the player renamed sorts by its new name.
+pub fn sort_carts(carts: &mut [Cart]) {
+    carts.sort_by_cached_key(|c| {
+        let name = sort_name(c);
+        (
+            c.platform.shelf() as u8,
+            !crate::pico8::is_splore(c),
+            sort_key(&name),
+            c.platform as u8,
+        )
+    });
+}
+
+/// slotPlus 3.4: what a cart sorts and is lettered by: the player's name for it, or its file's.
+pub fn sort_name(cart: &Cart) -> String {
+    crate::names::name_of(&cart.rom).unwrap_or_else(|| cart.stem.clone())
 }
 
 pub fn sort_key(stem: &str) -> (u8, String) {

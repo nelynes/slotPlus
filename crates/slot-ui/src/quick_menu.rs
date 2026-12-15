@@ -230,6 +230,8 @@ pub enum QuickRow {
     ShelfSend,
     ShelfStatus,
     ShelfUnlink,
+    /// slotPlus 3.4: Library → Rename & Delete.
+    EditCarts,
     /// slotPlus 3.4: the in-game menu's Swap Cart (the cart switcher), and what a double tap
     /// of MENU opens in a game (Controls → Shortcuts).
     SwapCart,
@@ -237,7 +239,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 203 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 204 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -441,6 +443,7 @@ impl QuickRow {
         QuickRow::ShelfSend,
         QuickRow::ShelfStatus,
         QuickRow::ShelfUnlink,
+        QuickRow::EditCarts,
         QuickRow::SwapCart,
         QuickRow::ScDoubleTap,
     ];
@@ -538,9 +541,10 @@ impl QuickRow {
     pub const WIFI: [QuickRow; 2] = [QuickRow::WifiPower, QuickRow::Networks];
 
     /// Library: how games are arranged, and how they and their art reach the card.
-    pub const NETWORK: [QuickRow; 5 + cfg!(feature = "nds") as usize] = [
+    pub const NETWORK: [QuickRow; 6 + cfg!(feature = "nds") as usize] = [
         QuickRow::ShelfMode,
         QuickRow::Recents,
+        QuickRow::EditCarts,
         QuickRow::FetchArt,
         QuickRow::Server,
         QuickRow::Romm,
@@ -879,6 +883,7 @@ impl QuickRow {
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
             QuickRow::ShelfMode
             | QuickRow::Recents
+            | QuickRow::EditCarts
             | QuickRow::FetchArt
             | QuickRow::Romm
             | QuickRow::Server => &QuickRow::NETWORK,
@@ -1043,7 +1048,8 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 7] = [
+    pub const NEW: [QuickRow; 8] = [
+        QuickRow::EditCarts,
         // 3.4: Kid Mode's volume limit and bedtime, mono sound, the cart switcher (in a
         // game, and its double tap of MENU), and RetroShelf.
         QuickRow::RetroShelf,
@@ -1114,6 +1120,7 @@ impl QuickRow {
             QuickRow::Theme => "Theme",
             QuickRow::Wallpaper => "Wallpaper",
             QuickRow::Recents => "Recents",
+            QuickRow::EditCarts => "Rename & Delete",
             QuickRow::ShelfMode => "Shelf Mode",
             QuickRow::ShowTitles => "Game Titles",
             QuickRow::CartSlot => "Cart Slot",
@@ -2430,9 +2437,14 @@ pub fn picking_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
 
 /// slotPlus 3.4: B Back and A Swap, under the cart switcher.
 pub fn swap_legend_faces(ink: [u8; 3]) -> [UndoFace; 2] {
+    pick_legend_faces(ink, "Back", "Swap")
+}
+
+/// slotPlus 3.4: B and A, each with its word, for a choice made at the foot of the screen.
+pub fn pick_legend_faces(ink: [u8; 3], back: &str, go: &str) -> [UndoFace; 2] {
     [
-        with_hint(button_face(ButtonLegend::B), "Back", Some(ink), true),
-        with_hint(button_face(ButtonLegend::A), "Swap", Some(ink), false),
+        with_hint(button_face(ButtonLegend::B), back, Some(ink), true),
+        with_hint(button_face(ButtonLegend::A), go, Some(ink), false),
     ]
 }
 

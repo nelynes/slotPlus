@@ -385,11 +385,11 @@ impl Shelf {
 
     fn start_of_letter(&self, from: usize) -> usize {
         let n = self.carts.len();
-        let letter = slot_store::initial(&self.carts[from].stem);
+        let letter = slot_store::initial(&slot_store::sort_name(&self.carts[from]));
         let mut at = from;
         for _ in 0..n {
             let before = (at as i32 - 1).rem_euclid(n as i32) as usize;
-            if slot_store::initial(&self.carts[before].stem) != letter {
+            if slot_store::initial(&slot_store::sort_name(&self.carts[before])) != letter {
                 break;
             }
             at = before;
@@ -403,11 +403,11 @@ impl Shelf {
             return;
         }
         let wrap = |i: i32| i.rem_euclid(n as i32) as usize;
-        let here = slot_store::initial(&self.carts[self.index].stem);
+        let here = slot_store::initial(&slot_store::sort_name(&self.carts[self.index]));
         if self
             .carts
             .iter()
-            .all(|c| slot_store::initial(&c.stem) == here)
+            .all(|c| slot_store::initial(&slot_store::sort_name(c)) == here)
         {
             return;
         }
@@ -416,7 +416,7 @@ impl Shelf {
                 let mut at = self.index;
                 for _ in 0..n {
                     at = wrap(at as i32 + 1);
-                    if slot_store::initial(&self.carts[at].stem) != here {
+                    if slot_store::initial(&slot_store::sort_name(&self.carts[at])) != here {
                         break;
                     }
                 }

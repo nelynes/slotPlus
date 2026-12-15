@@ -45,6 +45,7 @@ impl QuickRow {
             // Library.
             QuickRow::ShelfMode => "Arrange games by system or by collections.",
             QuickRow::Recents => "Adds a shelf of the games you played last.",
+            QuickRow::EditCarts => "Tap X on a cart to rename it; hold X to delete it.",
             QuickRow::FetchArt => "Downloads label art for games that don't have any yet.",
             QuickRow::Server => "Manage the card from a browser on the same Wi-Fi.",
             QuickRow::Romm => "Pair with your RomM server to get games from it.",
