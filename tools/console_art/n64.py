@@ -10,7 +10,7 @@ photographs (2026-12-14). Nothing in slot uses them yet.
 
 The N64 is all curves, so it isn't boxes as the NES and SNES are: n64_render.c (beside
 this file, built with gcc as this runs) ray-marches the case as one smooth solid: the
-charcoal shell under its curved top, the funnel-shaped ridge down its middle from the plateau the cartridge stands in, the two round feet
+charcoal shell under its curved top, the dome down its middle, between the flat shoulders, the two round feet
 at the front, the four controller sockets, POWER's well and the RESET button. This file
 paints the details as two flat pictures that the renderer lays on from above and from the
 front: the slot's lighter grey flaps, the vents in front of it, the expansion lid between
@@ -41,13 +41,13 @@ WIDE, DEEP = 260.0, 190.0
 SHAPE = dict(
     DISH_A=70.0, DISH_B=68.0, DISH_Y=165.0,   # the vents' dish: half its width, its depth, where it is round from
     SLOT_HX=60.0, SLOT_Y=150.0, SLOT_HY=11.0,
-    POWER_X=-86.0, POWER_Y=50.0, RESET_X=86.0, RESET_Y=54.0,
-    FOOT_X=100.0, FOOT_Y=30.0, FOOT_R=30.0,
-    PORT_IN=27.0, PORT_OUT=62.0, PORT_Z=21.5, PORT_R=13.0,
-    PLATE_HX=24.0, PLATE_Z0=35.5, PLATE_Z1=52.5,
+    POWER_X=-90.0, POWER_Y=52.0, RESET_X=90.0, RESET_Y=52.0,
+    FOOT_X=104.0, FOOT_Y=28.0, FOOT_R=26.0,
+    PORT_IN=38.0, PORT_OUT=67.0, PORT_Z=28.5, PORT_R=12.5,
+    PLATE_HX=26.0, PLATE_Z0=37.0, PLATE_Z1=59.0,
 )
 P = 8                 # the painted details' pixels per millimetre
-FRONT_TALL = 66.0     # how much of the front its picture covers, from the ground up
+FRONT_TALL = 72.0     # how much of the front its picture covers, from the ground up
 
 FLAP = (142, 142, 148)
 SOCKET = (160, 160, 166)
@@ -97,7 +97,7 @@ def top_details():
         d.rounded_rectangle(box(x - 1.3, y0, x + 1.3, y1), radius=1.2 * P, fill=DARK)
         d.line([X(x + 1.5), Y(y0 + 1), X(x + 1.5), Y(y1 - 1)], fill=(96, 94, 102, 200), width=max(1, P // 4))
     # The expansion lid between POWER and RESET: its seam, the latch at its back, four dots.
-    lid = [(-27, 46), (27, 46), (30, 86), (-30, 86)]
+    lid = [(-27, 44), (27, 44), (30, 84), (-30, 84)]
     pts = [(X(x), Y(y)) for x, y in lid]
     seam = Image.new('L', img.size, 0)
     ImageDraw.Draw(seam).polygon(pts, fill=255)
@@ -107,19 +107,22 @@ def top_details():
     line = Image.fromarray(np.where(np.array(seam) > 0, 0, np.array(line)).astype(np.uint8))
     img.paste(Image.new('RGBA', img.size, DARK + (235,)), (0, 0), line)
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle(box(-5.5, 82.5, 5.5, 88.5), radius=1.2 * P, fill=(30, 30, 34), outline=DARK)
-    d.rounded_rectangle(box(-4.3, 83.6, 4.3, 87.4), radius=0.9 * P, fill=(74, 72, 78))
+    d.rounded_rectangle(box(-5.5, 80.5, 5.5, 86.5), radius=1.2 * P, fill=(30, 30, 34), outline=DARK)
+    d.rounded_rectangle(box(-4.3, 81.6, 4.3, 85.4), radius=0.9 * P, fill=(74, 72, 78))
     for x in (-9.0, -3.0, 3.0, 9.0):
-        d.ellipse(box(x - 0.6, 77.4, x + 0.6, 78.6), fill=DARK)
-    pressed(d, (X(0), Y(52.0)), 'EXPANSION', 'caps', 2.6)
+        d.ellipse(box(x - 0.6, 75.4, x + 0.6, 76.6), fill=DARK)
+    pressed(d, (X(0), Y(50.0)), 'EXPANSION', 'caps', 2.6)
     # POWER's and RESET's words.
-    # The switch's grip: ridges across it. POWER in front of its well.
-    for k in (-3.0, 0.0, 3.0):
-        y = s['POWER_Y'] - 6.5 + k
-        d.rectangle(box(s['POWER_X'] - 6.0, y - 0.35, s['POWER_X'] + 6.0, y + 0.35), fill=INK + (200,))
-        d.rectangle(box(s['POWER_X'] - 6.0, y - 0.8, s['POWER_X'] + 6.0, y - 0.35), fill=(120, 118, 126, 150))
-    pressed(d, (X(s['POWER_X'] + 2), Y(s['POWER_Y'] - 25.5)), 'POWER', 'caps', 2.6)
-    pressed(d, (X(s['RESET_X']), Y(s['RESET_Y'])), 'RESET', 'caps', 2.8)
+    # POWER: the ridged track behind the slider, its word on the slider's front, and ON and
+    # OFF with their dots beside the well. RESET's word on its button.
+    px, py = s['POWER_X'], s['POWER_Y']
+    for k in np.arange(-6.0, 6.1, 1.5):
+        d.rectangle(box(px + k - 0.25, py + 3.5, px + k + 0.25, py + 17.0), fill=(20, 20, 24, 170))
+    pressed(d, (X(px), Y(py - 9.5)), 'POWER', 'caps', 3.0)
+    for word, y in (('ON', py + 3.0), ('OFF', py - 2.0)):
+        pressed(d, (X(px - 15.5), Y(y)), word, 'caps', 2.2, anchor='rm')
+        d.ellipse(box(px - 14.6, y - 0.7, px - 13.2, y + 0.7), fill=INK + (215,))
+    pressed(d, (X(s['RESET_X']), Y(s['RESET_Y'])), 'RESET', 'caps', 3.0)
     # slotPlus in an oval behind the slot, where the maker's name was.
     d.rounded_rectangle(box(-19, 170.5, 19, 179.5), radius=4.5 * P, outline=INK + (215,), width=int(0.6 * P))
     pressed(d, (X(0), Y(175.0)), 'slotPlus', 'bold', 4.6)
@@ -151,14 +154,14 @@ def front_details():
     # colours where its mark was.
     hx, z0, z1 = s['PLATE_HX'], s['PLATE_Z0'], s['PLATE_Z1']
     d.rounded_rectangle(box(-hx, z0, hx, z1), radius=3.5 * P, fill=(12, 12, 16))
-    d.text((X(0), Z(z1 - 6.6)), 'slotPlus', font=font('bold', 6.2), fill=(232, 232, 236), anchor='mm')
+    d.text((X(0), Z(z1 - 8.0)), 'slotPlus', font=font('bold', 7.4), fill=(232, 232, 236), anchor='mm')
     for k, c in enumerate(((214, 48, 44), (40, 150, 70), (44, 84, 200), (236, 190, 40))):
-        x = (k - 1.5) * 6.0
-        d.ellipse(box(x - 1.7, z0 + 2.4, x + 1.7, z0 + 5.8), fill=c)
+        x = (k - 1.5) * 7.0
+        d.ellipse(box(x - 2.3, z0 + 4.0, x + 2.3, z0 + 8.6), fill=c)
     # The power light, under the plate.
-    d.rounded_rectangle(box(-3.4, 11.4, 3.4, 14.0), radius=1.3 * P, fill=(40, 10, 10))
-    d.rounded_rectangle(box(-2.8, 11.8, 2.8, 13.6), radius=1.0 * P, fill=(226, 44, 36))
-    d.rectangle(box(-2.0, 13.0, 0.4, 13.4), fill=(255, 170, 150))
+    d.rounded_rectangle(box(-3.4, 21.0, 3.4, 23.6), radius=1.3 * P, fill=(40, 10, 10))
+    d.rounded_rectangle(box(-2.8, 21.4, 2.8, 23.2), radius=1.0 * P, fill=(226, 44, 36))
+    d.rectangle(box(-2.0, 22.6, 0.4, 23.0), fill=(255, 170, 150))
     return img
 
 
@@ -199,6 +202,8 @@ def paint(exe, tmp, view, light, drop, ss):
 
 # The same scales and distances as the SNES's, so the consoles sit together.
 VIEWS = {
+    # Straight on, as the user's photograph from the front: to check the outline against.
+    'level': (View(0, 4, 2.6, (800, 420), (400, 300), 1600), (0.3, -0.6, 1.0), 6),
     'front': (View(0, 34, 2.6, (800, 640), (400, 400), 1600), (0.3, -0.6, 1.0), 6),
     'angle': (View(-30, 30, 2.4, (900, 720), (450, 450), 1300), (0.5, -0.6, 1.0), 9),
     'back': (View(180, 28, 2.6, (800, 640), (400, 400), 1600), (-0.3, 0.6, 1.0), 6),
@@ -217,7 +222,7 @@ def main():
         exe = build(tmp)
         for name, (view, light, drop) in VIEWS.items():
             paint(exe, tmp, view, light, drop, 1 if args.draft else 3).save(out / f'n64_{name}.png')
-    print(f'n64_front.png, n64_angle.png and n64_back.png in {out}')
+    print(f'n64_level.png, n64_front.png, n64_angle.png and n64_back.png in {out}')
 
 
 if __name__ == '__main__':
