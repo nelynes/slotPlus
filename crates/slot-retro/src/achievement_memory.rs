@@ -7,6 +7,19 @@ pub const N64_ACHIEVEMENT_RAM_SIZE: usize = 0x800000;
 /// The RetroAchievements console ID of the N64 (rcheevos rc_consoles.h).
 pub const N64_CONSOLE: u32 = 2;
 
+/// slotPlus (GKD): an N64 snapshot is copied in blocks of this size, only those its
+/// achievement set reads: copying all 8 MB every frame cost the emulator time and pushed its
+/// own data out of the cache (2026-12-15).
+pub const ACHIEVEMENT_BLOCK: usize = 0x10000;
+/// One bit for each block of an N64 snapshot: 128 blocks.
+pub type AchievementBlocks = [u64; N64_ACHIEVEMENT_RAM_SIZE / ACHIEVEMENT_BLOCK / 64];
+
+/// slotPlus (GKD): whether a console's snapshots are copied by block. Only the N64's are big
+/// enough for it to matter; the others' are 352 KB at most and copied whole.
+pub fn copies_by_block(console: u32) -> bool {
+    console == N64_CONSOLE
+}
+
 /// slotPlus (GKD): the size of a snapshot of a console's memory, as RetroAchievements numbers it.
 pub fn achievement_ram_size(console: u32) -> usize {
     match console {

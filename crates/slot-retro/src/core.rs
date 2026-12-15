@@ -256,6 +256,16 @@ pub trait RetroCore: Send {
     fn achievement_memory(&self, _console: u32, _ram: &mut [u8]) -> crate::AchievementMemory {
         crate::AchievementMemory::default()
     }
+    /// slotPlus (GKD): as `achievement_memory`, copying at least the blocks marked in
+    /// `blocks` (`ACHIEVEMENT_BLOCK` bytes each). Copying the rest too is never wrong.
+    fn achievement_memory_blocks(
+        &self,
+        console: u32,
+        ram: &mut [u8],
+        _blocks: &crate::AchievementBlocks,
+    ) -> crate::AchievementMemory {
+        self.achievement_memory(console, ram)
+    }
     fn set_touch(&mut self, _at: Option<(u8, u8)>) {}
     fn set_lid(&mut self, _shut: bool) {}
     /// slotPlus: how the frontend is running the core right now, for a core that asks

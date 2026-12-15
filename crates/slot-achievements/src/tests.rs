@@ -714,6 +714,8 @@ fn frame(sequence: u64, timeline: u64, value: u8) -> Frame {
         earned_at: 1000,
         ram,
         valid: AchievementMemory::new([0..0x8000, 0x8000..0x48000]),
+        present: None,
+        blocks: None,
         recycle,
     }
 }
@@ -2078,4 +2080,26 @@ fn n64_games_get_their_sets_on_arrival_and_from_a_scan() {
             .unwrap();
     assert_eq!(kept.console, 2);
     assert!(kept.supported_console());
+}
+
+/// slotPlus (GKD): an N64 snapshot holds only the blocks its set reads. A frame that reads a
+/// block not copied yet counts for nothing (its bytes would be an older frame's) and marks
+/// the block, which is copied from then on.
+#[test]
+fn an_n64_frame_reading_a_block_not_copied_yet_counts_for_nothing_and_marks_it() {
+    let mut runtime = runtime::Runtime::new().unwrap();
+    // 0x50010 is in block 5 (64 KB blocks).
+    assert!(runtime.activate(4, "0xH050010=1"));
+    let valid = AchievementMemory::new([0..slot_retro::N64_ACHIEVEMENT_RAM_SIZE]);
+    let mut ram = vec![0; slot_retro::N64_ACHIEVEMENT_RAM_SIZE];
+    ram[0x50010] = 1;
+    let mut read = [0u64; 2];
+    assert!(runtime.frame_in(&ram, &valid, Some(&[0, 0]), &mut read).is_empty());
+    assert_eq!(read, [1 << 5, 0]);
+    // Copied from now on: a trigger arms on seeing its condition false, then fires.
+    let mut read = [0u64; 2];
+    ram[0x50010] = 0;
+    assert!(runtime.frame_in(&ram, &valid, Some(&[1 << 5, 0]), &mut read).is_empty());
+    ram[0x50010] = 1;
+    assert_eq!(runtime.frame_in(&ram, &valid, Some(&[1 << 5, 0]), &mut read), &[4]);
 }

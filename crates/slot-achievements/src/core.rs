@@ -2,7 +2,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 
-use slot_retro::{AchievementMemory, AvInfo, ButtonMask, CoreError, Link, RetroCore, Rumble};
+use slot_retro::{
+    AchievementBlocks, AchievementMemory, AvInfo, ButtonMask, CoreError, Link, RetroCore, Rumble,
+};
 
 use crate::{network, Control, Frame, Service, Status, QUEUE_SIZE};
 
@@ -28,6 +30,29 @@ pub(crate) struct Tracked {
     pause: Option<Box<dyn FnMut() -> bool + Send>>,
     paused: bool,
     status: Arc<Status>,
+    /// slotPlus (GKD): for an N64 game, the blocks of memory its set has read, marked by the
+    /// worker; only these are copied (`slot_retro::copies_by_block`).
+    blocks: Option<Arc<Blocks>>,
+    blocks_said: u32,
+}
+
+/// slotPlus (GKD): the blocks a game's set has read, shared with the worker, which marks them.
+pub(crate) struct Blocks(pub(crate) [std::sync::atomic::AtomicU64; 2]);
+
+impl Blocks {
+    pub(crate) fn wanted(&self) -> AchievementBlocks {
+        [
+            self.0[0].load(Ordering::Relaxed),
+            self.0[1].load(Ordering::Relaxed),
+        ]
+    }
+    pub(crate) fn mark(&self, read: &AchievementBlocks) {
+        for (word, bits) in self.0.iter().zip(read) {
+            if *bits != 0 {
+                word.fetch_or(*bits, Ordering::Relaxed);
+            }
+        }
+    }
 }
 
 /// How many frames apart `pause` is asked.
@@ -53,6 +78,9 @@ impl Tracked {
             pause: None,
             paused: false,
             status: service.status.clone(),
+            blocks: slot_retro::copies_by_block(console)
+                .then(|| Arc::new(Blocks([AtomicU64::new(0), AtomicU64::new(0)]))),
+            blocks_said: 0,
         }
     }
 
@@ -91,7 +119,23 @@ impl Tracked {
             }
             Err(_) => return,
         };
-        let valid = self.core.achievement_memory(self.console, &mut ram);
+        let present = self.blocks.as_ref().map(|b| b.wanted());
+        let valid = match &present {
+            Some(wanted) => self
+                .core
+                .achievement_memory_blocks(self.console, &mut ram, wanted),
+            None => self.core.achievement_memory(self.console, &mut ram),
+        };
+        if let Some(wanted) = &present {
+            let count: u32 = wanted.iter().map(|w| w.count_ones()).sum();
+            if count != self.blocks_said {
+                self.blocks_said = count;
+                eprintln!(
+                    "slot: achievements: copying {count} of {} blocks of memory a frame",
+                    wanted.len() * 64
+                );
+            }
+        }
         let frame = Frame {
             generation: self.generation,
             sequence: self.sequence,
@@ -99,6 +143,8 @@ impl Tracked {
             earned_at: network::now(),
             ram,
             valid,
+            present,
+            blocks: self.blocks.clone(),
             recycle: self.recycle.clone(),
         };
         // In particular, never use send(): HTTPS, fsync, or evaluation must not backpressure
@@ -216,6 +262,14 @@ impl RetroCore for Tracked {
     }
     fn achievement_memory(&self, console: u32, ram: &mut [u8]) -> AchievementMemory {
         self.core.achievement_memory(console, ram)
+    }
+    fn achievement_memory_blocks(
+        &self,
+        console: u32,
+        ram: &mut [u8],
+        blocks: &AchievementBlocks,
+    ) -> AchievementMemory {
+        self.core.achievement_memory_blocks(console, ram, blocks)
     }
 }
 

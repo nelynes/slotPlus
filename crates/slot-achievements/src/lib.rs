@@ -221,6 +221,10 @@ struct Frame {
     earned_at: u64,
     ram: Vec<u8>,
     valid: AchievementMemory,
+    /// slotPlus (GKD): for an N64 game, the blocks copied into `ram`; a read outside them
+    /// voids the frame, as a read outside `valid` does, and the block is copied from then on.
+    present: Option<slot_retro::AchievementBlocks>,
+    blocks: Option<Arc<core::Blocks>>,
     recycle: mpsc::SyncSender<Vec<u8>>,
 }
 
@@ -854,7 +858,14 @@ fn evaluate(
                 game.warned_gap = true;
             }
         } else {
-            let earned = game.runtime.frame(&frame.ram, &frame.valid).to_vec();
+            let mut read = [0u64; 2];
+            let earned = game
+                .runtime
+                .frame_in(&frame.ram, &frame.valid, frame.present.as_ref(), &mut read)
+                .to_vec();
+            if let Some(blocks) = &frame.blocks {
+                blocks.mark(&read);
+            }
             for id in earned {
                 let unlock = Unlock {
                     id,

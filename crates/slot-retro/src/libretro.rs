@@ -904,6 +904,29 @@ impl Drop for LibretroCore {
 }
 
 impl RetroCore for LibretroCore {
+    fn achievement_memory_blocks(
+        &self,
+        console: u32,
+        ram: &mut [u8],
+        blocks: &crate::AchievementBlocks,
+    ) -> AchievementMemory {
+        // slotPlus (GKD): RDRAM, laid out as `plain_spans` has it, but only the blocks asked for.
+        if !(crate::copies_by_block(console)
+            && self.loaded
+            && ram.len() >= crate::achievement_ram_size(console))
+        {
+            return self.achievement_memory(console, ram);
+        }
+        let mut valid = AchievementMemory::default();
+        let Some(system) = self.memory(MEMORY_SYSTEM_RAM) else {
+            return valid;
+        };
+        let n = system.len().min(crate::achievement_ram_size(console));
+        copy_blocks(system, ram, n, blocks);
+        valid.push(0..n);
+        valid
+    }
+
     fn achievement_memory(&self, console: u32, ram: &mut [u8]) -> AchievementMemory {
         let mut valid = AchievementMemory::default();
         if !self.loaded || ram.len() < crate::achievement_ram_size(console) {
@@ -1272,6 +1295,21 @@ fn nes_layout(map: &[MemoryDescriptor], ram: &mut [u8]) -> AchievementMemory {
     valid
 }
 
+/// slotPlus (GKD): copies the first `n` bytes of `src` into `ram`, only the blocks marked.
+pub(crate) fn copy_blocks(src: &[u8], ram: &mut [u8], n: usize, blocks: &crate::AchievementBlocks) {
+    const B: usize = crate::ACHIEVEMENT_BLOCK;
+    for block in 0..blocks.len() * 64 {
+        if blocks[block / 64] >> (block % 64) & 1 == 0 {
+            continue;
+        }
+        let (from, to) = (block * B, ((block + 1) * B).min(n));
+        if from >= to {
+            break;
+        }
+        ram[from..to].copy_from_slice(&src[from..to]);
+    }
+}
+
 fn plain_layout(
     spans: Spans,
     system: Option<&[u8]>,
@@ -1291,6 +1329,20 @@ fn plain_layout(
 
 #[cfg(test)]
 mod tests {
+
+    /// slotPlus (GKD): an N64 snapshot copies only the blocks asked for.
+    #[test]
+    fn only_the_blocks_asked_for_are_copied() {
+        let b = crate::ACHIEVEMENT_BLOCK;
+        let src: Vec<u8> = (0..4 * b).map(|i| (i / b) as u8 + 1).collect();
+        let mut ram = vec![0u8; 4 * b];
+        super::copy_blocks(&src, &mut ram, 4 * b, &[0b1010, 0]);
+        assert_eq!((ram[0], ram[b], ram[2 * b], ram[3 * b + 5]), (0, 2, 0, 4));
+        // Never past the memory handed over.
+        let mut ram = vec![0u8; 4 * b];
+        super::copy_blocks(&src[..b + 10], &mut ram, b + 10, &[0b10, 0]);
+        assert_eq!((ram[b + 9], ram[b + 10]), (2, 0));
+    }
 
     /// slotPlus 3.3: PokeDaisy's game rectangle: the game's place while it's shown, nothing
     /// while its companion or quick menu is, or for a rectangle that makes no sense.

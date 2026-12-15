@@ -29,6 +29,8 @@ unsafe extern "C" {
         capacity: usize,
         presence: *mut c_char,
         presence_size: usize,
+        present: *const u64,
+        read: *mut u64,
     ) -> usize;
 }
 
@@ -120,7 +122,21 @@ impl Runtime {
         }
     }
 
+    #[cfg(test)]
     pub fn frame(&mut self, ram: &[u8], valid: &AchievementMemory) -> &[u32] {
+        self.frame_in(ram, valid, None, &mut [0; 2])
+    }
+
+    /// slotPlus (GKD): as `frame`, for a snapshot holding only the blocks in `present`
+    /// (`slot_retro::ACHIEVEMENT_BLOCK` bytes each); a read outside them voids the frame. The
+    /// blocks it read are marked in `read`.
+    pub fn frame_in(
+        &mut self,
+        ram: &[u8],
+        valid: &AchievementMemory,
+        present: Option<&slot_retro::AchievementBlocks>,
+        read: &mut slot_retro::AchievementBlocks,
+    ) -> &[u32] {
         // Every region rcheevos may read is inside the snapshot.
         assert!(valid.regions().iter().all(|r| r.start + r.len <= ram.len()));
         let count = unsafe {
@@ -133,6 +149,8 @@ impl Runtime {
                 self.earned.len(),
                 self.presence.as_mut_ptr().cast(),
                 self.presence.len(),
+                present.map_or(std::ptr::null(), |p| p.as_ptr()),
+                read.as_mut_ptr(),
             )
         };
         &self.earned[..count]
