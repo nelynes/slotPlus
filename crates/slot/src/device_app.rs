@@ -171,16 +171,8 @@ pub fn run() {
     let mut stages = Stages::default();
     let mut bottom_blank = false;
     let mut loading_shown = 0;
-    let mut beside_n64 = false;
     loop {
         pacer.wait();
-        // slotPlus (GKD): off arqN64's cores while an N64 game plays.
-        let n64 = frontend.app().core() == slot_store::Core::ArqN64
-            && matches!(frontend.app().phase(), slot::app::Phase::Playing { .. });
-        if n64 != beside_n64 {
-            beside_n64 = n64;
-            slot::ds_tune::frame_loop_beside_n64(n64);
-        }
         let began = Instant::now();
         // The EGL driver cannot change size once started, so a cable plugged
         // in or pulled out means saving, exiting, and being started again by
