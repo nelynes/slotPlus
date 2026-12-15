@@ -1528,7 +1528,9 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => (76, 46),
         Platform::Snes | Platform::N64 => (56, 24),
         // slotPlus (GKD): on the Genesis shell's back plastic, above the board.
-        Platform::Md | Platform::Sega32x => (50, 28),
+        Platform::Md => (50, 28),
+        // slotPlus (GKD): on the 32X shell's back plastic, above its taller board.
+        Platform::Sega32x => (52, 16),
         // slotPlus (GKD): on the Master System shell's back plastic, above the board.
         Platform::Sms => (48, 12),
         _ => return None,
@@ -1570,7 +1572,8 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Nes => (124, 48),
         Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => (153, 46),
         Platform::Snes | Platform::N64 => (172, 24),
-        Platform::Md | Platform::Sega32x => (148, 28),
+        Platform::Md => (148, 28),
+        Platform::Sega32x => (146, 16),
         Platform::Sms => (148, 12),
         _ => return None,
     };

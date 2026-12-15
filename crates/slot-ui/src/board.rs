@@ -108,6 +108,11 @@ pub const MD_ROM_X: u32 = 62;
 pub const MD_ROM_Y: u32 = 102;
 pub const MD_ROM_W: u32 = 150;
 pub const MD_ROM_H: u32 = 24;
+/// slotPlus (GKD): the program ROM on the 32X board, as `X32_ROM` in carts.py.
+pub const X32_ROM_X: u32 = 84;
+pub const X32_ROM_Y: u32 = 104;
+pub const X32_ROM_W: u32 = 130;
+pub const X32_ROM_H: u32 = 24;
 /// slotPlus (GKD): the program ROM on the SNES board, as `SNES_ROM` in carts.py.
 pub const SNES_ROM_X: u32 = 128;
 pub const SNES_ROM_Y: u32 = 66;
@@ -250,9 +255,12 @@ pub fn board_face(cart: &Cart) -> CartFace {
             bitmaps::Mould::Sms,
             (SMS_ROM_X, SMS_ROM_Y, SMS_ROM_W, SMS_ROM_H),
         )),
-        // The 32X wears the Genesis cart until its own is drawn. A Mega Drive cart has the
-        // same board in its own shell.
-        slot_store::Platform::Md | slot_store::Platform::Sega32x => Some((
+        slot_store::Platform::Sega32x => Some((
+            bitmaps::Mould::X32,
+            (X32_ROM_X, X32_ROM_Y, X32_ROM_W, X32_ROM_H),
+        )),
+        // A Mega Drive cart has the Genesis board in its own shell.
+        slot_store::Platform::Md => Some((
             crate::cart::mould_of(cart),
             (MD_ROM_X, MD_ROM_Y, MD_ROM_W, MD_ROM_H),
         )),
@@ -287,13 +295,17 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::Sms
                 | bitmaps::Mould::Md
                 | bitmaps::Mould::Mdj
+                | bitmaps::Mould::X32
         ) {
             let mut inside = bitmaps::extra_interior(mould).to_vec();
             // A Master System or Genesis shell is black inside as well as out (the user's
             // photographs): its back half takes the cart's colour, as the front does.
             if matches!(
                 mould,
-                bitmaps::Mould::Sms | bitmaps::Mould::Md | bitmaps::Mould::Mdj
+                bitmaps::Mould::Sms
+                    | bitmaps::Mould::Md
+                    | bitmaps::Mould::Mdj
+                    | bitmaps::Mould::X32
             ) {
                 let colour = crate::shell::shell_for(cart).colour;
                 for px in inside.chunks_exact_mut(4) {

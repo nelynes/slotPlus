@@ -109,6 +109,12 @@ pub const MDJ_LABEL_X: u32 = 35;
 pub const MDJ_LABEL_Y: u32 = 0;
 pub const MDJ_LABEL_W: u32 = 204;
 pub const MDJ_LABEL_H: u32 = 153;
+/// slotPlus (GKD): the 32X cartridge's label, well rounded and clear of every edge,
+/// `X32_LABEL` in carts.py: 186 by 110, the shape of the label scans (600x354).
+pub const X32_LABEL_X: u32 = 44;
+pub const X32_LABEL_Y: u32 = 16;
+pub const X32_LABEL_W: u32 = 186;
+pub const X32_LABEL_H: u32 = 110;
 pub const FC_CASSETTE_H: u32 = 172;
 /// slotPlus (GKD): the Satellaview memory pack's label, `PACK_LABEL` in carts.py scaled to
 /// the pack's true size and moved to where it stands on the SNES cart's canvas (`PACK_AT`,
@@ -392,8 +398,8 @@ pub fn mould_of(cart: &Cart) -> Mould {
             (_, true) => Mould::Mdj,
             (_, false) => Mould::Md,
         },
-        // The 32X wears the Genesis cart until its own is drawn.
-        Platform::Sega32x => Mould::Md,
+        // slotPlus (GKD): the 32X cartridge.
+        Platform::Sega32x => Mould::X32,
         _ => match gb_shell_of(cart) {
             None => Mould::Gba,
             Some(GbShell::Notched) => Mould::Notched,
@@ -439,10 +445,10 @@ pub fn mould_for(platform: Platform) -> Mould {
         Platform::Snes => Mould::Snes,
         // slotPlus (GKD): the N64 Game Pak, the same in every region.
         Platform::N64 => Mould::N64,
-        // slotPlus (GKD): the Master System and Genesis cartridges. The 32X wears the
-        // Genesis cart until its own is drawn.
+        // slotPlus (GKD): the Master System, Genesis and 32X cartridges.
         Platform::Sms => Mould::Sms,
-        Platform::Md | Platform::Sega32x => Mould::Md,
+        Platform::Md => Mould::Md,
+        Platform::Sega32x => Mould::X32,
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
@@ -626,6 +632,7 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Sms => (SMS_LABEL_X, SMS_LABEL_Y, SMS_LABEL_W, SMS_LABEL_H),
                     Mould::Md => (MD_LABEL_X, MD_LABEL_Y, MD_LABEL_W, MD_LABEL_H),
                     Mould::Mdj => (MDJ_LABEL_X, MDJ_LABEL_Y, MDJ_LABEL_W, MDJ_LABEL_H),
+                    Mould::X32 => (X32_LABEL_X, X32_LABEL_Y, X32_LABEL_W, X32_LABEL_H),
                     _ => (LYNX_LABEL_X, LYNX_LABEL_Y, LYNX_LABEL_W, LYNX_LABEL_H),
                 },
                 mask: extra_mask(mould),
@@ -1223,7 +1230,8 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::N64
         | Mould::Sms
         | Mould::Md
-        | Mould::Mdj => return,
+        | Mould::Mdj
+        | Mould::X32 => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
     };
@@ -1414,7 +1422,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Pack
             | Mould::N64
             | Mould::Md
-            | Mould::Mdj => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
+            | Mould::Mdj
+            | Mould::X32 => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
             // A strip one line tall: the title fills most of its height.
             Mould::Sms => (lh as f32 * 0.62, f32::INFINITY),
             Mould::Notched | Mould::Rounded => {
@@ -1505,6 +1514,7 @@ fn label_corner(mould: Mould) -> f32 {
         // outside them: rounder still, so none of that grey shows.
         Mould::N64 => 9.0,
         Mould::Md | Mould::Mdj => 5.0,
+        Mould::X32 => 9.0,
         _ => 0.0,
     }
 }

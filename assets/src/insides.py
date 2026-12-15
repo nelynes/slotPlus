@@ -1018,11 +1018,96 @@ def mdj(choice="a"):
     return Image.alpha_composite(flat, inside), K.rgba_colour(rgb, alpha)
 
 
+# --------------------------------------------------------------------------
+# 32X, after the user's photograph of one opened (2026-12-15): a wide board over most of
+# the shell, notched in near its foot, the shell's two screw posts through its sides, one
+# long ROM, a blue capacitor standing beside it, vias clustered in the top corners.
+
+def x32_pcb(c):
+    x0, y0, x1, y1 = K.X32_BOARD
+    fx0, fx1 = K.X32_FOOT
+    ny = K.X32_NOTCH_Y
+    outline = c.layer()
+    c.rrect(outline, x0, y0, x1, ny + 4, 2)
+    c.rrect(outline, fx0, ny - 4, fx1, y1 + 4, 2)
+    # The little steps in each side, above the notch, as in the photo.
+    cut = c.layer()
+    c.rrect(cut, x0 - 2, ny - 14, x0 + 3, ny - 8, 0.6)
+    c.rrect(cut, x1 - 3, ny - 14, x1 + 2, ny - 8, 0.6)
+    region = np.clip(f(outline) - f(cut), 0, 1) * K.x32_body(c)
+    b = Board(c, region, 194)
+    for (hx, hy) in K.X32_POSTS:
+        b.hole(hx, hy, 5.0)
+
+    count = 32
+    pitch = (fx1 - fx0 - 10) / count
+    fxs = [fx0 + 5 + pitch * (k + 0.5) for k in range(count)]
+    gy0, gy1 = 154, 170
+    rx0, ry0, rx1, ry1 = K.X32_ROM
+    legs = 20
+    lp = (rx1 - rx0) / legs
+    for i in range(legs):
+        lx = rx0 + lp * (i + 0.5)
+        vy = ry0 - 5 - (i % 2) * 2.5
+        b.run([(lx, ry0 - 3), (lx, vy)], 0.7)
+        b.via(lx, vy - 1.0, 1.2)
+        k = 10 + i
+        b.run([(lx, ry1 + 3), (lx, ry1 + 7 + (i % 3) * 1.5), (fxs[k], 148), (fxs[k], gy0)], 0.7)
+    # The left contacts' lines, up under the capacitor, and the jumper pads over the ROM.
+    for n in range(8):
+        b.run([(fxs[n + 1], gy0), (fxs[n + 1], 146 - n * 0.8), (58 + n * 2.6, 138 - n * 0.8), (58 + n * 2.6, 132)], 0.6)
+        b.via(58 + n * 2.6, 131 - (n % 2) * 2.4, 1.1)
+    b.run([(100, 92), (150, 92), (150, 97)], 0.7)
+    b.run([(112, 92), (112, 86), (134, 86)], 0.7)
+    for (vx, vy) in ((100, 92), (134, 86), (120, 86)):
+        b.via(vx, vy, 1.4)
+    # The clusters of vias in the top corners.
+    for cx in (36, 222):
+        for i in range(3):
+            for j in range(2):
+                b.via(cx + i * 8, 62 + j * 8, 1.5)
+    keep = [(rx0 - 6, ry0 - 22, rx1 + 6, ry1 + 22), (fx0, 140, fx1, 176), (30, 86, 50, 106),
+            (224, 86, 244, 106), (30, 56, 60, 76), (216, 56, 246, 76), (50, 106, 84, 150),
+            (80, 54, 200, 64), (220, 110, 240, 132)]
+    b.wander(26, (26, 56, 248, 144), keep, width=0.6)
+    b.fill_traces()
+
+    b.fingers(fxs, pitch, gy0, gy1)
+    b.chip(*K.X32_ROM, "tb", lp, leg=3.2, seed=196)
+    b.can(64, 118, 6.0, colour=(40, 110, 190), stripe=(150, 200, 240))
+    b.smd(228, 116, True, kind="c", label="C2", label_at=(229.7, 128))
+    b.text(64, 108, "C1", 6)
+    b.text(rx0 + 10, ry1 + 9, "IC1", 6)
+    b.text(110, 59, "SP-2026X", 7)
+    b.mark(196, 58.5, year_px=7, name_px=9)
+    b.fill_vias()
+    return b.finish()
+
+
+def x32(choice="a"):
+    c = Canvas(K.MD_W, K.MD_H)
+    body = K.x32_body(c)
+    rgb, alpha = x32_pcb(c)
+    alpha = alpha * body
+    w, h = K.MD_W, K.MD_H
+    wall = 7.0
+    ribs = [((w / 2, wall), (w / 2, wall + 8), 2.0)]
+    for x in (80, 194):
+        ribs.append(((x, wall), (x, wall + 5), 1.6))
+    for y in (70, 124):
+        ribs.append(((wall, y), (wall + 9, y), 1.6))
+        ribs.append(((w - wall, y), (w - wall - 9, y), 1.6))
+    bosses = [(hx, hy, 4.6) for (hx, hy) in K.X32_POSTS]
+    inside = moulded(c, body, 193, wall=wall, bosses=bosses, ribs=ribs,
+                     board=alpha, soft_wall=True, deep=True)
+    return inside, K.rgba_colour(rgb, alpha)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "snes"
     out = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
     for choice in (("a", "b") if what == "snes" else ("a",)):
-        inside, board = {"snes": snes, "n64": n64, "sfc": sfc, "nes": nes, "fc": fc, "sms": sms, "md": md, "mdj": mdj}[what](choice)
+        inside, board = {"snes": snes, "n64": n64, "sfc": sfc, "nes": nes, "fc": fc, "sms": sms, "md": md, "mdj": mdj, "x32": x32}[what](choice)
         inside.save(os.path.join(out, f"{what}_{choice}_interior.png"))
         board.save(os.path.join(out, f"{what}_{choice}_board.png"))
         print("drew", what, choice)

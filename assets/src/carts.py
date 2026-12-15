@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board|mdj|mdj_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board|mdj|mdj_board|x32|x32_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -2849,6 +2849,87 @@ def mdj_board(c=None):
     insides_save("mdj")
 
 
+# --------------------------------------------------------------------------
+# 32X cartridge (slotPlus, GKD), after the user's reference photographs (2026-12-15), on
+# the Genesis cart's canvas: rounder than the Genesis cart, narrower across its rounded top
+# and flaring out to its sides; a raised plate in the middle carries the label, which has
+# well rounded corners and stops short of every edge; a crease runs out from each of the
+# plate's lower corners, and seven short ticks are pressed in along the foot. No makers'
+# names or marks.
+
+# The label, as slot-ui's X32_LABEL_*: x0, y0, x1, y1. 186 by 110, the shape of the art
+# set's scans (600x354, the user's sample).
+X32_LABEL = (44, 16, 230, 126)
+X32_LABEL_R = 9
+X32_PLATE = (30, 244, 136)  # the raised plate's left, right and bottom
+
+
+def x32_body(c):
+    w, h = MD_W, MD_H
+    raw = f(c.poly(c.layer(), [(16, 0), (w - 16, 0), (w - 7, 10), (w, 64), (w, h), (0, h),
+                               (0, 64), (7, 10)]))
+    pad = int(8 * S)
+    big = np.pad(raw, pad)
+    round_ = (ndimage.gaussian_filter(big, 3.0 * S) > 0.5).astype(np.float32)
+    return round_[pad:-pad, pad:-pad]
+
+
+def sega_32x_cart():
+    w, h = MD_W, MD_H
+    c = Canvas(w, h)
+    body = x32_body(c)
+    lx0, ly0, lx1, ly1 = X32_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, X32_LABEL_R)) * body
+    px0, px1, py1 = X32_PLATE
+    plate = f(c.rrect(c.layer(), px0, -12, px1, py1, 12)) * body
+    xs = np.linspace(0, w, c.W)[None, :]
+    ys = np.linspace(0, h, c.H)[:, None]
+    # The wings fall away from the plate to the sides, and the front rolls over at the top.
+    lean = np.clip(np.where(xs < w / 2, (px0 - xs) / px0, (xs - px1) / (w - px1)), 0, 1)
+    roll = np.clip((8 - ys) / 8, 0, 1) ** 2
+    creases = c.layer()
+    d = ImageDraw.Draw(creases)
+    for (a, b) in (((px0 + 6, py1 - 2), (0, py1 + 16)), ((px1 - 6, py1 - 2), (w, py1 + 16))):
+        d.line([(a[0] * S, a[1] * S), (b[0] * S, b[1] * S)], fill=255, width=int(1.4 * S))
+    ticks = c.layer()
+    for k in range(7):
+        x = 62 + k * 25
+        c.rrect(ticks, x - 0.9, 151, x + 0.9, 161, 0.6)
+
+    height = bevel(body, 4.0) * 2.6
+    height += soft(plate, 1.2) * 1.5
+    height -= (lean ** 1.5) * 2.6 * body
+    height -= roll * 1.2 * body
+    height -= soft(f(creases), 0.4) * 0.9 * (1 - plate)
+    height -= soft(f(ticks), 0.3) * 1.6
+    height -= soft(well, 0.7) * 1.0
+    occl = soft(well, 2.0) * 4 + soft(f(ticks), 0.5) * 12 + soft(f(creases), 0.6) * 4 * (1 - plate)
+    occl += (lean ** 1.5) * 6 * body
+
+    neutral = shade(height, body, well, seed=191, occlusion=occl)
+    rgba(neutral, body).save(os.path.join(ASSETS, "x32_neutral.png"))
+    rgba(clear_from(neutral, body, 192), body).save(os.path.join(ASSETS, "x32_clear.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "x32_cart.png"))
+    x32_board(c)
+
+
+def x32_board(c=None):
+    """The board and the shell's inside, as insides.py draws them."""
+    insides_save("x32")
+
+
+# The 32X board, after the user's photograph of one opened: a wide board over most of the
+# shell, notched in near its foot, a hole at each side where the shell's screw posts come
+# through, one long program ROM right of the middle (the game's name goes on it), a blue
+# capacitor standing at its left and a small one at its right, clusters of vias in the top
+# corners, and contacts along the foot. One core, so no sockets.
+X32_BOARD = (22, 52, 252, 172)
+X32_FOOT = (38, 236)  # the contacts' tab, its left and right
+X32_NOTCH_Y = 144
+X32_ROM = (84, 104, 214, 128)
+X32_POSTS = ((40, 96), (234, 96))
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -2882,6 +2963,8 @@ MOULDS = {
     "md_board": md_board,
     "mdj": mega_drive_cart,
     "mdj_board": mdj_board,
+    "x32": sega_32x_cart,
+    "x32_board": x32_board,
 }
 
 if __name__ == "__main__":

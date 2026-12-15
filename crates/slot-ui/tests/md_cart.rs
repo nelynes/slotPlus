@@ -35,10 +35,24 @@ fn a_genesis_cart_is_drawn_from_its_own_mould_with_a_big_label() {
 }
 
 #[test]
-fn a_32x_cart_wears_the_genesis_cart_for_now() {
+fn a_32x_cart_has_its_own_mould_with_a_rounded_label_clear_of_the_edges() {
+    use slot_ui::{X32_LABEL_H, X32_LABEL_W, X32_LABEL_X, X32_LABEL_Y};
     let c = cart(Platform::Sega32x, "Star Drift.32x");
-    assert_eq!(mould_of(&c), Mould::Md);
-    assert_eq!(mould_for(Platform::Sega32x), Mould::Md);
+    assert_eq!(mould_of(&c), Mould::X32);
+    assert_eq!(mould_for(Platform::Sega32x), Mould::X32);
+    // The label scans are 600x354.
+    assert_eq!(X32_LABEL_W * 354 / X32_LABEL_H, 598);
+    assert!(X32_LABEL_Y > 8 && X32_LABEL_Y + X32_LABEL_H < 172 - 30);
+    assert_eq!(X32_LABEL_X + X32_LABEL_W, 274 - X32_LABEL_X);
+    let face = slot_ui::cart_face(&c);
+    assert_eq!((face.w, face.h), (274, 172));
+    // Its stickers sit above its taller board, which starts 52 down.
+    let back = slot_ui::board_face(&c);
+    let play = slot_ui::shelf_life::sticker_at(&c, &back).expect("a play-time spot");
+    let gold = slot_ui::shelf_life::gold_sticker_at(&c, &back).expect("an achievements spot");
+    assert!(play.0 + slot_ui::shelf_life::STICKER_W + 8 <= gold.0);
+    assert!(play.1 + slot_ui::shelf_life::STICKER_H <= 52);
+    assert!(gold.1 + slot_ui::shelf_life::STICKER_H <= 52);
 }
 
 #[test]
