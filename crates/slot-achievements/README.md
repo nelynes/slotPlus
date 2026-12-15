@@ -74,8 +74,12 @@ A game earns from its achievement set, which has to be on the card first. In Set
 RetroAchievements, **Download Achievement Sets** checks every `.gb`, `.gbc`, `.gba`, `.ws`, `.wsc`, `.lnx` and `.lyx` game, and every
 `.gg`, `.ngp`, `.ngc`, `.ngpc` and `.pce` one, on
 the card while you watch: the game it's on, the systems done, sets downloaded and already on
-the card, games RetroAchievements has no achievements for, and badges downloaded. Each game's
-badges come straight after its set, so stopping with B leaves whole games.
+the card, and games RetroAchievements has no achievements for. It fetches sets only.
+
+A game's badges come the first time it's played: while any of its badges aren't on the card,
+Wi-Fi stays on in the game and they're fetched in the background, then Wi-Fi goes off. Played
+out of reach of Wi-Fi, the game shows trophies in their place until the next time it's played
+in range.
 
 Games whose set is already on the card are counted without asking the server. **X (Refresh
 All)** asks again for every game, for sets that changed and for achievements earned elsewhere
@@ -87,7 +91,7 @@ shows with it for three seconds when that game starts.
 
 ## Wi-Fi and offline play
 
-slotPlus uses Slot's Wi-Fi, which is up on the shelf and off while a game runs, and nothing is
+slotPlus uses Slot's Wi-Fi, which is up on the shelf and off while a game runs (but for its badges, above), and nothing is
 fetched during play. So:
 
 - Achievements earned in a game are saved on the card at once, survive ejects and power-offs,

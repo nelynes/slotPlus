@@ -689,6 +689,8 @@ impl Session {
         if self.app.ra_scan_started() {
             self.app.set_ra_scan_report(self.achievements.scan_report());
         }
+        // slotPlus 3.4: Wi-Fi stays up in a game while its badges are still to come.
+        self.app.set_badges_wanted(self.achievements.badges_wanted());
         let (changed, sets) = self.achievements.achievement_sets();
         if self.achievement_sets_seen != Some(changed) {
             self.achievement_sets_seen = Some(changed);

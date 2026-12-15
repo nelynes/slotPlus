@@ -79,6 +79,10 @@ struct Status {
     // shelf, and whether the list changed since the worker last wrote it to the card.
     arrivals: Mutex<Vec<PathBuf>>,
     arrivals_changed: AtomicBool,
+    /// slotPlus 3.4: the game in play, while some of its badges aren't on the card: the
+    /// network worker fetches them as it plays, and the app keeps Wi-Fi up till they're in.
+    badges_for: Mutex<Option<storage::Game>>,
+    badges_missing: AtomicBool,
 }
 
 /// slotPlus: where a Download Achievement Sets run is up to.
@@ -436,6 +440,11 @@ impl Service {
         }
     }
 
+    /// slotPlus 3.4: the game in play has badges still to fetch (so Wi-Fi is wanted).
+    pub fn badges_wanted(&self) -> bool {
+        self.enabled.load(Ordering::Acquire) && self.status.badges_missing.load(Ordering::Acquire)
+    }
+
     /// slotPlus 3.3: how many arrived games still wait for their sets.
     pub fn arrivals_waiting(&self) -> usize {
         self.status
@@ -611,6 +620,8 @@ fn run(
                 Ok(Control::Load(load)) => {
                     generation = load.generation;
                     status.set_ready.store(false, Ordering::Release);
+                    status.badges_missing.store(false, Ordering::Release);
+                    *status.badges_for.lock().unwrap() = None;
                     playing = None;
                     *status.live.lock().unwrap() = None;
                     tracking.store(0, Ordering::Release);
@@ -661,6 +672,16 @@ fn run(
                                     },
                                 );
                             }
+                            // slotPlus 3.4: badges it hasn't yet are fetched while it plays.
+                            let mut missing = badges::Queue::empty(&dir);
+                            if scan::has_set(&game) && game.supported_console() {
+                                missing.enqueue(&game);
+                            }
+                            if missing.pending() {
+                                eprintln!("slot: achievements: {name} has badges to fetch");
+                                *status.badges_for.lock().unwrap() = Some(game.clone());
+                                status.badges_missing.store(true, Ordering::Release);
+                            }
                             if game.supported_console() {
                                 let _ = prepared_tx.send(network::Prepared {
                                     generation,
@@ -684,6 +705,8 @@ fn run(
                     tracking.store(0, Ordering::Release);
                     *status.presence.lock().unwrap() = None;
                     status.in_game.store(false, Ordering::Release);
+                    status.badges_missing.store(false, Ordering::Release);
+                    *status.badges_for.lock().unwrap() = None;
                     let _ = loads.send(false);
                 }
                 Ok(_) => {}

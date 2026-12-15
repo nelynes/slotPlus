@@ -1068,6 +1068,8 @@ pub struct App {
     pair_for: PairFor,
     /// slotPlus 3.4: Pick for Me's spin, and its generator.
     spin: Option<pick::Spin>,
+    /// slotPlus 3.4: the game in play has badges still to fetch, which keeps Wi-Fi up.
+    badges_wanted: bool,
     /// slotPlus 3.4: when the last press came, and the cart in front since, for X Rename.
     rested_at: Millis,
     rested_on: Option<(Platform, String)>,
@@ -1510,6 +1512,7 @@ impl App {
             shelf: shelf::Shelf::default(),
             pair_for: PairFor::Romm,
             spin: None,
+            badges_wanted: false,
             rested_at: 0,
             rested_on: None,
             pick_seed: std::time::SystemTime::now()
@@ -4981,6 +4984,8 @@ impl App {
             hidden.push(QuickRow::RommSelfSigned);
         }
         self.shelf_hidden(&mut hidden);
+        // slotPlus 3.4: badges aren't fetched by Download Achievement Sets any more.
+        hidden.push(QuickRow::RaSetsBadges);
         match crate::edition::is_core() {
             true => {
                 hidden.extend(CORE_HIDDEN);
@@ -5456,6 +5461,11 @@ impl App {
         for stem in changed {
             self.reface(&stem);
         }
+    }
+
+    /// slotPlus 3.4: the game in play has badges still to fetch.
+    pub fn set_badges_wanted(&mut self, wanted: bool) {
+        self.badges_wanted = wanted;
     }
 
     pub fn set_achievement_sets(
@@ -16320,6 +16330,23 @@ impl App {
     }
 
     fn wifi_wanted(&self) -> bool {
+        // slotPlus 3.4: a game with a set keeps Wi-Fi up while its badges are fetched (and
+        // as it goes in, till the worker has looked), then lets it go.
+        let fetching = self.badges_wanted
+            || (matches!(self.phase, Phase::Inserting { .. })
+                && self
+                    .seated_cart()
+                    .is_some_and(|c| self.achievement_sets.contains(&c.rom)));
+        if fetching
+            && matches!(self.phase, Phase::Inserting { .. } | Phase::Playing { .. })
+            && crate::achievements_on()
+            && !self.link_active()
+            && !self.shutting_down()
+            && !self.state.wifi_off
+            && self.has_saved()
+        {
+            return true;
+        }
         // slotPlus 3.3: Splore browses the BBS once slot has stepped aside, so Wi-Fi comes up
         // while its cart goes in, and stays up through the hand-off.
         if matches!(self.phase, Phase::Inserting { .. })

@@ -433,7 +433,8 @@ fn a_scan_rides_out_requests_that_do_not_get_through() {
     });
     let report = service.scan_report();
     assert_eq!(report.state, ScanState::Done);
-    assert_eq!((report.new, report.badges), (1, 1));
+    // slotPlus 3.4: sets only; badges come while a game is played.
+    assert_eq!((report.new, report.badges), (1, 0));
 }
 
 #[test]
@@ -455,14 +456,12 @@ fn download_achievement_sets_prepares_the_library_without_starting_sessions() {
     let report = service.scan_report();
     assert_eq!(
         (report.systems, report.system, report.new, report.already, report.none, report.badges),
-        (1, 1, 1, 0, 0, 1)
+        (1, 1, 1, 0, 0, 0)
     );
     assert!(service.achievement_sets().1.contains(&rom));
+    // slotPlus 3.4: no badges yet; they come the first time the game is played.
     let badge = badges::path(&store.dir, "12345").unwrap();
-    assert_eq!(
-        load_badge(&badge).unwrap().rgba,
-        [40, 120, 200, 255].repeat(4)
-    );
+    assert!(load_badge(&badge).is_none());
     let (cached, _): (Game, std::collections::BTreeSet<u32>) =
         storage::read(&store.dir.join(format!("{hash}.json"))).unwrap();
     assert_eq!(cached.achievements[0].id, 7);
@@ -612,7 +611,13 @@ fn game_boy_consoles_prepare_offline_caches_and_play_without_the_network() {
         wait_for(|| tracked(&service));
         wait_for(|| service.take_set_ready());
         std::thread::sleep(Duration::from_millis(500));
-        assert_eq!(requests.try_iter().count(), 0, "a game in play never calls out");
+        // slotPlus 3.4: only for its own badges, which the scan no longer fetched.
+        let asked: Vec<String> = requests.try_iter().collect();
+        assert!(
+            asked.iter().all(|r| r.starts_with("badge:")),
+            "a game in play calls out only for its badges: {asked:?}"
+        );
+        assert!(!service.badges_wanted(), "and lets Wi-Fi go once they're in");
     }
 }
 
@@ -1947,7 +1952,8 @@ fn an_arrived_game_gets_its_set_quietly_and_a_stray_file_asks_nothing() {
         1,
         "only the game was looked up: {asked:?}"
     );
-    assert!(asked.iter().any(|r| r.starts_with("badge:")), "{asked:?}");
+    // slotPlus 3.4: the set only; its badges come while it's played.
+    assert!(!asked.iter().any(|r| r.starts_with("badge:")), "{asked:?}");
     assert_eq!(service.scan_report().state, ScanState::Idle, "no scan shown");
     let store = Store::open(root.path(), "Player").unwrap();
     wait_for(|| !store.dir.join(crate::scan::ARRIVALS_FILE).exists());
@@ -1982,4 +1988,38 @@ fn an_arrival_waits_for_the_network() {
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(service.arrivals_waiting(), 1);
     assert_eq!(crate::scan::read_arrivals(&store.dir), [rom]);
+}
+
+/// slotPlus 3.4: a game's badges are fetched while it's played, the first time, and Wi-Fi is
+/// wanted only until they're on the card.
+#[test]
+fn a_games_badges_come_while_it_is_played() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Unopened.gba");
+    std::fs::write(&rom, b"unopened ROM").unwrap();
+    let (calls, requests) = mpsc::channel();
+    let service = Service::start_with(root.path().into(), Server { calls });
+    let store = Store::open(root.path(), "Player").unwrap();
+    wait_for(|| service.sync_status() == SyncStatus::Ready);
+    service.start_scan();
+    wait_for(|| service.scan_report().state == ScanState::Done);
+    let badge = badges::path(&store.dir, "12345").unwrap();
+    assert!(load_badge(&badge).is_none(), "not with the set");
+    let _ = requests.try_iter().count();
+    let mut core = service.wrap(Box::<TestCore>::default());
+    core.load(&rom).unwrap();
+    wait_for(|| load_badge(&badge).is_some());
+    wait_for(|| !service.badges_wanted());
+    assert_eq!(load_badge(&badge).unwrap().rgba, [40, 120, 200, 255].repeat(4));
+    let asked: Vec<String> = requests.try_iter().collect();
+    assert!(asked.iter().any(|r| r == "badge:12345"), "{asked:?}");
+
+    // Played again with them all on the card: nothing to fetch, Wi-Fi not wanted.
+    drop(core);
+    let mut core = service.wrap(Box::<TestCore>::default());
+    core.load(&rom).unwrap();
+    wait_for(|| service.take_set_ready());
+    assert!(!service.badges_wanted());
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(!requests.try_iter().any(|r| r.starts_with("badge")));
 }

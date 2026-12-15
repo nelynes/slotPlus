@@ -269,6 +269,9 @@ pub(crate) fn prefetch(
 /// Wi-Fi goes down for play, as in Slot, and a game earns from its downloaded set. Earned
 /// unlocks queue on the card and are sent from the shelf; sets come from Download
 /// Achievement Sets (`crate::scan`).
+/// slotPlus 3.4: tries, 5 s apart, for a playing game's badge before Wi-Fi is let go.
+const BADGE_TRIES: u32 = 12;
+
 pub(crate) fn run(
     root: PathBuf,
     config: Config,
@@ -286,6 +289,10 @@ pub(crate) fn run(
     let mut delay = 30;
     let mut warned = false;
     let mut last_award = 0;
+    // slotPlus 3.4: the game in play's missing badges, and when to try the next.
+    let mut badges: Option<crate::badges::Queue> = None;
+    let mut next_badge = Instant::now();
+    let mut badge_misses = 0;
     // The shelf's trophies: read from the library index once, then kept by scans.
     status.publish_sets(crate::library::with_sets(&dir));
     status.publish_awards(crate::library::awards(&dir));
@@ -330,6 +337,47 @@ pub(crate) fn run(
                 .unwrap_or_else(|e| e.into_inner())
                 .clone();
             crate::scan::write_arrivals(&dir, &list);
+        }
+        // slotPlus 3.4: while a game plays, its missing badges, one a pass. A badge that
+        // won't come is left (the trophy shows instead); no network waits a while.
+        let wanted = status
+            .badges_missing
+            .load(std::sync::atomic::Ordering::Acquire);
+        if !wanted {
+            badges = None;
+            badge_misses = 0;
+        } else if Instant::now() >= next_badge {
+            if badges.is_none() {
+                let game = status.badges_for.lock().unwrap().clone();
+                badges = game.map(|game| {
+                    let mut queue = crate::badges::Queue::empty(&dir);
+                    queue.enqueue(&game);
+                    queue
+                });
+            }
+            match badges.as_mut().and_then(|queue| queue.fetch_next(&mut http)) {
+                None => {
+                    eprintln!("slot: achievements: the game's badges are all on the card");
+                    status
+                        .badges_missing
+                        .store(false, std::sync::atomic::Ordering::Release);
+                    badges = None;
+                }
+                // No network for a minute: let Wi-Fi go for this play; they come next time.
+                Some(Err(Failure::Network)) if badge_misses >= BADGE_TRIES => {
+                    eprintln!("slot: achievements: no network for the game's badges this time");
+                    status
+                        .badges_missing
+                        .store(false, std::sync::atomic::Ordering::Release);
+                    badges = None;
+                }
+                Some(Err(Failure::Network)) => {
+                    badge_misses += 1;
+                    next_badge = Instant::now() + Duration::from_secs(5);
+                }
+                Some(_) => badge_misses = 0,
+            }
+            continue;
         }
         if in_game {
             continue;
