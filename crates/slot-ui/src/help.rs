@@ -25,6 +25,32 @@ impl QuickRow {
             QuickRow::ShowTitles => "Writes each game's name under its cart.",
             QuickRow::ShelfLife => "Shrink wrap, dust and wear that carts pick up over time.",
             QuickRow::DefaultCores => "One core for every game of a system, now and later.",
+            QuickRow::SysDefaultCore => "One core for every game of this system, now and later.",
+            QuickRow::PlaySysGba
+            | QuickRow::PlaySysGbav
+            | QuickRow::PlaySysGbc
+            | QuickRow::PlaySysGb
+            | QuickRow::PlaySysWs
+            | QuickRow::PlaySysLynx
+            | QuickRow::PlaySysGg
+            | QuickRow::PlaySysNgp
+            | QuickRow::PlaySysTg16
+            | QuickRow::PlaySysNes
+            | QuickRow::PlaySysSnes
+            | QuickRow::PlaySysN64
+            | QuickRow::PlaySysNds
+            | QuickRow::PlaySysPm
+            | QuickRow::PlaySysPdGba
+            | QuickRow::PlaySysPdGb
+            | QuickRow::PlaySysPdGbc
+            | QuickRow::PlaySysPico8 => {
+                "Fast forward, rewind, rumble and resuming for these games."
+            }
+            QuickRow::SysFastForward => QuickRow::FastForward.help(),
+            QuickRow::SysRewind => QuickRow::Rewind.help(),
+            QuickRow::SysRumble => QuickRow::Rumble.help(),
+            QuickRow::SysLeftStick => QuickRow::LeftStick.help(),
+            QuickRow::SysResume => QuickRow::ResumeInsert.help(),
             QuickRow::DefaultCoreGba
             | QuickRow::DefaultCoreGbav
             | QuickRow::DefaultCoreGb

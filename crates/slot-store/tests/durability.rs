@@ -887,3 +887,37 @@ fn the_n64_overclock_reads_back_and_a_strange_one_reads_as_off() {
     .unwrap();
     assert_eq!(read_slot_state(d.path()).overclock_n64, N64Overclock::Off);
 }
+
+/// slotPlus (GKD): a system's own Play settings read back; a system without reads the card's.
+#[test]
+fn a_systems_own_play_settings_read_back_and_others_keep_the_cards() {
+    use slot_store::PlayPrefs;
+    let d = tmp_root();
+    let mut s = read_slot_state(d.path());
+    s.ff_speed = 16;
+    s.rewind = true;
+    let n64 = PlayPrefs {
+        ff_speed: 6,
+        ff_sound: true,
+        rewind: false,
+        rumble: true,
+        left_stick_dpad: false,
+        resume_insert: true,
+        resume_power_on: false,
+    };
+    s.set_play(Platform::N64, n64);
+    write_slot_state(d.path(), &s).unwrap();
+    let back = read_slot_state(d.path());
+    assert_eq!(back.play_for(Platform::N64), n64);
+    assert_eq!(back.play_for(Platform::Gba).ff_speed, 16);
+    assert!(back.play_for(Platform::Gba).rewind);
+    // A line it can't read is the card's.
+    let text = std::fs::read_to_string(d.path().join("Config/slot.state")).unwrap();
+    assert!(text.contains("play_n64=1.5,1,0,1,0,1,0"), "{text}");
+    std::fs::write(
+        d.path().join("Config/slot.state"),
+        text.replace("play_n64=1.5,1,0,1,0,1,0", "play_n64=fast"),
+    )
+    .unwrap();
+    assert_eq!(read_slot_state(d.path()).play_for(Platform::N64).ff_speed, 16);
+}

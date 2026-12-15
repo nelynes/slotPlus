@@ -242,10 +242,36 @@ pub enum QuickRow {
     DefaultCoreGb,
     DefaultCoreGbc,
     DefaultCorePico8,
+    /// slotPlus (GKD): Settings → Play lists the systems with games; each opens its page.
+    PlaySysGba,
+    PlaySysGbav,
+    PlaySysGbc,
+    PlaySysGb,
+    PlaySysWs,
+    PlaySysLynx,
+    PlaySysGg,
+    PlaySysNgp,
+    PlaySysTg16,
+    PlaySysNes,
+    PlaySysSnes,
+    PlaySysN64,
+    PlaySysNds,
+    PlaySysPm,
+    PlaySysPdGba,
+    PlaySysPdGb,
+    PlaySysPdGbc,
+    PlaySysPico8,
+    /// slotPlus (GKD): a system's Play page: these rows act on the system it was opened for.
+    SysFastForward,
+    SysRewind,
+    SysRumble,
+    SysLeftStick,
+    SysResume,
+    SysDefaultCore,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 210 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 234 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -458,6 +484,30 @@ impl QuickRow {
         QuickRow::DefaultCoreGb,
         QuickRow::DefaultCoreGbc,
         QuickRow::DefaultCorePico8,
+        QuickRow::PlaySysGba,
+        QuickRow::PlaySysGbav,
+        QuickRow::PlaySysGbc,
+        QuickRow::PlaySysGb,
+        QuickRow::PlaySysWs,
+        QuickRow::PlaySysLynx,
+        QuickRow::PlaySysGg,
+        QuickRow::PlaySysNgp,
+        QuickRow::PlaySysTg16,
+        QuickRow::PlaySysNes,
+        QuickRow::PlaySysSnes,
+        QuickRow::PlaySysN64,
+        QuickRow::PlaySysNds,
+        QuickRow::PlaySysPm,
+        QuickRow::PlaySysPdGba,
+        QuickRow::PlaySysPdGb,
+        QuickRow::PlaySysPdGbc,
+        QuickRow::PlaySysPico8,
+        QuickRow::SysFastForward,
+        QuickRow::SysRewind,
+        QuickRow::SysRumble,
+        QuickRow::SysLeftStick,
+        QuickRow::SysResume,
+        QuickRow::SysDefaultCore,
     ];
 
     /// slotPlus 3.1: grouped by what someone is trying to do. Look is how the shelf looks
@@ -697,8 +747,7 @@ impl QuickRow {
         QuickRow::SnesAspect,
     ];
     /// slotPlus (GKD): the Nintendo 64 shelf's page. Its 320x240 is already a TV's shape.
-    pub const SCREEN_N64: [QuickRow; 3] =
-        [QuickRow::N64Shader, QuickRow::N64Scale, QuickRow::N64Overclock];
+    pub const SCREEN_N64: [QuickRow; 2] = [QuickRow::N64Shader, QuickRow::N64Scale];
 
     pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
@@ -732,14 +781,80 @@ impl QuickRow {
 
     /// Play. Fast Forward's speed carries its sound, and one Resume row covers a cart going
     /// in and the handheld starting up.
-    pub const GAME: [QuickRow; 6] = [
+    /// Settings → Play. slotPlus (GKD): the systems with games instead, each opening its own
+    /// page (`PLAY_SYSTEM`); the first six rows are hidden there, the systems elsewhere.
+    pub const GAME: [QuickRow; 24] = [
         QuickRow::FastForward,
         QuickRow::Rewind,
         QuickRow::Rumble,
         QuickRow::LeftStick,
         QuickRow::ResumeInsert,
         QuickRow::DefaultCores,
+        QuickRow::PlaySysGba,
+        QuickRow::PlaySysGbav,
+        QuickRow::PlaySysGbc,
+        QuickRow::PlaySysGb,
+        QuickRow::PlaySysWs,
+        QuickRow::PlaySysLynx,
+        QuickRow::PlaySysGg,
+        QuickRow::PlaySysNgp,
+        QuickRow::PlaySysTg16,
+        QuickRow::PlaySysNes,
+        QuickRow::PlaySysSnes,
+        QuickRow::PlaySysN64,
+        QuickRow::PlaySysNds,
+        QuickRow::PlaySysPm,
+        QuickRow::PlaySysPdGba,
+        QuickRow::PlaySysPdGb,
+        QuickRow::PlaySysPdGbc,
+        QuickRow::PlaySysPico8,
     ];
+
+    /// slotPlus (GKD): a system's Play page, the rows that apply to it shown.
+    pub const PLAY_SYSTEM: [QuickRow; 7] = [
+        QuickRow::SysFastForward,
+        QuickRow::SysRewind,
+        QuickRow::SysRumble,
+        QuickRow::SysLeftStick,
+        QuickRow::SysResume,
+        QuickRow::SysDefaultCore,
+        QuickRow::N64Overclock,
+    ];
+
+    /// slotPlus (GKD): the system a Play list row opens.
+    pub fn play_system(self) -> Option<slot_store::Platform> {
+        use slot_store::Platform;
+        Some(match self {
+            QuickRow::PlaySysGba => Platform::Gba,
+            QuickRow::PlaySysGbav => Platform::Gbav,
+            QuickRow::PlaySysGbc => Platform::Gbc,
+            QuickRow::PlaySysGb => Platform::Gb,
+            QuickRow::PlaySysWs => Platform::Ws,
+            QuickRow::PlaySysLynx => Platform::Lynx,
+            QuickRow::PlaySysGg => Platform::Gg,
+            QuickRow::PlaySysNgp => Platform::Ngp,
+            QuickRow::PlaySysTg16 => Platform::Tg16,
+            QuickRow::PlaySysNes => Platform::Nes,
+            QuickRow::PlaySysSnes => Platform::Snes,
+            QuickRow::PlaySysN64 => Platform::N64,
+            QuickRow::PlaySysNds => Platform::Nds,
+            QuickRow::PlaySysPm => Platform::Pm,
+            QuickRow::PlaySysPdGba => Platform::PdGba,
+            QuickRow::PlaySysPdGb => Platform::PdGb,
+            QuickRow::PlaySysPdGbc => Platform::PdGbc,
+            QuickRow::PlaySysPico8 => Platform::Pico8,
+            _ => return None,
+        })
+    }
+
+    /// slotPlus (GKD): the Play list row for a system.
+    pub fn play_row(system: slot_store::Platform) -> QuickRow {
+        QuickRow::GAME[6..]
+            .iter()
+            .copied()
+            .find(|r| r.play_system() == Some(system))
+            .unwrap_or(QuickRow::GAME[6])
+    }
 
     /// slotPlus 3.3: Play → Default Cores, each system's row shown when it has games.
     pub const DEFAULT_CORES: [QuickRow; 5] = [
@@ -841,9 +956,7 @@ impl QuickRow {
             QuickRow::SnesShader | QuickRow::SnesScale | QuickRow::SnesAspect => {
                 &QuickRow::SCREEN_SNES
             }
-            QuickRow::N64Shader | QuickRow::N64Scale | QuickRow::N64Overclock => {
-                &QuickRow::SCREEN_N64
-            }
+            QuickRow::N64Shader | QuickRow::N64Scale => &QuickRow::SCREEN_N64,
             QuickRow::GbaShader
             | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
@@ -873,6 +986,31 @@ impl QuickRow {
             | QuickRow::ResumeInsert
             | QuickRow::DefaultCores
             | QuickRow::ResumePowerOn => &QuickRow::GAME,
+            QuickRow::PlaySysGba
+            | QuickRow::PlaySysGbav
+            | QuickRow::PlaySysGbc
+            | QuickRow::PlaySysGb
+            | QuickRow::PlaySysWs
+            | QuickRow::PlaySysLynx
+            | QuickRow::PlaySysGg
+            | QuickRow::PlaySysNgp
+            | QuickRow::PlaySysTg16
+            | QuickRow::PlaySysNes
+            | QuickRow::PlaySysSnes
+            | QuickRow::PlaySysN64
+            | QuickRow::PlaySysNds
+            | QuickRow::PlaySysPm
+            | QuickRow::PlaySysPdGba
+            | QuickRow::PlaySysPdGb
+            | QuickRow::PlaySysPdGbc
+            | QuickRow::PlaySysPico8 => &QuickRow::GAME,
+            QuickRow::SysFastForward
+            | QuickRow::SysRewind
+            | QuickRow::SysRumble
+            | QuickRow::SysLeftStick
+            | QuickRow::SysResume
+            | QuickRow::SysDefaultCore
+            | QuickRow::N64Overclock => &QuickRow::PLAY_SYSTEM,
             QuickRow::DefaultCoreGba
             | QuickRow::DefaultCoreGbav
             | QuickRow::DefaultCoreGb
@@ -981,6 +1119,8 @@ impl QuickRow {
             QuickRow::SnesShader => Some(QuickRow::ScreenSnes),
             QuickRow::N64Shader => Some(QuickRow::ScreenN64),
             QuickRow::FastForward => Some(QuickRow::Game),
+            // slotPlus (GKD): a system's Play page goes back to its row (see App).
+            QuickRow::SysFastForward => Some(QuickRow::Game),
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
             QuickRow::GameUp => Some(QuickRow::ControlsInGame),
@@ -1036,6 +1176,24 @@ impl QuickRow {
             QuickRow::General => Some(QuickRow::GENERAL[0]),
             QuickRow::ShelfLife => Some(QuickRow::SHELF_LIFE[0]),
             QuickRow::DefaultCores => Some(QuickRow::DEFAULT_CORES[0]),
+            QuickRow::PlaySysGba
+            | QuickRow::PlaySysGbav
+            | QuickRow::PlaySysGbc
+            | QuickRow::PlaySysGb
+            | QuickRow::PlaySysWs
+            | QuickRow::PlaySysLynx
+            | QuickRow::PlaySysGg
+            | QuickRow::PlaySysNgp
+            | QuickRow::PlaySysTg16
+            | QuickRow::PlaySysNes
+            | QuickRow::PlaySysSnes
+            | QuickRow::PlaySysN64
+            | QuickRow::PlaySysNds
+            | QuickRow::PlaySysPm
+            | QuickRow::PlaySysPdGba
+            | QuickRow::PlaySysPdGb
+            | QuickRow::PlaySysPdGbc
+            | QuickRow::PlaySysPico8 => Some(QuickRow::PLAY_SYSTEM[0]),
             QuickRow::System => Some(QuickRow::SYSTEM[0]),
             QuickRow::Online => Some(QuickRow::ONLINE[0]),
             QuickRow::Kid => Some(QuickRow::KID[0]),
@@ -1117,7 +1275,30 @@ impl QuickRow {
 
     pub fn label(self) -> &'static str {
         match self {
-            QuickRow::FastForward => "Fast Forward",
+            QuickRow::FastForward | QuickRow::SysFastForward => "Fast Forward",
+            QuickRow::PlaySysGba => "Game Boy Advance",
+            QuickRow::PlaySysGbav => "Game Boy Advance Video",
+            QuickRow::PlaySysGbc => "Game Boy Color",
+            QuickRow::PlaySysGb => "Game Boy",
+            QuickRow::PlaySysWs => "WonderSwan",
+            QuickRow::PlaySysLynx => "Atari Lynx",
+            QuickRow::PlaySysGg => "Game Gear",
+            QuickRow::PlaySysNgp => "NeoGeo Pocket",
+            QuickRow::PlaySysTg16 => "TurboGrafx-16",
+            QuickRow::PlaySysNes => "NES",
+            QuickRow::PlaySysSnes => "SNES",
+            QuickRow::PlaySysN64 => "Nintendo 64",
+            QuickRow::PlaySysNds => "Nintendo DS",
+            QuickRow::PlaySysPm => "Pokémon mini",
+            QuickRow::PlaySysPdGba => "PokeDaisy (GBA)",
+            QuickRow::PlaySysPdGb => "PokeDaisy (GB)",
+            QuickRow::PlaySysPdGbc => "PokeDaisy (GBC)",
+            QuickRow::PlaySysPico8 => "PICO-8",
+            QuickRow::SysRewind => "Rewind",
+            QuickRow::SysRumble => "Rumble",
+            QuickRow::SysLeftStick => "Left Stick as D-Pad",
+            QuickRow::SysResume => "Resume",
+            QuickRow::SysDefaultCore => "Default Core",
             QuickRow::FastForwardSound => "Fast Forward Sound",
             QuickRow::Screen => "Screen",
             QuickRow::Rumble => "Rumble",
@@ -1346,6 +1527,24 @@ impl QuickRow {
                 | QuickRow::General
                 | QuickRow::ShelfLife
                 | QuickRow::DefaultCores
+                | QuickRow::PlaySysGba
+                | QuickRow::PlaySysGbav
+                | QuickRow::PlaySysGbc
+                | QuickRow::PlaySysGb
+                | QuickRow::PlaySysWs
+                | QuickRow::PlaySysLynx
+                | QuickRow::PlaySysGg
+                | QuickRow::PlaySysNgp
+                | QuickRow::PlaySysTg16
+                | QuickRow::PlaySysNes
+                | QuickRow::PlaySysSnes
+                | QuickRow::PlaySysN64
+                | QuickRow::PlaySysNds
+                | QuickRow::PlaySysPm
+                | QuickRow::PlaySysPdGba
+                | QuickRow::PlaySysPdGb
+                | QuickRow::PlaySysPdGbc
+                | QuickRow::PlaySysPico8
                 | QuickRow::CleanAllCarts
                 | QuickRow::System
                 | QuickRow::Online
@@ -1560,10 +1759,13 @@ pub enum QuickValue {
     CoreGambatte,
     CoreFake08,
     CorePico8,
+    /// slotPlus (GKD): the SNES's two cores, for its Default Core.
+    CoreSnes9x,
+    CoreSnes9x2010,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 88] = [
+    pub const ALL: [QuickValue; 90] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1652,6 +1854,8 @@ impl QuickValue {
         QuickValue::CoreGambatte,
         QuickValue::CoreFake08,
         QuickValue::CorePico8,
+        QuickValue::CoreSnes9x,
+        QuickValue::CoreSnes9x2010,
     ];
 
     /// slotPlus: a day's play in a locked Kid Mode.
@@ -1707,6 +1911,8 @@ impl QuickValue {
             Core::Gambatte => QuickValue::CoreGambatte,
             Core::Fake08 => QuickValue::CoreFake08,
             Core::Pico8 => QuickValue::CorePico8,
+            Core::Snes9x => QuickValue::CoreSnes9x,
+            Core::Snes9x2010 => QuickValue::CoreSnes9x2010,
             _ => return None,
         })
     }
@@ -1735,6 +1941,8 @@ impl QuickValue {
             QuickValue::CoreGambatte => "Gambatte",
             QuickValue::CoreFake08 => "fake-08",
             QuickValue::CorePico8 => "PICO-8",
+            QuickValue::CoreSnes9x => "Snes9x",
+            QuickValue::CoreSnes9x2010 => "Snes9x 2010",
             QuickValue::Lcd3x => "LCD",
             QuickValue::Grid => "Grid",
             QuickValue::Dot => "Dot",

@@ -971,6 +971,8 @@ pub struct App {
     states_from_menu: bool,
     menu_tap: Option<(Millis, Option<QuickRow>)>,
     tint_peek: Option<Millis>,
+    /// slotPlus (GKD): the system whose Play page is open from the shelf (Settings → Play).
+    play_system: Option<Platform>,
     sticker_face: Option<(TexId, u32, u32)>,
     /// slotPlus: the credits under the About sticker.
     sticker_credits: Option<(TexId, u32, u32)>,
@@ -1789,6 +1791,7 @@ impl App {
             states_from_menu: false,
             menu_tap: None,
             tint_peek: None,
+            play_system: None,
             sticker_face: None,
             sticker_credits: None,
             ground: None,
@@ -1946,7 +1949,8 @@ impl App {
             Some((at, i)) => {
                 self.shelf_at = at;
                 self.shelf_mut().select(i);
-                self.insert(!self.state.resume_power_on);
+                let system = self.selected_cart().map_or(Platform::Gba, |c| c.platform);
+                self.insert(!self.state.play_for(system).resume_power_on);
                 if let Phase::Inserting { resumed, t, .. } = &mut self.phase {
                     *resumed = true;
                     *t = INSERT_S;
@@ -3334,6 +3338,13 @@ impl App {
         let no_bezel =
             (platform.hardware() == Platform::Gba && !self.framed_panel()) || self.table_panel();
         let mut hidden = Vec::new();
+        // slotPlus (GKD): Play in a game is the playing system's page; elsewhere it is the
+        // card-wide rows, with no list of systems.
+        hidden.extend(&QuickRow::GAME[6..]);
+        match self.play_by_system() {
+            true => self.play_page_hidden(platform, &mut hidden),
+            false => hidden.extend(QuickRow::PLAY_SYSTEM),
+        }
         // None of the added systems' cores has colour correction to set. Their
         // bezel is None, the SP frame on a 4:3 panel, or a png of the card's own.
         if matches!(
@@ -3752,6 +3763,38 @@ impl App {
             )),
             QuickRow::ResumePowerOn => Some(QuickValue::flag(self.state.resume_power_on)),
             QuickRow::Rewind => Some(QuickValue::flag(self.state.rewind)),
+            QuickRow::PlaySysGba
+            | QuickRow::PlaySysGbav
+            | QuickRow::PlaySysGbc
+            | QuickRow::PlaySysGb
+            | QuickRow::PlaySysWs
+            | QuickRow::PlaySysLynx
+            | QuickRow::PlaySysGg
+            | QuickRow::PlaySysNgp
+            | QuickRow::PlaySysTg16
+            | QuickRow::PlaySysNes
+            | QuickRow::PlaySysSnes
+            | QuickRow::PlaySysN64
+            | QuickRow::PlaySysNds
+            | QuickRow::PlaySysPm
+            | QuickRow::PlaySysPdGba
+            | QuickRow::PlaySysPdGb
+            | QuickRow::PlaySysPdGbc
+            | QuickRow::PlaySysPico8 => None,
+            QuickRow::SysFastForward => {
+                let p = self.state.play_for(self.page_system());
+                QuickValue::speed_with(p.ff_speed, p.ff_sound)
+            }
+            QuickRow::SysRewind => Some(QuickValue::flag(self.state.play_for(self.page_system()).rewind)),
+            QuickRow::SysRumble => Some(QuickValue::flag(self.state.play_for(self.page_system()).rumble)),
+            QuickRow::SysLeftStick => {
+                Some(QuickValue::flag(self.state.play_for(self.page_system()).left_stick_dpad))
+            }
+            QuickRow::SysResume => {
+                let p = self.state.play_for(self.page_system());
+                Some(QuickValue::resume(p.resume_insert, p.resume_power_on))
+            }
+            QuickRow::SysDefaultCore => QuickValue::core(self.system_core(self.page_system())),
             QuickRow::Recents => Some(if self.state.show_recents {
                 QuickValue::Show
             } else {
@@ -4846,6 +4889,7 @@ impl App {
             WallpaperPick::File(_) | WallpaperPick::Random | WallpaperPick::Shelf
         );
         let mut hidden = Vec::new();
+        self.play_list_hidden(&mut hidden);
         if self.pads == 0 {
             hidden.push(QuickRow::PadSwap);
         }
@@ -7637,8 +7681,19 @@ impl App {
         }
     }
 
+    /// slotPlus (GKD): the playing system's Play settings (Settings → Play → the system).
+    fn playing_play(&self) -> slot_store::PlayPrefs {
+        self.state.play_for(self.playing_platform())
+    }
+
+    /// slotPlus (GKD): the Play settings of the cart chosen on the shelf.
+    fn selected_play(&self) -> slot_store::PlayPrefs {
+        self.state
+            .play_for(self.selected_cart().map_or(Platform::Gba, |c| c.platform))
+    }
+
     pub fn may_rewind(&self) -> bool {
-        self.state.rewind && !self.link_active()
+        self.playing_play().rewind && !self.link_active()
     }
 
     /// Whether rewind is recorded. Not for a DS game: its states are about
@@ -7647,7 +7702,7 @@ impl App {
     /// fake-08 saves the whole Lua heap, several frames' work for a big cart,
     /// so taking one every other frame held Forlorn Shores to about 35 fps.
     pub fn records_rewind(&self) -> bool {
-        self.state.rewind
+        self.playing_play().rewind
             // slotPlus (GKD): nor the N64, whose states are 5.5 to 10 MB.
             && !matches!(self.playing_platform(), Platform::Nds | Platform::Pico8 | Platform::N64)
     }
@@ -7674,7 +7729,7 @@ impl App {
         if self.playing_platform() == Platform::Nds {
             return false;
         }
-        self.state.ff_speed != 0 && !self.link_active()
+        self.playing_play().ff_speed != 0 && !self.link_active()
     }
 
     pub fn end_link(&mut self) {
@@ -7827,7 +7882,7 @@ impl App {
     }
 
     pub fn rumble_enabled(&self) -> bool {
-        self.state.rumble
+        self.playing_play().rumble
     }
 
     pub fn set_left_stick(&mut self, present: bool) {
@@ -7835,15 +7890,122 @@ impl App {
     }
 
     pub fn left_stick_dpad(&self) -> bool {
-        self.left_stick && self.state.left_stick_dpad && !self.stick_is_the_games()
+        self.left_stick && self.playing_play().left_stick_dpad && !self.stick_is_the_games()
     }
 
     pub fn ff_speed(&self) -> u8 {
-        self.state.ff_speed
+        self.playing_play().ff_speed
     }
 
     pub fn ff_sound(&self) -> bool {
-        self.state.ff_sound
+        self.playing_play().ff_sound
+    }
+
+    /// slotPlus (GKD): Settings → Play is a list of systems, each with its own settings.
+    fn play_by_system(&self) -> bool {
+        crate::baseos::is_gkd()
+    }
+
+    /// slotPlus (GKD): the system a Play page row acts on: the playing game's in a game, else
+    /// the one whose page was opened from the shelf.
+    fn page_system(&self) -> Platform {
+        match self.phase {
+            Phase::Playing { .. } => self.playing_platform(),
+            _ => self.play_system.unwrap_or(Platform::Gba),
+        }
+    }
+
+    /// slotPlus (GKD): the rows of a system's Play page that don't apply to it.
+    fn play_page_hidden(&self, system: Platform, hidden: &mut Vec<QuickRow>) {
+        // States too big to record often (see `records_rewind`).
+        if matches!(system, Platform::Nds | Platform::Pico8 | Platform::N64) {
+            hidden.push(QuickRow::SysRewind);
+        }
+        // The systems with carts that rumble: the Game Boy family's rumble carts, the
+        // Pokémon mini's motor, the N64's Rumble Pak.
+        if !matches!(
+            system,
+            Platform::Gba
+                | Platform::Gb
+                | Platform::Gbc
+                | Platform::Pm
+                | Platform::PdGb
+                | Platform::PdGbc
+                | Platform::N64
+        ) {
+            hidden.push(QuickRow::SysRumble);
+        }
+        // The N64 takes the stick as its own.
+        if !self.left_stick || system == Platform::N64 {
+            hidden.push(QuickRow::SysLeftStick);
+        }
+        // A game keeps its core till it's out; a system with one core has nothing to pick.
+        if matches!(self.phase, Phase::Playing { .. }) || self.system_core_choices(system).len() < 2
+        {
+            hidden.push(QuickRow::SysDefaultCore);
+        }
+        if system != Platform::N64 {
+            hidden.push(QuickRow::N64Overclock);
+        }
+    }
+
+    /// slotPlus (GKD): the Play list: the systems with games on the card, or (elsewhere) the
+    /// card-wide rows.
+    fn play_list_hidden(&self, hidden: &mut Vec<QuickRow>) {
+        if !self.play_by_system() {
+            hidden.extend(&QuickRow::GAME[6..]);
+            hidden.extend(QuickRow::PLAY_SYSTEM);
+            return;
+        }
+        hidden.extend(&QuickRow::GAME[..6]);
+        for row in &QuickRow::GAME[6..] {
+            let has = row
+                .play_system()
+                .is_some_and(|system| self.carts().any(|c| c.platform == system));
+            if !has {
+                hidden.push(*row);
+            }
+        }
+        self.play_page_hidden(self.page_system(), hidden);
+    }
+
+    /// slotPlus (GKD): changes a row on a system's Play page. Whether it was one.
+    fn change_play(&mut self, row: QuickRow, right: bool) -> bool {
+        let system = self.page_system();
+        let mut p = self.state.play_for(system);
+        match row {
+            QuickRow::SysFastForward => {
+                let to = ff_next_with(p.ff_speed, p.ff_sound, right);
+                if to == (p.ff_speed, p.ff_sound) {
+                    return true;
+                }
+                (p.ff_speed, p.ff_sound) = to;
+            }
+            QuickRow::SysRewind => p.rewind = !p.rewind,
+            QuickRow::SysRumble => p.rumble = !p.rumble,
+            QuickRow::SysLeftStick => p.left_stick_dpad = !p.left_stick_dpad,
+            QuickRow::SysResume => {
+                // Off, Insert, Power On, Both.
+                let at = usize::from(p.resume_insert) + 2 * usize::from(p.resume_power_on);
+                let to = if right { (at + 1) % 4 } else { (at + 3) % 4 };
+                p.resume_insert = to & 1 != 0;
+                p.resume_power_on = to & 2 != 0;
+            }
+            QuickRow::SysDefaultCore => {
+                let choices = self.system_core_choices(system);
+                let at = self.system_core(system);
+                let n = choices.len();
+                if let (Some(i), true) = (choices.iter().position(|c| *c == at), n > 1) {
+                    let to = choices[if right { (i + 1) % n } else { (i + n - 1) % n }];
+                    self.default_core_prompt = Some((system, to));
+                }
+                return true;
+            }
+            _ => return false,
+        }
+        self.state.set_play(system, p);
+        self.persist();
+        true
     }
 
     fn gba_shaders(&self) -> &'static [Shader] {
@@ -9387,11 +9549,11 @@ impl App {
                 }
                 Action::GbaUp(Btn::A) => {
                     if self.play_held.take().is_some() && !self.unwrap_seated() {
-                        self.insert(!self.state.resume_insert);
+                        self.insert(!self.selected_play().resume_insert);
                     }
                 }
                 Action::Insert if !self.unwrap_seated() => {
-                    self.insert(!self.state.resume_insert);
+                    self.insert(!self.selected_play().resume_insert);
                 }
                 _ => {}
             },
@@ -9504,6 +9666,12 @@ impl App {
             Action::GbaDown(Btn::A) => return self.open_quick_row(row),
             Action::GbaDown(Btn::B) | Action::QuickMenu => {
                 self.phase = match row.parent() {
+                    // slotPlus (GKD): a system's Play page goes back to its row.
+                    Some(_) if row.page() == QuickRow::PLAY_SYSTEM && self.play_by_system() => {
+                        Phase::QuickMenu {
+                            row: QuickRow::play_row(self.page_system()),
+                        }
+                    }
                     Some(row) => Phase::QuickMenu { row },
                     None => Phase::Shelf,
                 };
@@ -9612,6 +9780,11 @@ impl App {
             QuickRow::Guide => self.open_guide(),
             QuickRow::AchievementList => self.view_playing_set(),
             QuickRow::ExitGame => self.eject(),
+            // slotPlus (GKD): Play is the playing system's own page.
+            QuickRow::PlayGameplay if self.play_by_system() => {
+                let first = QuickRow::PLAY_SYSTEM[0].shown(&self.in_game_hidden());
+                self.in_game_menu = first.first().copied();
+            }
             _ => {
                 if let Some(child) = row.child() {
                     let first = child.shown(&self.in_game_hidden()).first().copied();
@@ -9937,11 +10110,44 @@ impl App {
             | QuickRow::ScReset
             | QuickRow::ScGuide
             | QuickRow::ScTurbo
-            | QuickRow::LidOff => {}
+            | QuickRow::LidOff
+            | QuickRow::SysFastForward
+            | QuickRow::SysRewind
+            | QuickRow::SysRumble
+            | QuickRow::SysLeftStick
+            | QuickRow::SysResume
+            | QuickRow::SysDefaultCore => {}
+            QuickRow::PlaySysGba
+            | QuickRow::PlaySysGbav
+            | QuickRow::PlaySysGbc
+            | QuickRow::PlaySysGb
+            | QuickRow::PlaySysWs
+            | QuickRow::PlaySysLynx
+            | QuickRow::PlaySysGg
+            | QuickRow::PlaySysNgp
+            | QuickRow::PlaySysTg16
+            | QuickRow::PlaySysNes
+            | QuickRow::PlaySysSnes
+            | QuickRow::PlaySysN64
+            | QuickRow::PlaySysNds
+            | QuickRow::PlaySysPm
+            | QuickRow::PlaySysPdGba
+            | QuickRow::PlaySysPdGb
+            | QuickRow::PlaySysPdGbc
+            | QuickRow::PlaySysPico8 => {
+                self.play_system = row.play_system();
+                let row = QuickRow::PLAY_SYSTEM[0].shown(&self.hidden_rows())[0];
+                self.phase = Phase::QuickMenu { row };
+            }
         }
     }
 
     fn change_setting(&mut self, row: QuickRow, right: bool) {
+        // slotPlus (GKD): a system's Play page.
+        if row.page() == QuickRow::PLAY_SYSTEM && row != QuickRow::N64Overclock {
+            self.change_play(row, right);
+            return;
+        }
         // slotPlus 3.3: a system's default core asks first, as it moves every cart of it.
         if let Some(system) = row.default_core_system() {
             let choices = self.system_core_choices(system);
@@ -10497,6 +10703,30 @@ impl App {
             | QuickRow::RommDisconnect
             | QuickRow::Nickname
             | QuickRow::Server => return,
+            QuickRow::PlaySysGba
+            | QuickRow::PlaySysGbav
+            | QuickRow::PlaySysGbc
+            | QuickRow::PlaySysGb
+            | QuickRow::PlaySysWs
+            | QuickRow::PlaySysLynx
+            | QuickRow::PlaySysGg
+            | QuickRow::PlaySysNgp
+            | QuickRow::PlaySysTg16
+            | QuickRow::PlaySysNes
+            | QuickRow::PlaySysSnes
+            | QuickRow::PlaySysN64
+            | QuickRow::PlaySysNds
+            | QuickRow::PlaySysPm
+            | QuickRow::PlaySysPdGba
+            | QuickRow::PlaySysPdGb
+            | QuickRow::PlaySysPdGbc
+            | QuickRow::PlaySysPico8
+            | QuickRow::SysFastForward
+            | QuickRow::SysRewind
+            | QuickRow::SysRumble
+            | QuickRow::SysLeftStick
+            | QuickRow::SysResume
+            | QuickRow::SysDefaultCore => return,
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => return,
         }
@@ -15326,7 +15556,7 @@ impl App {
             return;
         }
         if self.now().saturating_sub(at) >= PLAY_HOLD_MS && !self.unwrap_seated() {
-            self.insert(!self.kid_locked() || !self.state.resume_insert);
+            self.insert(!self.kid_locked() || !self.selected_play().resume_insert);
         }
     }
 
@@ -20285,9 +20515,7 @@ impl App {
         let name = match system {
             Platform::Gba => "GBA",
             Platform::Gbav => "GBA Video",
-            Platform::Gbc => "Game Boy Color",
-            Platform::Pico8 => "PICO-8",
-            _ => "Game Boy",
+            other => other.name(),
         };
         Some([
             format!("Play {name} on {}?", core.text()),

@@ -93,6 +93,8 @@ fn b_climbs_the_in_game_pages_and_never_the_shelf_ones() {
 #[test]
 fn screen_shows_the_palette_only_when_palettes_are_live() {
     let (_d, mut a) = playing();
+    // slotPlus (GKD): the Play list and a system's Play page, never shown in a game here.
+    let play: Vec<QuickRow> = [&QuickRow::GAME[6..], &QuickRow::PLAY_SYSTEM[..]].concat();
     let empty = [
         QuickRow::States,
         QuickRow::Screenshots,
@@ -105,6 +107,7 @@ fn screen_shows_the_palette_only_when_palettes_are_live() {
     assert_eq!(
         a.in_game_hidden(),
         [
+            &play[..],
             &[
                 QuickRow::Palette,
                 QuickRow::Bezel,
@@ -122,6 +125,7 @@ fn screen_shows_the_palette_only_when_palettes_are_live() {
     assert_eq!(
         a.in_game_hidden(),
         [
+            &play[..],
             &[
                 QuickRow::Bezel,
                 QuickRow::Overlay,

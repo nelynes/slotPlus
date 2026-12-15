@@ -535,6 +535,89 @@ impl Blending {
     }
 }
 
+/// slotPlus (GKD): a system's own Play settings (Settings → Play → the system). A system
+/// with none of its own plays on the card's (`SlotState`'s `ff_speed` and the rest), so a
+/// card from before starts every system where it was.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PlayPrefs {
+    pub ff_speed: u8,
+    pub ff_sound: bool,
+    pub rewind: bool,
+    pub rumble: bool,
+    pub left_stick_dpad: bool,
+    pub resume_insert: bool,
+    pub resume_power_on: bool,
+}
+
+impl PlayPrefs {
+    fn line(self) -> String {
+        let b = |v: bool| v as u8;
+        format!(
+            "{},{},{},{},{},{},{}",
+            ff_speed_text(self.ff_speed),
+            b(self.ff_sound),
+            b(self.rewind),
+            b(self.rumble),
+            b(self.left_stick_dpad),
+            b(self.resume_insert),
+            b(self.resume_power_on)
+        )
+    }
+
+    fn parse(value: &str) -> Option<PlayPrefs> {
+        let v: Vec<&str> = value.split(',').map(str::trim).collect();
+        let [ff, sound, rewind, rumble, stick, insert, power] = v[..] else {
+            return None;
+        };
+        let flag = |s: &str| match s {
+            "0" => Some(false),
+            "1" => Some(true),
+            _ => None,
+        };
+        Some(PlayPrefs {
+            ff_speed: ff_speed_value(ff)?,
+            ff_sound: flag(sound)?,
+            rewind: flag(rewind)?,
+            rumble: flag(rumble)?,
+            left_stick_dpad: flag(stick)?,
+            resume_insert: flag(insert)?,
+            resume_power_on: flag(power)?,
+        })
+    }
+}
+
+/// The word a system's own Play settings are kept under in slot.state: `play_n64`, `play_gba`.
+fn play_key(p: Platform) -> String {
+    format!("play_{}", format!("{p:?}").to_ascii_lowercase())
+}
+
+impl SlotState {
+    /// slotPlus (GKD): a system's Play settings: its own, else the card's.
+    pub fn play_for(&self, p: Platform) -> PlayPrefs {
+        self.play
+            .iter()
+            .find(|(q, _)| *q == p)
+            .map(|(_, prefs)| *prefs)
+            .unwrap_or(PlayPrefs {
+                ff_speed: self.ff_speed,
+                ff_sound: self.ff_sound,
+                rewind: self.rewind,
+                rumble: self.rumble,
+                left_stick_dpad: self.left_stick_dpad,
+                resume_insert: self.resume_insert,
+                resume_power_on: self.resume_power_on,
+            })
+    }
+
+    /// slotPlus (GKD): gives a system Play settings of its own.
+    pub fn set_play(&mut self, p: Platform, prefs: PlayPrefs) {
+        match self.play.iter_mut().find(|(q, _)| *q == p) {
+            Some((_, kept)) => *kept = prefs,
+            None => self.play.push((p, prefs)),
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct SlotState {
     pub cart: Option<String>,
@@ -650,6 +733,8 @@ pub struct SlotState {
     pub scale_snes: Scale,
     pub scale_n64: Scale,
     pub overclock_n64: N64Overclock,
+    /// slotPlus (GKD): the systems with Play settings of their own (see `play_for`).
+    pub play: Vec<(Platform, PlayPrefs)>,
     pub snes_tv_aspect: bool,
     pub scale_tg16: Scale,
     pub stretch_gb: Stretch,
@@ -946,6 +1031,7 @@ impl Default for SlotState {
             scale_snes: Scale::Integer,
             scale_n64: Scale::Integer,
             overclock_n64: N64Overclock::Off,
+            play: Vec::new(),
             snes_tv_aspect: false,
             scale_tg16: Scale::Integer,
             stretch_gb: Stretch::Classic,
@@ -1226,6 +1312,9 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("scale_snes={}\n", s.scale_snes.name()));
     text.push_str(&format!("scale_n64={}\n", s.scale_n64.name()));
     text.push_str(&format!("overclock_n64={}\n", s.overclock_n64.name()));
+    for (p, prefs) in &s.play {
+        text.push_str(&format!("{}={}\n", play_key(*p), prefs.line()));
+    }
     text.push_str(&format!("snes_tv_aspect={}\n", u8::from(s.snes_tv_aspect)));
     text.push_str(&format!("scale_tg16={}\n", s.scale_tg16.name()));
     text.push_str(&format!("stretch_gb={}\n", s.stretch_gb.name()));
@@ -1359,6 +1448,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut scale_snes = None;
     let mut scale_n64 = None;
     let mut overclock_n64 = None;
+    let mut play: Vec<(Platform, PlayPrefs)> = Vec::new();
     let mut snes_tv_aspect = None;
     let mut scale_tg16 = None;
     let mut stretch_gb = None;
@@ -1459,6 +1549,13 @@ fn parse(text: &str) -> Option<SlotState> {
             "scale_snes" => scale_snes = Scale::parse(value),
             "scale_n64" => scale_n64 = Scale::parse(value),
             "overclock_n64" => overclock_n64 = N64Overclock::parse(value),
+            key if key.starts_with("play_") => {
+                let system = Platform::ALL.into_iter().find(|p| play_key(*p) == key);
+                if let (Some(p), Some(prefs)) = (system, PlayPrefs::parse(value)) {
+                    play.retain(|(q, _)| *q != p);
+                    play.push((p, prefs));
+                }
+            }
             "snes_tv_aspect" => snes_tv_aspect = flag(value),
             "scale_tg16" => scale_tg16 = Scale::parse(value),
             "stretch_gb" => stretch_gb = Stretch::parse(value),
@@ -1615,6 +1712,7 @@ fn parse(text: &str) -> Option<SlotState> {
         scale_snes: scale_snes.unwrap_or(fallback.scale_snes),
         scale_n64: scale_n64.unwrap_or(fallback.scale_n64),
         overclock_n64: overclock_n64.unwrap_or(fallback.overclock_n64),
+        play,
         snes_tv_aspect: snes_tv_aspect.unwrap_or(fallback.snes_tv_aspect),
         scale_tg16: scale_tg16.unwrap_or(fallback.scale_tg16),
         stretch_gb: stretch_gb.unwrap_or(fallback.stretch_gb),
