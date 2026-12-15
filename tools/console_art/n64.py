@@ -45,7 +45,7 @@ SHAPE = dict(
     POWER_X=-56.0, POWER_Y=52.0, RESET_X=56.0, RESET_Y=52.0,
     FOOT_X=104.0, FOOT_Y=28.0, FOOT_R=26.0,
     PORT_IN=38.0, PORT_OUT=67.0, PORT_Z=28.0, PORT_R=10.5,
-    PLATE_HX=25.0, PLATE_Z0=30.0, PLATE_Z1=50.5,
+    PLATE_HX=25.0, PLATE_Z0=28.5, PLATE_Z1=46.5,
 )
 P = 8                 # the painted details' pixels per millimetre
 FRONT_TALL = 72.0     # how much of the front its picture covers, from the ground up
@@ -97,22 +97,22 @@ def top_details():
             continue
         d.rounded_rectangle(box(x - 1.3, y0, x + 1.3, y1), radius=1.2 * P, fill=DARK)
         d.line([X(x + 1.5), Y(y0 + 1), X(x + 1.5), Y(y1 - 1)], fill=(96, 94, 102, 200), width=max(1, P // 4))
-    # The expansion lid between POWER and RESET: its seam, the latch at its back, four dots.
-    lid = [(-27, 33), (27, 33), (30, 73), (-30, 73)]
+    # The expansion lid between POWER and RESET, a rectangle: its seam, the latch at its back, four dots.
+    lid = [(-30, 26), (30, 26), (30, 66), (-30, 66)]
     pts = [(X(x), Y(y)) for x, y in lid]
     seam = Image.new('L', img.size, 0)
     ImageDraw.Draw(seam).polygon(pts, fill=255)
-    seam = seam.filter(ImageFilter.GaussianBlur(2.4 * P)).point(lambda v: 255 if v > 128 else 0)
+    seam = seam.filter(ImageFilter.GaussianBlur(1.5 * P)).point(lambda v: 255 if v > 128 else 0)
     edge = seam.filter(ImageFilter.MaxFilter(2 * (P // 2) + 1))
     line = Image.composite(Image.new('L', img.size, 255), Image.new('L', img.size, 0), edge)
     line = Image.fromarray(np.where(np.array(seam) > 0, 0, np.array(line)).astype(np.uint8))
     img.paste(Image.new('RGBA', img.size, DARK + (235,)), (0, 0), line)
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle(box(-5.5, 69.5, 5.5, 75.5), radius=1.2 * P, fill=(30, 30, 34), outline=DARK)
-    d.rounded_rectangle(box(-4.3, 70.6, 4.3, 74.4), radius=0.9 * P, fill=(74, 72, 78))
+    d.rounded_rectangle(box(-5.5, 62.5, 5.5, 68.5), radius=1.2 * P, fill=(30, 30, 34), outline=DARK)
+    d.rounded_rectangle(box(-4.3, 63.6, 4.3, 67.4), radius=0.9 * P, fill=(74, 72, 78))
     for x in (-9.0, -3.0, 3.0, 9.0):
-        d.ellipse(box(x - 0.6, 64.4, x + 0.6, 65.6), fill=DARK)
-    pressed(d, (X(0), Y(39.0)), 'EXPANSION', 'caps', 2.6)
+        d.ellipse(box(x - 0.6, 57.4, x + 0.6, 58.6), fill=DARK)
+    pressed(d, (X(0), Y(32.0)), 'EXPANSION', 'caps', 2.6)
     # POWER's and RESET's words.
     # POWER: the ridged track behind the slider, its word on the slider's front, and ON and
     # OFF with their dots beside the well. RESET's word on its button.
@@ -164,10 +164,10 @@ def front_details():
     mask = mask.filter(ImageFilter.GaussianBlur(P / 6))
     img.paste(Image.new('RGBA', img.size, (10, 10, 13, 255)), (0, 0), mask)
     d = ImageDraw.Draw(img)
-    d.text((X(0), Z(z1 - 5.5)), 'slotPlus', font=font('bold', 7.0), fill=(232, 232, 236), anchor='mm')
+    d.text((X(0), Z(z1 - 4.6)), 'slotPlus', font=font('bold', 6.6), fill=(232, 232, 236), anchor='mm')
     for j, c in enumerate(((214, 48, 44), (40, 150, 70), (44, 84, 200), (236, 190, 40))):
         x = (j - 1.5) * 7.0
-        d.ellipse(box(x - 2.2, z0 + 4.0, x + 2.2, z0 + 8.4), fill=c)
+        d.ellipse(box(x - 2.0, z0 + 3.2, x + 2.0, z0 + 7.2), fill=c)
     # The power light, under the plate.
     d.rounded_rectangle(box(-3.4, 21.0, 3.4, 23.6), radius=1.3 * P, fill=(40, 10, 10))
     d.rounded_rectangle(box(-2.8, 21.4, 2.8, 23.2), radius=1.0 * P, fill=(226, 44, 36))
