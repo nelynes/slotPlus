@@ -447,6 +447,28 @@ fn big_cores_for_the_game() {
     }
 }
 
+/// slotPlus (GKD): the calling thread (slot's frame loop) kept off the fast cores while an
+/// N64 game plays, and given back all of them after. arqN64's emulator, RSP and two renderer
+/// threads fill the four A72s and wait on one another; with the frame loop drawing beside
+/// them (N64 games run a frame ahead) and landing on an A72, frames took twice as long
+/// (F-Zero X 17-20 ms, 2026-12-15).
+pub fn frame_loop_beside_n64(n64: bool) {
+    if !on_device() || !crate::baseos::is_gkd() {
+        return;
+    }
+    let big = fastest_cpus(&|cpu| {
+        std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu{cpu}/cpu_capacity")).ok()
+    });
+    if big == 0 {
+        return;
+    }
+    let mask = if n64 { all_cpus() & !big } else { all_cpus() };
+    match set_affinity(0, mask) {
+        true => eprintln!("slot: frame loop on cpus {}", cpu_list(mask)),
+        false => eprintln!("slot: frame loop: pinning refused"),
+    }
+}
+
 /// The CPUs with the highest `cpu_capacity`; 0 when they are all alike (or unread).
 fn fastest_cpus(capacity: &dyn Fn(u32) -> Option<String>) -> u64 {
     let caps: Vec<(u32, u32)> = (0..64)
