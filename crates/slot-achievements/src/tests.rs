@@ -1685,8 +1685,12 @@ struct Witness {
     touch: Arc<Mutex<Option<(u8, u8)>>>,
     lid: Arc<AtomicBool>,
     throttle: Arc<Mutex<slot_retro::Throttle>>,
+    stick: Arc<Mutex<(i16, i16)>>,
 }
 impl RetroCore for Witness {
+    fn set_analog(&mut self, x: i16, y: i16) {
+        *self.stick.lock().unwrap() = (x, y);
+    }
     fn load(&mut self, _: &Path) -> Result<(), CoreError> {
         Ok(())
     }
@@ -1749,11 +1753,12 @@ fn the_tracker_passes_reset_touch_the_lid_and_x_and_y_through_to_the_core() {
         status: Arc::new(Status::default()),
     };
     let witness = Witness::default();
-    let (resets, touch, lid, throttle) = (
+    let (resets, touch, lid, throttle, stick) = (
         witness.resets.clone(),
         witness.touch.clone(),
         witness.lid.clone(),
         witness.throttle.clone(),
+        witness.stick.clone(),
     );
     let mut core = service.wrap(Box::new(witness));
     // A reset the tracker swallowed made the Reset shortcut do nothing with achievements on,
@@ -1768,6 +1773,9 @@ fn the_tracker_passes_reset_touch_the_lid_and_x_and_y_through_to_the_core() {
     // PokeDaisy asks whether it's being fast forwarded or rewound.
     core.set_throttle(slot_retro::Throttle::Rewinding);
     assert_eq!(*throttle.lock().unwrap(), slot_retro::Throttle::Rewinding);
+    // An N64 game with a set had no stick: the tracker swallowed it.
+    core.set_analog(-12000, 30000);
+    assert_eq!(*stick.lock().unwrap(), (-12000, 30000));
 }
 
 #[test]

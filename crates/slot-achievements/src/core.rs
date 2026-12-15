@@ -148,6 +148,11 @@ impl RetroCore for Tracked {
     fn set_pointer(&mut self, pointer: Option<slot_retro::Pointer>) {
         self.core.set_pointer(pointer);
     }
+    // slotPlus (GKD): without this the trait's empty default swallowed the stick, so an N64 game
+    // with an achievement set had no stick (2026-12-15).
+    fn set_analog(&mut self, x: i16, y: i16) {
+        self.core.set_analog(x, y);
+    }
     fn set_lid(&mut self, shut: bool) {
         self.core.set_lid(shut);
     }
