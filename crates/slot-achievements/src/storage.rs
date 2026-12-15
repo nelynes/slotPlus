@@ -87,7 +87,11 @@ impl Game {
         // Game Boy, Game Boy Advance, Game Boy Color; slotPlus: Atari Lynx, WonderSwan,
         // and Ultra's PC Engine, NeoGeo Pocket and Game Gear; on the GKD the NES and the
         // Famicom Disk System, the SNES (3) and the N64 (2).
-        matches!(self.console, 2..=8 | 13 | 14 | 15 | 53 | 81)
+        // slotPlus (GKD): the N64 only while its achievements are on.
+        match self.console {
+            2 => crate::N64_ACHIEVEMENTS,
+            c => matches!(c, 3..=8 | 13 | 14 | 15 | 53 | 81),
+        }
     }
 
     /// slotPlus: RetroAchievements doesn't know this dump and sent a stand-in game.

@@ -1403,7 +1403,11 @@ fn an_n64_dump_is_hashed_in_z64_order_whatever_its_own() {
         assert_eq!(library::content_hash(&d.path().join(name)).unwrap(), want, "{name}");
     }
     assert_eq!(library::console_of(slot_store::Platform::N64), 2);
-    assert!(Game { console: 2, ..game() }.supported_console());
+    let n64 = Game {
+        console: 2,
+        ..game()
+    };
+    assert_eq!(n64.supported_console(), crate::N64_ACHIEVEMENTS);
     assert_eq!(slot_retro::achievement_ram_size(2), 0x800000);
     assert_eq!(slot_retro::achievement_ram_size(3), RAM_SIZE);
 }
@@ -2026,6 +2030,7 @@ fn an_arrival_waits_for_the_network() {
 /// Achievement Sets: the shelf is scanned where it is offered, the set is looked up by the
 /// ROM's hash in .z64 order (here a byte-swapped .v64 dump), and console 2's set is kept.
 #[test]
+#[ignore = "N64 achievements are off for now (N64_ACHIEVEMENTS)"]
 fn n64_games_get_their_sets_on_arrival_and_from_a_scan() {
     struct N64Server {
         calls: mpsc::Sender<String>,
@@ -2102,4 +2107,13 @@ fn an_n64_frame_reading_a_block_not_copied_yet_counts_for_nothing_and_marks_it()
     assert!(runtime.frame_in(&ram, &valid, Some(&[1 << 5, 0]), &mut read).is_empty());
     ram[0x50010] = 1;
     assert_eq!(runtime.frame_in(&ram, &valid, Some(&[1 << 5, 0]), &mut read), &[4]);
+}
+
+/// slotPlus (GKD): with N64 achievements off, an N64 game is not one sets are looked for,
+/// and an N64 set on the card doesn't count.
+#[test]
+fn n64_achievements_stay_off_until_switched_on() {
+    assert!(!crate::N64_ACHIEVEMENTS);
+    assert!(!crate::library::tracking(slot_store::Platform::N64));
+    assert!(crate::library::tracking(slot_store::Platform::Snes));
 }

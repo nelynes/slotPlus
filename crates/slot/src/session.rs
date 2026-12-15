@@ -1213,8 +1213,9 @@ impl Session {
                     | Platform::Tg16
                     | Platform::Nes
                     | Platform::Snes
-                    | Platform::N64
-            ) || loaded.platform.is_pokedaisy())
+            ) || loaded.platform.is_pokedaisy()
+                // slotPlus (GKD): N64 achievements are off for now.
+                || (loaded.platform == Platform::N64 && slot_achievements::N64_ACHIEVEMENTS))
             && loaded.player.is_none()
             // slotPlus: the music cart has no achievements.
             && !loaded.rom.is_dir();

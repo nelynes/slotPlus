@@ -191,6 +191,12 @@ pub(crate) const SYSTEMS: [Platform; 12] = [
     Platform::N64,
 ];
 
+/// slotPlus (GKD): whether a system in `SYSTEMS` is tracked now: all but the N64 while N64
+/// achievements are off (`crate::N64_ACHIEVEMENTS`).
+pub(crate) fn tracking(platform: Platform) -> bool {
+    platform != Platform::N64 || crate::N64_ACHIEVEMENTS
+}
+
 /// slotPlus: a system's RetroAchievements console ID (rcheevos rc_consoles.h). The
 /// WonderSwan and WonderSwan Color share one, as do the NeoGeo Pocket and Pocket Color.
 pub(crate) fn console_of(platform: Platform) -> u32 {
@@ -226,6 +232,7 @@ pub(crate) fn roms(root: &Path) -> Vec<(Platform, Vec<PathBuf>)> {
         .into_iter()
         // slotPlus (GKD): a home console's games only where its shelf is offered.
         .filter(|p| p.offered())
+        .filter(|&p| tracking(p))
         .filter_map(|platform| {
             let mut paths: Vec<PathBuf> =
                 std::fs::read_dir(root.join("Games").join(platform.dir_name()))

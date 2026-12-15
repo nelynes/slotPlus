@@ -203,6 +203,7 @@ pub(crate) fn tracked(root: &Path, path: &Path) -> bool {
     library::SYSTEMS
         .into_iter()
         .filter(|p| p.offered())
+        .filter(|&p| library::tracking(p))
         .any(|platform| {
             path.parent() == Some(root.join("Games").join(platform.dir_name()).as_path())
                 && slot_store::Platform::ALL

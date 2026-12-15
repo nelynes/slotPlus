@@ -25,6 +25,12 @@ pub use settings::{save, Change, Settings};
 use slot_retro::{AchievementMemory, RetroCore};
 use storage::{Config, Store, Unlock};
 
+/// slotPlus (GKD): N64 achievements, off for now (the user, 2026-12-15): with a set tracked,
+/// N64 games ran slower than before achievements came in. Off, N64 sets are neither fetched
+/// nor counted on the shelf, and N64 games aren't tracked. The rest of the N64 work (the
+/// byte-order hash, the 8 MB snapshot copied by block) stays for when it comes back.
+pub const N64_ACHIEVEMENTS: bool = false;
+
 #[cfg(test)]
 const RAM_SIZE: usize = slot_retro::ACHIEVEMENT_RAM_SIZE;
 const QUEUE_SIZE: usize = 8;
