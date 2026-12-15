@@ -1505,6 +1505,20 @@ NES_GRIP = (48, 113)  # the ribbed column's left and right
 NES_SCOOP_Y = 40  # the scoop's floor ends here
 
 
+def insides_save(what):
+    """The NES, Famicom, SNES, Super Famicom and N64 insides are drawn by insides.py, after
+    the user's photographs (2026-12-15); it writes <mould>_interior.png and _board.png."""
+    import insides
+
+    inside, board = getattr(insides, what)()
+    if what == "fc":
+        fc_save(inside, "fc_interior.png")
+        fc_save(board, "fc_board.png")
+    else:
+        inside.save(os.path.join(ASSETS, f"{what}_interior.png"))
+        board.save(os.path.join(ASSETS, f"{what}_board.png"))
+
+
 def nes_body(c):
     w, h = NES_W, NES_H
     upper = c.rrect(c.layer(), 0, 0, w, NES_STEP_Y + 4, 3)
@@ -1574,9 +1588,8 @@ def nintendo_pak():
 
 
 def nes_board(c=None):
-    """Only the board (see nes_pcb)."""
-    board, balpha = nes_pcb(c or Canvas(NES_W, NES_H))
-    rgba_colour(board, balpha).save(os.path.join(ASSETS, "nes_board.png"))
+    """The board and the shell's inside, as insides.py draws them (2026-12-15)."""
+    insides_save("nes")
 
 
 # --------------------------------------------------------------------------
@@ -1746,9 +1759,8 @@ def famicom_cassette():
 
 
 def fc_board(c=None):
-    """Only the board (see fc_pcb)."""
-    board, balpha = fc_pcb(c or Canvas(FC_W, FC_H))
-    fc_save(rgba_colour(board, balpha), "fc_board.png")
+    """The board and the shell's inside, as insides.py draws them (2026-12-15)."""
+    insides_save("fc")
 
 
 # --------------------------------------------------------------------------
@@ -2035,9 +2047,8 @@ def snes_cart():
 
 
 def snes_board(c=None):
-    """Only the board (see snes_pcb)."""
-    board, balpha = snes_pcb(c or Canvas(SNES_W, SNES_H))
-    rgba_colour(board, balpha).save(os.path.join(ASSETS, "snes_board.png"))
+    """The board and the shell's inside, as insides.py draws them (2026-12-15)."""
+    insides_save("snes")
 
 
 # --------------------------------------------------------------------------
@@ -2207,8 +2218,7 @@ def super_famicom_cart():
     interior(c, body, 133, [(26, 177, 7), (280, 177, 7), (40, 24, 5), (w - 40, 24, 5),
                             (w * 0.5, 30, 5)]).save(os.path.join(ASSETS, "sfc_interior.png"))
     # The same board as the US cart's: Japan's and America's boards were one design.
-    board, balpha = snes_pcb(c)
-    rgba_colour(board, balpha * body).save(os.path.join(ASSETS, "sfc_board.png"))
+    insides_save("sfc")
 
 
 # --------------------------------------------------------------------------
@@ -2524,10 +2534,8 @@ def n64_cart():
 
 
 def n64_board(c=None):
-    """Only the board (see n64_pcb)."""
-    c = c or Canvas(N64_W, N64_H)
-    board, balpha = n64_pcb(c)
-    rgba_colour(board, balpha * n64_body(c)).save(os.path.join(ASSETS, "n64_board.png"))
+    """The board and the shell's inside, as insides.py draws them (2026-12-15)."""
+    insides_save("n64")
 
 
 # The N64 board, after the user's photograph of one opened: a green board across the lower
