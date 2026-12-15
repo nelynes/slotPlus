@@ -996,6 +996,8 @@ pub struct App {
     drive_slot: Option<[TexId; 3]>,
     /// slotPlus (GKD): the Satellaview adapter cart a memory pack docks in to go in.
     bsx_adapter: Option<TexId>,
+    /// slotPlus (GKD): the 32X a 32X cart docks in to go in.
+    x32_adapter: Option<TexId>,
     /// slotPlus: the game being played has screen settings of its own: `state` holds them
     /// while it plays, and this the shelf's, to go back in when it stops (and to the card).
     game_screen: Option<GameScreen>,
@@ -1819,6 +1821,7 @@ impl App {
             bespoke_slots: Vec::new(),
             drive_slot: None,
             bsx_adapter: None,
+            x32_adapter: None,
             stick: (0, 0),
             game_screen: None,
             turbo_pick: None,
@@ -6062,10 +6065,33 @@ impl App {
         self.bsx_adapter = Some(tex);
     }
 
-    /// slotPlus (GKD): whether a cart is a Satellaview memory pack, which docks in the
-    /// adapter cart to go in.
+    /// slotPlus (GKD): the 32X a 32X cart docks in.
+    pub fn set_x32_adapter(&mut self, tex: TexId) {
+        self.x32_adapter = Some(tex);
+    }
+
+    /// slotPlus (GKD): whether a cart docks in something to go in: a Satellaview memory
+    /// pack in its adapter cart, a 32X cart in the 32X.
     fn docks(cart: &Cart) -> bool {
-        slot_ui::mould_of(cart) == slot_ui::Mould::Pack
+        Self::dock_kind(cart).is_some()
+    }
+
+    fn dock_kind(cart: &Cart) -> Option<slot_ui::Dock> {
+        match slot_ui::mould_of(cart) {
+            slot_ui::Mould::Pack => Some(slot_ui::Dock::Satellaview),
+            slot_ui::Mould::X32 => Some(slot_ui::Dock::Sega32x),
+            _ => None,
+        }
+    }
+
+    /// The adapter a cart docks in, when it docks and the adapter's art is loaded.
+    fn adapter_of(&self, cart: &Cart) -> Option<(TexId, slot_ui::Dock)> {
+        let kind = Self::dock_kind(cart)?;
+        let tex = match kind {
+            slot_ui::Dock::Satellaview => self.bsx_adapter,
+            slot_ui::Dock::Sega32x => self.x32_adapter,
+        };
+        tex.map(|tex| (tex, kind))
     }
 
     /// slotPlus (GKD): how far the seated memory pack has docked in its adapter: 0 on the
@@ -6084,11 +6110,8 @@ impl App {
     }
 
     /// The adapter and how far the pack has docked in it, for a memory pack.
-    fn dock_for(&self, cart: &Cart, dock: f32) -> Option<(f32, TexId)> {
-        match Self::docks(cart) {
-            true => self.bsx_adapter.map(|tex| (dock, tex)),
-            false => None,
-        }
+    fn dock_for(&self, cart: &Cart, dock: f32) -> Option<(f32, TexId, slot_ui::Dock)> {
+        self.adapter_of(cart).map(|(tex, kind)| (dock, tex, kind))
     }
 
     pub fn set_drive_slot(&mut self, back: TexId, front: TexId, plugged: TexId) {
@@ -11239,7 +11262,7 @@ impl App {
         // slotPlus (GKD): a memory pack comes back out of its adapter before it is on the
         // shelf again.
         let turn_back =
-            match self.seated_cart().is_some_and(Self::docks) && self.bsx_adapter.is_some() {
+            match self.seated_cart().is_some_and(|c| self.adapter_of(c).is_some()) {
                 true => DOCK_S,
                 false => turn_back,
             };
@@ -15427,14 +15450,18 @@ impl App {
         }
         self.settle_saves();
         let at = self.shelf().index;
-        let has_adapter = self.bsx_adapter.is_some();
+        let adapters = (self.bsx_adapter, self.x32_adapter);
         let Some((cart, platform, turned, docks)) = self.shelf_mut().carts.get_mut(at).map(|c| {
             c.read_header();
             (
                 c.stem.clone(),
                 c.platform,
                 slot_ui::inserts_turned(c),
-                Self::docks(c) && has_adapter,
+                match Self::dock_kind(c) {
+                    Some(slot_ui::Dock::Satellaview) => adapters.0.is_some(),
+                    Some(slot_ui::Dock::Sega32x) => adapters.1.is_some(),
+                    None => false,
+                },
             )
         }) else {
             return;

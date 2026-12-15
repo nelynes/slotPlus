@@ -129,3 +129,53 @@ fn cart_studio_offers_both_shapes_and_the_choice_wins() {
         None
     );
 }
+
+#[test]
+fn a_32x_cart_sits_on_the_genesis_shelf_and_docks_in_the_32x() {
+    assert_eq!(Platform::Sega32x.shelf(), Platform::Md);
+    assert_eq!(Platform::Md.shelf(), Platform::Md);
+    // The two share a box, so the shelf shows both at one size.
+    assert_eq!(cart_box(Platform::Sega32x), cart_box(Platform::Md));
+    // Docked, the cart's lower part is behind the 32X, which is wider than the cart and
+    // stands with its foot where the cart's was.
+    let canvas = slot_gfx::Canvas { w: 800.0, h: 720.0 };
+    let bx = [263.0, 400.0, 274.0, 172.0];
+    let mut out = Vec::new();
+    slot_ui::draw_docked_in(
+        slot_ui::Dock::Sega32x,
+        canvas,
+        bx,
+        slot_gfx::TexId::from_raw(1),
+        slot_gfx::TexId::from_raw(2),
+        1.0,
+        1.0,
+        &mut out,
+    );
+    let adapter = out
+        .iter()
+        .find_map(|d| match d {
+            slot_gfx::Draw::Tex {
+                x, y, w, h, tex, ..
+            } if *tex == slot_gfx::TexId::from_raw(2) => Some((*x, *y, *w, *h)),
+            _ => None,
+        })
+        .expect("the 32X is drawn");
+    assert!(adapter.2 > bx[2], "wider than the cart");
+    assert!((adapter.0 + adapter.2 / 2.0 - (bx[0] + bx[2] / 2.0)).abs() < 0.01);
+    assert!((adapter.1 + adapter.3 - (bx[1] + bx[3])).abs() < 0.01);
+    // On the shelf nothing has moved and the 32X isn't there.
+    let mut out = Vec::new();
+    slot_ui::draw_docked_in(
+        slot_ui::Dock::Sega32x,
+        canvas,
+        bx,
+        slot_gfx::TexId::from_raw(1),
+        slot_gfx::TexId::from_raw(2),
+        0.0,
+        1.0,
+        &mut out,
+    );
+    assert!(out.iter().all(
+        |d| !matches!(d, slot_gfx::Draw::Tex { tex, .. } if *tex == slot_gfx::TexId::from_raw(2))
+    ));
+}

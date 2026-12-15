@@ -383,6 +383,17 @@ pub fn bsx_adapter() -> &'static [u8] {
     load(BSX_ADAPTER_PNG, BSX_W, BSX_H, &P)
 }
 
+/// slotPlus (GKD): the 32X, the unit a 32X cart goes into, whole and in its own colour
+/// (`x32_adapter.png`, assets/src/carts.py x32_adapter). Only ever drawn docking a 32X cart.
+const X32_ADAPTER_PNG: &[u8] = include_bytes!("../../../assets/x32_adapter.png");
+pub const X32A_W: u32 = 330;
+pub const X32A_H: u32 = 200;
+
+pub fn x32_adapter() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(X32_ADAPTER_PNG, X32A_W, X32A_H, &P)
+}
+
 /// slotPlus: a disk card's B-side label, at the card's label size.
 pub fn disk_side_b() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();

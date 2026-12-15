@@ -2930,6 +2930,63 @@ X32_ROM = (84, 104, 214, 128)
 X32_POSTS = ((40, 96), (234, 96))
 
 
+# --------------------------------------------------------------------------
+# The 32X itself (slotPlus, GKD), the unit a 32X cart goes into, as the Satellaview's
+# adapter cart is drawn for a memory pack: seen from the front, a wide black head with
+# rounded shoulders and the cart slot along its top, vents either side of a plain raised
+# plaque, and under it the narrower stem that goes down into the console's slot. Drawn
+# from memory, with no reference; whole, in its own colour. No makers' names or marks.
+
+X32A_W, X32A_H = 330, 200
+X32A_HEAD_Y = 122  # the head ends here; the stem goes on down
+X32A_STEM = (44, 286)
+X32A_SHELL = (0x26, 0x26, 0x2a)
+
+
+def x32_adapter():
+    w, h = X32A_W, X32A_H
+    c = Canvas(w, h)
+    sx0, sx1 = X32A_STEM
+    head = f(c.rrect(c.layer(), 1, 0, w - 1, X32A_HEAD_Y, 26))
+    head = np.maximum(head, f(c.rrect(c.layer(), 1, 0, w - 1, 40, 12)))
+    stem = f(c.rrect(c.layer(), sx0, X32A_HEAD_Y - 30, sx1, h, 5))
+    body = np.maximum(head, stem)
+    # The cart slot's mouth along the top, and the lip round it.
+    mouth = f(c.rrect(c.layer(), 22, -6, w - 22, 9, 4))
+    lip = f(c.rrect(c.layer(), 16, -6, w - 16, 15, 7))
+    plaque = f(c.rrect(c.layer(), 112, 44, 218, 92, 10))
+    vents = c.layer()
+    for k in range(6):
+        y = 46 + k * 8.0
+        c.rrect(vents, 30, y, 96, y + 3.2, 1.6)
+        c.rrect(vents, w - 96, y, w - 30, y + 3.2, 1.6)
+    # The step where the head overhangs the stem, and the stem's two guide grooves.
+    step = f(c.rrect(c.layer(), sx0, X32A_HEAD_Y, sx1, X32A_HEAD_Y + 5, 0))
+    guides = c.layer()
+    for x in (sx0 + 26, sx1 - 26):
+        c.rrect(guides, x - 0.8, X32A_HEAD_Y + 8, x + 0.8, h, 0.4)
+    xs = np.linspace(0, w, c.W)[None, :]
+    ys = np.linspace(0, h, c.H)[:, None]
+    # The head bulges: highest across its middle, falling to the sides and the foot.
+    bulge = (1 - np.clip(np.abs(xs - w / 2) / (w / 2), 0, 1) ** 2.4) * head
+    bulge = bulge * (1 - 0.5 * np.clip((ys - 70) / (X32A_HEAD_Y - 70), 0, 1) ** 2)
+
+    height = bevel(body, 5.0) * 2.8
+    height += bulge * 2.2
+    height -= soft(lip, 0.8) * 0.8
+    height -= soft(mouth, 0.6) * 3.0
+    height += soft(plaque, 0.8) * 0.9
+    height -= soft(f(vents), 0.4) * 2.0
+    height -= soft(f(guides), 0.3) * 1.0
+    height -= stem * (1 - head) * 1.6
+    occl = soft(mouth, 0.8) * 80 + soft(f(vents), 0.6) * 46 + soft(step, 1.6) * 40 * stem
+    occl += soft(f(guides), 0.6) * 8 + stem * (1 - head) * 6
+    well = np.zeros_like(body)
+    neutral = shade(height, body, well, seed=201, occlusion=occl, smooth=plaque)
+    rgb = overlay(neutral, X32A_SHELL)
+    rgba_colour(rgb, body).save(os.path.join(ASSETS, "x32_adapter.png"))
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -2965,6 +3022,7 @@ MOULDS = {
     "mdj_board": mdj_board,
     "x32": sega_32x_cart,
     "x32_board": x32_board,
+    "x32_adapter": x32_adapter,
 }
 
 if __name__ == "__main__":

@@ -34,9 +34,19 @@ fn served() -> impl Iterator<Item = Platform> {
     #[cfg(feature = "nds")]
     return Platform::ALL
         .into_iter()
-        .filter(|p| *p != Platform::Nds && p.shelf() == *p);
+        .filter(|p| *p != Platform::Nds && folder_of(*p) == *p);
     #[cfg(not(feature = "nds"))]
-    Platform::ALL.into_iter().filter(|p| p.shelf() == *p)
+    Platform::ALL.into_iter().filter(|p| folder_of(*p) == *p)
+}
+
+/// The platform whose folder, and so whose tag, a platform's games go by. The PokeDaisy
+/// shelf's three share one folder; a 32X game sits on the Genesis shelf but keeps its own
+/// folder and tag.
+fn folder_of(platform: Platform) -> Platform {
+    match platform.is_pokedaisy() {
+        true => platform.shelf(),
+        false => platform,
+    }
 }
 
 fn platform_for(tag: &str) -> Option<Platform> {
@@ -211,7 +221,13 @@ fn resume_cores(root: &Path, cart: &Cart) -> Vec<&'static str> {
 }
 
 fn carts(root: &Path, platform: Platform) -> Vec<Cart> {
-    scan_shelf(root, platform).unwrap_or_default()
+    // A tag is a folder: the PokeDaisy folder's three systems together, any other alone (a
+    // 32X game shares the Genesis shelf, not its folder).
+    match platform.is_pokedaisy() {
+        true => scan_shelf(root, platform),
+        false => scan_platform(root, platform),
+    }
+    .unwrap_or_default()
 }
 
 /// Each of a shelf's platforms' saves, guides and states, for listing the shelf.
@@ -219,7 +235,7 @@ struct Indexes(Vec<(Platform, Index)>);
 
 impl Indexes {
     fn new(root: &Path, shelf: Platform) -> Indexes {
-        let members = Platform::ALL.into_iter().filter(|p| p.shelf() == shelf);
+        let members = Platform::ALL.into_iter().filter(|p| folder_of(*p) == shelf);
         Indexes(members.map(|p| (p, Index::new(root, p))).collect())
     }
 

@@ -189,10 +189,13 @@ impl Platform {
     }
 
     /// slotPlus: the platform whose shelf a cart sits on. The PokeDaisy shelf gathers its three
-    /// systems' carts on one shelf, which goes by `PdGba`; every other platform is its own.
+    /// systems' carts on one shelf, which goes by `PdGba`; 32X carts sit on the Genesis
+    /// shelf (the user), as the 32X sat on the Genesis; every other platform is its own.
     pub fn shelf(self) -> Platform {
         if self.is_pokedaisy() {
             Platform::PdGba
+        } else if self == Platform::Sega32x {
+            Platform::Md
         } else {
             self
         }
