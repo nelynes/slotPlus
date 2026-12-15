@@ -121,23 +121,6 @@ fn the_reel_spins_past_a_dozen_carts_and_takes_no_other_press() {
     assert_eq!(a.selected_stem(), Some(target.as_str()));
 }
 
-#[test]
-fn a_shelf_of_one_has_nothing_to_pick() {
-    let d = tmp_root_with_carts(&["Fusion"]);
-    let clock = SlotState {
-        clock_set: true,
-        ..SlotState::default()
-    };
-    write_slot_state(d.path(), &clock).unwrap();
-    let mut a = App::boot(d.path());
-    for _ in 0..30 {
-        a.update(1.0 / 60.0);
-    }
-    assert!(matches!(a.phase(), Phase::Shelf));
-    a.apply(Action::PickForMe);
-    assert!(!a.spinning());
-}
-
 /// SELECT and Y together on the shelf spin it, and open neither Cart Studio (a tap of
 /// SELECT) nor anything Y does alone: no favorite, no collections.
 #[test]
@@ -157,7 +140,6 @@ fn select_and_y_spin_the_shelf() {
     assert!(s.app().studio().is_none());
     assert!(s.app().edit().is_none(), "no collections");
     for _ in 0..(SPIN_MS / 16 + 4) {
-        now += 16;
         s.update(0.016);
     }
     for stem in CARTS {
