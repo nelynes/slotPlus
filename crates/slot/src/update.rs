@@ -9,6 +9,27 @@ use sha2::{Digest, Sha256};
 
 pub const STAGING: &str = "System.new";
 pub const MANIFEST: &str = ".manifest";
+/// slotPlus 3.4: the version an update replaced, kept by the launcher until the next one.
+pub const PREVIOUS: &str = "System.previous";
+/// Starts of a new version that hasn't drawn its first frame yet (the launcher counts them).
+pub const UNPROVEN: &str = "Cache/update.unproven";
+/// Left by the launcher when a new version never started and it put the one before back.
+pub const ROLLED_BACK: &str = "Cache/update.rolledback";
+
+/// slotPlus 3.4: this version drew its first frame, so the launcher keeps it.
+pub fn proven(root: &Path) {
+    match std::fs::remove_file(root.join(UNPROVEN)) {
+        Ok(()) => eprintln!("slot: update: the new version started"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => eprintln!("slot: update: {e}"),
+    }
+}
+
+/// slotPlus 3.4: whether the launcher put this version back after an update that never
+/// started; said once.
+pub fn take_rolled_back(root: &Path) -> bool {
+    std::fs::remove_file(root.join(ROLLED_BACK)).is_ok()
+}
 const REQUIRED: [&str; 5] = [
     "slot",
     "launch_frontend.sh",

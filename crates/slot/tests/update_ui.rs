@@ -738,3 +738,21 @@ fn a_wifi_drop_mid_check_keeps_the_check_state() {
         Some(("Checking for updates".into(), String::new()))
     );
 }
+
+/// slotPlus 3.4: an update that draws its first frame is kept; one the launcher had to put
+/// back is said once.
+#[test]
+fn the_launcher_hears_a_new_version_started_and_slot_says_when_it_went_back() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("Cache")).unwrap();
+    std::fs::write(d.path().join(slot::update::UNPROVEN), "1").unwrap();
+    slot::update::proven(d.path());
+    assert!(!d.path().join(slot::update::UNPROVEN).exists());
+    slot::update::proven(d.path());
+
+    std::fs::write(d.path().join(slot::update::ROLLED_BACK), "").unwrap();
+    let a = slot::app::App::boot(d.path());
+    assert_eq!(a.toast(), Some(slot_ui::Toast::UpdateRolledBack));
+    let b = slot::app::App::boot(d.path());
+    assert_eq!(b.toast(), None, "said once");
+}

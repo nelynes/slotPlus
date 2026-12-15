@@ -301,6 +301,8 @@ pub fn run() {
             drawn = true;
             slot::boot_time::mark("first frame");
             trace_first_frame();
+            // slotPlus 3.4: so the launcher keeps an update that got this far.
+            slot::update::proven(&root);
         }
         if let Some(left) = MIN_FRAME.checked_sub(began.elapsed()) {
             std::thread::sleep(left);

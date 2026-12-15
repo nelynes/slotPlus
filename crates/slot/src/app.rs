@@ -1876,6 +1876,10 @@ impl App {
         tell_libc_the_zone(app.state.zone);
         app.romm = crate::romm::RommConf::load(root);
         app.shelf_boot(root);
+        // slotPlus 3.4: the launcher put the version before back, as an update never started.
+        if crate::update::take_rolled_back(root) {
+            app.hud.toast(Toast::UpdateRolledBack, app.now());
+        }
         app.gifts = crate::romm::Gifts::load(root);
         app.carousel = read_carousel(root);
         app.shortcuts = read_shortcuts(root);

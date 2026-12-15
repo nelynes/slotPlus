@@ -53,6 +53,8 @@ pub enum Toast {
     /// slotPlus: a wired controller plugged into the USB-C port, or pulled out.
     PadConnected,
     PadUnplugged,
+    /// slotPlus 3.4: an update never started, and the version before it was put back.
+    UpdateRolledBack,
     /// slotPlus 3.3: on armGBA, a palette that changes its console (Auto's Game Boy Color, or
     /// an original Game Boy's screen) shows once the game starts again.
     PaletteNextStart,
@@ -72,7 +74,7 @@ pub const DS_LAYOUTS: [&str; 5] = [
 ];
 
 impl Toast {
-    const FIXED: [Toast; 42] = [
+    const FIXED: [Toast; 43] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -115,6 +117,7 @@ impl Toast {
         Toast::PadConnected,
         Toast::PadUnplugged,
         Toast::PaletteNextStart,
+        Toast::UpdateRolledBack,
     ];
 
     pub fn all() -> Vec<Toast> {
@@ -161,7 +164,9 @@ impl Toast {
 
     pub fn hold_ms(self) -> crate::hud::Millis {
         match self {
-            Toast::CardRepaired | Toast::CardRepairFailed => REPAIR_HOLD_MS,
+            Toast::CardRepaired | Toast::CardRepairFailed | Toast::UpdateRolledBack => {
+                REPAIR_HOLD_MS
+            }
             Toast::Duplicate(_)
             | Toast::KidUnlocked
             | Toast::KidTimeLow
@@ -226,6 +231,7 @@ impl Toast {
             Toast::KidTimeUp => "That's all the play for today",
             Toast::KidBedtimeSoon => "5 minutes to bedtime",
             Toast::KidBedtime => "Bedtime: no more play",
+            Toast::UpdateRolledBack => "Update failed: undone",
             Toast::TintOff => "Wallpaper Tint: Off",
             Toast::TintLow => "Wallpaper Tint: 25%",
             Toast::TintMedium => "Wallpaper Tint: 45%",
