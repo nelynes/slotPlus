@@ -1,6 +1,6 @@
 /* The N64's shape, ray-marched (slotPlus, GKD). tools/console_art/n64.py builds and runs
  * this: it cannot be drawn as boxes, as the NES and SNES are, so the case is a signed
- * distance field: a rounded slab under a curved top, the hump round the cartridge slot,
+ * distance field: a rounded slab under a curved top, the funnel-shaped ridge down its middle,
  * the two round feet at the front, the four controller sockets, POWER's well and RESET.
  * n64.py paints the details (sockets, the plate, vents, the lid, words) as two flat
  * pictures, laid on from above and from the front.
@@ -32,23 +32,30 @@ static float smooth(float a, float b, float x) {
     return t * t * (3 - 2 * t);
 }
 
-/* How far inside the hump's U a point is: 1 at its middle back, 0 on its edge. */
-static float hump_e(float x, float y) {
-    float dy = DEEP - y;
-    return 1 - sqrtf(x * x / (HUMP_A * HUMP_A) + dy * dy / (HUMP_B * HUMP_B));
+/* The middle ridge's height along the console: the crest over the plate, a gentle rise
+ * past the lid, up to the plateau the cartridge stands in, and down a little at the back. */
+static float ridge_h(float y) {
+    return 50 + 3 * smooth(20, 80, y) + 12 * smooth(75, 128, y) - 6 * smooth(165, 192, y);
 }
 
-/* The top's height. */
+/* The top's height. The raised part is a funnel from above: the whole width at the back,
+ * drawing in past POWER and RESET to a ridge as wide as the lid, which runs to the front
+ * and ends in the plate. The two wings beside it (POWER's and RESET's) are lower and fall
+ * away to the front corners. A shallow dish in the plateau holds the vents and the slot. */
 static float top_h(float x, float y) {
-    float t = 47 + 13 * smooth(0, 125, y);
-    float ax = fabsf(x) / 130;
-    t -= 7 * ax * ax * ax;                                        /* the wings fall away */
-    t += 6 * expf(-x * x / (44.0f * 44.0f)) * (1 - smooth(8, 75, y)); /* the swell over the plate */
-    float e = hump_e(x, y);
-    float m = smooth(-0.06f, 0.10f, e);
-    t += 8 * m + 4 * m * fmaxf(e, 0);                             /* the hump, crowned */
-    t -= 7 * smooth(160, 192, y);                                 /* and down to the back */
-    return t;
+    float ax = fabsf(x);
+    float zc = ridge_h(y);
+    float t = ax / 130;
+    float zw = zc - 9 * (1 - smooth(40, 128, y)) - 4 * t * t * (1 - smooth(60, 140, y));
+    float w = 38 + 100 * smooth(55, 128, y);
+    float m = smooth(w + 9, w - 9, ax);
+    float h = zw + (zc - zw) * m;
+    /* The dish: round at the front, running back to the slot. */
+    float dy = fmaxf(DISH_Y - y, 0);
+    float e = 1 - sqrtf(x * x / (DISH_A * DISH_A) + dy * dy / (DISH_B * DISH_B));
+    float back = smooth(SLOT_Y + SLOT_HY + 5, SLOT_Y + SLOT_HY, y);
+    h -= 3.5f * smooth(0, 0.14f, e) * back;
+    return h;
 }
 
 /* The case from above: a rounded rectangle, rounder at the front. */
@@ -71,24 +78,27 @@ static float sdf(V p) {
     /* The upper shell, its top edge rounded all the way round. */
     float d = fmaxf(rounded(pl, p.z - th, ROUND), 19.6f - p.z);
     /* The slot's shallow recess in the hump. */
-    float slot = fmaxf(fmaxf(fabsf(p.x) - SLOT_HX, fabsf(p.y - SLOT_Y) - SLOT_HY), th - 2.2f - p.z);
+    float slot = fmaxf(fmaxf(fabsf(p.x) - SLOT_HX, fabsf(p.y - SLOT_Y) - SLOT_HY), th - 1.2f - p.z);
     d = fmaxf(d, -slot);
-    /* POWER's well and the switch in it. */
+    /* POWER: a round-ended well running front to back, and in it the switch, a rounded
+     * block standing proud, pushed to the front. */
     {
-        float dx = (p.x - POWER_X) / 11.5f, dy = (p.y - POWER_Y) / 18.0f, dz = (p.z - th - 1.0f) / 5.0f;
-        float well = (sqrtf(dx * dx + dy * dy + dz * dz) - 1) * 5.0f;
-        d = fmaxf(d, -well);
-        float kx = fabsf(p.x - POWER_X) - 6.0f, ky = fabsf(p.y - POWER_Y - 5.0f) - 7.0f, kz = fabsf(p.z - th + 1.5f) - 3.0f;
-        float knob = hypotf(hypotf(fmaxf(kx, 0), fmaxf(ky, 0)), fmaxf(kz, 0)) + fminf(fmaxf(kx, fmaxf(ky, kz)), 0) - 2.0f;
-        d = fminf(d, knob);
+        float u = p.x - POWER_X, w = p.y - POWER_Y;
+        float well = hypotf(u, fmaxf(fabsf(w) - 9.5f, 0)) - 11.0f;
+        d = fmaxf(d, -fmaxf(well, th - 4.0f - p.z));
+        float kx = fabsf(u) - 4.5f, ky = fabsf(w + 6.5f) - 5.5f;
+        float k2 = hypotf(fmaxf(kx, 0), fmaxf(ky, 0)) + fminf(fmaxf(kx, ky), 0) - 4.0f;
+        float ktop = th + 3.0f - 0.035f * u * u - 0.02f * (w + 6.5f) * (w + 6.5f);
+        d = fminf(d, rounded(k2, p.z - ktop, 2.2f));
     }
-    /* RESET: a rounded button standing a little proud, a groove round it. */
+    /* RESET: a wide rounded button, dished a little, in a sunken surround. */
     {
-        float kx = fabsf(p.x - RESET_X) - 9.5f, ky = fabsf(p.y - RESET_Y) - 12.0f;
-        float b2 = hypotf(fmaxf(kx, 0), fmaxf(ky, 0)) + fminf(fmaxf(kx, ky), 0) - 4.0f;
-        float groove = fmaxf(fabsf(b2 - 1.2f) - 0.7f, th - 1.4f - p.z);
-        d = fmaxf(d, -groove);
-        d = fminf(d, rounded(b2, p.z - th - 1.6f, 1.5f));
+        float u = p.x - RESET_X, w = p.y - RESET_Y;
+        float kx = fabsf(u) - 8.5f, ky = fabsf(w) - 4.5f;
+        float b2 = hypotf(fmaxf(kx, 0), fmaxf(ky, 0)) + fminf(fmaxf(kx, ky), 0) - 7.0f;
+        d = fmaxf(d, -fmaxf(b2 - 2.4f, th - 2.2f - p.z));
+        float btop = th + 0.5f + 0.007f * (u * u + w * w);
+        d = fminf(d, rounded(b2, p.z - btop, 1.8f));
     }
     /* The base, set in under the shell, and the block that fills the seam between them. */
     d = fminf(d, fmaxf(pl + 3.5f, fmaxf(p.z - 18.6f, 1.0f - p.z)));
@@ -102,7 +112,7 @@ static float sdf(V p) {
     /* The two round feet at the front, a seam round each. */
     for (int s = -1; s <= 1; s += 2) {
         float rr = hypotf(p.x - s * FOOT_X, p.y - FOOT_Y) - FOOT_R;
-        float f = fmaxf(rounded(rr, p.z - 39.0f, 7.0f), -p.z);
+        float f = fmaxf(rounded(rr, p.z - 37.0f, 7.0f), -p.z);
         float seam = fmaxf(fabsf(p.z - 19.1f) - 0.5f, -(rr + 1.4f));
         d = fminf(d, fmaxf(f, -seam));
     }

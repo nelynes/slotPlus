@@ -10,7 +10,7 @@ photographs (2026-12-14). Nothing in slot uses them yet.
 
 The N64 is all curves, so it isn't boxes as the NES and SNES are: n64_render.c (beside
 this file, built with gcc as this runs) ray-marches the case as one smooth solid: the
-charcoal shell under its curved top, the hump round the cartridge slot, the two round feet
+charcoal shell under its curved top, the funnel-shaped ridge down its middle from the plateau the cartridge stands in, the two round feet
 at the front, the four controller sockets, POWER's well and the RESET button. This file
 paints the details as two flat pictures that the renderer lays on from above and from the
 front: the slot's lighter grey flaps, the vents in front of it, the expansion lid between
@@ -39,9 +39,9 @@ ROOT, TAG_LINE = nes.ROOT, nes.TAG_LINE
 # renderer shares with the painted details; they go to n64_render.c as -D flags.
 WIDE, DEEP = 260.0, 190.0
 SHAPE = dict(
-    HUMP_A=92.0, HUMP_B=94.0,            # the hump's U: half its width, and its depth from the back
+    DISH_A=70.0, DISH_B=68.0, DISH_Y=165.0,   # the vents' dish: half its width, its depth, where it is round from
     SLOT_HX=60.0, SLOT_Y=150.0, SLOT_HY=11.0,
-    POWER_X=-80.0, POWER_Y=56.0, RESET_X=80.0, RESET_Y=58.0,
+    POWER_X=-86.0, POWER_Y=50.0, RESET_X=86.0, RESET_Y=54.0,
     FOOT_X=100.0, FOOT_Y=30.0, FOOT_R=30.0,
     PORT_IN=27.0, PORT_OUT=62.0, PORT_Z=21.5, PORT_R=13.0,
     PLATE_HX=24.0, PLATE_Z0=35.5, PLATE_Z1=52.5,
@@ -88,9 +88,9 @@ def top_details():
     for x in (-32.0, 32.0):
         d.rectangle(box(x - 0.3, sy - hy + 1, x + 0.3, sy + hy - 1), fill=(120, 120, 126))
     # The vents in front of the slot: slits whose near ends follow the hump's curve.
-    a, b = s['HUMP_A'] * 0.9, s['HUMP_B'] * 0.86
-    for x in np.linspace(-51.2, 51.2, 17):
-        y0 = DEEP - b * math.sqrt(max(0.0, 1 - (x / a) ** 2)) + 6.0
+    a, b = s['DISH_A'] * 0.84, s['DISH_B'] * 0.84
+    for x in np.linspace(-44.8, 44.8, 15):
+        y0 = s['DISH_Y'] - b * math.sqrt(max(0.0, 1 - (x / a) ** 2))
         y1 = sy - hy - 5.0
         if y1 - y0 < 3.0:
             continue
@@ -113,7 +113,12 @@ def top_details():
         d.ellipse(box(x - 0.6, 77.4, x + 0.6, 78.6), fill=DARK)
     pressed(d, (X(0), Y(52.0)), 'EXPANSION', 'caps', 2.6)
     # POWER's and RESET's words.
-    pressed(d, (X(s['POWER_X']), Y(s['POWER_Y'] - 24.0)), 'POWER', 'caps', 2.8)
+    # The switch's grip: ridges across it. POWER in front of its well.
+    for k in (-3.0, 0.0, 3.0):
+        y = s['POWER_Y'] - 6.5 + k
+        d.rectangle(box(s['POWER_X'] - 6.0, y - 0.35, s['POWER_X'] + 6.0, y + 0.35), fill=INK + (200,))
+        d.rectangle(box(s['POWER_X'] - 6.0, y - 0.8, s['POWER_X'] + 6.0, y - 0.35), fill=(120, 118, 126, 150))
+    pressed(d, (X(s['POWER_X'] + 2), Y(s['POWER_Y'] - 25.5)), 'POWER', 'caps', 2.6)
     pressed(d, (X(s['RESET_X']), Y(s['RESET_Y'])), 'RESET', 'caps', 2.8)
     # slotPlus in an oval behind the slot, where the maker's name was.
     d.rounded_rectangle(box(-19, 170.5, 19, 179.5), radius=4.5 * P, outline=INK + (215,), width=int(0.6 * P))
