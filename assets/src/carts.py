@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1506,7 +1506,7 @@ NES_SCOOP_Y = 40  # the scoop's floor ends here
 
 
 def insides_save(what):
-    """The NES, Famicom, SNES, Super Famicom, N64 and Master System insides are drawn by insides.py, after
+    """The NES, Famicom, SNES, Super Famicom, N64, Master System and Genesis insides are drawn by insides.py, after
     the user's photographs (2026-12-15); it writes <mould>_interior.png and _board.png."""
     import insides
 
@@ -2689,6 +2689,82 @@ SMS_HOLES = ((44, 60), (228, 60))
 SMS_SOCKETS = ((66, 94), (142, 94))
 
 
+# --------------------------------------------------------------------------
+# Genesis / Mega Drive cartridge (slotPlus, GKD), after the user's reference photographs
+# (2026-12-15): a black shell, 108 mm by 68 at the NES pak's scale, its top corners well
+# rounded and its two ends curving back like the side of a barrel. The big label fills the
+# flat middle and runs over the top edge; a small dimple sits high on the right end. The
+# contacts are inside the open foot, so there is no decal. One shape for every region (the
+# taller cart a few games came in is to come). No makers' names or marks.
+
+MD_W, MD_H = 274, 172
+# The label, as slot-ui's MD_LABEL_*: x0, y0, x1, y1. 202 by 158, the shape of the art
+# set's scans (600x469, the user's sample).
+MD_LABEL = (36, 0, 238, 158)
+MD_LABEL_R = 5
+MD_ENDS = (36, 238)  # the flat middle's left and right; the curved ends lie outside
+
+
+def md_body(c):
+    w, h = MD_W, MD_H
+    top = c.rrect(c.layer(), 0, 0, w, h - 12, 13)
+    foot = c.rrect(c.layer(), 0, 30, w, h, 4)
+    return np.maximum(f(top), f(foot))
+
+
+def genesis_cart():
+    w, h = MD_W, MD_H
+    c = Canvas(w, h)
+    body = md_body(c)
+    lx0, ly0, lx1, ly1 = MD_LABEL
+    # The label's recess: square where it runs over the top edge, rounded at its foot.
+    well = np.maximum(f(c.rrect(c.layer(), lx0, ly0 - 8, lx1, ly1, MD_LABEL_R)),
+                      f(c.rrect(c.layer(), lx0, ly0 - 8, lx1, ly0 + 12, 0))) * body
+    ex0, ex1 = MD_ENDS
+    # The ends curve back toward the sides, as a barrel's.
+    xs = np.linspace(0, w, c.W)[None, :]
+    t = np.clip(np.where(xs < ex0, (ex0 - xs) / ex0, (xs - ex1) / (w - ex1)), 0, 1)
+    curve = (t ** 2) * body
+    # The front rolls over a little at the top edge and at the foot.
+    ys = np.linspace(0, h, c.H)[:, None]
+    roll = np.clip((6 - ys) / 6, 0, 1) ** 2 + 0.6 * np.clip((ys - (h - 8)) / 8, 0, 1) ** 2
+    dimple = f(c.ellipse(c.layer(), w - 15.5, 12.5, w - 11.5, 16.5))
+    # The seam where the two halves meet, along the foot.
+    seam = f(c.rrect(c.layer(), 6, h - 4.6, w - 6, h - 3.4, 0.4))
+
+    height = bevel(body, 3.5) * 2.4
+    height -= curve * 3.4
+    height -= roll * 1.2 * body
+    height -= soft(well, 0.7) * 1.0
+    height -= soft(dimple, 0.4) * 1.6
+    height -= soft(seam, 0.3) * 0.8
+    occl = soft(well, 2.0) * 4 + soft(dimple, 0.6) * 12 + soft(seam, 0.6) * 4 + curve * 10
+    # The streak of light each curved end carries down its length, as in the photographs.
+    streak = np.exp(-((t - 0.42) / 0.16) ** 2) * (t > 0.02) * body
+    occl -= streak * 16
+
+    neutral = shade(height, body, well, seed=171, occlusion=occl)
+    rgba(neutral, body).save(os.path.join(ASSETS, "md_neutral.png"))
+    rgba(clear_from(neutral, body, 172), body).save(os.path.join(ASSETS, "md_clear.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "md_cart.png"))
+    md_board(c)
+
+
+def md_board(c=None):
+    """The board and the shell's inside, as insides.py draws them."""
+    insides_save("md")
+
+
+# The Genesis board, after the user's photograph of one opened: a plain rectangle across
+# the lower part of the shell, two holes at each end (the shell's posts through the upper
+# pair), one long program ROM across it (the game's name goes on it), a capacitor in each
+# lower corner, and a row of contacts along the foot. One core, so no sockets.
+MD_BOARD = (30, 80, 244, 172)
+MD_ROM = (62, 102, 212, 126)
+MD_POSTS = ((44, 102), (230, 102))
+MD_HOLES = ((44, 130), (230, 130))
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -2718,6 +2794,8 @@ MOULDS = {
     "n64_board": n64_board,
     "sms": master_system_cart,
     "sms_board": sms_board,
+    "md": genesis_cart,
+    "md_board": md_board,
 }
 
 if __name__ == "__main__":

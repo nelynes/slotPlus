@@ -914,11 +914,86 @@ def sms(choice="a"):
     return inside, K.rgba_colour(rgb, alpha)
 
 
+# --------------------------------------------------------------------------
+# Genesis / Mega Drive, after the user's photograph of one opened (2026-12-15): a plain
+# board across the lower part of the shell, the shell's posts through the upper hole at
+# each end and an open hole under each, one long ROM, a capacitor in each lower corner,
+# contacts along the foot; the shell a tray with a thin wall, a tab at the top and a few
+# short ribs down its sides.
+
+def md_pcb(c):
+    x0, y0, x1, y1 = K.MD_BOARD
+    region = f(c.rrect(c.layer(), x0, y0, x1, y1 + 4, 2)) * K.md_body(c)
+    b = Board(c, region, 174)
+    for (hx, hy) in K.MD_POSTS:
+        b.hole(hx, hy, 5.0)
+    for (hx, hy) in K.MD_HOLES:
+        b.hole(hx, hy, 4.0)
+
+    count = 32
+    pitch = (x1 - x0 - 16) / count
+    fxs = [x0 + 8 + pitch * (k + 0.5) for k in range(count)]
+    gy0, gy1 = 154, 170
+    rx0, ry0, rx1, ry1 = K.MD_ROM
+    legs = 20
+    lp = (rx1 - rx0) / legs
+    for i in range(legs):
+        lx = rx0 + lp * (i + 0.5)
+        vy = ry0 - 5 - (i % 2) * 2.5
+        b.run([(lx, ry0 - 3), (lx, vy)], 0.7)
+        b.via(lx, vy - 1.0, 1.2)
+        k = 6 + i
+        b.run([(lx, ry1 + 3), (lx, ry1 + 8 + (i % 3) * 1.5), (fxs[k], 147), (fxs[k], gy0)], 0.7)
+    # The outer contacts: up to the capacitors and the rail round the board's edge.
+    for n in range(6):
+        b.run([(fxs[n], gy0), (fxs[n], 149 - (n % 3) * 2.0)], 0.7)
+        b.via(fxs[n], 148 - (n % 3) * 2.0, 1.1)
+        m = count - 1 - n
+        b.run([(fxs[m], gy0), (fxs[m], 149 - (n % 3) * 2.0)], 0.7)
+        b.via(fxs[m], 148 - (n % 3) * 2.0, 1.1)
+    b.run([(33.5, 148), (33.5, 83.5), (240.5, 83.5), (240.5, 148)], 0.9)
+    keep = [(rx0 - 6, ry0 - 12, rx1 + 6, ry1 + 22), (x0, 140, x1, 176), (36, 94, 54, 138),
+            (220, 94, 238, 138), (60, 85, 230, 93)]
+    b.wander(12, (36, 86, 238, 146), keep, width=0.6)
+    b.fill_traces()
+
+    b.fingers(fxs, pitch, gy0, gy1)
+    b.chip(*K.MD_ROM, "tb", lp, leg=3.2, seed=176)
+    b.smd(54, 138, False, kind="c", label="C1", label_at=(57, 134))
+    b.smd(214, 138, False, kind="c", label="C2", label_at=(217, 134))
+    b.text(96, 89, "SP-2026G", 7)
+    b.mark(226, 88.5, year_px=7, name_px=9)
+    b.fill_vias()
+    return b.finish()
+
+
+def md(choice="a"):
+    c = Canvas(K.MD_W, K.MD_H)
+    body = K.md_body(c)
+    rgb, alpha = md_pcb(c)
+    w, h = K.MD_W, K.MD_H
+    wall = 7.0
+    ribs = []
+    # The tab at the top, the stubs either side of it, and the short ribs down each side.
+    ribs.append(((w / 2, wall), (w / 2, wall + 9), 2.0))
+    for x in (92, 182):
+        ribs.append(((x, wall), (x, wall + 5), 1.6))
+    for y in (62, 74, 118):
+        ribs.append(((wall, y), (wall + 9, y), 1.6))
+        ribs.append(((w - wall, y), (w - wall - 9, y), 1.6))
+    bosses = [(hx, hy, 4.6) for (hx, hy) in K.MD_POSTS]
+    # The back plastic above the board is left plain: the stickers go there.
+    pins = [(137, 66, 2.6)]
+    inside = moulded(c, body, 173, wall=wall, bosses=bosses, ribs=ribs, pins=pins,
+                     board=alpha, soft_wall=True, deep=True)
+    return inside, K.rgba_colour(rgb, alpha)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "snes"
     out = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
     for choice in (("a", "b") if what == "snes" else ("a",)):
-        inside, board = {"snes": snes, "n64": n64, "sfc": sfc, "nes": nes, "fc": fc, "sms": sms}[what](choice)
+        inside, board = {"snes": snes, "n64": n64, "sfc": sfc, "nes": nes, "fc": fc, "sms": sms, "md": md}[what](choice)
         inside.save(os.path.join(out, f"{what}_{choice}_interior.png"))
         board.save(os.path.join(out, f"{what}_{choice}_board.png"))
         print("drew", what, choice)

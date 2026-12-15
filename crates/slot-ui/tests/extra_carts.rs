@@ -109,7 +109,8 @@ fn each_cart_has_its_own_mould() {
             Mould::Sfc,
             Mould::Pack,
             Mould::N64,
-            Mould::Sms
+            Mould::Sms,
+            Mould::Md
         ]
     );
     assert_eq!(mould_for(Platform::Snes), Mould::Snes);

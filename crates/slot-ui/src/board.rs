@@ -103,6 +103,11 @@ pub const SMS_ROM_X: u32 = 76;
 pub const SMS_ROM_Y: u32 = 60;
 pub const SMS_ROM_W: u32 = 120;
 pub const SMS_ROM_H: u32 = 24;
+/// slotPlus (GKD): the program ROM on the Genesis board, as `MD_ROM` in carts.py.
+pub const MD_ROM_X: u32 = 62;
+pub const MD_ROM_Y: u32 = 102;
+pub const MD_ROM_W: u32 = 150;
+pub const MD_ROM_H: u32 = 24;
 /// slotPlus (GKD): the program ROM on the SNES board, as `SNES_ROM` in carts.py.
 pub const SNES_ROM_X: u32 = 128;
 pub const SNES_ROM_Y: u32 = 66;
@@ -158,6 +163,9 @@ pub fn shows_board_alone(platform: slot_store::Platform) -> bool {
             | slot_store::Platform::Nes
             // slotPlus (GKD): and the N64 shelf's on arqN64 alone.
             | slot_store::Platform::N64
+            // slotPlus (GKD): and the Genesis and 32X shelves' on PicoDrive alone.
+            | slot_store::Platform::Md
+            | slot_store::Platform::Sega32x
     )
 }
 
@@ -242,6 +250,10 @@ pub fn board_face(cart: &Cart) -> CartFace {
             bitmaps::Mould::Sms,
             (SMS_ROM_X, SMS_ROM_Y, SMS_ROM_W, SMS_ROM_H),
         )),
+        // The 32X wears the Genesis cart until its own is drawn.
+        slot_store::Platform::Md | slot_store::Platform::Sega32x => {
+            Some((bitmaps::Mould::Md, (MD_ROM_X, MD_ROM_Y, MD_ROM_W, MD_ROM_H)))
+        }
         slot_store::Platform::Nds => Some((
             bitmaps::Mould::Nds,
             (NDS_ROM_X, NDS_ROM_Y, NDS_ROM_W, NDS_ROM_H),
@@ -271,11 +283,12 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::Pack
                 | bitmaps::Mould::N64
                 | bitmaps::Mould::Sms
+                | bitmaps::Mould::Md
         ) {
             let mut inside = bitmaps::extra_interior(mould).to_vec();
-            // A Master System shell is black inside as well as out (the user's photograph):
-            // its back half takes the cart's colour, as the front does.
-            if mould == bitmaps::Mould::Sms {
+            // A Master System or Genesis shell is black inside as well as out (the user's
+            // photographs): its back half takes the cart's colour, as the front does.
+            if matches!(mould, bitmaps::Mould::Sms | bitmaps::Mould::Md) {
                 let colour = crate::shell::shell_for(cart).colour;
                 for px in inside.chunks_exact_mut(4) {
                     for c in 0..3 {
