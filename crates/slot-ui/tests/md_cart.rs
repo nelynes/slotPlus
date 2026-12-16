@@ -179,3 +179,47 @@ fn a_32x_cart_sits_on_the_genesis_shelf_and_docks_in_the_32x() {
         |d| !matches!(d, slot_gfx::Draw::Tex { tex, .. } if *tex == slot_gfx::TexId::from_raw(2))
     ));
 }
+
+/// Docked, only the 32X's stem goes into the console's slot: its head (and the cart in it)
+/// are drawn again over the slot's front, and nothing of a Satellaview adapter is.
+#[test]
+fn only_the_32x_stem_goes_into_the_slot() {
+    let canvas = slot_gfx::Canvas { w: 800.0, h: 720.0 };
+    let bx = [263.0, 400.0, 274.0, 172.0];
+    let (pack, adapter) = (slot_gfx::TexId::from_raw(1), slot_gfx::TexId::from_raw(2));
+    let mut out = Vec::new();
+    slot_ui::draw_docked_front(
+        slot_ui::Dock::Sega32x,
+        canvas,
+        bx,
+        pack,
+        adapter,
+        1.0,
+        1.0,
+        &mut out,
+    );
+    let head = out
+        .iter()
+        .find_map(|d| match d {
+            slot_gfx::Draw::Part { tex, uv, .. } if *tex == adapter => Some(uv[3]),
+            _ => None,
+        })
+        .expect("the 32X's head is drawn in front");
+    let want = slot_ui::X32A_HEAD_FOOT as f32 / slot_ui::X32A_H as f32;
+    assert!((head - want).abs() < 1e-4, "{head}");
+    assert!(out
+        .iter()
+        .any(|d| matches!(d, slot_gfx::Draw::Part { tex, .. } if *tex == pack)));
+    let mut out = Vec::new();
+    slot_ui::draw_docked_front(
+        slot_ui::Dock::Satellaview,
+        canvas,
+        bx,
+        pack,
+        adapter,
+        1.0,
+        1.0,
+        &mut out,
+    );
+    assert!(out.is_empty());
+}

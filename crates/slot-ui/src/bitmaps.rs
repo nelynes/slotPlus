@@ -388,6 +388,8 @@ pub fn bsx_adapter() -> &'static [u8] {
 const X32_ADAPTER_PNG: &[u8] = include_bytes!("../../../assets/x32_adapter.png");
 pub const X32A_W: u32 = 420;
 pub const X32A_H: u32 = 210;
+/// Where the 32X's head ends and its stem begins, down its picture (`X32A_HEAD` in carts.py).
+pub const X32A_HEAD_FOOT: u32 = 142;
 
 pub fn x32_adapter() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
