@@ -2,6 +2,7 @@
 //! card's `Music/` folder, in the spirit of the music carts sold for the GBA. Nothing about
 //! it loads until it goes in the slot.
 
+pub mod book_scene;
 pub mod books;
 pub mod chapters;
 pub mod cover;

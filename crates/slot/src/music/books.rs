@@ -26,6 +26,7 @@ use std::sync::mpsc::Receiver;
 use slot_retro::{AvInfo, ButtonMask, CoreError, RetroCore};
 use slot_store::music::is_book_file;
 
+use super::book_scene::Scene;
 use super::chapters;
 use super::cover;
 use super::decode::{Song, OUT_RATE};
@@ -347,6 +348,8 @@ pub struct BookPlayer {
     cover_job: Option<(PathBuf, Receiver<Covers>)>,
     lengths_job: Option<Receiver<(String, Vec<u64>)>>,
     lid_paused: bool,
+    /// Yan-chan: peeking in on the shelf, and reading in his chair while a book plays.
+    scene: Scene,
 }
 
 impl Default for BookPlayer {
@@ -396,6 +399,7 @@ impl BookPlayer {
             cover_job: None,
             lengths_job: None,
             lid_paused: false,
+            scene: Scene::new(),
         }
     }
 
@@ -546,6 +550,7 @@ impl BookPlayer {
         }
         self.cursor = (self.cursor as i32 + by).clamp(0, n - 1) as usize;
         self.show_cursor();
+        self.scene.nudge(self.frame);
     }
 
     /// A on the shelf: the book under the cursor, from its place.
@@ -555,9 +560,11 @@ impl BookPlayer {
         };
         self.view = View::Reading;
         if self.current == Some(i) && self.song.is_some() {
+            self.scene.settle(self.frame);
             return;
         }
         self.open_book(i, true);
+        self.scene.enter(self.frame);
     }
 
     fn open_book(&mut self, i: usize, play: bool) {
@@ -1165,6 +1172,7 @@ impl BookPlayer {
             self.paused = true;
             self.rewind_due = OPEN_REWIND_MS;
             self.view = View::Reading;
+            self.scene.settle(self.frame);
             self.cursor = self.order.iter().position(|o| *o == i).unwrap_or(0);
             self.show_cursor();
         }
@@ -1457,6 +1465,7 @@ impl BookPlayer {
             self.screen.vline(LIST_RIGHT + 1, top, top + h, pal.pick);
             self.screen.vline(LIST_RIGHT + 1, at, at + thumb, pal.dim);
         }
+        self.scene.draw_peek(&mut self.screen, self.frame);
         let hint = match self.current.is_some() {
             true => "A LISTEN   B NOW PLAYING   X MORE",
             false => "A LISTEN   X MORE",
@@ -1575,10 +1584,12 @@ impl BookPlayer {
         self.screen
             .text(&sp, Type::Title, 34, y - 2, (0, w), 0, pal.text_on);
         if let Some(s) = self.sleep_text() {
-            let sw = self.screen.width(&s, Type::Small);
+            // Beside the speed: the corner to the right is Yan-chan's.
             self.screen
-                .text(&s, Type::Small, w - sw - 4, y + 2, (0, w), 0, pal.text);
+                .text(&s, Type::Small, 84, y + 2, (0, w), 0, pal.text);
         }
+        let playing = !self.paused();
+        self.scene.draw(&mut self.screen, self.frame, playing);
         self.bottom_line(pal, "L R CHAPTER   LEFT RIGHT SKIP   UP DOWN SPEED");
     }
 
@@ -1684,6 +1695,8 @@ impl RetroCore for BookPlayer {
         self.take_cover();
         let sounding = self.song.is_some() && !self.paused;
         set_playing(&self.top, sounding);
+        self.scene
+            .tick(self.frame, sounding, self.view == View::Reading);
         if sounding && self.frame >= self.kept_at + KEEP_EVERY {
             self.keep();
         }

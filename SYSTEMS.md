@@ -457,6 +457,8 @@ An amber Book-On cart joins Play-On on the Game Boy Advance shelf once there's a
 
 Played again after a pause of five seconds or more, a book first goes back five seconds; opened from the shelf, or after the cart has been out, ten. The Sleep Timer runs 5 to 90 minutes, or until the end of the chapter. The book's speed is kept with it. A book read to its end is marked finished and goes to the end of the shelf; opened again, it starts from the beginning.
 
+Yan-chan, the little cart from Play-On's stairs, keeps you company. On the shelf he peeks in from the right edge while you move through the list. Open a book and he hops in, a comfy armchair slides in after him, a lamp comes up beside it, and he settles down with a book of his own: reading while yours plays, kicking his feet and turning a page now and then, and lowering it to look up when you pause. Every so often while you listen (never more than once in three minutes) he sips his tea, nods off and starts awake, or waves the lamp back on when it goes out.
+
 As with Play-On, shut the lid while a book plays and only the screen goes off. With the lid shut, L1 and R1 go to the chapter before and the next, L2 plays and pauses, and R2 goes back 15 seconds.
 
 ## A wired controller
