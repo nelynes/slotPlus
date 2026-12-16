@@ -507,3 +507,35 @@ fn a_game_boy_default_goes_ahead_of_gb_core() {
         Core::Mgba
     );
 }
+
+/// slotPlus (GKD): a Satellaview memory pack plays on Snes9x whatever is chosen: arqSNES
+/// starts the BS-X cartridge, not the pack's game.
+#[test]
+fn a_memory_pack_always_plays_on_snes9x() {
+    let d = tempfile::tempdir().unwrap();
+    let games = d.path().join("Games").join("SNES");
+    std::fs::create_dir_all(&games).unwrap();
+    std::fs::write(games.join("BS Zelda (Japan).bs"), [0u8; 8]).unwrap();
+    std::fs::write(games.join("Star Fox (USA).sfc"), [0u8; 8]).unwrap();
+    for stem in ["BS Zelda (Japan)", "Star Fox (USA)"] {
+        slot_store::write_selected_core(d.path(), Platform::Snes, stem, Core::ArqSnes).unwrap();
+    }
+    assert!(slot_store::is_memory_pack(
+        d.path(),
+        "BS Zelda (Japan)",
+        Platform::Snes
+    ));
+    assert!(!slot_store::is_memory_pack(
+        d.path(),
+        "Star Fox (USA)",
+        Platform::Snes
+    ));
+    assert_eq!(
+        slot_store::core_for_platform(d.path(), "BS Zelda (Japan)", Platform::Snes, Core::Gambatte),
+        Core::Snes9x
+    );
+    assert_eq!(
+        slot_store::core_for_platform(d.path(), "Star Fox (USA)", Platform::Snes, Core::Gambatte),
+        Core::ArqSnes
+    );
+}

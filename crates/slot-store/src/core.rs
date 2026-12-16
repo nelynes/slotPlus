@@ -296,6 +296,28 @@ pub fn read_selected_cores(root: &Path) -> HashMap<String, Core> {
 }
 
 pub fn core_for_platform(root: &Path, stem: &str, platform: Platform, gb_core: Core) -> Core {
+    let core = chosen_core(root, stem, platform, gb_core);
+    // slotPlus (GKD): a Satellaview memory pack always plays on Snes9x, which starts the
+    // pack's game. arqSNES puts it in the BS-X cartridge as the console did, and starts
+    // that instead (the user, 2026-12-16).
+    if core == Core::ArqSnes && is_memory_pack(root, stem, platform) {
+        return Core::Snes9x;
+    }
+    core
+}
+
+/// slotPlus (GKD): whether a game is a Satellaview memory pack: an SNES game whose file is a
+/// `.bs`.
+pub fn is_memory_pack(root: &Path, stem: &str, platform: Platform) -> bool {
+    platform == Platform::Snes
+        && root
+            .join("Games")
+            .join(platform.dir_name())
+            .join(format!("{stem}.bs"))
+            .is_file()
+}
+
+fn chosen_core(root: &Path, stem: &str, platform: Platform, gb_core: Core) -> Core {
     let mut lines = crate::ini::read(root, SELECTED_CORE_FILE);
     lines
         .remove(&core_key(platform, stem))
