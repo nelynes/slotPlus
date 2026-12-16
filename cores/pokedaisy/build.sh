@@ -15,7 +15,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 device_cflags="-mcpu=cortex-a53"
 
-repo="https://gitlab.com/pokedaisy/pokedaisy.git"
+repo="${POKEDAISY_REPO:-https://gitlab.com/pokedaisy/pokedaisy.git}"
 
 # The submodules the three cores build from. armGBA's own (its Armulators app) is left out.
 submodules="third_party/mgba third_party/armgba third_party/zlib third_party/dsperate-lr"
@@ -68,7 +68,9 @@ fetch() {
 	work="$(mktemp -d)"
 	trap 'rm -rf "$work"' EXIT
 	git clone -q --filter=blob:none --no-checkout "$repo" "$work/clone"
-	git -C "$work/clone" checkout -q --detach "$commit"
+	# The commit may be given short; older git (the bullseye box's 2.30) takes no
+	# `--detach COMMIT`, and checking out a commit leaves the head detached anyway.
+	git -C "$work/clone" -c advice.detachedHead=false checkout -q "$commit^{commit}"
 	# shellcheck disable=SC2086
 	git -C "$work/clone" submodule -q update --init --depth 1 $submodules ||
 		git -C "$work/clone" submodule -q update --init $submodules
