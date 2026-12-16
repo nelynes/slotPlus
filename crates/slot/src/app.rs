@@ -749,6 +749,8 @@ const TARNISH: [f32; 3] = [0.24, 0.22, 0.16];
 const TARNISH_ALPHA: f32 = 0.68;
 const UPDATE_HOLD_MS: Millis = 300;
 const UPDATE_SWAP_PAUSE_MS: Millis = 1000;
+/// slotPlus 3.4: the shelf's own daily look for a newer version waits this long after slot starts.
+const QUIET_CHECK_AFTER_MS: Millis = 60_000;
 const UPDATE_BLINK_MS: Millis = 400;
 
 /// slotPlus: what Download Achievement Sets asks of the achievements worker.
@@ -995,6 +997,10 @@ pub struct App {
     /// slotPlus: the rows whose new-in-this-version dot has been cleared, kept on the card,
     /// and the dotted row the pointer is resting on, since when.
     seen_new: Vec<QuickRow>,
+    /// slotPlus 3.4: what the shelf's daily look for a newer version found, and whether one is
+    /// running (its answer goes to no screen unless Check for Updates is opened meanwhile).
+    update_notice: crate::update::Notice,
+    quiet_checking: bool,
     new_hover: Option<(QuickRow, Millis)>,
     footer: f32,
     footer_row: Option<QuickRow>,
@@ -1840,6 +1846,8 @@ impl App {
             bezel_column: Vec::new(),
             in_game_menu: None,
             seen_new: Vec::new(),
+            update_notice: crate::update::Notice::default(),
+            quiet_checking: false,
             pads: 0,
             new_hover: None,
             footer: 0.0,
@@ -1946,6 +1954,7 @@ impl App {
         }
         app.settle_edition(root);
         app.seen_new = read_seen_new(root);
+        app.update_notice = crate::update::Notice::read(root);
         app.install_collections(slot_store::read_collections(root));
         app.restock_recents();
         app.restock_favorites();
@@ -12309,6 +12318,7 @@ impl App {
                     row: *row,
                     hidden: &self.hidden_rows(),
                     seen: &self.seen_new,
+                    alert: self.alert_rows(),
                     disabled: self.disabled_rows(),
                     // Controls are the same for every game, so from the shelf the
                     // turbo rows keep their own names.
@@ -12588,6 +12598,7 @@ impl App {
                 description: self.description(row),
                 hidden: &hidden,
                 seen: &self.seen_new,
+                alert: self.alert_rows(),
                 disabled: &[],
                 ws_buttons: self.ws_buttons(),
                 pm_buttons: self.playing_platform() == Platform::Pm && self.seated_cart().is_some(),
@@ -18850,9 +18861,88 @@ impl App {
     }
 
     fn open_check_for_updates(&mut self) {
+        // slotPlus 3.4: opened, the dot for a newer version goes.
+        if self.update_notice.seen != self.update_notice.version {
+            self.update_notice.seen = self.update_notice.version.clone();
+            self.write_update_notice();
+        }
+        // slotPlus 3.4: the shelf's own look is under way: its answer comes here.
+        if self.quiet_checking {
+            self.quiet_checking = false;
+            self.other_edition = None;
+            self.hold_wifi();
+            self.set_update(Some(UpdateState::Checking));
+            return;
+        }
         if self.update_offered() {
             self.check_for_update();
         }
+    }
+
+    fn write_update_notice(&self) {
+        if let Some(root) = &self.root {
+            self.update_notice.write(root);
+        }
+    }
+
+    /// slotPlus 3.4: the rows wearing the blue dot for something waiting: Check for Updates
+    /// (and Online, on the way to it) when a newer version is out.
+    fn alert_rows(&self) -> &'static [QuickRow] {
+        let running = crate::build_info::Build::current().version;
+        match self.update_notice.dot(running) {
+            true => &[QuickRow::CheckUpdates],
+            false => &[],
+        }
+    }
+
+    /// slotPlus 3.4: once a day, while Wi-Fi is up on the shelf anyway, look for a newer
+    /// version without a screen. Wi-Fi isn't brought up for it.
+    fn quiet_update_check(&mut self) {
+        let now = crate::update::now_unix();
+        // A minute after slot starts, so it's not in the way of the first look round.
+        let ready = matches!(self.phase, Phase::Shelf)
+            && self.now() >= QUIET_CHECK_AFTER_MS
+            && self.update.is_none()
+            && !self.quiet_checking
+            && self.update_offered()
+            && self.update_notice.due(now)
+            && !crate::update::clock_is_wrong(now)
+            && self.wifi_up();
+        if !ready {
+            return;
+        }
+        self.quiet_checking = true;
+        self.update_busy = true;
+        self.update_notice.checked = now;
+        self.write_update_notice();
+        self.update_jobs.ask(UpdateJob::Check);
+    }
+
+    /// slotPlus 3.4: the answer to the shelf's own look.
+    fn quiet_update_event(&mut self, event: UpdateEvent) {
+        match event {
+            UpdateEvent::Available(offers) => {
+                let newest = offers
+                    .iter()
+                    .find(|o| o.kind == Kind::Slot)
+                    .or(offers.first())
+                    .map(|o| match o.kind {
+                        Kind::Slot => o.version.clone(),
+                        Kind::BaseOs => format!("baseos {}", o.version),
+                    });
+                if let Some(v) = newest {
+                    if self.update_notice.found(&v, crate::update::now_unix()) {
+                        self.hud.toast(Toast::UpdateAvailable, self.now());
+                    }
+                }
+            }
+            UpdateEvent::UpToDate => self.update_notice.up_to_date(),
+            UpdateEvent::OtherEdition(_) => return,
+            _ => {}
+        }
+        self.quiet_checking = false;
+        self.update_busy = false;
+        self.write_update_notice();
     }
 
     fn open_fetch_missing_art(&mut self) {
@@ -19903,6 +19993,25 @@ impl App {
             if event == UpdateEvent::Cancelled {
                 continue;
             }
+            if self.quiet_checking && self.update.is_none() {
+                self.quiet_update_event(event);
+                continue;
+            }
+            // slotPlus 3.4: what Check for Updates finds keeps the dot right too.
+            match &event {
+                UpdateEvent::UpToDate => {
+                    self.update_notice.up_to_date();
+                    self.write_update_notice();
+                }
+                UpdateEvent::Available(offers) => {
+                    if let Some(o) = offers.iter().find(|o| o.kind == Kind::Slot) {
+                        self.update_notice.version = o.version.clone();
+                        self.update_notice.seen = o.version.clone();
+                        self.write_update_notice();
+                    }
+                }
+                _ => {}
+            }
             self.update_busy &= matches!(event, UpdateEvent::Progress(_));
             match (&mut self.update, event) {
                 (Some(UpdateState::Downloading(_, got)), UpdateEvent::Progress(n)) => *got = n,
@@ -19937,6 +20046,7 @@ impl App {
                 _ => {}
             }
         }
+        self.quiet_update_check();
         self.step_update();
     }
 
@@ -21393,6 +21503,11 @@ impl App {
 
     pub fn set_toast_faces(&mut self, faces: Vec<TexId>) {
         self.hud.set_toasts(faces);
+    }
+
+    /// slotPlus 3.4: whether this row wears the blue dot for something waiting.
+    pub fn row_alerted(&self, row: QuickRow) -> bool {
+        row.alerted(&self.hidden_rows(), self.alert_rows())
     }
 
     pub fn toast(&self) -> Option<Toast> {

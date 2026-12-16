@@ -1077,6 +1077,17 @@ impl QuickRow {
                 .is_some_and(|c| c.page().iter().any(|r| r.marked_new(hidden, seen)))
     }
 
+    /// slotPlus 3.4: whether this row is one of `alert`, or opens a page with one on it.
+    pub fn alerted(self, hidden: &[QuickRow], alert: &[QuickRow]) -> bool {
+        if hidden.contains(&self) {
+            return false;
+        }
+        alert.contains(&self)
+            || self
+                .child()
+                .is_some_and(|c| c.page().iter().any(|r| r.alerted(hidden, alert)))
+    }
+
     pub fn shown(self, hidden: &[QuickRow]) -> Vec<QuickRow> {
         self.page()
             .iter()
@@ -2916,6 +2927,9 @@ pub struct QuickMenu<'a> {
     pub hidden: &'a [QuickRow],
     /// slotPlus: rows whose new-in-this-version dot has been cleared.
     pub seen: &'a [QuickRow],
+    /// slotPlus 3.4: rows that wear the blue dot for something waiting (Check for Updates, when
+    /// a newer version is out), with every row on the way to them.
+    pub alert: &'a [QuickRow],
     /// slotPlus: rows shown greyed out, which can be reached but not opened.
     pub disabled: &'a [QuickRow],
     /// A WonderSwan game is playing, so the turbo rows are named X and Y.
@@ -3020,7 +3034,7 @@ impl QuickMenu<'_> {
                     alpha: if greyed { GREYED_ALPHA } else { 1.0 },
                 });
                 // slotPlus: new in this version: a blue dot between the pointer and the label.
-                if row.marked_new(self.hidden, self.seen) {
+                if row.marked_new(self.hidden, self.seen) || row.alerted(self.hidden, self.alert) {
                     let (tex, dw, dh) = faces.new_dot;
                     let dx = x + pad - NEW_DOT_GAP - dw as f32;
                     out.push(Draw::Tex {

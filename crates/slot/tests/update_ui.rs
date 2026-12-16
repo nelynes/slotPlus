@@ -756,3 +756,69 @@ fn the_launcher_hears_a_new_version_started_and_slot_says_when_it_went_back() {
     let b = slot::app::App::boot(d.path());
     assert_eq!(b.toast(), None, "said once");
 }
+
+/// slotPlus 3.4: a minute after slot starts, with Wi-Fi up on the shelf, it looks for a newer
+/// version on its own, once a day. One found puts the blue dot on Online and Check for Updates and
+/// a toast on the shelf; opening Check for Updates takes the dot away.
+#[test]
+fn the_shelf_looks_for_a_newer_version_once_a_day_and_says_so() {
+    let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    write_slot_state(
+        d.path(),
+        &SlotState {
+            clock_set: true,
+            ..SlotState::default()
+        },
+    )
+    .unwrap();
+    std::fs::write(d.path().join("Config/wifi.conf"), b"network={}\n").unwrap();
+    let (mut a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
+    let jobs = FakeJobs::default();
+    a.set_update_jobs(Box::new(jobs.clone()));
+    connect(&mut a);
+    assert!(jobs.asked().is_empty(), "not straight after starting");
+    advance(&mut a, 61_000);
+    assert_eq!(jobs.asked(), [UpdateJob::Check]);
+    assert!(!a.update_shown(), "no screen for it");
+    assert!(!a.row_alerted(QuickRow::Online));
+    jobs.send(&mut a, UpdateEvent::Available(vec![release()]));
+    assert_eq!(a.toast(), Some(slot_ui::Toast::UpdateAvailable));
+    assert!(a.row_alerted(QuickRow::Online));
+    assert!(a.row_alerted(QuickRow::CheckUpdates));
+    assert!(!a.row_alerted(QuickRow::Wifi));
+    advance(&mut a, 10_000);
+    assert_eq!(jobs.asked(), [UpdateJob::Check], "once a day");
+
+    // Opening Check for Updates takes the dot away (and looks again, as ever).
+    a.apply(Action::QuickMenu);
+    while a.quick_menu() != Some(QuickRow::Online) {
+        press(&mut a, Btn::Down);
+    }
+    press(&mut a, Btn::A);
+    while a.quick_menu() != Some(QuickRow::CheckUpdates) {
+        press(&mut a, Btn::Down);
+    }
+    press(&mut a, Btn::A);
+    assert!(!a.row_alerted(QuickRow::Online));
+
+    // Kept on the card: started again the same day, it doesn't look or say it again.
+    let n = slot::update::Notice::read(d.path());
+    assert_eq!(n.version, "99.0.0");
+    assert_eq!(n.toasts, 1);
+}
+
+/// slotPlus 3.4: if Check for Updates is opened while the shelf's own look is under way, its
+/// answer goes to the screen.
+#[test]
+fn check_for_updates_opened_during_the_shelfs_look_shows_its_answer() {
+    let (_d, mut a, jobs) = on_updates();
+    let opened = jobs.asked().len();
+    press(&mut a, Btn::A);
+    assert!(a.update_shown());
+    jobs.send(&mut a, UpdateEvent::Available(vec![release()]));
+    assert_eq!(
+        text(&a),
+        Some(("An update is available".into(), String::new()))
+    );
+    assert!(jobs.asked().len() <= opened + 1);
+}

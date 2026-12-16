@@ -125,7 +125,7 @@ Everything that needs the network.
 - **Wi-Fi:** on or off, and the network to join
 - **RetroAchievements:** Username, Password, Cheevo Mode, Encore, and Download Achievement Sets (X there refreshes them all). See [the RetroAchievements notes](crates/slot-achievements/README.md).
 - **RetroShelf:** Link Account shows a code and a QR code; approve it on [RetroShelf](https://www.retroshelf.org) from your phone or computer. Once linked, each game you play (from going in to coming out, counting only the time it's running, a minute or more) is kept on the card and sent from the shelf whenever Wi-Fi is on. Send Play turns sending off and on, Status shows what's waiting, and Unlink signs the handheld out.
-- **Check for Updates:** updates to the newest slotPlus, and offers the other edition. The version it replaces stays on the card in `System.previous`; if the new one doesn't get as far as the shelf in three starts, slotPlus puts the previous version back and says so.
+- **Check for Updates:** updates to the newest slotPlus, and offers the other edition. The version it replaces stays on the card in `System.previous`; if the new one doesn't get as far as the shelf in three starts, slotPlus puts the previous version back and says so. From 3.4 the shelf also looks for a newer version by itself, once a day, when Wi-Fi is already on: if one is out, Online and Check for Updates get a blue dot until you open Check for Updates, and a toast says "Update available" (once a day at most, three times for each version). It never turns Wi-Fi on or downloads anything by itself.
 
 ### System
 
