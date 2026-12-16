@@ -93,7 +93,7 @@ How games play.
 - **Rewind**
 - **Rumble**
 - **Left Stick as D-Pad**
-- **Resume:** when a game picks up where you left it: Off, when a cart goes in (Insert), when the handheld starts (Power On), or Both
+- **Resume:** when a game picks up where you left it: Off, when a cart goes in (Insert), when the handheld starts (Power On), or Both; holding A on a cart for half a second starts it from the beginning anyway (its in-game save is kept), except in a locked Kid Mode
 - **Default Cores** (Ultra, on the shelf): one row for each system with games and more than one core, to play every cart of that system on one core, those on the card and those added later. It asks before it changes them; a single cart can still be changed on its own board
 
 ### Screen
@@ -153,7 +153,7 @@ Core is Ultra with the setting-up done for you. Its menus follow the same Look, 
 
 - Dark theme, game titles shown, and the Bespoke cart slot on every shelf, with Core's own wallpaper on each shelf
 - Fast forward at 4×, without sound
-- Resume on both a cart going in and the handheld starting up
+- Resume on both a cart going in and the handheld starting up. To start a game from the beginning instead (its in-game save is kept), hold A on its cart for half a second.
 - Game Boy and Game Boy Color filling the screen; Pokémon mini at Full Screen
 - Bezels off
 - Battery shown as an icon, and the handheld switching off a minute after the lid is shut
