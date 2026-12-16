@@ -4201,9 +4201,13 @@ impl App {
             return;
         };
         let mut carts: Vec<Cart> = self.carts().cloned().collect();
+        // slotPlus 3.4: Book-On and Play-On after the games.
         carts.sort_by(|a, b| {
-            (slot_store::sort_key(&a.stem), a.platform as u8)
-                .cmp(&(slot_store::sort_key(&b.stem), b.platform as u8))
+            let key = |c: &Cart| {
+                let audio = slot_store::music::is_music(c);
+                (audio, slot_store::sort_key(&c.stem), c.platform as u8)
+            };
+            key(a).cmp(&key(b))
         });
         self.restock(at, carts);
     }
@@ -11550,9 +11554,13 @@ impl App {
             .filter(|c| self.state.is_favorite(c.platform, &c.stem))
             .cloned()
             .collect();
+        // slotPlus 3.4: Book-On and Play-On after the games.
         carts.sort_by(|a, b| {
-            (slot_store::sort_key(&a.stem), a.platform as u8)
-                .cmp(&(slot_store::sort_key(&b.stem), b.platform as u8))
+            let key = |c: &Cart| {
+                let audio = slot_store::music::is_music(c);
+                (audio, slot_store::sort_key(&c.stem), c.platform as u8)
+            };
+            key(a).cmp(&key(b))
         });
         let index = self.shelves[FAVORITES_AT].1.index;
         self.restock(FAVORITES_AT, carts);

@@ -102,3 +102,28 @@ fn book_on_sits_on_the_gba_shelf_with_audiobooks_and_plays_on_the_built_in_playe
     assert_eq!(s.app().core(), Core::Music);
     assert!(s.emu().is_some(), "the player is running");
 }
+
+/// slotPlus 3.4: Book-On and Play-On sit together at the end of the shelf, after the games,
+/// not among the S games their file names would put them with.
+#[test]
+fn the_audio_carts_sit_together_at_the_end_of_the_shelf() {
+    use slot_store::music::BOOKS_STEM;
+    let d = common::tmp_root_with_carts(&["Silent Scope", "Sonic Advance", "Zelda"]);
+    song(&d.path().join("Music/01 Song.wav"));
+    song(&d.path().join("Audiobooks/A Book/01 Chapter.wav"));
+    let stems: Vec<String> = slot_store::scan_shelf(d.path(), Platform::Gba)
+        .unwrap()
+        .into_iter()
+        .map(|c| c.stem)
+        .collect();
+    assert_eq!(
+        stems,
+        vec![
+            "Silent Scope",
+            "Sonic Advance",
+            "Zelda",
+            BOOKS_STEM,
+            MUSIC_STEM
+        ]
+    );
+}

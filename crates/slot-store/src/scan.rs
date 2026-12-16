@@ -244,6 +244,8 @@ pub fn sort_carts(carts: &mut [Cart]) {
         let name = sort_name(c);
         (
             c.platform.shelf() as u8,
+            // slotPlus 3.4: Book-On and Play-On together at the end, after the games.
+            crate::music::is_music(c),
             !crate::pico8::is_splore(c),
             sort_key(&name),
             c.platform as u8,
