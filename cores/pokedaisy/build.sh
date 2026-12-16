@@ -24,7 +24,8 @@ submodules="third_party/mgba third_party/armgba third_party/zlib third_party/dsp
 # core's companion data is generated at build time from the app's Kotlin tables. The Android
 # app's other code, the 3DS port, the website and the rest stay out. A path missing from a
 # commit is passed over.
-keep="LICENSE NOTICE README.md libretro 3ds/core linux app/src/main/cpp app/src/main/kotlin tools scripts"
+# From 1.7.1 the shared C code and data tables live in shared/ (and gamedata/, kits/).
+keep="LICENSE NOTICE README.md Makefile libretro 3ds/core linux app/src/main/cpp app/src/main/kotlin shared gamedata kits tools scripts"
 
 usage() {
 	echo "usage: $0 stamp COMMIT | fetch COMMIT OUT | build COMMIT TARBALL WORKDIR OUTDIR" >&2
@@ -105,6 +106,8 @@ fetch() {
 	} >"$tree/SLOTPLUS-SOURCE.txt"
 	cat "$tree/SLOTPLUS-SOURCE.txt"
 	echo "top of the tree: $(cd "$work/clone" && ls | tr '\n' ' ')"
+	echo "sizes kept:"
+	(cd "$tree" && du -sk -- * third_party/* shared/* 2>/dev/null | sort -rn | head -30)
 	(cd "$work" && tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - pokedaisy) |
 		gzip -9n >"$out"
 }
