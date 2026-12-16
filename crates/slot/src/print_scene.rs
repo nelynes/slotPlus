@@ -540,8 +540,52 @@ pub fn print_draws(f: &PrintFrame, tex: &PrintTextures, canvas: Canvas, out: &mu
     }
     let scene = out.len();
     scene_draws(f, tex, canvas, out);
+    let zoom = scene_zoom(canvas);
+    scale_about(&mut out[scene..], zoom, [canvas.w / 2.0, OUT_H as f32]);
     shift_down(&mut out[scene..], canvas.inset_y());
     shift_down(&mut out[from..], -f.slide * canvas.h);
+}
+
+/// slotPlus (GKD): what the scene's art spans across, from the printer's left side to the
+/// right edge of a sheet put down beside it, with a little wood either side.
+const SCENE_SPAN: f32 = 660.0;
+
+/// slotPlus (GKD): how much larger the scene is drawn on a canvas taller than it: as large as
+/// the canvas's height allows, while the printer and the sheet put down beside it still fit
+/// across. 1 on the 720x480 canvas; about 1.21 on the GKD's 800x720, where the scene rests on
+/// the foot of the screen with the wood above it.
+pub fn scene_zoom(canvas: Canvas) -> f32 {
+    (canvas.h / OUT_H as f32)
+        .min(canvas.w / SCENE_SPAN)
+        .max(1.0)
+}
+
+/// Scale draws by `k` about `origin`: their places, sizes, and a sheet's size and lift.
+fn scale_about(draws: &mut [Draw], k: f32, origin: [f32; 2]) {
+    if k == 1.0 {
+        return;
+    }
+    let at = |v: f32, o: f32| o + (v - o) * k;
+    for draw in draws {
+        match draw {
+            Draw::Rect { x, y, w, h, .. }
+            | Draw::Tex { x, y, w, h, .. }
+            | Draw::Part { x, y, w, h, .. } => {
+                *x = at(*x, origin[0]);
+                *y = at(*y, origin[1]);
+                *w *= k;
+                *h *= k;
+            }
+            Draw::Paper {
+                pivot, scale, lift, ..
+            } => {
+                *pivot = [at(pivot[0], origin[0]), at(pivot[1], origin[1])];
+                *scale *= k;
+                *lift *= k;
+            }
+            _ => {}
+        }
+    }
 }
 
 fn scene_draws(f: &PrintFrame, tex: &PrintTextures, canvas: Canvas, out: &mut Vec<Draw>) {

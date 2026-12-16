@@ -428,3 +428,23 @@ fn a_skipped_print_still_closes_after_b() {
     s.stop(PRINT_AT + 200);
     assert!(s.done(PRINT_AT + 10_000));
 }
+
+#[test]
+fn the_scene_is_drawn_larger_on_a_taller_canvas_while_the_resting_sheet_still_fits() {
+    use slot::print_scene::scene_zoom;
+    use slot_gfx::Canvas;
+    // The RG SP's canvas: as drawn.
+    assert!(near(scene_zoom(Canvas { w: 720.0, h: 480.0 }), 1.0));
+    // A wide canvas no taller than the scene: as drawn.
+    assert!(near(scene_zoom(Canvas { w: 853.0, h: 480.0 }), 1.0));
+    // The GKD's 800x720: larger, as far as the printer and the sheet at rest fit across.
+    let gkd = scene_zoom(Canvas { w: 800.0, h: 720.0 });
+    assert!(gkd > 1.2 && gkd < 1.25, "{gkd}");
+    // The sheet at rest ends 668 across the 720 scene; scaled about the middle, it stays on.
+    assert!(400.0 + (668.0 - 360.0) * gkd < 800.0);
+    // The printer starts about 40 across.
+    assert!(400.0 - (360.0 - 40.0) * gkd > 0.0);
+    // A square 720x720: a little larger, by the width.
+    let square = scene_zoom(Canvas { w: 720.0, h: 720.0 });
+    assert!(square > 1.0 && square < 1.1, "{square}");
+}
