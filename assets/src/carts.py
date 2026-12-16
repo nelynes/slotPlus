@@ -2936,7 +2936,8 @@ X32_POSTS = ((40, 96), (234, 96))
 # (2026-12-15). Seen from the front: a wide black lozenge of a head, half as wide again as
 # a cart; the raised cart slot along its top; a line sweeping across it, high at the ends
 # and low in the middle, glossy above and matte below; a glossy shield of a plaque in the
-# middle (left blank: no makers' names or marks); a few vent slits at each end; and under
+# middle, with 32X on it under a white strip (the user asked for the name, in a face of
+# our own; no maker's name); a few vent slits at each end; and under
 # it the narrower stem, with two openings, that goes down into the console's slot. Whole,
 # in its own colour.
 
@@ -3012,6 +3013,14 @@ def x32_adapter():
     smooth = np.clip(upper + shield, 0, 1) * 0.9
     neutral = shade(height, body, np.zeros_like(body), seed=201, occlusion=occl, smooth=smooth)
     rgb = overlay(neutral, X32A_SHELL)
+    # The name on the shield, under a white strip (the user, 2026-12-15): in slotPlus's own
+    # label face, not the maker's lettering.
+    strip = f(c.rrect(c.layer(), 180, 49.5, 240, 53.5, 0.4))
+    name = f(c.text(c.layer(), 210, 70, "32X", 25, weight=0.5))
+    mark = np.clip(strip + name, 0, 1) * shield
+    shine = np.linspace(1.0, 0.86, c.H)[:, None, None]
+    white = np.array([232, 232, 228], np.float32)[None, None, :] * shine
+    rgb = rgb * (1 - mark[..., None]) + white * mark[..., None]
     rgba_colour(rgb, body).save(os.path.join(ASSETS, "x32_adapter.png"))
 
 
