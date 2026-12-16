@@ -479,8 +479,17 @@ pub const NES_LIGHT: (f32, f32) = (66.0, 49.0);
 /// is seated, before the game takes the screen (the user, 2026-12-12). The plugged strip
 /// has it lit already.
 pub fn draw_power_light(canvas: Canvas, alpha: f32, out: &mut Vec<Draw>) {
-    let x = canvas.centred(crate::bitmaps::SLOT_W as f32) + NES_LIGHT.0;
-    let y = band_y(canvas) + NES_LIGHT.1;
+    draw_power_light_at(canvas, NES_LIGHT, alpha, out);
+}
+
+/// slotPlus (GKD): where the Genesis slot's power light sits, in its red strip in front of
+/// the slot, as `LED` in tools/slot_art/genesis.py.
+pub const MD_LIGHT: (f32, f32) = (360.0, 51.0);
+
+/// A slot's power light, lit, at its place on the strip.
+pub fn draw_power_light_at(canvas: Canvas, at: (f32, f32), alpha: f32, out: &mut Vec<Draw>) {
+    let x = canvas.centred(crate::bitmaps::SLOT_W as f32) + at.0;
+    let y = band_y(canvas) + at.1;
     let mut rect = |dx: f32, dy: f32, w: f32, h: f32, c: [f32; 3], a: f32| {
         out.push(Draw::Rect {
             x: x + dx,

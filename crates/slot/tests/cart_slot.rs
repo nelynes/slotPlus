@@ -250,3 +250,19 @@ fn the_master_system_has_a_dark_slot_of_its_own() {
     }
     assert!(!bespoke_slot_light(Platform::Sms), "black keeps light ink");
 }
+
+#[test]
+fn the_genesis_has_a_dark_slot_of_its_own_with_its_light_in_the_red_strip() {
+    use slot_ui::{bespoke_slot, bespoke_slot_light, SLOT_H, SLOT_W};
+    let strips = bespoke_slot(Platform::Md).expect("its own");
+    for s in strips {
+        assert_eq!(s.len(), (SLOT_W * SLOT_H * 4) as usize);
+    }
+    assert!(!bespoke_slot_light(Platform::Md), "black keeps light ink");
+    // The light is under the mouth, in the middle of the strip; lit in the plugged strip,
+    // dark in the front one.
+    let (x, y) = (slot_ui::MD_LIGHT.0 as u32, slot_ui::MD_LIGHT.1 as u32);
+    assert_eq!(x, SLOT_W / 2);
+    let red = |s: &[u8]| s[((y * SLOT_W + x) * 4) as usize];
+    assert!(red(strips[2]) > 200 && red(strips[1]) < 140);
+}

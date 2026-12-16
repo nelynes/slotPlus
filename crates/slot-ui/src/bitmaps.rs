@@ -223,6 +223,9 @@ const SLOT_NES_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_nes_plu
 const SLOT_SNES_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_snes_back.png");
 const SLOT_SNES_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_snes_front.png");
 const SLOT_SNES_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_snes_plugged.png");
+const SLOT_MD_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_md_back.png");
+const SLOT_MD_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_md_front.png");
+const SLOT_MD_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_md_plugged.png");
 const SLOT_SMS_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_sms_back.png");
 const SLOT_SMS_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_sms_front.png");
 const SLOT_SMS_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_sms_plugged.png");
@@ -789,6 +792,19 @@ pub fn bespoke_slot(platform: slot_store::Platform) -> Option<[&'static [u8]; 3]
                 load(SLOT_SMS_BACK_PNG, SLOT_W, SLOT_H, &B),
                 load(SLOT_SMS_FRONT_PNG, SLOT_W, SLOT_H, &F),
                 load(SLOT_SMS_PLUGGED_PNG, SLOT_W, SLOT_H, &P),
+            ])
+        }
+        // slotPlus (GKD): the first Genesis from above: the slot in its glossy disc and ring,
+        // the red strip in front with the power light (lit in the plugged strip), the vent
+        // grille, RESET and the power switch. 32X carts go in here too, on the same shelf.
+        Platform::Md => {
+            static B: OnceLock<Vec<u8>> = OnceLock::new();
+            static F: OnceLock<Vec<u8>> = OnceLock::new();
+            static P: OnceLock<Vec<u8>> = OnceLock::new();
+            Some([
+                load(SLOT_MD_BACK_PNG, SLOT_W, SLOT_H, &B),
+                load(SLOT_MD_FRONT_PNG, SLOT_W, SLOT_H, &F),
+                load(SLOT_MD_PLUGGED_PNG, SLOT_W, SLOT_H, &P),
             ])
         }
         // The grey Game Gear.

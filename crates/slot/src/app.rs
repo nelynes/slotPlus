@@ -12910,7 +12910,7 @@ impl App {
         }
         .draw(out);
         if self.nes_slot_shown() {
-            slot_ui::draw_power_light(self.canvas(), 1.0, out);
+            slot_ui::draw_power_light_at(self.canvas(), self.power_light_at(), 1.0, out);
             if Self::is_disk(cart) && self.drive_slot.is_some() {
                 slot_ui::draw_drive_lamp(self.canvas(), 1.0, out);
             }
@@ -14507,7 +14507,7 @@ impl App {
         // with the slot as the game takes the screen.
         if self.nes_slot_shown() && self.seat() >= 1.0 {
             let alpha = 1.0 - self.screen.clamp(0.0, 1.0);
-            slot_ui::draw_power_light(self.canvas(), alpha, out);
+            slot_ui::draw_power_light_at(self.canvas(), self.power_light_at(), alpha, out);
             if Self::is_disk(cart) && self.drive_slot.is_some() {
                 slot_ui::draw_drive_lamp(self.canvas(), alpha, out);
             }
@@ -14517,13 +14517,31 @@ impl App {
     /// slotPlus (GKD): whether the slot drawn now is one with a power light: the NES's or
     /// the SNES's own (the light sits in the same place on both).
     fn nes_slot_shown(&self) -> bool {
-        let lit =
-            |p: Option<Platform>| matches!(p, Some(Platform::Nes | Platform::Snes | Platform::N64));
+        // slotPlus (GKD): and the Genesis's, in its red strip. Not with a 32X cart in: the
+        // 32X's head sits over it.
+        let lit = |p: Option<Platform>| {
+            matches!(
+                p,
+                Some(Platform::Nes | Platform::Snes | Platform::N64 | Platform::Md)
+            )
+        };
         self.bespoke_now().is_some()
             && self.seated_cart().map_or_else(
                 || lit(self.shelves[self.shelf_at].0.platform()),
                 |c| lit(Some(c.platform)),
             )
+    }
+
+    /// Where the shown slot's power light is on its strip.
+    fn power_light_at(&self) -> (f32, f32) {
+        let platform = self
+            .seated_cart()
+            .map(|c| c.platform)
+            .or_else(|| self.shelves[self.shelf_at].0.platform());
+        match platform {
+            Some(Platform::Md) => slot_ui::MD_LIGHT,
+            _ => slot_ui::NES_LIGHT,
+        }
     }
 
     pub fn alert_visible(&self) -> bool {
