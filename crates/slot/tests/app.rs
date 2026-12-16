@@ -1955,6 +1955,25 @@ fn pad(s: &Session) -> u16 {
     s.emu().expect("no core in the slot").input().0
 }
 
+/// slotPlus 3.4: a PokeDaisy DS game can't rewind, and its L2 opens the core's companion, so
+/// L2 (Rewind, out of the box) reaches it as L2. Elsewhere L2 stays the Rewind shortcut.
+#[test]
+fn l2_reaches_a_pokedaisy_ds_game_and_not_a_gba_one() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Platinum.nds");
+    let mut s = session_playing(d.path());
+    assert_eq!(s.app().core(), Core::PokedaisyNds);
+    s.feed([RawEvent::Down(Btn::L2)], 100);
+    assert_ne!(pad(&s) & ButtonMask::L2, 0, "L2 didn't reach the DS game");
+    s.feed([RawEvent::Up(Btn::L2)], 120);
+    assert_eq!(pad(&s) & ButtonMask::L2, 0, "L2 stayed held");
+
+    let d = common::tmp_root_with_carts(&["Zzz"]);
+    let mut s = session_playing(d.path());
+    s.feed([RawEvent::Down(Btn::L2)], 100);
+    assert_eq!(pad(&s) & ButtonMask::L2, 0, "L2 reached a GBA game");
+    s.feed([RawEvent::Up(Btn::L2)], 120);
+}
+
 #[test]
 fn l_and_r_change_the_mode_on_a_game_boy_cart_and_not_on_a_gba_one() {
     let d = common::tmp_root_with_gb_carts(&["Tetris", "Zzz"]);

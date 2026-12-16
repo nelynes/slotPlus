@@ -314,6 +314,11 @@ impl Session {
         let latched = self.gestures.ff_latched();
         self.gestures.set_context(self.app.input_context());
         let mut entries = self.app.binding_table().entries();
+        // slotPlus 3.4: a PokeDaisy DS game has no rewind (its states are the DS's), and its
+        // L2 is the core's own (the companion), so the Rewind shortcut lets its button through.
+        if self.app.core() == Core::PokedaisyNds {
+            entries.retain(|e| e.action != Action::RewindStart);
+        }
         if self.app.restart_chord() {
             entries.insert(
                 0,
@@ -523,6 +528,13 @@ impl Session {
                 | Core::Dsperate
                 | Core::Music => self.pad.mask_with_own_xy(&controls),
                 _ => self.pad.mask(&controls),
+            };
+            // slotPlus 3.4: PokeDaisy DS's L2 opens its companion.
+            let mask = match self.app.core() {
+                Core::PokedaisyNds if self.pad.holds(Btn::L2) => {
+                    slot_retro::ButtonMask(mask.0 | slot_retro::ButtonMask::L2)
+                }
+                _ => mask,
             };
             let mask = match self.app.core() {
                 Core::Cygne => mask.wonderswan_for(self.ws_layout()),

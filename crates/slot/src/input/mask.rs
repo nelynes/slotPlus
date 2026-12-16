@@ -61,6 +61,11 @@ impl Pad {
         ButtonMask(self.mask(controls).0 | own)
     }
 
+    /// Whether `b` is held, for a core's own button no game button names (PokeDaisy DS's L2).
+    pub fn holds(&self, b: Btn) -> bool {
+        self.held.contains(&b)
+    }
+
     pub fn clear(&mut self) {
         self.held.clear();
         self.chorded.clear();
