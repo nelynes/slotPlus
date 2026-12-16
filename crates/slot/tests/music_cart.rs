@@ -70,3 +70,35 @@ fn it_plays_on_its_own_player_and_no_core_is_needed() {
     assert_eq!(s.app().core(), Core::Music);
     assert!(s.emu().is_some(), "the player is running");
 }
+
+/// slotPlus 3.4: Book-On sits beside Play-On whenever there are audiobooks, and plays on
+/// the same built-in player.
+#[test]
+fn book_on_sits_on_the_gba_shelf_with_audiobooks_and_plays_on_the_built_in_player() {
+    use slot_store::music::BOOKS_STEM;
+    let d = common::tmp_root_with_carts(&[]);
+    let carts = slot_store::scan_shelf(d.path(), Platform::Gba).unwrap();
+    assert!(!carts.iter().any(|c| c.stem == BOOKS_STEM));
+    song(&d.path().join("Audiobooks/A Book/01 Chapter.wav"));
+    let carts = slot_store::scan_shelf(d.path(), Platform::Gba).unwrap();
+    let books = carts
+        .iter()
+        .find(|c| c.stem == BOOKS_STEM)
+        .expect("Book-On");
+    assert!(slot_store::music::is_books(books));
+    assert_eq!(slot_ui::label_text(books), "Book-On, Audiobook Cart");
+
+    common::clocked(d.path());
+    let mut s = Session::boot(d.path().to_path_buf());
+    assert_eq!(s.app().shelf_stems(), vec![BOOKS_STEM]);
+    s.feed([RawEvent::Down(Btn::A)], 16);
+    s.feed([RawEvent::Up(Btn::A)], 32);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !matches!(s.app().phase(), Phase::Playing { .. }) {
+        assert!(Instant::now() < deadline, "the cart never seated");
+        s.update(1.0 / 60.0);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(s.app().core(), Core::Music);
+    assert!(s.emu().is_some(), "the player is running");
+}

@@ -150,6 +150,10 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
     if platforms.contains(&Platform::Gba) && crate::music::has_music(root) {
         carts.push(crate::music::music_cart(root));
     }
+    // slotPlus 3.4: Book-On beside it, whenever there are audiobooks.
+    if platforms.contains(&Platform::Gba) && crate::music::has_books(root) {
+        carts.push(crate::music::books_cart(root));
+    }
     // slotPlus 3.3: Splore, with the player's own PICO-8 on the card.
     // Its own blue shell, unless the player picked another in Cart Studio.
     if platforms.contains(&Platform::Pico8) {

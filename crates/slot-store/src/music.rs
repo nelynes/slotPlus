@@ -84,13 +84,113 @@ pub fn music_cart(root: &Path) -> Cart {
     }
 }
 
+/// Whether a cart is one of slotPlus's own audio carts, Play-On or Book-On: they share the
+/// built-in player, have no states or achievements, and play on with the lid shut.
 pub fn is_music(cart: &Cart) -> bool {
-    cart.platform == Platform::Gba && cart.stem == MUSIC_STEM && cart.rom.is_dir()
+    cart.platform == Platform::Gba
+        && (cart.stem == MUSIC_STEM || cart.stem == BOOKS_STEM)
+        && cart.rom.is_dir()
+}
+
+// slotPlus 3.4: Book-On, an audiobook cart beside Play-On, playing the card's `Audiobooks/`
+// folder: a book is a folder of its parts, or one file (an `.m4b` with its chapters).
+pub const BOOKS_DIR: &str = "Audiobooks";
+pub const BOOKS_STEM: &str = "slotPlus Books";
+pub const BOOKS_TITLE: &str = "Book-On";
+pub const BOOKS_CAPTION: &str = "Book-On, Audiobook Cart";
+pub const BOOKS_LABEL: &str = "System/books_label.png";
+/// Its plastic: a warm amber, to tell it from Play-On's white.
+pub const BOOKS_SHELL: &str = "auto e0a040 solid";
+/// The kinds of file a book can be made of: Play-On's, and `.m4b`.
+pub const BOOK_EXTENSIONS: [&str; 7] = ["mp3", "ogg", "oga", "flac", "wav", "m4a", "m4b"];
+
+pub fn books_dir(root: &Path) -> PathBuf {
+    root.join(BOOKS_DIR)
+}
+
+pub fn is_book_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| BOOK_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+fn holds_books(dir: &Path, depth: usize) -> bool {
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    let mut folders = Vec::new();
+    for entry in read.flatten() {
+        let path = entry.path();
+        if hidden(&path) {
+            continue;
+        }
+        if path.is_dir() {
+            folders.push(path);
+        } else if is_book_file(&path) {
+            return true;
+        }
+    }
+    depth > 0 && folders.iter().any(|f| holds_books(f, depth - 1))
+}
+
+/// Whether the card has audiobooks for Book-On.
+pub fn has_books(root: &Path) -> bool {
+    holds_books(&books_dir(root), 4)
+}
+
+/// Book-On: the card's own label for it if `Labels/GBA/` has one, or the one slotPlus ships.
+pub fn books_cart(root: &Path) -> Cart {
+    let own = root
+        .join("Labels")
+        .join(Platform::Gba.dir_name())
+        .join(format!("{BOOKS_STEM}.png"));
+    let shipped = root.join(BOOKS_LABEL);
+    let label = [own, shipped].into_iter().find(|p| p.is_file());
+    Cart {
+        platform: Platform::Gba,
+        stem: BOOKS_STEM.to_string(),
+        rom: books_dir(root),
+        label,
+        title: BOOKS_TITLE.to_string(),
+        code: String::new(),
+        shell: crate::ShellChoice::parse(BOOKS_SHELL),
+        tags: Vec::new(),
+    }
+}
+
+/// Whether a cart is Book-On.
+pub fn is_books(cart: &Cart) -> bool {
+    is_music(cart) && cart.stem == BOOKS_STEM
+}
+
+/// The name an audio cart goes by under the slot.
+pub fn caption(cart: &Cart) -> &'static str {
+    match is_books(cart) {
+        true => BOOKS_CAPTION,
+        false => MUSIC_CAPTION,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn book_on_is_there_only_with_books_on_the_card() {
+        let d = tempfile::tempdir().unwrap();
+        assert!(!has_books(d.path()));
+        let book = d.path().join("Audiobooks/An Author/A Book");
+        std::fs::create_dir_all(&book).unwrap();
+        std::fs::write(book.join("cover.jpg"), b"").unwrap();
+        assert!(!has_books(d.path()));
+        std::fs::write(book.join("Part 1.M4B"), b"").unwrap();
+        assert!(has_books(d.path()));
+        let cart = books_cart(d.path());
+        assert!(is_music(&cart) && is_books(&cart));
+        assert_eq!(cart.title, "Book-On");
+        assert_eq!(caption(&cart), "Book-On, Audiobook Cart");
+        assert!(!is_books(&music_cart(d.path())));
+    }
 
     #[test]
     fn the_cart_is_there_only_with_songs_on_the_card() {

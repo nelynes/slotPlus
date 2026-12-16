@@ -814,7 +814,7 @@ pub fn label_colour(title: &str) -> [u8; 3] {
 pub fn label_text(cart: &Cart) -> String {
     // slotPlus: the music cart's name is its own, not its stem's.
     if slot_store::music::is_music(cart) {
-        return slot_store::music::MUSIC_CAPTION.to_string();
+        return slot_store::music::caption(cart).to_string();
     }
     // slotPlus 3.3: a PICO-8 cart's name is the one its code gives.
     // A picture cart's stem keeps the `.p8` of `<name>.p8.png`, which isn't shown.

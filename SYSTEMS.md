@@ -17,6 +17,7 @@ For the Game Boy systems, and everything else Slot does, see the [Slot user guid
 - [PokeDaisy](#pokedaisy)
 - [PICO-8](#pico-8)
 - [Play-On, the music cart](#play-on-the-music-cart)
+- [Book-On, the audiobook cart](#book-on-the-audiobook-cart)
 - [A wired controller](#a-wired-controller)
 
 ## Things every added system shares
@@ -426,6 +427,37 @@ Inside, every file is a step on a staircase: folders are doors, songs are notes 
 | X | More: Add to Playlist, Delete Playlist, Sleep Timer (10 to 90 minutes), Sort By (name, newest added, year, artist or album), Jump To (a letter) and Lid Buttons |
 
 The volume is the handheld's own volume buttons. Shut the lid while a song plays and only the screen goes off: the music plays on, the volume buttons still work, and the handheld sleeps once the music stops. With the lid shut the shoulder buttons work too, a moment after it shuts: out of the box L1 goes back a song, R1 on a song, L2 plays and pauses and R2 changes the play order. Choose what each does (or nothing) in More → Lid Buttons: Play / Pause, Previous or Next Song, back or on 10 seconds, the volume, or the play order. For a pocket or a bag, turn on Hit Prevention at the bottom of the same page: with the lid shut, a shoulder button then works only once it has been held for half a second, so a knock does nothing. A song paused from the lid keeps the handheld awake for ten minutes, so the next press plays it again, and while the lid is shut a song that won't play is skipped over rather than stopping the music.
+
+## Book-On, the audiobook cart
+
+An amber Book-On cart joins Play-On on the Game Boy Advance shelf once there's a book in `Audiobooks/`. It keeps each book's place.
+
+| | |
+|---|---|
+| **Books** | In `Audiobooks/`, MP3, M4B, M4A, OGG, FLAC or WAV. A folder of files is one book, its files in name order (`Disc 1`, `Disc 2` folders inside it too); a file on its own is one book. Put books in a folder named for their author and the name shows under each title; several `.m4b` files side by side in a folder are a book each. |
+| **Chapters** | An `.m4b`'s own chapters; for a book of several files, each file is a chapter. |
+| **Covers** | A `cover` or `folder` picture in the book's folder, or the picture its file carries. |
+| **The shelf** | Books you're reading come first, the last one read at the top, then new ones, then finished ones, each with how far through it is. |
+| **Label art** | Its own label ships with slotPlus. `Labels/GBA/slotPlus Books.png` replaces it. |
+| **Saves** | Each book's place, speed and whether it's finished, and which book was playing. |
+
+### Controls
+
+| Press | On the shelf | Reading |
+|-------|--------------|---------|
+| A | Listen: the book from its place | Play and pause |
+| START | Play and pause | Play and pause |
+| Up / Down | Move (hold to scroll) | Speed: 0.8x to 2x, the voice's pitch kept |
+| Left / Right | A page at a time | Back 15 seconds, on 30 (hold to go again) |
+| L1 / R1 | | The chapter before (or the start of this one) and the next |
+| Y | | Back to 1x |
+| B | Back to the book playing | The shelf; the book plays on |
+| X | More: Sleep Timer, Mark as Finished, Start Over | More, for the book playing |
+| SELECT | Amber or Monochrome-ish | Amber or Monochrome-ish |
+
+Played again after a pause of five seconds or more, a book first goes back five seconds; opened from the shelf, or after the cart has been out, ten. The Sleep Timer runs 5 to 90 minutes, or until the end of the chapter. The book's speed is kept with it. A book read to its end is marked finished and goes to the end of the shelf; opened again, it starts from the beginning.
+
+As with Play-On, shut the lid while a book plays and only the screen goes off. With the lid shut, L1 and R1 go to the chapter before and the next, L2 plays and pauses, and R2 goes back 15 seconds.
 
 ## A wired controller
 

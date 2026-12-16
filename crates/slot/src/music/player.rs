@@ -80,16 +80,18 @@ const SAVE_MAGIC_1: &str = "slotplus-music 1";
 /// the lid: shut while a song plays, only the screen goes off.
 static PLAYING: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
-/// Whether the music cart for the card at `root` is playing a song.
+/// Whether the music cart for the card at `root` is playing a song (or, from 3.4, Book-On
+/// a book).
 pub fn playing(root: &Path) -> bool {
     let music = library::music_dir(root);
+    let books = slot_store::music::books_dir(root);
     PLAYING
         .lock()
-        .map(|p| p.as_deref() == Some(music.as_path()))
+        .map(|p| p.as_deref() == Some(music.as_path()) || p.as_deref() == Some(books.as_path()))
         .unwrap_or(false)
 }
 
-fn set_playing(top: &Path, on: bool) {
+pub(crate) fn set_playing(top: &Path, on: bool) {
     if let Ok(mut p) = PLAYING.lock() {
         match on {
             true => *p = Some(top.to_path_buf()),

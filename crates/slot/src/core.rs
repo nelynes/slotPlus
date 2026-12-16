@@ -75,7 +75,7 @@ pub fn open_core(
     // slotPlus: the music cart's player is built in: there's no library to find.
     if core == Core::Music {
         return Opened {
-            core: Box::new(crate::music::MusicPlayer::new()),
+            core: Box::new(crate::music::AudioCart::new()),
             named: true,
         };
     }
