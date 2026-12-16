@@ -180,9 +180,15 @@ impl Pace {
 /// count each time would stretch the sound in one present and squash it in the
 /// next, a pitch wobble on every note. Fast forward runs a chosen number of
 /// frames a present, so there the count that ran is the right divisor.
+///
+/// slotPlus 3.4: a locked present catching up on `span` display ticks runs `span` presents'
+/// frames, so at normal speed `span` times the average is expected too. Slot 1.16 divided by
+/// one present's average, so each catch-up made `span` times the sound it was owed (four
+/// presents of sound for two): the queue filled after every late frame and the extra was
+/// thrown away, a skip in the sound each time.
 fn audio_span(speed: Speed, owed: f64, span: u32, ran: u32) -> f64 {
     let expected = match speed {
-        Speed::Normal => owed,
+        Speed::Normal => owed * f64::from(span),
         _ => f64::from(ran),
     };
     f64::from(span) / expected
@@ -1977,6 +1983,27 @@ mod tests {
         assert!((per_present - 1.0).abs() < 0.001, "{per_present}");
         // Catching up on two presents at once makes two presents of sound.
         assert_eq!(locked_span(2), 2);
+    }
+
+    #[test]
+    fn catching_up_on_two_presents_makes_two_presents_of_sound() {
+        // slotPlus 3.4: a 60 fps core late for a display tick runs two frames in the next
+        // present; their sound is two presents' worth, not four.
+        let mut owed = Owed::new(59.83);
+        let ran: u32 = (0..2).map(|_| owed.take()).sum();
+        let span = locked_span(2);
+        let made = f64::from(ran) * audio_span(Speed::Normal, owed.nominal(), span, ran);
+        assert!((made - 2.0).abs() < 1e-9, "{made}");
+        // And the 75 fps WonderSwan, two ticks at once, the same.
+        let mut owed = Owed::new(75.47);
+        let (mut made, mut presents) = (0.0, 0);
+        for _ in 0..3000 {
+            let ran: u32 = (0..2).map(|_| owed.take()).sum();
+            let stretch = audio_span(Speed::Normal, owed.nominal(), locked_span(2), ran);
+            made += f64::from(ran) * stretch;
+            presents += 2;
+        }
+        assert!((made / f64::from(presents) - 1.0).abs() < 0.001, "{made}");
     }
 }
 
