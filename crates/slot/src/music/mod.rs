@@ -6,6 +6,7 @@ pub mod book_scene;
 pub mod books;
 pub mod chapters;
 pub mod cover;
+pub mod dance;
 pub mod decode;
 pub mod library;
 pub mod lid_awake;

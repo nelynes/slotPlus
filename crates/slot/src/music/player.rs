@@ -287,6 +287,8 @@ pub struct MusicPlayer {
     lid_hold: bool,
     /// slotPlus 3.3: a shoulder button paused the song with the lid shut.
     lid_paused: bool,
+    /// slotPlus 3.4: Yan-chan's dance, and the extras he does now and then.
+    dance: super::dance::Dance,
     /// slotPlus 3.3: Lid Buttons has been opened, so its row in More drops its blue dot (as a
     /// new row in Settings does). Kept in the save.
     lid_seen: bool,
@@ -433,6 +435,7 @@ impl MusicPlayer {
             lid_hold: false,
             lid_seen: false,
             lid_paused: false,
+            dance: super::dance::Dance::new(),
         }
     }
 
@@ -470,6 +473,15 @@ impl MusicPlayer {
     }
 
     /// How many places he can stand: a step for each file, and the pipe.
+    /// slotPlus 3.4: he's standing on the step of the song that's playing, dancing.
+    fn dancing(&self) -> bool {
+        matches!(self.moving, Move::Still)
+            && self.song.is_some()
+            && !self.paused
+            && self.playing_step().is_some()
+            && self.entries.get(self.cursor).map(Entry::path) == self.playing_step()
+    }
+
     fn spots(&self) -> usize {
         self.entries.len() + self.has_pipe() as usize
     }
@@ -1447,6 +1459,8 @@ impl MusicPlayer {
             })
             .collect();
         let (gx, gy, pose, shown) = self.guide_spot(view, dance, sounding, playing_step.as_deref());
+        // slotPlus 3.4: on the playing song's step he dances his whole dance.
+        let dancing = self.dancing().then(|| self.dance.step(frame));
         let pipe = self.has_pipe().then(|| {
             let (xs, yb) = step_at(n as f32 + 1.0 - view);
             (xs.round() as i32 + 2, yb.round() as i32)
@@ -1573,7 +1587,10 @@ impl MusicPlayer {
 
         // Him.
         if shown > 0 {
-            s.guide(gx, gy, pose, shown);
+            match dancing {
+                Some(step) => super::dance::draw(s, gx, gy, shown, step),
+                None => s.guide(gx, gy, pose, shown),
+            }
         }
         if door_shown {
             s.exit_door(door.0, door.1, frame);
@@ -1954,7 +1971,9 @@ impl RetroCore for MusicPlayer {
         self.take_cover();
         self.take_tags();
         self.tick_sleep();
-        set_playing(&self.top, self.song.is_some() && !self.paused);
+        let sounding = self.song.is_some() && !self.paused;
+        set_playing(&self.top, sounding);
+        self.dance.tick(self.frame, sounding, self.dancing());
         self.lid_paused &= self.paused && self.song.is_some();
         lid_keys::publish_paused(self.lid_paused);
         self.draw();

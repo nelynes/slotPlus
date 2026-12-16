@@ -412,7 +412,7 @@ Not a system, but it lives on a shelf like one: a white Play-On cart on the Game
 
 ### Controls
 
-Inside, every file is a step on a staircase: folders are doors, songs are notes and playlists are two notes, and a little cart climbs it.
+Inside, every file is a step on a staircase: folders are doors, songs are notes and playlists are two notes, and a little cart climbs it. He's Yan-chan. While a song plays he dances on its step: swaying, stepping side to side, hopping and cheering. Every half a minute to two minutes of music he does something more: spins round, leaps with a flip, or puts on a pair of shades and strikes a few poses.
 
 | Press | Does |
 |-------|------|
