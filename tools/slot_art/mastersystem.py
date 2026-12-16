@@ -10,9 +10,8 @@ black case with its sloped, lighter ends; the vent slits along its back edge;
 the cartridge slot in its raised black frame; and in front of the slot the red
 panel, with the RESET bar on the left and the PAUSE bar on the right (each a
 black bar with its button at the outer end) and CARTRIDGE INPUT under the slot.
-The red pinstripe runs along the front edge. slotPlus is printed in white where
-the maker's name was, on the right as the battery and clock sit over the
-strip's left. The console has no power light. No maker's names or marks.
+The red pinstripe runs along the front edge. No name is printed on it (the
+user). The console has no power light. No maker's names or marks.
 """
 
 import argparse
@@ -132,10 +131,6 @@ def body():
     d.text(((left + right) // 2 - 6, 50), 'CARTRIDGE INPUT', font=font, fill=INK, anchor='mm')
     ax = (left + right) // 2 + 42
     d.polygon([(ax - 3, 53), (ax + 3, 53), (ax, 47)], fill=INK)
-
-    # slotPlus, printed in white where the maker's name was.
-    word_font = ImageFont.truetype(str(FONT), 14)
-    d.text((PANEL[2] + 18, 14), 'slotPlus', font=word_font, fill=rgb(INK, 0.92))
     return out
 
 

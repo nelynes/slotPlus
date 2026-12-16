@@ -10,9 +10,8 @@ model of the Genesis from above, after the user's reference photographs
 the matt black case; the great glossy disc the cartridge slot sits in, with its
 raised glossy ring round it; in front of the slot the red strip with POWER, the
 power light and ON; on the left the vent grille at the back and, in front of
-it, the white RESET button and the ON/OFF slide switch; slotPlus printed in
-white on the right, as the battery and clock sit over the strip's ends. The
-power light is dark until a cart is in (the plugged strip). No maker's names
+it, the white RESET button and the ON/OFF slide switch. No name is printed on
+it (the user). The power light is dark until a cart is in (the plugged strip). No maker's names
 or marks are drawn.
 """
 
@@ -124,9 +123,6 @@ def body():
     d.text((sx0 + 4, sy1 + 7), 'ON', font=font, fill=INK, anchor='mm')
     d.text((sx1 - 6, sy1 + 7), 'OFF', font=font, fill=INK, anchor='mm')
 
-    # slotPlus, printed in white on the right of the disc.
-    word = ImageFont.truetype(str(FONT), 14)
-    d.text((556, 22), 'slotPlus', font=word, fill=rgb(INK, 0.92))
     return out
 
 
