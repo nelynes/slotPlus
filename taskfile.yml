@@ -26,10 +26,9 @@ vars:
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
   # PokeDaisy: upstream's dev branch (1.7.1 beta; the user, 2026-12-15), cloned with the
   # submodules it pins (mGBA, armGBA, zlib, dsperate-lr), whose commits go in the source's
-  # SLOTPLUS-SOURCE.txt. Followed for now while it builds; to be pinned to the commit a working
-  # build used. 41d451e0, the commit plorpOS named, isn't on GitLab's branches. 1.6.2.2 (fd7fbf65)
-  # before.
-  POKEDAISY_COMMIT: dev
+  # SLOTPLUS-SOURCE.txt. Pinned to 3a0a483c (dev, 2026-12-16), the first commit that built all
+  # three cores here (test build run 49808298901). 1.6.2.2 (fd7fbf65) before.
+  POKEDAISY_COMMIT: 3a0a483cb66a47d754e2b44a5491ada226846d24
   DSPERATE_COMMIT: 0688b410e0fc7f373023a7b4b0eb6caf48ce5f6d
   EXFATPROGS_VERSION: 1.4.3
   EXFATPROGS_SHA256: 4b5052cba6ff9f6dcb1c63eeeac328620472c5b0b3caf3d38e4ada50e75469d3
