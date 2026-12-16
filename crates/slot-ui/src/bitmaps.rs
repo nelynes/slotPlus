@@ -223,6 +223,9 @@ const SLOT_NES_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_nes_plu
 const SLOT_SNES_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_snes_back.png");
 const SLOT_SNES_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_snes_front.png");
 const SLOT_SNES_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_snes_plugged.png");
+const SLOT_SMS_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_sms_back.png");
+const SLOT_SMS_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_sms_front.png");
+const SLOT_SMS_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_sms_plugged.png");
 const SLOT_N64_BACK_PNG: &[u8] = include_bytes!("../../../assets/slot_n64_back.png");
 const SLOT_N64_FRONT_PNG: &[u8] = include_bytes!("../../../assets/slot_n64_front.png");
 const SLOT_N64_PLUGGED_PNG: &[u8] = include_bytes!("../../../assets/slot_n64_plugged.png");
@@ -774,6 +777,18 @@ pub fn bespoke_slot(platform: slot_store::Platform) -> Option<[&'static [u8]; 3]
                 load(SLOT_N64_BACK_PNG, SLOT_W, SLOT_H, &B),
                 load(SLOT_N64_FRONT_PNG, SLOT_W, SLOT_H, &F),
                 load(SLOT_N64_PLUGGED_PNG, SLOT_W, SLOT_H, &P),
+            ])
+        }
+        // slotPlus (GKD): the black Master System from above: its slot in a raised frame, the
+        // red panel in front with RESET and PAUSE. It has no power light.
+        Platform::Sms => {
+            static B: OnceLock<Vec<u8>> = OnceLock::new();
+            static F: OnceLock<Vec<u8>> = OnceLock::new();
+            static P: OnceLock<Vec<u8>> = OnceLock::new();
+            Some([
+                load(SLOT_SMS_BACK_PNG, SLOT_W, SLOT_H, &B),
+                load(SLOT_SMS_FRONT_PNG, SLOT_W, SLOT_H, &F),
+                load(SLOT_SMS_PLUGGED_PNG, SLOT_W, SLOT_H, &P),
             ])
         }
         // The grey Game Gear.

@@ -240,3 +240,13 @@ fn the_pokedaisy_shelf_shows_its_slot_whichever_system_is_in_front() {
     assert_eq!(a.shelf_platform_name(), Some("PokeDaisy"));
     assert!(drawn(&a, 31) && drawn(&a, 32) && !drawn(&a, 1));
 }
+
+#[test]
+fn the_master_system_has_a_dark_slot_of_its_own() {
+    use slot_ui::{bespoke_slot, bespoke_slot_light, SLOT_H, SLOT_W};
+    let strips = bespoke_slot(Platform::Sms).expect("its own");
+    for s in strips {
+        assert_eq!(s.len(), (SLOT_W * SLOT_H * 4) as usize);
+    }
+    assert!(!bespoke_slot_light(Platform::Sms), "black keeps light ink");
+}
