@@ -1955,6 +1955,21 @@ fn pad(s: &Session) -> u16 {
     s.emu().expect("no core in the slot").input().0
 }
 
+/// slotPlus 3.4: a PokeDaisy game keeps the audio output open, as its companion's silence let
+/// it go and its coming back lost the game's sound. Other games let it go after silence.
+#[test]
+fn a_pokedaisy_game_keeps_the_audio_output_open() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Platinum.nds");
+    let s = session_playing(d.path());
+    assert!(s.app().expects_sound(), "PokeDaisy DS");
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Sapphire.gba");
+    let s = session_playing(d.path());
+    assert!(s.app().expects_sound(), "PokeDaisy GBA");
+    let d = common::tmp_root_with_carts(&["Zzz"]);
+    let s = session_playing(d.path());
+    assert!(!s.app().expects_sound(), "a GBA game");
+}
+
 /// slotPlus 3.4: a PokeDaisy DS game's own controls: L2 (its companion), R2 (the other screen)
 /// and SELECT with the D-pad and A (its stylus) reach it, not slot's shortcuts on them.
 /// Elsewhere L2 stays Rewind.

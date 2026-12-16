@@ -11862,7 +11862,14 @@ impl App {
         matches!(
             self.phase,
             Phase::Inserting { resumed: false, .. } | Phase::Ejecting { .. }
-        )
+        ) || self.pokedaisy_playing()
+    }
+
+    /// slotPlus 3.4: a PokeDaisy game keeps the audio output open. Its companion and quick menu
+    /// send silence, and after 3 s of it the output was let go; opening it again as the game
+    /// came back took long enough to lose up to half a second of the game's sound.
+    fn pokedaisy_playing(&self) -> bool {
+        self.playing_platform().is_pokedaisy() && matches!(self.phase, Phase::Playing { .. })
     }
 
     pub fn set_two_panels(&mut self, on: bool) {
