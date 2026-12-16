@@ -536,7 +536,7 @@ impl Dock {
                 adapter_h: crate::bitmaps::BSX_H as f32,
             },
             // A 32X cart goes two fifths of the way down into the slot in the 32X's top;
-            // the 32X is wider than the cart.
+            // the 32X is half as wide again as the cart.
             Dock::Sega32x => DockSpec {
                 level: 104.0,
                 head_foot: 104.0,

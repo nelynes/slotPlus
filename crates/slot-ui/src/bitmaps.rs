@@ -386,8 +386,8 @@ pub fn bsx_adapter() -> &'static [u8] {
 /// slotPlus (GKD): the 32X, the unit a 32X cart goes into, whole and in its own colour
 /// (`x32_adapter.png`, assets/src/carts.py x32_adapter). Only ever drawn docking a 32X cart.
 const X32_ADAPTER_PNG: &[u8] = include_bytes!("../../../assets/x32_adapter.png");
-pub const X32A_W: u32 = 330;
-pub const X32A_H: u32 = 200;
+pub const X32A_W: u32 = 420;
+pub const X32A_H: u32 = 210;
 
 pub fn x32_adapter() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();

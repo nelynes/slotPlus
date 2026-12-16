@@ -2932,57 +2932,85 @@ X32_POSTS = ((40, 96), (234, 96))
 
 # --------------------------------------------------------------------------
 # The 32X itself (slotPlus, GKD), the unit a 32X cart goes into, as the Satellaview's
-# adapter cart is drawn for a memory pack: seen from the front, a wide black head with
-# rounded shoulders and the cart slot along its top, vents either side of a plain raised
-# plaque, and under it the narrower stem that goes down into the console's slot. Drawn
-# from memory, with no reference; whole, in its own colour. No makers' names or marks.
+# adapter cart is drawn for a memory pack; after the user's reference photographs
+# (2026-12-15). Seen from the front: a wide black lozenge of a head, half as wide again as
+# a cart; the raised cart slot along its top; a line sweeping across it, high at the ends
+# and low in the middle, glossy above and matte below; a glossy shield of a plaque in the
+# middle (left blank: no makers' names or marks); a few vent slits at each end; and under
+# it the narrower stem, with two openings, that goes down into the console's slot. Whole,
+# in its own colour.
 
-X32A_W, X32A_H = 330, 200
-X32A_HEAD_Y = 122  # the head ends here; the stem goes on down
-X32A_STEM = (44, 286)
-X32A_SHELL = (0x26, 0x26, 0x2a)
+X32A_W, X32A_H = 420, 210
+X32A_HEAD = (16, 142)  # the head's top and bottom
+X32A_HUMP = (60, 360, 26)  # the cart slot's hump: left, right, bottom
+X32A_STEM = (112, 308)
+X32A_SHELL = (0x24, 0x24, 0x28)
+
+
+def x32_wave(x):
+    """The sweeping line's height at x: high at the ends, low in the middle."""
+    t = np.abs((x - X32A_W / 2) / (X32A_W / 2))
+    return 112.0 - 34.0 * t ** 1.7
 
 
 def x32_adapter():
     w, h = X32A_W, X32A_H
     c = Canvas(w, h)
+    hy0, hy1 = X32A_HEAD
+    ux0, ux1, uy1 = X32A_HUMP
     sx0, sx1 = X32A_STEM
-    head = f(c.rrect(c.layer(), 1, 0, w - 1, X32A_HEAD_Y, 26))
-    head = np.maximum(head, f(c.rrect(c.layer(), 1, 0, w - 1, 40, 12)))
-    stem = f(c.rrect(c.layer(), sx0, X32A_HEAD_Y - 30, sx1, h, 5))
-    body = np.maximum(head, stem)
-    # The cart slot's mouth along the top, and the lip round it.
-    mouth = f(c.rrect(c.layer(), 22, -6, w - 22, 9, 4))
-    lip = f(c.rrect(c.layer(), 16, -6, w - 16, 15, 7))
-    plaque = f(c.rrect(c.layer(), 112, 44, 218, 92, 10))
-    vents = c.layer()
-    for k in range(6):
-        y = 46 + k * 8.0
-        c.rrect(vents, 30, y, 96, y + 3.2, 1.6)
-        c.rrect(vents, w - 96, y, w - 30, y + 3.2, 1.6)
-    # The step where the head overhangs the stem, and the stem's two guide grooves.
-    step = f(c.rrect(c.layer(), sx0, X32A_HEAD_Y, sx1, X32A_HEAD_Y + 5, 0))
-    guides = c.layer()
-    for x in (sx0 + 26, sx1 - 26):
-        c.rrect(guides, x - 0.8, X32A_HEAD_Y + 8, x + 0.8, h, 0.4)
+    head = f(c.rrect(c.layer(), 2, hy0, w - 2, hy1, 46))
+    hump = f(c.rrect(c.layer(), ux0, 0, ux1, uy1 + 14, 9))
+    stem = f(c.rrect(c.layer(), sx0, hy1 - 30, sx1, h, 5))
+    body = np.maximum(np.maximum(head, hump), stem)
+    top = np.maximum(head, hump)
     xs = np.linspace(0, w, c.W)[None, :]
     ys = np.linspace(0, h, c.H)[:, None]
-    # The head bulges: highest across its middle, falling to the sides and the foot.
-    bulge = (1 - np.clip(np.abs(xs - w / 2) / (w / 2), 0, 1) ** 2.4) * head
-    bulge = bulge * (1 - 0.5 * np.clip((ys - 70) / (X32A_HEAD_Y - 70), 0, 1) ** 2)
+    wave = x32_wave(xs)
+    upper = np.clip((wave - ys) / 1.2, 0, 1) * top  # above the line: the glossy part
+    lower = (1 - np.clip((wave - ys) / 1.2, 0, 1)) * head
+    # The slot's mouth along the hump's top, and the two keys in it.
+    mouth = f(c.rrect(c.layer(), ux0 + 10, -6, ux1 - 10, 7, 3))
+    # The shield: wide at the top, narrower at the foot, well rounded.
+    raw = f(c.poly(c.layer(), [(150, 40), (270, 40), (254, 88), (166, 88)]))
+    pad = int(8 * S)
+    shield = (ndimage.gaussian_filter(np.pad(raw, pad), 5.0 * S) > 0.5).astype(np.float32)[pad:-pad, pad:-pad]
+    vents = c.layer()
+    for k in range(4):
+        for x in (372 + k * 6.0, w - 372 - k * 6.0 - 2.4):
+            c.rrect(vents, x, 58 - k * 1.5, x + 2.4, 74 - k * 1.5, 1.2)
+    windows = c.layer()
+    for x0 in (sx0 + 30, sx1 - 30 - 50):
+        c.rrect(windows, x0, 160, x0 + 50, 178, 1.5)
+    step = f(c.rrect(c.layer(), sx0, hy1, sx1, hy1 + 6, 0))
 
-    height = bevel(body, 5.0) * 2.8
-    height += bulge * 2.2
-    height -= soft(lip, 0.8) * 0.8
-    height -= soft(mouth, 0.6) * 3.0
-    height += soft(plaque, 0.8) * 0.9
+    # The head bulges: highest across its middle, rolling off to the ends and the foot.
+    t = np.clip(np.abs(xs - w / 2) / (w / 2), 0, 1)
+    v = np.clip((ys - hy0) / (hy1 - hy0), 0, 1)
+    bulge = (1 - t ** 2.6) * (1 - np.abs(v - 0.45) ** 2.2 * 1.6) * head
+    height = bevel(body, 6.0) * 3.0
+    height += np.clip(bulge, 0, 1) * 2.4
+    height += soft(upper, 0.8) * 0.9  # the glossy part stands a little proud of the band
+    height += soft(hump, 1.0) * 1.2 * (1 - head)
+    height -= soft(mouth, 0.6) * 3.2
+    ring = np.clip(soft(shield, 0.5) * 4 * (1 - soft(shield, 0.5)), 0, 1)
+    height += soft(shield, 0.8) * 0.7
+    height -= ring * 1.0
     height -= soft(f(vents), 0.4) * 2.0
-    height -= soft(f(guides), 0.3) * 1.0
-    height -= stem * (1 - head) * 1.6
-    occl = soft(mouth, 0.8) * 80 + soft(f(vents), 0.6) * 46 + soft(step, 1.6) * 40 * stem
-    occl += soft(f(guides), 0.6) * 8 + stem * (1 - head) * 6
-    well = np.zeros_like(body)
-    neutral = shade(height, body, well, seed=201, occlusion=occl, smooth=plaque)
+    height -= soft(f(windows), 0.4) * 2.4
+    height -= stem * (1 - head) * 1.8
+    occl = soft(mouth, 0.8) * 80 + soft(f(vents), 0.6) * 50 + soft(f(windows), 0.6) * 60
+    occl += soft(step, 2.0) * 44 * stem * (1 - head) + stem * (1 - head) * 8
+    # Matte below the line and lighter for it; glossy above, darker, with a soft streak of
+    # light following the line and another across the shield.
+    occl -= lower * 9
+    occl += upper * 5
+    streak = np.exp(-((wave - ys - 9) / 5.0) ** 2) * upper * (1 - shield)
+    occl -= streak * 11
+    occl -= np.exp(-((ys - 52) / 7.0) ** 2) * shield * 16
+    occl += ring * 12 + shield * 3
+    smooth = np.clip(upper + shield, 0, 1) * 0.9
+    neutral = shade(height, body, np.zeros_like(body), seed=201, occlusion=occl, smooth=smooth)
     rgb = overlay(neutral, X32A_SHELL)
     rgba_colour(rgb, body).save(os.path.join(ASSETS, "x32_adapter.png"))
 
