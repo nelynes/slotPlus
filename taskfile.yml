@@ -24,10 +24,12 @@ vars:
   SDL2_VERSION: 2.30.8
   SDL2_SHA256: 380c295ea76b9bd72d90075793971c8bcb232ba0a69a9b14da4ae8f603350058
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
-  # PokeDaisy: upstream's dev branch at 41d451e0 (2026-12-15, 1.7.1-beta.5+; the user, 2026-12-15),
-  # cloned with the submodules it pins (mGBA, armGBA, zlib, dsperate-lr), whose commits go in the
-  # source's SLOTPLUS-SOURCE.txt. 1.6.2.2 (fd7fbf65) before.
-  POKEDAISY_COMMIT: 41d451e0
+  # PokeDaisy: upstream's dev branch (1.7.1 beta; the user, 2026-12-15), cloned with the
+  # submodules it pins (mGBA, armGBA, zlib, dsperate-lr), whose commits go in the source's
+  # SLOTPLUS-SOURCE.txt. Followed for now while it builds; to be pinned to the commit a working
+  # build used. 41d451e0, the commit plorpOS named, isn't on GitLab's branches. 1.6.2.2 (fd7fbf65)
+  # before.
+  POKEDAISY_COMMIT: dev
   DSPERATE_COMMIT: 0688b410e0fc7f373023a7b4b0eb6caf48ce5f6d
   EXFATPROGS_VERSION: 1.4.3
   EXFATPROGS_SHA256: 4b5052cba6ff9f6dcb1c63eeeac328620472c5b0b3caf3d38e4ada50e75469d3

@@ -70,7 +70,19 @@ fetch() {
 	git clone -q --filter=blob:none --no-checkout "$repo" "$work/clone"
 	# The commit may be given short; older git (the bullseye box's 2.30) takes no
 	# `--detach COMMIT`, and checking out a commit leaves the head detached anyway.
-	git -C "$work/clone" -c advice.detachedHead=false checkout -q "$commit^{commit}"
+	# A commit, or a branch (`dev`, which is followed: its commit then goes in the source's
+	# SLOTPLUS-SOURCE.txt). A commit not on any branch is reported with the branches' heads.
+	if git -C "$work/clone" rev-parse -q --verify "$commit^{commit}" >/dev/null; then
+		at="$commit"
+	elif git -C "$work/clone" rev-parse -q --verify "origin/$commit^{commit}" >/dev/null; then
+		at="origin/$commit"
+	else
+		echo "pokedaisy: $commit is not in $repo; its branches:" >&2
+		git -C "$work/clone" branch -r -v --no-abbrev | head -20 >&2
+		git -C "$work/clone" log --oneline -8 origin/dev >&2 || true
+		exit 1
+	fi
+	git -C "$work/clone" -c advice.detachedHead=false checkout -q "$at"
 	# shellcheck disable=SC2086
 	git -C "$work/clone" submodule -q update --init --depth 1 $submodules ||
 		git -C "$work/clone" submodule -q update --init $submodules
