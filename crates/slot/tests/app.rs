@@ -1955,6 +1955,17 @@ fn pad(s: &Session) -> u16 {
     s.emu().expect("no core in the slot").input().0
 }
 
+/// slotPlus 3.4: PokeDaisy's games don't link: its Pokémon would otherwise take the Pokémon
+/// link, which reloads the game on armGBA, a core the PokeDaisy shelf doesn't run.
+#[test]
+fn a_pokedaisy_game_has_no_link() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Sapphire.gba");
+    let mut s = session_playing(d.path());
+    s.app_mut().apply(slot_input::Action::GameMenu);
+    assert_eq!(s.app().game_menu(), None, "the link screen opened");
+    assert_eq!(s.app().toast(), Some(slot_ui::Toast::NoLink));
+}
+
 /// slotPlus 3.4: a PokeDaisy game keeps the audio output open, as its companion's silence let
 /// it go and its coming back lost the game's sound. Other games let it go after silence.
 #[test]

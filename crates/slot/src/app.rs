@@ -16222,6 +16222,12 @@ impl App {
         ) {
             return self.refuse();
         }
+        // slotPlus 3.4: PokeDaisy's games don't link (its Gen 3 games would otherwise take the
+        // Pokémon link, which reloads them on armGBA, a core the PokeDaisy shelf doesn't run).
+        if self.platform.is_pokedaisy() {
+            self.hud.toast(Toast::NoLink, self.now());
+            return;
+        }
         if !self.has_wifi_hardware() {
             self.hud.toast(Toast::NoWifi, self.now());
             return;
