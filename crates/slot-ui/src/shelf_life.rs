@@ -1531,6 +1531,9 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Md => (50, 28),
         // slotPlus (GKD): on the 32X shell's back plastic, above its taller board.
         Platform::Sega32x => (52, 16),
+        // slotPlus (GKD): low on a Sega Card's board, under its sockets, the two stickers
+        // overlapping as the card is narrow.
+        Platform::Sms if crate::cart::mould_of(cart) == crate::bitmaps::Mould::SmsCard => (84, 122),
         // slotPlus (GKD): on the Master System shell's back plastic, above the board.
         Platform::Sms => (48, 12),
         _ => return None,
@@ -1574,6 +1577,9 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Snes | Platform::N64 => (172, 24),
         Platform::Md => (148, 28),
         Platform::Sega32x => (146, 16),
+        Platform::Sms if crate::cart::mould_of(cart) == crate::bitmaps::Mould::SmsCard => {
+            (112, 126)
+        }
         Platform::Sms => (148, 12),
         _ => return None,
     };

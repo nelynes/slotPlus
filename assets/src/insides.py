@@ -915,6 +915,78 @@ def sms(choice="a"):
 
 
 # --------------------------------------------------------------------------
+# Sega Card (slotPlus, GKD): its board fills the card: a small ROM across the top, the two
+# cores' sockets one above the other under it (the card is too narrow for them side by
+# side), and two rows of contacts along the foot. Drawn on the card's own canvas; carts.py
+# stands it in the Master System canvas.
+
+SMSCARD_W, SMSCARD_H = 112, 176
+SMSCARD_ROM = (24, 6, 88, 18)
+SMSCARD_SOCKETS = ((8, 24), (8, 72))  # top left corners on the card, as SMSCARD_SOCKET_* in board.rs
+SMSCARD_ROWS = ((150, 157.5), (160.5, 168))
+
+
+def smscard_pcb(c, body):
+    w, h = SMSCARD_W, SMSCARD_H
+    region = f(c.rrect(c.layer(), 2.5, 2.5, w - 2.5, h - 2.5, 4)) * body
+    b = Board(c, region, 216)
+    rows = []
+    for k, (gy0, gy1) in enumerate(SMSCARD_ROWS):
+        count = 22 - k
+        inset = 8 if k == 0 else 6
+        pitch = (w - 2 * inset) / count
+        rows.append(([inset + pitch * (n + 0.5) for n in range(count)], pitch, gy0, gy1))
+    fxs = rows[0][0]
+    rx0, ry0, rx1, ry1 = SMSCARD_ROM
+    legs = 12
+    lp = (rx1 - rx0) / legs
+    for i in range(legs):
+        lx = rx0 + lp * (i + 0.5)
+        b.run([(lx, ry1 + 2), (lx, ry1 + 4 + (i % 2) * 1.2)], 0.5)
+    # The ROM's outer legs, down the right-hand edge to the contacts.
+    for n in range(4):
+        x = 78 + n * 2.2
+        b.run([(rx1 + 2, ry0 + 3 + n * 2.4), (x + 12, ry0 + 3 + n * 2.4), (x + 12, 140), (fxs[-1 - n], 146), (fxs[-1 - n], 150)], 0.5)
+    # The sockets' pins: the lower's straight down to the contacts; the upper's lines leave
+    # by its right side and run down the edge past the lower one.
+    for k in range(6):
+        px = 14 + k * 10.4
+        sx, sy = SMSCARD_SOCKETS[0]
+        b.via(px, sy - 2.2, 0.9)
+        sx, sy = SMSCARD_SOCKETS[1]
+        b.via(px, sy - 2.2, 0.9)
+        kf = int(np.clip(round((px - fxs[0]) / rows[0][1]), 0, len(fxs) - 6))
+        b.run([(px, sy + 47), (px, 142), (fxs[kf], 146), (fxs[kf], 150)], 0.5)
+    for k in range(5):
+        y = 30 + k * 7
+        b.run([(73, y), (76 + k * 1.8, y), (76 + k * 1.8, 138), (fxs[12 + k], 146), (fxs[12 + k], 150)], 0.5)
+    keep = [(rx0 - 4, ry0 - 4, rx1 + 4, ry1 + 7), (4, 20, 76, 122), (2, 144, w - 2, h - 2),
+            (76, 20, 110, 140)]
+    b.wander(10, (4, 120, 108, 144), keep, width=0.5)
+    b.fill_traces()
+
+    for (xs, pitch, gy0, gy1) in rows:
+        b.fingers(xs, pitch, gy0, gy1)
+    b.chip(*SMSCARD_ROM, "b", lp, leg=2.2, seed=217)
+    for (sx, sy) in SMSCARD_SOCKETS:
+        b.silk(sx - 1, sy - 1, sx + 65, sy + 47, 0.5, 1.6)
+    b.text(98, 47, "CORE 1", 5)
+    b.text(98, 95, "CORE 2", 5)
+    b.mark(108, 130, year_px=5, name_px=7)
+    b.fill_vias()
+    return b.finish()
+
+
+def smscard():
+    c = Canvas(SMSCARD_W, SMSCARD_H)
+    body = f(c.rrect(c.layer(), 0, 0, SMSCARD_W, SMSCARD_H, 5))
+    rgb, alpha = smscard_pcb(c, body)
+    # A card has no back half to speak of: a thin plastic floor under the board.
+    inside = moulded(c, body, 218, wall=2.0, board=alpha)
+    return inside, K.rgba_colour(rgb, alpha)
+
+
+# --------------------------------------------------------------------------
 # Genesis / Mega Drive, after the user's photograph of one opened (2026-12-15): a plain
 # board across the lower part of the shell, the shell's posts through the upper hole at
 # each end and an open hole under each, one long ROM, a capacitor in each lower corner,

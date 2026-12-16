@@ -48,6 +48,7 @@ pub(crate) fn extra_mask(mould: bitmaps::Mould) -> &'static [u8] {
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMSCARD: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
     static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
@@ -68,6 +69,7 @@ pub(crate) fn extra_mask(mould: bitmaps::Mould) -> &'static [u8] {
         bitmaps::Mould::Gg => &GG,
         bitmaps::Mould::Ngp => &NGP,
         bitmaps::Mould::Tg16 => &TG16,
+        bitmaps::Mould::SmsCard => &SMSCARD,
         bitmaps::Mould::Nds => &NDS,
         bitmaps::Mould::Pm => &PM,
         bitmaps::Mould::Pico8 => &PICO8,

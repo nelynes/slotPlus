@@ -51,10 +51,17 @@ pub(crate) fn cover_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Option
 /// the bottom edge and centred across, with clear on either side.
 pub fn fit_bottom(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
     let (src, sw, sh) = decode(path)?;
-    fit_bottom_rgba(&src, sw, sh, w, h)
+    fit_edge_rgba(&src, sw, sh, w, h, false)
 }
 
-fn fit_bottom_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Option<Vec<u8>> {
+/// slotPlus (GKD): as `fit_bottom`, but set on the box's top edge, for a Sega Card, whose
+/// label is printed from the top of the card down.
+pub fn fit_top(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
+    let (src, sw, sh) = decode(path)?;
+    fit_edge_rgba(&src, sw, sh, w, h, true)
+}
+
+fn fit_edge_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32, top: bool) -> Option<Vec<u8>> {
     if sw == 0 || sh == 0 {
         return None;
     }
@@ -62,7 +69,7 @@ fn fit_bottom_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Option<Vec<u
     let aw = ((sw as f32 * scale).round() as u32).clamp(1, w);
     let ah = ((sh as f32 * scale).round() as u32).clamp(1, h);
     let art = cover_rgba(src, sw, sh, aw, ah)?;
-    let (ox, oy) = ((w - aw) / 2, h - ah);
+    let (ox, oy) = ((w - aw) / 2, if top { 0 } else { h - ah });
     let mut out = vec![0u8; (w * h * 4) as usize];
     for y in 0..ah {
         let from = (y * aw * 4) as usize;

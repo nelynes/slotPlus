@@ -152,6 +152,9 @@ pub fn default_shell(cart: &Cart) -> Shell {
         },
         Platform::N64 => n64_shell_for(&cart.rom),
         // slotPlus (GKD): black plastic, as most Sega carts were; stand-ins until they're drawn.
+        Platform::Sms if crate::cart::mould_of(cart) == crate::bitmaps::Mould::SmsCard => {
+            SMSCARD_SHELL
+        }
         Platform::Sms => SMS_SHELL,
         Platform::Md | Platform::Sega32x => MD_SHELL,
         Platform::Nds => NDS_SHELL,
@@ -177,6 +180,8 @@ pub const N64_SHELL: Shell = shell([0x9a, 0x9c, 0xa2], Finish::Solid);
 pub const N64_BLACK_SHELL: Shell = shell([0x2a, 0x2a, 0x2e], Finish::Solid);
 /// slotPlus (GKD): the Master System cartridge's black.
 pub const SMS_SHELL: Shell = shell([0x26, 0x26, 0x2a], Finish::Solid);
+/// slotPlus (GKD): a Sega Card's off-white, as the user's reference photograph.
+pub const SMSCARD_SHELL: Shell = shell([0xec, 0xeb, 0xe6], Finish::Solid);
 /// slotPlus (GKD): the Genesis cartridge's black.
 pub const MD_SHELL: Shell = shell([0x24, 0x24, 0x27], Finish::Solid);
 

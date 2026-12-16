@@ -20,6 +20,9 @@ pub enum Outline {
     /// slotPlus (GKD): a Genesis game in the Genesis cart or Japan's Mega Drive cart.
     Genesis,
     MegaDrive,
+    /// slotPlus (GKD): a Master System game on a cartridge or a Sega Card.
+    MasterSystem,
+    SegaCard,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -59,6 +62,8 @@ impl ShellChoice {
             "sfc" => Outline::SuperFamicom,
             "genesis" => Outline::Genesis,
             "megadrive" => Outline::MegaDrive,
+            "mastersystem" => Outline::MasterSystem,
+            "segacard" => Outline::SegaCard,
             _ => return None,
         };
         let colour = hex_colour(words.next()?)?;
@@ -91,6 +96,8 @@ impl ShellChoice {
             Outline::SuperFamicom => "sfc",
             Outline::Genesis => "genesis",
             Outline::MegaDrive => "megadrive",
+            Outline::MasterSystem => "mastersystem",
+            Outline::SegaCard => "segacard",
         };
         let finish = match self.finish {
             ShellFinish::Solid => "solid",

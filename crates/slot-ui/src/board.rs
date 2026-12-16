@@ -98,6 +98,12 @@ pub const N64_ROM_X: u32 = 116;
 pub const N64_ROM_Y: u32 = 118;
 pub const N64_ROM_W: u32 = 132;
 pub const N64_ROM_H: u32 = 28;
+/// slotPlus (GKD): the ROM on a Sega Card's board, as `SMSCARD_ROM` in insides.py, moved to
+/// the card's place in the Master System canvas (`SMSCARD_AT` in carts.py, 80 across, 2 down).
+pub const SMSCARD_ROM_X: u32 = 104;
+pub const SMSCARD_ROM_Y: u32 = 8;
+pub const SMSCARD_ROM_W: u32 = 64;
+pub const SMSCARD_ROM_H: u32 = 12;
 /// slotPlus (GKD): the program ROM on the Master System board, as `SMS_ROM` in carts.py.
 pub const SMS_ROM_X: u32 = 76;
 pub const SMS_ROM_Y: u32 = 60;
@@ -251,6 +257,12 @@ pub fn board_face(cart: &Cart) -> CartFace {
             bitmaps::Mould::N64,
             (N64_ROM_X, N64_ROM_Y, N64_ROM_W, N64_ROM_H),
         )),
+        slot_store::Platform::Sms if crate::cart::mould_of(cart) == bitmaps::Mould::SmsCard => {
+            Some((
+                bitmaps::Mould::SmsCard,
+                (SMSCARD_ROM_X, SMSCARD_ROM_Y, SMSCARD_ROM_W, SMSCARD_ROM_H),
+            ))
+        }
         slot_store::Platform::Sms => Some((
             bitmaps::Mould::Sms,
             (SMS_ROM_X, SMS_ROM_Y, SMS_ROM_W, SMS_ROM_H),
@@ -699,6 +711,9 @@ pub struct Seats {
     /// slotPlus 3.3: where three sockets go, on a board that takes three: the GBA's triangle,
     /// or the Game Boy's row along its foot.
     pub tri: Option<[(f32, f32); 3]>,
+    /// slotPlus (GKD): how far down the second of two sockets sits, when it sits under the
+    /// first (a Sega Card's) and not beside it.
+    pub lower_v: Option<f32>,
     pub socket_u: [f32; 2],
     pub socket_v: f32,
     pub chip_u: [f32; 2],
@@ -713,6 +728,7 @@ pub struct Seats {
 
 pub const GBA_SEATS: Seats = Seats {
     tri: Some(TRI_SOCKET_UV),
+    lower_v: None,
     socket_u: SOCKET_U,
     socket_v: SOCKET_V,
     chip_u: CHIP_U,
@@ -735,6 +751,7 @@ const GB_FOOT_V: f32 = 169.0 / GB_UNIT;
 const GB_THREE_U: [f32; 3] = [46.0 / GB_UNIT, 127.0 / GB_UNIT, 208.0 / GB_UNIT];
 
 pub const GB_SEATS: Seats = Seats {
+    lower_v: None,
     tri: Some([
         (GB_THREE_U[0], GB_FOOT_V),
         (GB_THREE_U[1], GB_FOOT_V),
@@ -767,6 +784,7 @@ const PICO8_IN_SOCKET: (f32, f32) = (
 
 pub const PICO8_SEATS: Seats = Seats {
     tri: None,
+    lower_v: None,
     socket_u: PICO8_SOCKET_U,
     socket_v: PICO8_SOCKET_V,
     chip_u: [
@@ -790,6 +808,7 @@ const SNES_SOCKET_V: f32 = 102.0;
 
 pub const SNES_SEATS: Seats = Seats {
     tri: None,
+    lower_v: None,
     socket_u: SNES_SOCKET_U,
     socket_v: SNES_SOCKET_V,
     chip_u: [
@@ -809,6 +828,25 @@ pub const SNES_SEATS: Seats = Seats {
 /// side under the ROM (`SMS_SOCKETS` in assets/src/carts.py).
 const SMS_SOCKET_U: [f32; 2] = [66.0, 142.0];
 const SMS_SOCKET_V: f32 = 94.0;
+
+/// slotPlus (GKD): a Sega Card's two sockets, one above the other under its ROM, as the card
+/// is too narrow for them side by side (`SMSCARD_SOCKETS` in insides.py, moved to the card's
+/// place in the Master System canvas).
+const SMSCARD_SOCKET_U: [f32; 2] = [88.0, 88.0];
+const SMSCARD_SOCKET_V: f32 = 26.0;
+const SMSCARD_LOWER_V: f32 = 74.0;
+
+pub const SMSCARD_SEATS: Seats = Seats {
+    socket_u: SMSCARD_SOCKET_U,
+    socket_v: SMSCARD_SOCKET_V,
+    chip_u: [
+        SMSCARD_SOCKET_U[0] + PICO8_IN_SOCKET.0,
+        SMSCARD_SOCKET_U[1] + PICO8_IN_SOCKET.0,
+    ],
+    chip_v: SMSCARD_SOCKET_V + PICO8_IN_SOCKET.1,
+    lower_v: Some(SMSCARD_LOWER_V),
+    ..SMS_SEATS
+};
 
 pub const SMS_SEATS: Seats = Seats {
     socket_u: SMS_SOCKET_U,
@@ -845,6 +883,7 @@ pub const PACK_SEATS: Seats = Seats {
 pub fn seats_for_cart(cart: &slot_store::Cart, shell: Option<GbShell>) -> Seats {
     match crate::cart::mould_of(cart) {
         bitmaps::Mould::Pack => PACK_SEATS,
+        bitmaps::Mould::SmsCard => SMSCARD_SEATS,
         _ => seats_for(cart.platform, shell),
     }
 }
@@ -872,6 +911,9 @@ impl Seats {
     pub fn socket_uv(&self, place: usize, count: usize) -> (f32, f32) {
         match self.tri {
             Some(tri) if count == 3 => tri[place.min(2)],
+            _ if place >= 1 && self.lower_v.is_some() => {
+                (self.socket_u[1], self.lower_v.unwrap_or(self.socket_v))
+            }
             _ => (self.socket_u[place.min(1)], self.socket_v),
         }
     }

@@ -43,12 +43,15 @@ pub enum Mould {
     Mdj,
     /// slotPlus (GKD): the 32X cartridge, on the Genesis cart's canvas.
     X32,
+    /// slotPlus (GKD): the Sega Card (Japan's Sega My Card), standing in the Master System
+    /// cartridge's canvas at its size beside it.
+    SmsCard,
     #[cfg(feature = "nds")]
     Ds,
 }
 
 impl Mould {
-    pub const ALL: [Mould; 22] = [
+    pub const ALL: [Mould; 23] = [
         Mould::Gba,
         Mould::Notched,
         Mould::Rounded,
@@ -71,10 +74,11 @@ impl Mould {
         Mould::Md,
         Mould::Mdj,
         Mould::X32,
+        Mould::SmsCard,
     ];
 
     /// The shapes slotPlus adds to Slot's three, each its own set of art.
-    pub const EXTRA: [Mould; 19] = [
+    pub const EXTRA: [Mould; 20] = [
         Mould::Ws,
         Mould::Lynx,
         Mould::Gg,
@@ -94,6 +98,7 @@ impl Mould {
         Mould::Md,
         Mould::Mdj,
         Mould::X32,
+        Mould::SmsCard,
     ];
 
     pub fn index(self) -> usize {
@@ -116,7 +121,7 @@ impl Mould {
             Mould::Nes | Mould::Fc | Mould::Disk => (NES_CART_W, NES_CART_H),
             Mould::Snes | Mould::Sfc | Mould::Pack => (SNES_CART_W, SNES_CART_H),
             Mould::N64 => (N64_CART_W, N64_CART_H),
-            Mould::Sms => (SMS_CART_W, SMS_CART_H),
+            Mould::Sms | Mould::SmsCard => (SMS_CART_W, SMS_CART_H),
             Mould::Md | Mould::Mdj | Mould::X32 => (MD_CART_W, MD_CART_H),
         }
     }
@@ -345,6 +350,12 @@ const TG16_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/tg16_clear.png");
 const TG16_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/tg16_interior.png");
 const TG16_BOARD_PNG: &[u8] = include_bytes!("../../../assets/tg16_board.png");
 const TG16_DECAL_PNG: &[u8] = include_bytes!("../../../assets/tg16_decal.png");
+const SMSCARD_CART_PNG: &[u8] = include_bytes!("../../../assets/smscard_cart.png");
+const SMSCARD_SHELL_PNG: &[u8] = include_bytes!("../../../assets/smscard_neutral.png");
+const SMSCARD_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/smscard_clear.png");
+const SMSCARD_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/smscard_interior.png");
+const SMSCARD_BOARD_PNG: &[u8] = include_bytes!("../../../assets/smscard_board.png");
+const SMSCARD_DECAL_PNG: &[u8] = include_bytes!("../../../assets/smscard_decal.png");
 const NDS_CART_PNG: &[u8] = include_bytes!("../../../assets/nds_cart.png");
 const NDS_SHELL_PNG: &[u8] = include_bytes!("../../../assets/nds_neutral.png");
 const NDS_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/nds_clear.png");
@@ -422,12 +433,14 @@ pub fn extra_decal(mould: Mould) -> Option<&'static [u8]> {
     static WS: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMSCARD: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     let (bytes, slot) = match mould {
         Mould::Ws => (WS_DECAL_PNG, &WS),
         Mould::Lynx => (LYNX_DECAL_PNG, &LYNX),
         Mould::Tg16 => (TG16_DECAL_PNG, &TG16),
+        Mould::SmsCard => (SMSCARD_DECAL_PNG, &SMSCARD),
         Mould::Pm => (PM_DECAL_PNG, &PM),
         Mould::Disk => (DISK_DECAL_PNG, &DISK),
         _ => return None,
@@ -454,6 +467,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMSCARD: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
     static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
@@ -474,6 +488,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
         Mould::Pack => (PACK_CART_PNG, &PACK),
         Mould::Ngp => (NGP_CART_PNG, &NGP),
         Mould::Tg16 => (TG16_CART_PNG, &TG16),
+        Mould::SmsCard => (SMSCARD_CART_PNG, &SMSCARD),
         Mould::Nds => (NDS_CART_PNG, &NDS),
         Mould::Pm => (PM_CART_PNG, &PM),
         Mould::Pico8 => (PICO8_CART_PNG, &PICO8),
@@ -501,6 +516,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMSCARD: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
     static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
@@ -521,6 +537,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
         Mould::Pack => (PACK_INTERIOR_PNG, &PACK),
         Mould::Ngp => (NGP_INTERIOR_PNG, &NGP),
         Mould::Tg16 => (TG16_INTERIOR_PNG, &TG16),
+        Mould::SmsCard => (SMSCARD_INTERIOR_PNG, &SMSCARD),
         Mould::Nds => (NDS_INTERIOR_PNG, &NDS),
         Mould::Pm => (PM_INTERIOR_PNG, &PM),
         Mould::Pico8 => (PICO8_INTERIOR_PNG, &PICO8),
@@ -548,6 +565,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMSCARD: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
     static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
@@ -568,6 +586,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
         Mould::Pack => (PACK_BOARD_PNG, &PACK),
         Mould::Ngp => (NGP_BOARD_PNG, &NGP),
         Mould::Tg16 => (TG16_BOARD_PNG, &TG16),
+        Mould::SmsCard => (SMSCARD_BOARD_PNG, &SMSCARD),
         Mould::Nds => (NDS_BOARD_PNG, &NDS),
         Mould::Pm => (PM_BOARD_PNG, &PM),
         Mould::Pico8 => (PICO8_BOARD_PNG, &PICO8),
@@ -1144,7 +1163,9 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMSCARD: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMSCARD_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS: OnceLock<Vec<u8>> = OnceLock::new();
     static NDS_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
@@ -1188,6 +1209,8 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Ngp, true) => (NGP_CLEAR_PNG, NGP_CART_W, NGP_CART_H, &NGP_CLEAR),
         (Mould::Tg16, false) => (TG16_SHELL_PNG, TG16_CART_W, TG16_CART_H, &TG16),
         (Mould::Tg16, true) => (TG16_CLEAR_PNG, TG16_CART_W, TG16_CART_H, &TG16_CLEAR),
+        (Mould::SmsCard, false) => (SMSCARD_SHELL_PNG, SMS_CART_W, SMS_CART_H, &SMSCARD),
+        (Mould::SmsCard, true) => (SMSCARD_CLEAR_PNG, SMS_CART_W, SMS_CART_H, &SMSCARD_CLEAR),
         (Mould::Nds, false) => (NDS_SHELL_PNG, NDS_CART_W, NDS_CART_H, &NDS),
         (Mould::Nds, true) => (NDS_CLEAR_PNG, NDS_CART_W, NDS_CART_H, &NDS_CLEAR),
         (Mould::Gba, false) => (GBA_SHELL_PNG, GBA_CART_W, GBA_CART_H, &GBA),

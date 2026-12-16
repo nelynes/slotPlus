@@ -97,6 +97,13 @@ pub const SMS_LABEL_X: u32 = 8;
 pub const SMS_LABEL_Y: u32 = 4;
 pub const SMS_LABEL_W: u32 = 256;
 pub const SMS_LABEL_H: u32 = 37;
+/// slotPlus (GKD): the Sega Card's label, from the top of the card down to its dark panel
+/// (`SMSCARD_LABEL` in assets/src/carts.py, from the card's corner at `SMSCARD_AT`). 100 by 82,
+/// the shape of Japan's label scans.
+pub const SMSCARD_LABEL_X: u32 = 86;
+pub const SMSCARD_LABEL_Y: u32 = 8;
+pub const SMSCARD_LABEL_W: u32 = 100;
+pub const SMSCARD_LABEL_H: u32 = 82;
 /// slotPlus (GKD): the Genesis cartridge's big label, running over its top edge, `MD_LABEL`
 /// in carts.py: 202 by 158, the shape of the label scans (600x469).
 pub const MD_LABEL_X: u32 = 36;
@@ -321,6 +328,7 @@ pub fn shape_choices(cart: &Cart) -> Option<[Outline; 2]> {
         (Platform::Nes, false) => Some([Outline::Nes, Outline::Famicom]),
         (Platform::Snes, false) => Some([Outline::Snes, Outline::SuperFamicom]),
         (Platform::Md, false) => Some([Outline::Genesis, Outline::MegaDrive]),
+        (Platform::Sms, false) => Some([Outline::MasterSystem, Outline::SegaCard]),
         _ => None,
     }
 }
@@ -388,8 +396,14 @@ pub fn mould_of(cart: &Cart) -> Mould {
         },
         // slotPlus (GKD): the N64 Game Pak, the same in every region.
         Platform::N64 => Mould::N64,
-        // slotPlus (GKD): the Master System cartridge.
-        Platform::Sms => Mould::Sms,
+        // slotPlus (GKD): the Master System cartridge, or a Sega Card (Japan's Sega My Card):
+        // the shape chosen in Cart Studio, else a card for a licensed game of 32 KB or less.
+        Platform::Sms => match outline_of(cart) {
+            Some(Outline::MasterSystem) => Mould::Sms,
+            Some(Outline::SegaCard) => Mould::SmsCard,
+            _ if slot_store::sms::is_card(&cart.rom) => Mould::SmsCard,
+            _ => Mould::Sms,
+        },
         // slotPlus (GKD): the Genesis cartridge, or Japan's Mega Drive one: the shape chosen
         // in Cart Studio, else the game's region.
         Platform::Md => match (outline_of(cart), slot_store::md::is_japanese(&cart.rom)) {
@@ -633,6 +647,12 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Md => (MD_LABEL_X, MD_LABEL_Y, MD_LABEL_W, MD_LABEL_H),
                     Mould::Mdj => (MDJ_LABEL_X, MDJ_LABEL_Y, MDJ_LABEL_W, MDJ_LABEL_H),
                     Mould::X32 => (X32_LABEL_X, X32_LABEL_Y, X32_LABEL_W, X32_LABEL_H),
+                    Mould::SmsCard => (
+                        SMSCARD_LABEL_X,
+                        SMSCARD_LABEL_Y,
+                        SMSCARD_LABEL_W,
+                        SMSCARD_LABEL_H,
+                    ),
                     _ => (LYNX_LABEL_X, LYNX_LABEL_Y, LYNX_LABEL_W, LYNX_LABEL_H),
                 },
                 mask: extra_mask(mould),
@@ -745,16 +765,19 @@ pub fn label_art(cart: &Cart, path: &std::path::Path) -> Option<Vec<u8>> {
             return None;
         }
     }
-    match label_on_card(mould_of(cart)) {
-        true => art::fit_bottom(path, lw, lh),
-        false => art::cover(path, lw, lh),
+    match mould_of(cart) {
+        // slotPlus (GKD): a Sega Card's label is printed from the card's top down: Japan's
+        // fill the box, and the West's title strips leave the card showing below them.
+        Mould::SmsCard => art::fit_top(path, lw, lh),
+        m if label_on_card(m) => art::fit_bottom(path, lw, lh),
+        _ => art::cover(path, lw, lh),
     }
 }
 
 /// Whether a mould's label is printed straight on the card, with the card's own
 /// plastic, in the shell's colour, wherever the art leaves it showing.
 pub fn label_on_card(mould: Mould) -> bool {
-    mould == Mould::Tg16
+    matches!(mould, Mould::Tg16 | Mould::SmsCard)
 }
 
 pub fn is_clear(cart: &Cart) -> bool {
@@ -1218,6 +1241,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::Gg
         | Mould::Ngp
         | Mould::Tg16
+        | Mould::SmsCard
         | Mould::Nds
         | Mould::Pm
         | Mould::Pico8
@@ -1411,6 +1435,7 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Gg
             | Mould::Ngp
             | Mould::Tg16
+            | Mould::SmsCard
             | Mould::Nds
             | Mould::Pm
             | Mould::Pico8

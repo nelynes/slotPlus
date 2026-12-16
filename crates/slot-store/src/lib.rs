@@ -23,6 +23,7 @@ mod nds_header;
 pub mod game_screen;
 pub mod nes;
 pub mod md;
+pub mod sms;
 pub mod snes;
 pub mod overlay;
 pub mod pico8;

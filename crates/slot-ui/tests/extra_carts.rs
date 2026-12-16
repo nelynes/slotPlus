@@ -112,7 +112,8 @@ fn each_cart_has_its_own_mould() {
             Mould::Sms,
             Mould::Md,
             Mould::Mdj,
-            Mould::X32
+            Mould::X32,
+            Mould::SmsCard
         ]
     );
     assert_eq!(mould_for(Platform::Snes), Mould::Snes);

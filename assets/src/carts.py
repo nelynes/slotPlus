@@ -3024,6 +3024,63 @@ def x32_adapter():
     rgba_colour(rgb, body).save(os.path.join(ASSETS, "x32_adapter.png"))
 
 
+# --------------------------------------------------------------------------
+# Sega Card / Sega My Card (slotPlus, GKD), after the user's reference photograph
+# (2026-12-16): almost exactly a HuCard, but the other way up: the printed label fills the
+# top, and the dark panel with two rows of contacts runs along the foot, so it goes in
+# contacts first without turning over. The card's own off-white shows round the label and
+# above the panel. Drawn at its size beside a Master System cartridge (54 by 85 mm to the
+# cartridge's 133 mm across), it stands in the foot of the cartridge's box, as the Famicom
+# cassette stands in the Game Pak's. The board inside is insides.py's `smscard`.
+
+SMSCARD_W, SMSCARD_H = 112, 176
+SMSCARD_AT = (80, 2)  # its top left corner in the Master System canvas
+SMSCARD_LABEL = (6, 6, 106, 88)  # x0, y0, x1, y1 on the card: 100 by 82, as Japan's label scans (600x492)
+SMSCARD_PANEL_Y = 106  # the dark panel's top
+SMSCARD_ROWS = ((150, 157.5), (160.5, 168))  # the two rows of contacts, as insides.SMSCARD_ROWS
+
+
+def smscard_save(img, name):
+    canvas = Image.new("RGBA", (SMS_W, SMS_H), (0, 0, 0, 0))
+    canvas.paste(img, SMSCARD_AT)
+    canvas.save(os.path.join(ASSETS, name))
+
+
+def sega_card():
+    w, h = SMSCARD_W, SMSCARD_H
+    c = Canvas(w, h)
+    body = f(c.rrect(c.layer(), 0, 0, w, h, 5))
+    lx0, ly0, lx1, ly1 = SMSCARD_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, 1.5))
+    panel = f(c.rrect(c.layer(), 4, SMSCARD_PANEL_Y, w - 4, h - 3, 6, corners=(True, True, False, False)))
+
+    height = bevel(body, 1.4) * 1.2
+    height += soft(panel, 0.4) * 0.15
+    height -= soft(well, 0.4) * 0.25
+    neutral = shade(height, body, np.zeros_like(well), seed=211, gain=20.0)
+    smscard_save(rgba(neutral, body), "smscard_neutral.png")
+    smscard_save(rgba(clear_from(neutral, body, 212), body), "smscard_clear.png")
+    smscard_save(rgba(np.full_like(body, 255.0) * body, body), "smscard_cart.png")
+    import insides
+
+    inside, board = insides.smscard()
+    smscard_save(inside, "smscard_interior.png")
+    smscard_save(board, "smscard_board.png")
+
+    # The panel and its contacts are printed and plated, as the HuCard's: a black film with
+    # a fine pebble, and the gold of the two rows.
+    rng = np.random.default_rng(215)
+    pebble = rng.normal(0.0, 1.0, (c.H // S, c.W // S)).astype(np.float32)
+    pebble = ndimage.gaussian_filter(pebble, 0.7)
+    pebble = np.kron(pebble / pebble.std(), np.ones((S, S), np.float32))
+    under = np.array([22, 22, 24], np.float32) + pebble[..., None] * 3.5
+    decal, dalpha = np.broadcast_to(under, (c.H, c.W, 3)).copy(), panel
+    for k, (cy0, cy1) in enumerate(SMSCARD_ROWS):
+        inset = 8 if k == 0 else 6
+        decal, dalpha = fingers(c, inset, w - inset, cy0, cy1, 22 - k, decal, dalpha)
+    smscard_save(rgba_colour(decal, dalpha), "smscard_decal.png")
+
+
 MOULDS = {
     "ws": wonderswan,
     "lynx": lynx,
@@ -3060,6 +3117,7 @@ MOULDS = {
     "x32": sega_32x_cart,
     "x32_board": x32_board,
     "x32_adapter": x32_adapter,
+    "smscard": sega_card,
 }
 
 if __name__ == "__main__":
