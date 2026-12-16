@@ -7,6 +7,13 @@ pub const N64_ACHIEVEMENT_RAM_SIZE: usize = 0x800000;
 /// The RetroAchievements console ID of the N64 (rcheevos rc_consoles.h).
 pub const N64_CONSOLE: u32 = 2;
 
+/// The RetroAchievements console ID of the 32X (rcheevos rc_consoles.h).
+pub const X32_CONSOLE: u32 = 10;
+/// slotPlus (GKD): a 32X snapshot: the 68000's 64 KB, the 32X's 256 KB of SDRAM from 0x10000,
+/// and the cart's save RAM from 0x50000 (rcheevos consoleinfo.c). A little more than the
+/// others'.
+pub const X32_ACHIEVEMENT_RAM_SIZE: usize = 0x60000;
+
 /// slotPlus (GKD): an N64 snapshot is copied in blocks of this size, only those its
 /// achievement set reads: copying all 8 MB every frame cost the emulator time and pushed its
 /// own data out of the cache (2026-12-15).
@@ -24,6 +31,7 @@ pub fn copies_by_block(console: u32) -> bool {
 pub fn achievement_ram_size(console: u32) -> usize {
     match console {
         N64_CONSOLE => N64_ACHIEVEMENT_RAM_SIZE,
+        X32_CONSOLE => X32_ACHIEVEMENT_RAM_SIZE,
         _ => ACHIEVEMENT_RAM_SIZE,
     }
 }

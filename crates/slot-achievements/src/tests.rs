@@ -2117,3 +2117,46 @@ fn n64_achievements_stay_off_until_switched_on() {
     assert!(!crate::library::tracking(slot_store::Platform::N64));
     assert!(crate::library::tracking(slot_store::Platform::Snes));
 }
+
+/// slotPlus (GKD): the Master System, Genesis and 32X are tracked, each from its own folder
+/// (32X games sit on the Genesis shelf but are scanned from Games/32X), hashed whole, under
+/// RetroAchievements' console numbers.
+#[test]
+fn the_sega_systems_are_scanned_from_their_own_folders() {
+    slot_store::set_home_consoles(true);
+    let root = configured();
+    for (dir, name) in [("SMS", "Forest.sms"), ("Genesis", "Dash.md"), ("32X", "Rally.32x")] {
+        let folder = root.path().join("Games").join(dir);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(name), [dir.len() as u8; 512]).unwrap();
+    }
+    // A 32X game left in the Genesis folder isn't one the Genesis folder holds.
+    std::fs::write(root.path().join("Games/Genesis/Stray.32x"), [1u8; 512]).unwrap();
+    let found = library::roms(root.path());
+    let systems: Vec<_> = found.iter().map(|(p, _)| *p).collect();
+    assert_eq!(
+        systems,
+        [slot_store::Platform::Sms, slot_store::Platform::Md, slot_store::Platform::Sega32x]
+    );
+    let names: Vec<Vec<String>> = found
+        .iter()
+        .map(|(_, paths)| {
+            paths
+                .iter()
+                .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+                .collect()
+        })
+        .collect();
+    assert_eq!(names, [["Forest.sms"], ["Dash.md"], ["Rally.32x"]]);
+    assert!(crate::scan::tracked(root.path(), &root.path().join("Games/32X/Rally.32x")));
+    assert!(!crate::scan::tracked(root.path(), &root.path().join("Games/Genesis/Stray.32x")));
+    let rom = root.path().join("Games/Genesis/Dash.md");
+    let want = format!("{:x}", md5::compute(std::fs::read(&rom).unwrap()));
+    assert_eq!(library::content_hash(&rom).unwrap(), want);
+    assert_eq!(library::console_of(slot_store::Platform::Md), 1);
+    assert_eq!(library::console_of(slot_store::Platform::Sega32x), 10);
+    assert_eq!(library::console_of(slot_store::Platform::Sms), 11);
+    for console in [1, 10, 11] {
+        assert!(Game { console, ..game() }.supported_console(), "{console}");
+    }
+}

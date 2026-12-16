@@ -941,6 +941,25 @@ impl RetroCore for LibretroCore {
         if matches!(console, 7 | 81) && !self.host.memory.is_empty() {
             return nes_layout(&self.host.memory, ram);
         }
+        // slotPlus (GKD): the 32X (10): the 68000's RAM, then the 32X's SDRAM from 0x10000,
+        // which PicoDrive publishes only in its memory map, then the cart's save RAM from
+        // 0x50000 (rcheevos consoleinfo.c).
+        if console == crate::X32_CONSOLE {
+            let sdram = self.host.memory.iter().find(|d| {
+                d.start == 0x0600_0000 && d.disconnect == 0 && !d.ptr.is_null() && d.len > 0
+            });
+            // The descriptor points into the core's own memory, which stays put until the
+            // core is unloaded; nothing of the core runs while this copies.
+            let sdram = sdram.map(|d| unsafe {
+                std::slice::from_raw_parts((d.ptr as *const u8).add(d.offset), d.len)
+            });
+            return x32_layout(
+                self.memory(MEMORY_SYSTEM_RAM),
+                sdram,
+                self.memory(MEMORY_SAVE_RAM),
+                ram,
+            );
+        }
         let spans = plain_spans(console).or(self.host.memory.is_empty().then_some(WS_SPANS));
         if let Some(spans) = spans {
             let system = self.memory(MEMORY_SYSTEM_RAM);
@@ -1250,7 +1269,13 @@ fn plain_spans(console: u32) -> Option<Spans> {
         // WonderSwan: internal RAM, then the cart's save RAM or EEPROM from 0x10000.
         53 => WS_SPANS,
         // Game Gear: 8 KB of RAM (0xc000 on the console), then the cart's RAM from 0x2000.
-        15 => [(0, 0x2000), (0x2000, 0x8000)],
+        // slotPlus (GKD): the Master System (11) is laid out the same, on PicoDrive or
+        // Gearsystem.
+        15 | 11 => [(0, 0x2000), (0x2000, 0x8000)],
+        // slotPlus (GKD): Genesis: the 68000's 64 KB of RAM (0xff0000 on the console), then the
+        // cart's save RAM from 0x10000, as PicoDrive hands them over (in its own byte order,
+        // which the sets are written for).
+        1 => [(0, 0x10000), (0x10000, 0x10000)],
         // NeoGeo Pocket: the 16 KB of RAM at 0x4000 on the console.
         14 => [(0, 0x4000), (0, 0)],
         // PC Engine: the 8 KB of RAM (0x1f0000 on the console). HuCards save nothing it reads.
@@ -1263,6 +1288,28 @@ fn plain_spans(console: u32) -> Option<Spans> {
         crate::N64_CONSOLE => [(0, crate::N64_ACHIEVEMENT_RAM_SIZE), (0, 0)],
         _ => return None,
     })
+}
+
+/// slotPlus (GKD): a 32X snapshot: the 68000's RAM at 0, SDRAM at 0x10000, save RAM at 0x50000.
+fn x32_layout(
+    system: Option<&[u8]>,
+    sdram: Option<&[u8]>,
+    save: Option<&[u8]>,
+    ram: &mut [u8],
+) -> AchievementMemory {
+    let mut valid = AchievementMemory::default();
+    for (src, (offset, size)) in [system, sdram, save].into_iter().zip([
+        (0, 0x10000),
+        (0x10000, 0x40000),
+        (0x50000, 0x10000),
+    ]) {
+        if let Some(src) = src {
+            let n = src.len().min(size);
+            ram[offset..offset + n].copy_from_slice(&src[..n]);
+            valid.push(offset..offset + n);
+        }
+    }
+    valid
 }
 
 /// slotPlus (GKD): the CPU-side descriptors of a memory map (below 0x10000, without the

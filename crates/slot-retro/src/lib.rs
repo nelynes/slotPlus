@@ -18,6 +18,7 @@ mod rumble;
 pub use achievement_memory::{
     achievement_ram_size, copies_by_block, AchievementBlocks, AchievementMemory, AchievementRegion,
     ACHIEVEMENT_BLOCK, ACHIEVEMENT_RAM_SIZE, N64_ACHIEVEMENT_RAM_SIZE, N64_CONSOLE,
+    X32_ACHIEVEMENT_RAM_SIZE, X32_CONSOLE,
 };
 pub use core::{
     mask_for, AvInfo, ButtonMask, CoreError, Pointer, RetroCore, Throttle, WsLayout, GBA_H, GBA_W,

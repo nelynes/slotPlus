@@ -173,7 +173,7 @@ pub(crate) fn indexed(dir: &Path) -> Vec<(PathBuf, String)> {
 
 /// The systems slot tracks achievements for, in the order a scan visits them. slotPlus: the
 /// PokeDaisy shelf counts as one, its three systems' games together (`PdGba` is its shelf).
-pub(crate) const SYSTEMS: [Platform; 12] = [
+pub(crate) const SYSTEMS: [Platform; 15] = [
     Platform::Gb,
     Platform::Gbc,
     Platform::Gba,
@@ -189,6 +189,11 @@ pub(crate) const SYSTEMS: [Platform; 12] = [
     Platform::Snes,
     // slotPlus (GKD): the N64 shelf, where it is offered.
     Platform::N64,
+    // slotPlus (GKD): the Master System, Genesis and 32X, where they are offered. 32X games
+    // sit on the Genesis shelf but keep their own folder, and are scanned from it.
+    Platform::Sms,
+    Platform::Md,
+    Platform::Sega32x,
 ];
 
 /// slotPlus (GKD): whether a system in `SYSTEMS` is tracked now: all but the N64 while N64
@@ -210,7 +215,7 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         // slotPlus (GKD): a Satellaview game is a SNES game to RetroAchievements too.
         Platform::Snes => 3,
         Platform::N64 => slot_retro::N64_CONSOLE,
-        // slotPlus (GKD): not tracked yet (no SYSTEMS entry).
+        // slotPlus (GKD): the Sega systems, on PicoDrive (and Gearsystem for the Master System).
         Platform::Md => 1,
         Platform::Sega32x => 10,
         Platform::Sms => 11,
@@ -246,9 +251,7 @@ pub(crate) fn roms(root: &Path) -> Vec<(Platform, Vec<PathBuf>)> {
                     .map(|e| e.path())
                     .filter(|path| {
                         path.is_file()
-                            && Platform::ALL
-                                .into_iter()
-                                .any(|p| p.shelf() == platform && p.accepts(path))
+                            && in_folder(platform, path)
                             && !path
                                 .file_name()
                                 .is_some_and(|name| name.to_string_lossy().starts_with('.'))
@@ -258,6 +261,15 @@ pub(crate) fn roms(root: &Path) -> Vec<(Platform, Vec<PathBuf>)> {
             (!paths.is_empty()).then_some((platform, paths))
         })
         .collect()
+}
+
+/// slotPlus: whether a file in `platform`'s folder is a game its folder holds: one of the
+/// PokeDaisy folder's three systems', or (any other folder) its own system's. slotPlus (GKD):
+/// by folder, not shelf, since 32X games share the Genesis shelf but not its folder.
+pub(crate) fn in_folder(platform: Platform, path: &Path) -> bool {
+    Platform::ALL
+        .into_iter()
+        .any(|p| p.dir_name() == platform.dir_name() && p.accepts(path))
 }
 
 /// Record what a scan found for a ROM already hashed into the index.

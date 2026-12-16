@@ -62,6 +62,26 @@ fn master_system_rom() -> Vec<u8> {
 /// Opens `core` for `platform` as slot does, runs a second of `rom`, and returns the frame's
 /// size and how many of its pixels are lit; None when the core isn't built on this host.
 fn run(core: Core, platform: Platform, name: &str, rom: &[u8]) -> Option<((u32, u32), usize)> {
+    let (_d, opened) = played(core, platform, name, rom)?;
+    let (w, h) = platform.source_size();
+    let (fw, fh) = opened.frame_size();
+    assert!(fw <= w && fh <= h, "{fw}x{fh} past the {w}x{h} buffer");
+    let lit = opened
+        .video_xrgb8888()
+        .chunks_exact(4)
+        .filter(|p| p[0] > 0x80 && p[1] > 0x80 && p[2] > 0x80)
+        .count();
+    Some(((fw, fh), lit))
+}
+
+/// Opens `core` for `platform` as slot does and runs a second of `rom`; None when the core
+/// isn't built on this host. The folder the cart is in comes back with it.
+fn played(
+    core: Core,
+    platform: Platform,
+    name: &str,
+    rom: &[u8],
+) -> Option<(tempfile::TempDir, LibretroCore)> {
     let path = core_path(core);
     if !path.exists() {
         eprintln!("no {} dylib on this host, skipping", core.as_str());
@@ -78,14 +98,81 @@ fn run(core: Core, platform: Platform, name: &str, rom: &[u8]) -> Option<((u32, 
     for _ in 0..60 {
         opened.run_frame(ButtonMask::default());
     }
-    let (fw, fh) = opened.frame_size();
-    assert!(fw <= w && fh <= h, "{fw}x{fh} past the {w}x{h} buffer");
-    let lit = opened
-        .video_xrgb8888()
-        .chunks_exact(4)
-        .filter(|p| p[0] > 0x80 && p[1] > 0x80 && p[2] > 0x80)
-        .count();
-    Some(((fw, fh), lit))
+    Some((d, opened))
+}
+
+/// A Genesis cart whose 68000 runs `code` from 0x200 (after the vectors and header), then
+/// waits.
+fn genesis_running(code: &[u16]) -> Vec<u8> {
+    let mut rom = vec![0u8; 0x20000];
+    rom[0..4].copy_from_slice(&0x00FF_FE00u32.to_be_bytes());
+    rom[4..8].copy_from_slice(&0x0000_0200u32.to_be_bytes());
+    rom[0x100..0x110].copy_from_slice(b"SEGA MEGA DRIVE ");
+    rom[0x1F0..0x1F3].copy_from_slice(b"JUE");
+    let code: Vec<u16> = [&[0x46FCu16, 0x2700][..], code, &[0x60FE]].concat();
+    for (i, w) in code.iter().enumerate() {
+        rom[0x200 + i * 2..0x202 + i * 2].copy_from_slice(&w.to_be_bytes());
+    }
+    rom
+}
+
+/// The spans an achievements snapshot of `console` holds, and the snapshot.
+fn snapshot(opened: &LibretroCore, console: u32) -> (Vec<(usize, usize)>, Vec<u8>) {
+    let mut ram = vec![0u8; slot_retro::achievement_ram_size(console)];
+    let valid = opened.achievement_memory(console, &mut ram);
+    let spans = valid.regions().iter().map(|r| (r.start, r.len)).collect();
+    (spans, ram)
+}
+
+/// Achievements read a Genesis game's 64 KB of 68000 RAM from 0 (console 1), in the byte
+/// order the sets are written for: each 16-bit word as the host holds it.
+#[test]
+fn a_genesis_games_ram_is_where_achievements_look() {
+    let _g = common::core_lock();
+    // move.w #$1234,$FF0010
+    let rom = genesis_running(&[0x33FC, 0x1234, 0x00FF, 0x0010]);
+    let Some((_d, opened)) = played(Core::PicoDrive, Platform::Md, "Test.md", &rom) else {
+        return;
+    };
+    let (spans, ram) = snapshot(&opened, 1);
+    assert_eq!(spans.first(), Some(&(0, 0x10000)), "{spans:?}");
+    assert_eq!(u16::from_ne_bytes([ram[0x10], ram[0x11]]), 0x1234);
+}
+
+/// A 32X game's: the 68000's RAM from 0 and the 32X's 256 KB of SDRAM from 0x10000 (console
+/// 10), once the game has switched the 32X on.
+#[test]
+fn a_32x_games_ram_and_sdram_are_where_achievements_look() {
+    let _g = common::core_lock();
+    // move.w #1,$A15100 (the 32X on); move.w #$1234,$FF0010
+    let rom = genesis_running(&[
+        0x33FC, 0x0001, 0x00A1, 0x5100, 0x33FC, 0x1234, 0x00FF, 0x0010,
+    ]);
+    let Some((_d, opened)) = played(Core::PicoDrive, Platform::Sega32x, "Test.32x", &rom) else {
+        return;
+    };
+    let (spans, ram) = snapshot(&opened, slot_retro::X32_CONSOLE);
+    assert_eq!(&spans[..2], [(0, 0x10000), (0x10000, 0x40000)], "{spans:?}");
+    assert_eq!(u16::from_ne_bytes([ram[0x10], ram[0x11]]), 0x1234);
+}
+
+/// A Master System game's 8 KB of RAM from 0 (console 11), on both its cores.
+#[test]
+fn a_master_system_games_ram_is_where_achievements_look() {
+    let _g = common::core_lock();
+    let mut rom = vec![0u8; 0x8000];
+    // di; ld a,$5A; ld ($C010),a; jr $
+    let code = [0xF3, 0x3E, 0x5A, 0x32, 0x10, 0xC0, 0x18, 0xFE];
+    rom[..code.len()].copy_from_slice(&code);
+    rom[0x7FF0..0x7FF8].copy_from_slice(b"TMR SEGA");
+    for core in [Core::PicoDrive, Core::Gearsystem] {
+        let Some((_d, opened)) = played(core, Platform::Sms, "Test.sms", &rom) else {
+            continue;
+        };
+        let (spans, ram) = snapshot(&opened, 11);
+        assert_eq!(spans.first(), Some(&(0, 0x2000)), "{core:?}: {spans:?}");
+        assert_eq!(ram[0x10], 0x5A, "{core:?}");
+    }
 }
 
 #[test]

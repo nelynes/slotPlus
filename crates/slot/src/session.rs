@@ -1213,6 +1213,10 @@ impl Session {
                     | Platform::Tg16
                     | Platform::Nes
                     | Platform::Snes
+                    // slotPlus (GKD): and the Master System, Genesis and 32X.
+                    | Platform::Sms
+                    | Platform::Md
+                    | Platform::Sega32x
             ) || loaded.platform.is_pokedaisy()
                 // slotPlus (GKD): N64 achievements are off for now.
                 || (loaded.platform == Platform::N64 && slot_achievements::N64_ACHIEVEMENTS))
