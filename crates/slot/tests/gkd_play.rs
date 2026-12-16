@@ -153,7 +153,7 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
     assert_eq!(a.quick_menu(), Some(QuickRow::SysDefaultCore));
     press(&mut a, Btn::Right);
     let lines = a.default_core_lines().expect("a change of core asks first");
-    assert_eq!(lines[0], "Play SNES on Snes9x 2010?");
+    assert_eq!(lines[0], "Play SNES on arqSNES?");
     press(&mut a, Btn::B);
 
     // Kept, each system on its own; the GBA, untouched, still plays on the card's.
@@ -194,4 +194,26 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
         QuickRow::SCREEN_N64,
         [QuickRow::N64Shader, QuickRow::N64Scale]
     );
+}
+
+/// slotPlus (GKD): the Master System's Default Core row names its core (it was blank), and
+/// offers its other.
+#[test]
+fn the_master_systems_default_core_row_names_its_cores() {
+    use slot_store::Core;
+    assert_eq!(
+        QuickValue::core(Core::PicoDrive),
+        Some(QuickValue::CorePicoDrive)
+    );
+    assert_eq!(
+        QuickValue::core(Core::Gearsystem),
+        Some(QuickValue::CoreGearsystem)
+    );
+    assert_eq!(
+        QuickValue::core(Core::ArqSnes),
+        Some(QuickValue::CoreArqSnes)
+    );
+    assert_eq!(QuickValue::CorePicoDrive.text(), "PicoDrive");
+    assert_eq!(QuickValue::CoreGearsystem.text(), "Gearsystem");
+    assert_eq!(QuickValue::CoreArqSnes.text(), "arqSNES");
 }

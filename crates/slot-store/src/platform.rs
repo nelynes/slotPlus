@@ -47,7 +47,7 @@ pub enum Platform {
     /// Disk System disks (`.fds`), run by FCEUmm.
     Nes,
     /// slotPlus (GKD): the SNES shelf, `Games/SNES/`: SNES and Super Famicom carts (`.sfc`,
-    /// `.smc`) and Satellaview memory packs (`.bs`), run by snes9x or snes9x2010.
+    /// `.smc`) and Satellaview memory packs (`.bs`), run by snes9x or arqSNES.
     Snes,
     /// slotPlus (GKD): the Nintendo 64 shelf, `Games/N64/`: carts in any byte order (`.z64`,
     /// `.n64`, `.v64`), run by arqN64.

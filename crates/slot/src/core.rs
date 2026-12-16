@@ -196,7 +196,7 @@ fn open_named(
                     Core::Cygne => Some(Platform::Ws),
                     Core::Pce => Some(Platform::Tg16),
                     Core::Fceumm => Some(Platform::Nes),
-                    Core::Snes9x | Core::Snes9x2010 => Some(Platform::Snes),
+                    Core::Snes9x | Core::Snes9x2010 | Core::ArqSnes => Some(Platform::Snes),
                     Core::ArqN64 => Some(Platform::N64),
                     // slotPlus (GKD): a Genesis, 32X or Master System frame (to 320x240), and a
                     // Master System one on Gearsystem (256x192, more than a Game Gear's buffer).
@@ -215,7 +215,10 @@ fn open_named(
                 // slotPlus (GKD): the SNES pad has X and Y of its own: they reach the game as
                 // themselves, not as turbo A and B.
                 // slotPlus (GKD): and the N64's face buttons are A, B and two C buttons.
-                if matches!(core, Core::Snes9x | Core::Snes9x2010 | Core::ArqN64) {
+                if matches!(
+                    core,
+                    Core::Snes9x | Core::Snes9x2010 | Core::ArqSnes | Core::ArqN64
+                ) {
                     opened.set_takes_xy(true);
                 }
                 // slotPlus (GKD): a six-button Genesis pad's A (PicoDrive's Y) and Y (its X).
@@ -332,6 +335,7 @@ pub fn colour_option(
         | Core::Fceumm
         | Core::Snes9x
         | Core::Snes9x2010
+        | Core::ArqSnes
         | Core::ArqN64
         | Core::PicoDrive
         | Core::Dsperate
@@ -498,6 +502,7 @@ pub fn option_prefix(which: Core) -> &'static str {
         // slotPlus (GKD): arqN64's keys start `arq_n64_`, snes9x2010's `snes9x_2010_`.
         Core::ArqN64 => "arq_n64",
         Core::Snes9x2010 => "snes9x_2010",
+        Core::ArqSnes => "arq_snes",
         other => other.as_str(),
     }
 }
@@ -523,6 +528,8 @@ fn has_frameskip(which: Core) -> bool {
             | Core::Fceumm
             | Core::Snes9x
             | Core::ArqN64
+            // slotPlus (GKD): arqSNES's is `arq_snes_frame_skip`, set with its other options.
+            | Core::ArqSnes
             // slotPlus (GKD): PicoDrive runs every frame; no frame skip asked of it.
             | Core::PicoDrive
             // slotPlus 3.3: fake-08 has none, and the player's own PICO-8 isn't a core.
@@ -802,6 +809,22 @@ pub fn apply_core_options(
         core.set_option("picodrive_smsmapper", "Auto");
         core.set_option("picodrive_ramcart", "disabled");
         core.set_option("picodrive_frameskip", "disabled");
+    }
+    // slotPlus (GKD): arqSNES as slot uses it: its Fast mode (its own default, with its line
+    // renderer on a thread of its own; built without its GPU renderer, so it draws on the CPU), every
+    // frame drawn, the console's own picture (no HD Mode 7, widescreen or TV filter: slot's
+    // shaders do that), and the right stick and left stick left to slot's own controls.
+    if which == Core::ArqSnes {
+        core.set_option("arq_snes_mode", "Fast");
+        core.set_option("arq_snes_threads", "All");
+        core.set_option("arq_snes_frame_skip", "Off");
+        core.set_option("arq_snes_hd_mode7", "Off");
+        core.set_option("arq_snes_widescreen", "Off");
+        core.set_option("arq_snes_filter", "Off");
+        core.set_option("arq_snes_overscan", "Hidden");
+        core.set_option("arq_snes_turbo_buttons", "Off");
+        core.set_option("arq_snes_turbo_stick", "Off");
+        core.set_option("arq_snes_left_stick_dpad", "Off");
     }
     if which == Core::ArqN64 {
         // slotPlus (GKD): the exact software renderer arqN64 recommends for handhelds, whose

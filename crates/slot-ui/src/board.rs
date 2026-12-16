@@ -782,7 +782,7 @@ pub const PICO8_SEATS: Seats = Seats {
     bitmap_w: bitmaps::PICO8_CART_W as f32,
 };
 
-/// slotPlus (GKD): the SNES board's two sockets, snes9x and snes9x2010, side by side where
+/// slotPlus (GKD): the SNES board's two sockets, snes9x and arqSNES, side by side where
 /// the save RAM would be (`SNES_SOCKETS` in assets/src/carts.py). The board's own pixels are
 /// its units; the chip sits in the middle of its socket.
 const SNES_SOCKET_U: [f32; 2] = [108.0, 186.0];

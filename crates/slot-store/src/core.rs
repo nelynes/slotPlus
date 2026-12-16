@@ -37,17 +37,20 @@ pub enum Core {
     Fceumm,
     /// slotPlus (GKD): snes9x, the SNES shelf's default where there is speed to spare.
     Snes9x,
-    /// slotPlus: snes9x2010, lighter, the SNES board's second socket (and the default on
-    /// slower handhelds, if the shelf comes to them).
+    /// slotPlus: snes9x2010, lighter; the default on slower handhelds, if the shelf comes to
+    /// them. Not on the SNES board now that arqSNES has its second socket.
     Snes9x2010,
     /// slotPlus (GKD): arqN64, the Nintendo 64 shelf's core.
     ArqN64,
     /// slotPlus (GKD): PicoDrive, for the Master System, Genesis and 32X shelves.
     PicoDrive,
+    /// slotPlus (GKD): arqSNES, the SNES board's second socket (the user, 2026-12-16), to
+    /// try against Snes9x.
+    ArqSnes,
 }
 
 impl Core {
-    pub const ALL: [Core; 20] = [
+    pub const ALL: [Core; 21] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Armgba,
@@ -62,6 +65,7 @@ impl Core {
         Core::Snes9x2010,
         Core::ArqN64,
         Core::PicoDrive,
+        Core::ArqSnes,
         Core::Dsperate,
         Core::Pokemini,
         Core::PokedaisyGba,
@@ -73,7 +77,7 @@ impl Core {
     /// slotPlus 3.3: every core in the order of its number (`index`), for lists looked up
     /// by it. `ALL` is in the picker's order, which no longer matches since armGBA came in
     /// last with a number of its own and sits beside gpSP.
-    pub const BY_INDEX: [Core; 21] = [
+    pub const BY_INDEX: [Core; 22] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
@@ -95,6 +99,7 @@ impl Core {
         Core::Snes9x2010,
         Core::ArqN64,
         Core::PicoDrive,
+        Core::ArqSnes,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -118,6 +123,7 @@ impl Core {
             Core::Fceumm => "fceumm",
             Core::Snes9x => "snes9x",
             Core::Snes9x2010 => "snes9x2010",
+            Core::ArqSnes => "arqsnes",
             Core::ArqN64 => "arqn64",
             Core::PicoDrive => "picodrive",
         }
@@ -147,6 +153,7 @@ impl Core {
             Core::Fceumm => "FCEUmm",
             Core::Snes9x => "Snes9x",
             Core::Snes9x2010 => "Snes9x 2010",
+            Core::ArqSnes => "arqSNES",
             Core::ArqN64 => "arqN64",
             Core::PicoDrive => "PicoDrive",
         }
@@ -173,6 +180,7 @@ impl Core {
             "fceumm" => Some(Core::Fceumm),
             "snes9x" => Some(Core::Snes9x),
             "snes9x2010" => Some(Core::Snes9x2010),
+            "arqsnes" => Some(Core::ArqSnes),
             "arqn64" => Some(Core::ArqN64),
             "picodrive" => Some(Core::PicoDrive),
             _ => None,
@@ -201,7 +209,10 @@ impl Core {
             Core::Ngp => platform == Platform::Ngp,
             Core::Pce => platform == Platform::Tg16,
             Core::Fceumm => platform == Platform::Nes,
-            Core::Snes9x | Core::Snes9x2010 => platform == Platform::Snes,
+            Core::Snes9x | Core::ArqSnes => platform == Platform::Snes,
+            // slotPlus (GKD): off the SNES board while arqSNES has its socket (the user,
+            // 2026-12-16): a game set to it plays on the shelf's default.
+            Core::Snes9x2010 => false,
             Core::ArqN64 => platform == Platform::N64,
             Core::PicoDrive => matches!(platform, Platform::Sms | Platform::Md | Platform::Sega32x),
             Core::Dsperate => platform == Platform::Nds,
@@ -226,7 +237,8 @@ impl Core {
             // slotPlus 3.3: fake-08, or the player's own PICO-8 when it's on the card.
             Platform::Pico8 => [Core::Fake08, Core::Pico8],
             // slotPlus (GKD): snes9x and the lighter snes9x2010.
-            Platform::Snes => [Core::Snes9x, Core::Snes9x2010],
+            // slotPlus (GKD): Snes9x and arqSNES (the user, 2026-12-16), to compare the two.
+            Platform::Snes => [Core::Snes9x, Core::ArqSnes],
             // slotPlus (GKD): the Master System on PicoDrive (as plorpOS) or Gearsystem.
             Platform::Sms => [Core::PicoDrive, Core::Gearsystem],
             // slotPlus: one core, so both sockets hold it.

@@ -493,6 +493,9 @@ fn the_values_read_as_the_menu_prints_them() {
             "PICO-8",
             "Snes9x",
             "Snes9x 2010",
+            "arqSNES",
+            "PicoDrive",
+            "Gearsystem",
             "Auto"
         ]
     );

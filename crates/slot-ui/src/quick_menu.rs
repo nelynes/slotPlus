@@ -1844,12 +1844,16 @@ pub enum QuickValue {
     /// slotPlus (GKD): the SNES's two cores, for its Default Core.
     CoreSnes9x,
     CoreSnes9x2010,
+    /// slotPlus (GKD): arqSNES, and the Master System's two.
+    CoreArqSnes,
+    CorePicoDrive,
+    CoreGearsystem,
     /// slotPlus (GKD): N64 Frame Skip's Auto.
     Auto,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 91] = [
+    pub const ALL: [QuickValue; 94] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1940,6 +1944,9 @@ impl QuickValue {
         QuickValue::CorePico8,
         QuickValue::CoreSnes9x,
         QuickValue::CoreSnes9x2010,
+        QuickValue::CoreArqSnes,
+        QuickValue::CorePicoDrive,
+        QuickValue::CoreGearsystem,
         QuickValue::Auto,
     ];
 
@@ -1998,6 +2005,9 @@ impl QuickValue {
             Core::Pico8 => QuickValue::CorePico8,
             Core::Snes9x => QuickValue::CoreSnes9x,
             Core::Snes9x2010 => QuickValue::CoreSnes9x2010,
+            Core::ArqSnes => QuickValue::CoreArqSnes,
+            Core::PicoDrive => QuickValue::CorePicoDrive,
+            Core::Gearsystem => QuickValue::CoreGearsystem,
             _ => return None,
         })
     }
@@ -2029,6 +2039,9 @@ impl QuickValue {
             QuickValue::CorePico8 => "PICO-8",
             QuickValue::CoreSnes9x => "Snes9x",
             QuickValue::CoreSnes9x2010 => "Snes9x 2010",
+            QuickValue::CoreArqSnes => "arqSNES",
+            QuickValue::CorePicoDrive => "PicoDrive",
+            QuickValue::CoreGearsystem => "Gearsystem",
             QuickValue::Lcd3x => "LCD",
             QuickValue::Grid => "Grid",
             QuickValue::Dot => "Dot",

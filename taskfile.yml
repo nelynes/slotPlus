@@ -58,6 +58,11 @@ vars:
   ARQN64_COMMIT: ea725c3bd335ccb7499c8f236aa777894ce00e90
   ARQULATORS_COMMIT: cea14fe8882a6c5d5ed61a9ebdb3c0958df8944c
   ARQN64_COMMITS: '{{.ARQN64_COMMIT}}:{{.ARQULATORS_COMMIT}}'
+  # Super Nintendo (GKD): arqSNES (1.2 and its Arqulators bump), the SNES board's second core,
+  # with the Arqulators it pins, which is not arqN64's.
+  ARQSNES_COMMIT: 06bec15be5362062e7e2df0a2f5d5b7f6dd2d720
+  ARQSNES_ARQULATORS_COMMIT: 4e5c6cc32dc355d957ebf2df0ec32e7ce1d6b7ad
+  ARQSNES_COMMITS: '{{.ARQSNES_COMMIT}}:{{.ARQSNES_ARQULATORS_COMMIT}}'
   # slotPlus (GKD): Master System, Genesis and 32X: PicoDrive and its five submodules, pinned as
   # plorpOS pins them (picodrive:cyclone68000:libchdr:emu2413:dr_libs:libpicofe).
   PICODRIVE_COMMIT: 1890c2932234c9d30f4cd3851d02228baae8f09e
@@ -838,6 +843,36 @@ tasks:
       - cp vendor/arqn64_libretro.so.meta vendor/arqn64-src.meta
       - 'echo "built vendor/arqn64_libretro.so from vendor/arqn64-src.tar.gz @ {{.ARQN64_COMMIT}}"'
 
+  core:arqsnes:
+    desc: >-
+        Build the aarch64 linux arqSNES (Super Nintendo) core from its pinned source and Arqulators,
+        put together as one tarball, which ships beside it as its GPL-2.0 corresponding source
+    status:
+      - test -f vendor/arqsnes_libretro.so
+      - test -f vendor/arqsnes-src.tar.gz
+      - test "$(cat vendor/arqsnes-src.sha 2>/dev/null)" = "{{.ARQSNES_COMMIT}}"
+      - test "$(cat vendor/arqsnes_libretro.so.meta 2>/dev/null)" = "$(sh cores/arqsnes/build.sh stamp {{.ARQSNES_COMMITS}})"
+      - test "$(cat vendor/arqsnes-src.meta 2>/dev/null)" = "$(sh cores/arqsnes/build.sh stamp {{.ARQSNES_COMMITS}})"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor target-device/arqsnes-archives
+        rm -f vendor/arqsnes_libretro.so vendor/arqsnes_libretro.so.meta \
+              vendor/arqsnes-src.tar.gz vendor/arqsnes-src.sha vendor/arqsnes-src.meta
+        a=target-device/arqsnes-archives
+        curl -fsSL -o $a/arqsnes.tar.gz "https://github.com/Arqulation/arqSNES/archive/{{.ARQSNES_COMMIT}}.tar.gz"
+        curl -fsSL -o $a/arqulators.tar.gz "https://github.com/Arqulation/Arqulators/archive/{{.ARQSNES_ARQULATORS_COMMIT}}.tar.gz"
+        sh cores/arqsnes/build.sh assemble {{.ARQSNES_COMMITS}} $a/arqsnes.tar.gz $a/arqulators.tar.gz vendor/arqsnes-src.tar.gz
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/arqsnes/build.sh build {{.ARQSNES_COMMITS}} vendor/arqsnes-src.tar.gz
+            target-device/arqsnes vendor/arqsnes_libretro.so
+      - file vendor/arqsnes_libretro.so | grep -q aarch64
+      - echo "{{.ARQSNES_COMMIT}}" > vendor/arqsnes-src.sha
+      - cp vendor/arqsnes_libretro.so.meta vendor/arqsnes-src.meta
+      - 'echo "built vendor/arqsnes_libretro.so from vendor/arqsnes-src.tar.gz @ {{.ARQSNES_COMMIT}}"'
+
   core:picodrive:
     desc: >-
         Build the aarch64 linux PicoDrive (Master System, Genesis, 32X) core from its pinned
@@ -1137,7 +1172,7 @@ tasks:
       - core:pce
       - core:fceumm
       - core:snes9x
-      - core:snes9x2010
+      - core:arqsnes
       - core:arqn64
       - core:picodrive
       - core:pokemini
@@ -1177,7 +1212,7 @@ tasks:
       - file vendor/pce_libretro.so | grep -q aarch64
       - file vendor/fceumm_libretro.so | grep -q aarch64
       - file vendor/snes9x_libretro.so | grep -q aarch64
-      - file vendor/snes9x2010_libretro.so | grep -q aarch64
+      - file vendor/arqsnes_libretro.so | grep -q aarch64
       - file vendor/arqn64_libretro.so | grep -q aarch64
       - file vendor/picodrive_libretro.so | grep -q aarch64
       - file vendor/dsperate_libretro.so | grep -q aarch64
@@ -1197,7 +1232,7 @@ tasks:
       - cp vendor/pce_libretro.so {{.OUT}}/System/
       - cp vendor/fceumm_libretro.so {{.OUT}}/System/
       - cp vendor/snes9x_libretro.so {{.OUT}}/System/
-      - cp vendor/snes9x2010_libretro.so {{.OUT}}/System/
+      - cp vendor/arqsnes_libretro.so {{.OUT}}/System/
       - cp vendor/arqn64_libretro.so {{.OUT}}/System/
       - cp vendor/picodrive_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_libretro.so {{.OUT}}/System/
@@ -1276,7 +1311,7 @@ tasks:
         sha="$(cat vendor/fceumm-src.sha)"
         cp vendor/fceumm-src.tar.gz "{{.OUT}}/System/licenses/fceumm-${sha}.tar.gz"
         cp vendor/fceumm-src.meta "{{.OUT}}/System/licenses/fceumm-${sha}.meta"
-        for name in snes9x snes9x2010 arqn64 picodrive; do
+        for name in snes9x arqsnes arqn64 picodrive; do
           sha="$(cat vendor/${name}-src.sha)"
           cp vendor/${name}-src.tar.gz "{{.OUT}}/System/licenses/${name}-${sha}.tar.gz"
           cp vendor/${name}-src.meta "{{.OUT}}/System/licenses/${name}-${sha}.meta"

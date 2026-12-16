@@ -1,4 +1,4 @@
-//! slotPlus (GKD): the SNES shelf's two cores, snes9x and snes9x2010, in slot's own loader.
+//! slotPlus (GKD): the SNES cores, snes9x, snes9x2010 and arqSNES, in slot's own loader.
 
 mod common;
 
@@ -56,7 +56,7 @@ fn opened(core: Core, dir: &std::path::Path) -> Option<LibretroCore> {
 #[test]
 fn an_snes_cart_boots_on_both_cores_and_its_picture_fits_the_buffer() {
     let _g = common::core_lock();
-    for core in [Core::Snes9x, Core::Snes9x2010] {
+    for core in [Core::Snes9x, Core::Snes9x2010, Core::ArqSnes] {
         let d = tempfile::tempdir().unwrap();
         let Some(mut opened) = opened(core, d.path()) else {
             continue;
@@ -73,8 +73,14 @@ fn an_snes_cart_boots_on_both_cores_and_its_picture_fits_the_buffer() {
         let (bw, bh) = Platform::Snes.source_size();
         assert!(w <= bw && h <= bh);
         let fps = opened.av_info().fps;
-        assert!((59.0..61.0).contains(&fps), "{core:?} {fps} frames a second");
-        assert!(!opened.take_audio().is_empty(), "{core:?}: no sound came out");
+        assert!(
+            (59.0..61.0).contains(&fps),
+            "{core:?} {fps} frames a second"
+        );
+        assert!(
+            !opened.take_audio().is_empty(),
+            "{core:?}: no sound came out"
+        );
         let state = opened.serialize().expect("no state");
         opened.unserialize(&state).expect("the state did not load");
     }
@@ -84,7 +90,7 @@ fn an_snes_cart_boots_on_both_cores_and_its_picture_fits_the_buffer() {
 #[test]
 fn an_snes_core_takes_x_and_y_as_its_own() {
     let _g = common::core_lock();
-    for core in [Core::Snes9x, Core::Snes9x2010] {
+    for core in [Core::Snes9x, Core::Snes9x2010, Core::ArqSnes] {
         let Some(path) = dylib(core) else {
             continue;
         };
@@ -107,7 +113,7 @@ fn an_snes_core_takes_x_and_y_as_its_own() {
 #[test]
 fn an_snes_cores_work_ram_is_where_achievements_look() {
     let _g = common::core_lock();
-    for core in [Core::Snes9x, Core::Snes9x2010] {
+    for core in [Core::Snes9x, Core::Snes9x2010, Core::ArqSnes] {
         let d = tempfile::tempdir().unwrap();
         let Some(mut opened) = opened(core, d.path()) else {
             continue;
