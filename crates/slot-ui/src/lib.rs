@@ -22,6 +22,7 @@ mod guide;
 pub mod house_label;
 mod hud;
 pub mod hue;
+pub mod lang;
 mod icon;
 mod keyboard;
 pub mod liner;

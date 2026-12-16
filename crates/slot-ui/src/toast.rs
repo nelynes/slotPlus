@@ -182,7 +182,13 @@ impl Toast {
         }
     }
 
+    /// The toast's second line, in the chosen language (`crate::lang`).
     pub fn detail(self) -> Option<&'static str> {
+        self.detail_english().map(crate::lang::t)
+    }
+
+    /// The toast's second line, in English.
+    pub fn detail_english(self) -> Option<&'static str> {
         match self {
             Toast::CardUnwritable => Some("Progress is not being saved"),
             Toast::CardRepair => Some("Press SELECT + START to repair"),
@@ -191,17 +197,20 @@ impl Toast {
         }
     }
 
+    /// The toast, in the chosen language (`crate::lang`).
     pub fn text(self) -> String {
+        use crate::lang::{t, tf};
         match self {
             Toast::Duplicate(row) if row.game_button().is_some() => {
-                format!("Same as Console {}", row.label())
+                tf("Same as Console {name}", &[("name", row.label())])
             }
-            Toast::Duplicate(row) => format!("Same as {}", row.label()),
-            other => other.fixed_text().to_string(),
+            Toast::Duplicate(row) => tf("Same as {name}", &[("name", row.label())]),
+            other => t(other.fixed_text()).to_string(),
         }
     }
 
-    fn fixed_text(self) -> &'static str {
+    /// The toast in English (empty for one whose words are made up as it shows).
+    pub fn fixed_text(self) -> &'static str {
         match self {
             Toast::StateSaved => "State Saved",
             Toast::StateLoaded => "State Loaded",

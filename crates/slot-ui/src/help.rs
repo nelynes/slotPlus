@@ -5,8 +5,13 @@
 use crate::QuickRow;
 
 impl QuickRow {
-    /// What the row does, in a sentence.
+    /// What the row does, in a sentence, in the chosen language (`crate::lang`).
     pub fn help(self) -> &'static str {
+        crate::lang::t(self.help_english())
+    }
+
+    /// What the row does, in a sentence, in English.
+    pub fn help_english(self) -> &'static str {
         match self {
             // Settings, the top level.
             QuickRow::General => "Theme, wallpaper, cart slot and shelf life.",
@@ -214,6 +219,7 @@ impl QuickRow {
             QuickRow::ScDoubleTap => "What a double tap of MENU opens in a game.",
             QuickRow::DateTime => "Sets the clock and time zone.",
             QuickRow::Nickname => "Your name, used for link play and the DS.",
+            QuickRow::Language => "The menus' language. Slot starts again to change it.",
             QuickRow::LidOff => "How long the lid can stay shut before power off.",
             QuickRow::BatteryDisplay => "Shows the battery as an icon, a percentage or both.",
             QuickRow::About => "Version, credits and licenses.",
@@ -236,8 +242,13 @@ impl QuickRow {
 
     /// What the row does in this edition: slotPlus Core has fewer rows, so some say less.
     pub fn help_for(self, core: bool) -> &'static str {
+        crate::lang::t(self.help_for_english(core))
+    }
+
+    /// `help_for`, in English.
+    pub fn help_for_english(self, core: bool) -> &'static str {
         if !core {
-            return self.help();
+            return self.help_english();
         }
         match self {
             QuickRow::General => "How your carts age on the shelf.",
@@ -262,7 +273,7 @@ impl QuickRow {
             | QuickRow::Pico8Shader
             | QuickRow::Shader => "Clean for sharp pixels, Retro for the old screen's look.",
             QuickRow::CheckUpdates => "Looks for a newer slotPlus, or switches to Ultra.",
-            row => row.help(),
+            row => row.help_english(),
         }
     }
 }

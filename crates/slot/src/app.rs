@@ -972,6 +972,10 @@ pub struct App {
     quick_romm_faces: [Option<[(TexId, u32, u32); 2]>; 6],
     quick_kid_shelf_faces: Option<[(TexId, u32, u32); 2]>,
     quick_nickname_faces: Option<[(TexId, u32, u32); 2]>,
+    /// slotPlus 3.4: the languages on the card (English, built in, isn't among them), and the
+    /// Language row's value.
+    languages: Vec<slot_ui::lang::Language>,
+    quick_language_faces: Option<[(TexId, u32, u32); 2]>,
     kid_faces: Vec<(TexId, u32, u32)>,
     /// slotPlus Clean All Carts: the prompt is up (`Some`), and since when B has been held.
     clean_all: Option<Option<Millis>>,
@@ -1828,6 +1832,8 @@ impl App {
             quick_romm_faces: [None; 6],
             quick_kid_shelf_faces: None,
             quick_nickname_faces: None,
+            languages: Vec::new(),
+            quick_language_faces: None,
             kid_faces: Vec::new(),
             clean_all: None,
             clean_all_faces: Vec::new(),
@@ -1935,6 +1941,9 @@ impl App {
         app.root = Some(root.to_path_buf());
         app.loading = loading;
         app.state = read_slot_state(root);
+        // slotPlus 3.4: the language, before any of slot's words are drawn.
+        app.languages = slot_ui::lang::available(root);
+        slot_ui::lang::load(root, &app.state.language);
         app.play_log = slot_store::read_play_log(root);
         let turbo_off = slot_store::legacy_turbo_off(root);
         app.give_wallpapers(root);
@@ -3896,6 +3905,7 @@ impl App {
             | QuickRow::RommServer
             | QuickRow::KidShelf
             | QuickRow::Nickname
+            | QuickRow::Language
             | QuickRow::RommPort
             | QuickRow::RommPair
             | QuickRow::RommStatus
@@ -4032,6 +4042,48 @@ impl App {
 
     pub fn set_quick_nickname_faces(&mut self, dim: (TexId, u32, u32), lit: (TexId, u32, u32)) {
         self.quick_nickname_faces = Some([dim, lit]);
+    }
+
+    pub fn set_quick_language_faces(&mut self, dim: (TexId, u32, u32), lit: (TexId, u32, u32)) {
+        self.quick_language_faces = Some([dim, lit]);
+    }
+
+    /// slotPlus 3.4: the language slot speaks, by its own name.
+    pub fn language_name(&self) -> String {
+        match self.state.language.is_empty() {
+            true => slot_ui::lang::ENGLISH.to_string(),
+            false => self.state.language.clone(),
+        }
+    }
+
+    /// slotPlus 3.4: the languages System → Language steps through: English, then the card's.
+    pub fn language_choices(&self) -> Vec<String> {
+        std::iter::once(slot_ui::lang::ENGLISH.to_string())
+            .chain(self.languages.iter().map(|l| l.name.clone()))
+            .collect()
+    }
+
+    /// slotPlus 3.4: the next language (or the one before), kept, and slot starts again in it:
+    /// its words are drawn once, as it starts.
+    fn next_language(&mut self, forward: bool) {
+        let choices = self.language_choices();
+        let n = choices.len();
+        if n < 2 {
+            return self.refuse();
+        }
+        let at = choices
+            .iter()
+            .position(|c| *c == self.language_name())
+            .unwrap_or(0);
+        let to = &choices[if forward { (at + 1) % n } else { (at + n - 1) % n }];
+        self.state.language = match to.as_str() {
+            slot_ui::lang::ENGLISH => String::new(),
+            name => name.to_string(),
+        };
+        eprintln!("slot: language: {to} chosen, starting again");
+        self.persist();
+        self.settle_saves();
+        self.relaunching = true;
     }
 
     pub fn nickname(&self) -> String {
@@ -4926,6 +4978,10 @@ impl App {
         }
         if cfg!(feature = "nds") || self.kid_locked() {
             hidden.push(QuickRow::Nickname);
+        }
+        // slotPlus 3.4: a Language row only once the card has another language.
+        if self.languages.is_empty() {
+            hidden.push(QuickRow::Language);
         }
         if !own {
             hidden.push(QuickRow::WallpaperTint);
@@ -9976,6 +10032,7 @@ impl App {
             | QuickRow::RaSetsNone
             | QuickRow::RaSetsBadges => {}
             QuickRow::RommProtocol | QuickRow::RommSelfSigned => self.change_setting(row, true),
+            QuickRow::Language => self.next_language(true),
             QuickRow::Nickname => {
                 let text = self.state.nickname.clone();
                 self.open_keyboard(
@@ -10719,6 +10776,7 @@ impl App {
             | QuickRow::ShelfUnlink
             | QuickRow::Nickname
             | QuickRow::Server => return,
+            QuickRow::Language => return self.next_language(right),
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => return,
         }
@@ -12355,6 +12413,7 @@ impl App {
                     romm: self.quick_romm_faces,
                     kid_shelf: self.quick_kid_shelf_faces,
                     nickname: self.quick_nickname_faces,
+                    language: self.quick_language_faces,
                     faces: self.quick_menu_faces.as_ref(),
                     ground: self.menu_ground(),
                     palette: self.quick_palette_faces,
@@ -12631,6 +12690,7 @@ impl App {
                 romm: [None; 6],
                 kid_shelf: None,
                 nickname: None,
+                language: None,
                 faces: self.quick_menu_faces.as_ref(),
                 ground: None,
                 palette: self.quick_palette_faces,

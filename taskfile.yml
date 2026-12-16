@@ -995,6 +995,7 @@ tasks:
       - cp crates/slot-achievements/retroachievements.toml.example {{.OUT}}/Config/
       - cp -R web/dist {{.OUT}}/System/web
       - for d in Bezels Labels Wallpapers; do cp card/$d/README.txt {{.OUT}}/$d/; done
+      - mkdir -p {{.OUT}}/Languages {{.OUT}}/System/languages && cp card/Languages/README.txt {{.OUT}}/Languages/ && cp languages/*.xml {{.OUT}}/System/languages/
       - file vendor/mgba_libretro.so | grep -q aarch64
       - file vendor/gpsp_libretro.so | grep -q aarch64
       - file vendor/armgba_libretro.so | grep -q aarch64
@@ -1140,6 +1141,7 @@ tasks:
       - cp -R card/System/* {{.OUT}}/System/
       - cp -R web/dist {{.OUT}}/System/web
       - for d in Bezels Labels Wallpapers; do cp card/$d/README.txt {{.OUT}}/$d/; done
+      - mkdir -p {{.OUT}}/Languages {{.OUT}}/System/languages && cp card/Languages/README.txt {{.OUT}}/Languages/ && cp languages/*.xml {{.OUT}}/System/languages/
       - file vendor/mgba_libretro.so | grep -q aarch64
       - file vendor/gpsp_libretro.so | grep -q aarch64
       - file vendor/gambatte_libretro.so | grep -q aarch64

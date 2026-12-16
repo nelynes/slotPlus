@@ -82,6 +82,7 @@ pub struct Frontend {
     quick_achievements: [QuickClock; 8],
     quick_romm: [QuickClock; 6],
     quick_kid_shelf: QuickClock,
+    quick_language: QuickClock,
     quick_nickname: QuickClock,
     invite: InviteSync,
     networks: crate::network_faces::NetworkSync,
@@ -719,6 +720,7 @@ impl Frontend {
             quick_achievements: Default::default(),
             quick_romm: Default::default(),
             quick_kid_shelf: Default::default(),
+            quick_language: Default::default(),
             quick_nickname: Default::default(),
             invite: Default::default(),
             networks: Default::default(),
@@ -1150,12 +1152,12 @@ impl Frontend {
         // slotPlus: the in-game Screen page's note, for the whole shelf and for this game only.
         let scope = [
             slot_ui::quick_description_face(&[
-                "Changes affect all games on this shelf.",
-                "Hold SELECT to change this game only.",
+                slot_ui::lang::t("Changes affect all games on this shelf."),
+                slot_ui::lang::t("Hold SELECT to change this game only."),
             ]),
             slot_ui::quick_description_face(&[
-                "Changes affect only this game.",
-                "Hold SELECT to change the whole shelf.",
+                slot_ui::lang::t("Changes affect only this game."),
+                slot_ui::lang::t("Hold SELECT to change the whole shelf."),
             ]),
         ]
         .map(&mut up);
@@ -1471,6 +1473,7 @@ impl Frontend {
             &mut self.quick_kid_shelf,
         );
         sync_quick_nickname(self.session.app_mut(), compositor, &mut self.quick_nickname);
+        sync_quick_language(self.session.app_mut(), compositor, &mut self.quick_language);
         sync_invite(self.session.app_mut(), compositor, &mut self.invite);
         self.networks.sync(self.session.app_mut(), compositor);
         sync_quick_palette(self.session.app_mut(), compositor, &mut self.quick_palette);
@@ -1896,8 +1899,12 @@ impl UiFaces {
             quick_legend: quick_legend_faces(footer_ink(false)),
             quick_legend_light: quick_legend_faces(footer_ink(true)),
             descriptions: [
-                quick_description_face(&["Supports single button and MENU+button."]),
-                quick_description_face(&["Supports single button and two button chords."]),
+                quick_description_face(&[slot_ui::lang::t(
+                    "Supports single button and MENU+button.",
+                )]),
+                quick_description_face(&[slot_ui::lang::t(
+                    "Supports single button and two button chords.",
+                )]),
             ],
             help: QuickRow::ALL
                 .iter()
@@ -2836,6 +2843,26 @@ fn sync_quick_kid_shelf(app: &mut App, compositor: &mut Compositor, state: &mut 
     let dim = upload(compositor, &mut state.dim, dim);
     let lit = upload(compositor, &mut state.lit, lit);
     app.set_quick_kid_shelf_faces((dim, dim_size.0, dim_size.1), (lit, lit_size.0, lit_size.1));
+    state.shown = text;
+}
+
+/// slotPlus 3.4: the Language row's value: the language's own name.
+fn sync_quick_language(app: &mut App, compositor: &mut Compositor, state: &mut QuickClock) {
+    if app.quick_menu().is_none() {
+        return;
+    }
+    let text = app.language_name();
+    if text == state.shown {
+        return;
+    }
+    let (dim, lit) = (
+        quick_value_face(&text, false),
+        quick_value_face(&text, true),
+    );
+    let (dim_size, lit_size) = ((dim.w, dim.h), (lit.w, lit.h));
+    let dim = upload(compositor, &mut state.dim, dim);
+    let lit = upload(compositor, &mut state.lit, lit);
+    app.set_quick_language_faces((dim, dim_size.0, dim_size.1), (lit, lit_size.0, lit_size.1));
     state.shown = text;
 }
 

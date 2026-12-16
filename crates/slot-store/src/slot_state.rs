@@ -578,6 +578,9 @@ pub struct SlotState {
     pub clean_resets: CleanResets,
     pub wifi_off: bool,
     pub nickname: String,
+    /// slotPlus 3.4: the language slot speaks, by its own name ("Español"), from a file in
+    /// `Languages/`; empty for English.
+    pub language: String,
     pub gb_core: Core,
     /// slotPlus 3.3: Splore draws PICO-8's screen at the panel's full height, not 3x.
     pub splore_fill: bool,
@@ -857,6 +860,7 @@ impl Default for SlotState {
             clean_resets: CleanResets::Both,
             wifi_off: false,
             nickname: String::new(),
+            language: String::new(),
             gb_core: Core::Gambatte,
             splore_fill: false,
             left_stick_dpad: true,
@@ -1111,6 +1115,9 @@ fn state_text(s: &SlotState) -> String {
     if !s.nickname.is_empty() {
         text.push_str(&format!("nickname={}\n", s.nickname));
     }
+    if !s.language.is_empty() {
+        text.push_str(&format!("language={}\n", s.language));
+    }
     text.push_str(&format!("gb_core={}\n", s.gb_core.as_str()));
     if s.splore_fill {
         text.push_str("splore_fill=1\n");
@@ -1258,6 +1265,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut clean_resets = None;
     let mut wifi_off = None;
     let mut nickname = None;
+    let mut language = None;
     let mut gb_core = None;
     let mut splore_fill = None;
     let mut left_stick_dpad = None;
@@ -1354,6 +1362,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "clean_resets" => clean_resets = CleanResets::parse(value),
             "wifi_off" => wifi_off = flag(value),
             "nickname" => nickname = Some(value.to_string()),
+            "language" => language = Some(value.to_string()),
             "gb_core" => gb_core = Core::parse(value).filter(|c| c.runs(Platform::Gb)),
             "splore_fill" => splore_fill = flag(value),
             "left_stick_dpad" => left_stick_dpad = flag(value),
@@ -1505,6 +1514,7 @@ fn parse(text: &str) -> Option<SlotState> {
         clean_resets: clean_resets.unwrap_or(fallback.clean_resets),
         wifi_off: wifi_off.unwrap_or(fallback.wifi_off),
         nickname: nickname.unwrap_or_default(),
+        language: language.unwrap_or_default(),
         gb_core: gb_core.unwrap_or(Core::Mgba),
         splore_fill: splore_fill.unwrap_or(fallback.splore_fill),
         left_stick_dpad: left_stick_dpad.unwrap_or(fallback.left_stick_dpad),

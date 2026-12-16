@@ -171,6 +171,8 @@ pub enum QuickRow {
     RaSetsBadges,
     Romm,
     Nickname,
+    /// slotPlus 3.4: the language slot speaks (`crate::lang`).
+    Language,
     RommProtocol,
     RommServer,
     RommPort,
@@ -239,7 +241,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 204 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 205 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -400,6 +402,7 @@ impl QuickRow {
         QuickRow::RaSetsBadges,
         QuickRow::Romm,
         QuickRow::Nickname,
+        QuickRow::Language,
         QuickRow::RommProtocol,
         QuickRow::RommServer,
         QuickRow::RommPort,
@@ -528,10 +531,11 @@ impl QuickRow {
         QuickRow::ShelfLife,
     ];
 
-    pub const SYSTEM: [QuickRow; 7] = [
+    pub const SYSTEM: [QuickRow; 8] = [
         QuickRow::Kid,
         QuickRow::DateTime,
         QuickRow::Nickname,
+        QuickRow::Language,
         QuickRow::LidOff,
         QuickRow::Mono,
         QuickRow::BatteryDisplay,
@@ -871,7 +875,8 @@ impl QuickRow {
             | QuickRow::BatteryDisplay
             | QuickRow::About
             | QuickRow::Mono
-            | QuickRow::Nickname => &QuickRow::SYSTEM,
+            | QuickRow::Nickname
+            | QuickRow::Language => &QuickRow::SYSTEM,
             QuickRow::Wifi
             | QuickRow::Achievements
             | QuickRow::RetroShelf
@@ -1048,11 +1053,12 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 8] = [
+    pub const NEW: [QuickRow; 9] = [
         QuickRow::EditCarts,
         // 3.4: Kid Mode's volume limit and bedtime, mono sound, the cart switcher (in a
-        // game, and its double tap of MENU), and RetroShelf.
+        // game, and its double tap of MENU), RetroShelf and Language.
         QuickRow::RetroShelf,
+        QuickRow::Language,
         QuickRow::KidVolumeCap,
         QuickRow::KidBedtime,
         QuickRow::KidWake,
@@ -1103,7 +1109,13 @@ impl QuickRow {
             .unwrap_or(0)
     }
 
+    /// The row's name, in the chosen language (`crate::lang`).
     pub fn label(self) -> &'static str {
+        crate::lang::t(self.english())
+    }
+
+    /// The row's name in English.
+    pub fn english(self) -> &'static str {
         match self {
             QuickRow::FastForward => "Fast Forward",
             QuickRow::FastForwardSound => "Fast Forward Sound",
@@ -1201,6 +1213,7 @@ impl QuickRow {
             QuickRow::CheckUpdates => "Check for Updates",
             QuickRow::Server => "Gamebit",
             QuickRow::Nickname => "Nickname",
+            QuickRow::Language => "Language",
             QuickRow::Romm => "RomM",
             QuickRow::RommProtocol => "Protocol",
             QuickRow::RommServer | QuickRow::RommPairedServer => "Server",
@@ -1986,7 +1999,13 @@ impl QuickValue {
         })
     }
 
+    /// The value, in the chosen language (`crate::lang`).
     pub fn text(self) -> &'static str {
+        crate::lang::t(self.english())
+    }
+
+    /// The value in English.
+    pub fn english(self) -> &'static str {
         match self {
             QuickValue::Speed1_5 => "1.5×",
             QuickValue::Speed2 => "2×",
@@ -2414,21 +2433,22 @@ pub(crate) fn quick_text_face(label: &str, colour: [u8; 3]) -> UndoFace {
 }
 
 pub fn quick_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
+    use crate::lang::t;
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
             "Change",
             hint,
             false,
         ),
-        with_hint(button_face(ButtonLegend::A), "Open", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Resume", hint, true),
-        with_hint(button_face(ButtonLegend::X), "Restart", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Set", hint, false),
-        with_hint(button_face(ButtonLegend::X), "Clear", hint, false),
-        with_hint(button_face(ButtonLegend::Y), "Reset All", hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Open"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Resume"), hint, true),
+        with_hint(button_face(ButtonLegend::X), t("Restart"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Set"), hint, false),
+        with_hint(button_face(ButtonLegend::X), t("Clear"), hint, false),
+        with_hint(button_face(ButtonLegend::Y), t("Reset All"), hint, true),
     ]
 }
 
@@ -2947,6 +2967,8 @@ pub struct QuickMenu<'a> {
     pub romm: [Option<[(TexId, u32, u32); 2]>; 6],
     pub kid_shelf: Option<[(TexId, u32, u32); 2]>,
     pub nickname: Option<[(TexId, u32, u32); 2]>,
+    /// slotPlus 3.4: the Language row's value, the language's own name.
+    pub language: Option<[(TexId, u32, u32); 2]>,
     pub faces: Option<&'a QuickMenuFaces>,
     pub ground: Option<MenuGround>,
     pub palette: Option<[(TexId, u32, u32); 2]>,
@@ -3075,6 +3097,7 @@ impl QuickMenu<'_> {
                 QuickRow::RaSetsBadges => self.achievements[7].map(|c| c[1]),
                 QuickRow::KidShelf => self.kid_shelf.map(|c| c[lit as usize]),
                 QuickRow::Nickname => self.nickname.map(|c| c[lit as usize]),
+                QuickRow::Language => self.language.map(|c| c[lit as usize]),
                 QuickRow::Palette | QuickRow::GbPalette => self.palette.map(|c| c[lit as usize]),
                 QuickRow::GbaBezel => self.gba_bezel.map(|c| c[lit as usize]),
                 QuickRow::GbBezel => self.gb_bezel.map(|c| c[lit as usize]),
