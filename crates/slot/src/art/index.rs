@@ -93,10 +93,12 @@ impl ArtIndex {
     }
 }
 
-/// slotPlus (GKD): where a file of our art set is fetched from: its NES, SNES and N64 folders
-/// are in the repository but not on the Pages site.
+/// slotPlus (GKD): where a file of our art set is fetched from: its NES, SNES, N64, Master
+/// System, Genesis and 32X folders are in the repository but not on the Pages site.
 fn base_for<'a>(base: &'a str, path: &str) -> &'a str {
-    let unpublished = ["NES/", "SNES/", "N64/"].iter().any(|f| path.starts_with(f));
+    let unpublished = ["NES/", "SNES/", "N64/", "SMS/", "Genesis/", "32X/"]
+        .iter()
+        .any(|f| path.starts_with(f));
     match base == crate::art::jobs::PLUS_ART_BASE && unpublished {
         true => crate::art::jobs::PLUS_ART_RAW,
         false => base,

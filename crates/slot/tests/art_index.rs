@@ -68,7 +68,10 @@ fn nes_and_snes_art_comes_from_the_repository() {
     let json = r#"{
         "11111111": {"support-texture": "NES/support-texture/11111111.png", "wheel": "NES/wheel/11111111.png"},
         "22222222": {"support-texture": "SNES/support-texture/22222222.png"},
-        "33333333": {"support-texture": "GG/support-texture/33333333.png"}
+        "33333333": {"support-texture": "GG/support-texture/33333333.png"},
+        "44444444": {"support-texture": "SMS/support-texture/44444444.png"},
+        "55555555": {"support-texture": "Genesis/support-texture/55555555.png"},
+        "66666666": {"support-texture": "32X/support-texture/66666666.png"}
     }"#;
     let plus = ArtIndex::parse_at(json, PLUS_ART_BASE).unwrap();
     let real = |crc| plus.get(crc).unwrap().real.clone().unwrap();
@@ -88,6 +91,17 @@ fn nes_and_snes_art_comes_from_the_repository() {
         real(0x33333333),
         format!("{PLUS_ART_BASE}GG/support-texture/33333333.png")
     );
+    // The Master System, Genesis and 32X folders too (harvested from 2026-12-15).
+    for (crc, folder) in [
+        (0x44444444, "SMS"),
+        (0x55555555, "Genesis"),
+        (0x66666666, "32X"),
+    ] {
+        assert_eq!(
+            real(crc),
+            format!("{PLUS_ART_RAW}{folder}/support-texture/{crc:08x}.png")
+        );
+    }
     let other = ArtIndex::parse_at(json, "https://example.org/").unwrap();
     assert_eq!(
         other.get(0x11111111).unwrap().real.clone().unwrap(),
