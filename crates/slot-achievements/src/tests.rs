@@ -2118,6 +2118,30 @@ fn n64_achievements_stay_off_until_switched_on() {
     assert!(crate::library::tracking(slot_store::Platform::Snes));
 }
 
+/// slotPlus (GKD): an N64 game whose set was found before N64 achievements went off shows
+/// no trophy on the shelf; a SNES game beside it still does.
+#[test]
+fn an_n64_set_found_earlier_shows_no_trophy_while_n64_achievements_are_off() {
+    slot_store::set_home_consoles(true);
+    let root = configured();
+    let store = Store::open(root.path(), "Player").unwrap();
+    let mut roms = Vec::new();
+    for (dir, name) in [("N64", "Race.z64"), ("SNES", "Kart.sfc")] {
+        let folder = root.path().join("Games").join(dir);
+        std::fs::create_dir_all(&folder).unwrap();
+        let rom = folder.join(name);
+        std::fs::write(&rom, name.as_bytes()).unwrap();
+        let hash = library::hash(&store.dir, &rom).unwrap();
+        let online: std::collections::BTreeSet<u32> = [1].into();
+        storage::write(&store.dir.join(format!("{hash}.json")), &(&game(), online)).unwrap();
+        library::checked(&store.dir, &rom, 1, true);
+        roms.push(rom);
+    }
+    let sets = library::with_sets(&store.dir);
+    assert!(!sets.contains(&roms[0]), "the N64 game has no trophy");
+    assert!(sets.contains(&roms[1]), "the SNES game keeps its trophy");
+}
+
 /// slotPlus (GKD): the Master System, Genesis and 32X are tracked, each from its own folder
 /// (32X games sit on the Genesis shelf but are scanned from Games/32X), hashed whole, under
 /// RetroAchievements' console numbers.

@@ -202,6 +202,12 @@ pub(crate) fn tracking(platform: Platform) -> bool {
     platform != Platform::N64 || crate::N64_ACHIEVEMENTS
 }
 
+/// slotPlus (GKD): whether a ROM is one of a tracked system's, by its extension: not an N64
+/// game's while N64 achievements are off. (No other system shares the N64's extensions.)
+pub(crate) fn tracked_rom(path: &Path) -> bool {
+    !SYSTEMS.iter().any(|&p| !tracking(p) && p.accepts(path))
+}
+
 /// slotPlus: a system's RetroAchievements console ID (rcheevos rc_consoles.h). The
 /// WonderSwan and WonderSwan Color share one, as do the NeoGeo Pocket and Pocket Color.
 pub(crate) fn console_of(platform: Platform) -> u32 {
@@ -371,6 +377,9 @@ pub(crate) fn with_sets(dir: &Path) -> HashSet<PathBuf> {
         .into_iter()
         .filter(|(path, e)| {
             e.has_set
+                // slotPlus (GKD): not a game of a system that isn't tracked now (the N64's,
+                // while N64 achievements are off), though its set was found before.
+                && tracked_rom(path)
                 && e.modified_ns != 0
                 && fingerprint(path).ok() == Some((e.size, e.modified_ns))
                 && dir.join(format!("{}.json", e.hash)).exists()
