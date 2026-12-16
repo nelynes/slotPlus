@@ -20,12 +20,13 @@ repo="${POKEDAISY_REPO:-https://gitlab.com/pokedaisy/pokedaisy.git}"
 # The submodules the three cores build from. armGBA's own (its Armulators app) is left out.
 submodules="third_party/mgba third_party/armgba third_party/zlib third_party/dsperate-lr"
 
-# What `fetch` keeps of PokeDaisy's tree: the libretro cores and the code they build from. The DS
-# core's companion data is generated at build time from the app's Kotlin tables. The Android
-# app's other code, the 3DS port, the website and the rest stay out. A path missing from a
-# commit is passed over.
-# From 1.7.1 the shared C code and data tables live in shared/ (and gamedata/, kits/).
-keep="LICENSE NOTICE README.md Makefile libretro 3ds/core linux app/src/main/cpp app/src/main/kotlin shared gamedata kits tools scripts"
+# What `fetch` leaves out of PokeDaisy's tree: the other platforms' ports and apps, its website,
+# server, docs and test fixtures. Everything else is kept, as the libretro cores build from code
+# spread across it (1.7.1 moved much of it into shared/ and 3ds/host/). Of the Android app only
+# its C++ and the Kotlin tables the DS core's companion data is generated from are kept, and of
+# third_party only the submodules the cores build from.
+drop="app third_party iosApp macos n3ds n3dsrf switch vita wii windows website server ui-preview test-fixtures docs gradle gradlew native-capture"
+keep_app="app/src/main/cpp app/src/main/kotlin"
 
 usage() {
 	echo "usage: $0 stamp COMMIT | fetch COMMIT OUT | build COMMIT TARBALL WORKDIR OUTDIR" >&2
@@ -90,7 +91,13 @@ fetch() {
 	git -C "$work/clone/third_party/dsperate-lr" submodule -q update --init --recursive
 	tree="$work/pokedaisy"
 	mkdir -p "$tree/third_party"
-	for k in $keep; do
+	for k in "$work/clone"/* "$work/clone"/.[!.]*; do
+		[ -e "$k" ] || continue
+		name="$(basename "$k")"
+		case " $drop .git " in *" $name "*) continue ;; esac
+		cp -R "$k" "$tree/$name"
+	done
+	for k in $keep_app; do
 		[ -e "$work/clone/$k" ] || continue
 		mkdir -p "$tree/$(dirname "$k")"
 		cp -R "$work/clone/$k" "$tree/$k"
