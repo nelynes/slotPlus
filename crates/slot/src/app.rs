@@ -7100,6 +7100,12 @@ impl App {
 
     /// Whether the DS's own controls are live: a DS game is playing, shown,
     /// and no menu is over it.
+    /// slotPlus 3.4: whether a PokeDaisy DS game is being played (its own controls take some of
+    /// slot's shortcuts' buttons: `session::pokedaisy_ds_takes`).
+    pub fn pokedaisy_ds_playing(&self) -> bool {
+        self.playing_platform() == Platform::PdNds && matches!(self.phase, Phase::Playing { .. })
+    }
+
     pub fn ds_controls(&self) -> bool {
         self.playing_platform() == Platform::Nds
             && matches!(self.phase, Phase::Playing { .. })

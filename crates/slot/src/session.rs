@@ -314,10 +314,10 @@ impl Session {
         let latched = self.gestures.ff_latched();
         self.gestures.set_context(self.app.input_context());
         let mut entries = self.app.binding_table().entries();
-        // slotPlus 3.4: a PokeDaisy DS game has no rewind (its states are the DS's), and its
-        // L2 is the core's own (the companion), so the Rewind shortcut lets its button through.
-        if self.app.core() == Core::PokedaisyNds {
-            entries.retain(|e| e.action != Action::RewindStart);
+        // slotPlus 3.4: a PokeDaisy DS game's own controls get the buttons slot's shortcuts
+        // would take (`pokedaisy_ds_takes`).
+        if self.app.pokedaisy_ds_playing() {
+            entries.retain(|e| !pokedaisy_ds_takes(e));
         }
         if self.app.restart_chord() {
             entries.insert(
@@ -529,10 +529,17 @@ impl Session {
                 | Core::Music => self.pad.mask_with_own_xy(&controls),
                 _ => self.pad.mask(&controls),
             };
-            // slotPlus 3.4: PokeDaisy DS's L2 opens its companion.
+            // slotPlus 3.4: PokeDaisy DS's L2 (its companion) and R2 (the other screen).
             let mask = match self.app.core() {
-                Core::PokedaisyNds if self.pad.holds(Btn::L2) => {
-                    slot_retro::ButtonMask(mask.0 | slot_retro::ButtonMask::L2)
+                Core::PokedaisyNds => {
+                    use slot_retro::ButtonMask;
+                    let mut bits = mask.0;
+                    for (btn, bit) in [(Btn::L2, ButtonMask::L2), (Btn::R2, ButtonMask::R2)] {
+                        if self.pad.holds(btn) {
+                            bits |= bit;
+                        }
+                    }
+                    ButtonMask(bits)
                 }
                 _ => mask,
             };
@@ -1289,4 +1296,21 @@ pub(crate) fn trace() -> bool {
 
 fn launch(step: &str) {
     eprintln!("slot: launch: {step} at {:.1} ms", crate::boot_time::ms());
+}
+
+/// slotPlus 3.4: the shortcuts left out while a PokeDaisy DS game plays, so its own controls
+/// reach it. Rewind, as it records none. L2 and R2 alone: its companion and the other screen.
+/// SELECT with the D-pad, A or Y: its stylus (SELECT held, the D-pad moves the pen, A touches,
+/// Y switches touch on the screen shown), which slot takes for brightness and the blue light
+/// (still in the in-game menu), and the shader and colour correction (which it doesn't have).
+pub fn pokedaisy_ds_takes(e: &Entry) -> bool {
+    e.action == Action::RewindStart
+        || match e.chord.modifier {
+            None => matches!(e.chord.button, Btn::L2 | Btn::R2),
+            Some(Mod::Select) => matches!(
+                e.chord.button,
+                Btn::Up | Btn::Down | Btn::Left | Btn::Right | Btn::A | Btn::Y
+            ),
+            Some(_) => false,
+        }
 }

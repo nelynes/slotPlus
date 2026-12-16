@@ -1955,10 +1955,11 @@ fn pad(s: &Session) -> u16 {
     s.emu().expect("no core in the slot").input().0
 }
 
-/// slotPlus 3.4: a PokeDaisy DS game can't rewind, and its L2 opens the core's companion, so
-/// L2 (Rewind, out of the box) reaches it as L2. Elsewhere L2 stays the Rewind shortcut.
+/// slotPlus 3.4: a PokeDaisy DS game's own controls: L2 (its companion), R2 (the other screen)
+/// and SELECT with the D-pad and A (its stylus) reach it, not slot's shortcuts on them.
+/// Elsewhere L2 stays Rewind.
 #[test]
-fn l2_reaches_a_pokedaisy_ds_game_and_not_a_gba_one() {
+fn l2_r2_and_the_stylus_reach_a_pokedaisy_ds_game_and_not_a_gba_one() {
     let d = root_with_one_cart("PokeDaisy", "Pokemon Platinum.nds");
     let mut s = session_playing(d.path());
     assert_eq!(s.app().core(), Core::PokedaisyNds);
@@ -1966,6 +1967,20 @@ fn l2_reaches_a_pokedaisy_ds_game_and_not_a_gba_one() {
     assert_ne!(pad(&s) & ButtonMask::L2, 0, "L2 didn't reach the DS game");
     s.feed([RawEvent::Up(Btn::L2)], 120);
     assert_eq!(pad(&s) & ButtonMask::L2, 0, "L2 stayed held");
+    s.feed([RawEvent::Down(Btn::R2)], 200);
+    assert_ne!(pad(&s) & ButtonMask::R2, 0, "R2 didn't reach the DS game");
+    s.feed([RawEvent::Up(Btn::R2)], 220);
+    // Its stylus: SELECT held, the D-pad moves the pen and A touches.
+    s.feed([RawEvent::Down(Btn::Select)], 1000);
+    s.feed([RawEvent::Down(Btn::Up)], 1300);
+    let stylus = ButtonMask::SELECT | ButtonMask::UP;
+    assert_eq!(pad(&s) & stylus, stylus, "SELECT + Up didn't reach the DS game");
+    s.feed([RawEvent::Up(Btn::Up)], 1400);
+    s.feed([RawEvent::Down(Btn::A)], 1500);
+    let touch = ButtonMask::SELECT | ButtonMask::A;
+    assert_eq!(pad(&s) & touch, touch, "SELECT + A didn't reach the DS game");
+    s.feed([RawEvent::Up(Btn::A)], 1600);
+    s.feed([RawEvent::Up(Btn::Select)], 1700);
 
     let d = common::tmp_root_with_carts(&["Zzz"]);
     let mut s = session_playing(d.path());
