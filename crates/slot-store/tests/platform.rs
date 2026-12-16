@@ -21,6 +21,7 @@ fn every_platform_has_a_directory() {
             "PokeDaisy",
             "PokeDaisy",
             "PokeDaisy",
+            "PokeDaisy",
             "PICO8"
         ]
     );
@@ -46,6 +47,7 @@ fn every_platform_is_a_shelf_of_its_own() {
             Platform::PdGba,
             Platform::PdGb,
             Platform::PdGbc,
+            Platform::PdNds,
             Platform::Pico8
         ]
     );
@@ -209,4 +211,35 @@ fn ds_games_take_nds_files_and_keep_both_screens_in_a_canvas_sized_buffer() {
         slot_store::Core::default_for(Platform::Nds),
         slot_store::Core::Dsperate
     );
+}
+
+/// slotPlus 3.4: a DS game in `Games/PokeDaisy/` is a PokeDaisy cart, on its shelf, played on
+/// PokeDaisy's DS core, its save kept with the DS shelf's.
+#[test]
+fn a_ds_game_on_the_pokedaisy_shelf_plays_on_pokedaisys_ds_core() {
+    use slot_store::Core;
+    let d = tempfile::tempdir().unwrap();
+    let pd = d.path().join("Games/PokeDaisy");
+    std::fs::create_dir_all(&pd).unwrap();
+    std::fs::write(pd.join("Pokemon Platinum.nds"), vec![0u8; 0x200]).unwrap();
+    std::fs::write(pd.join("Pokemon Emerald.gba"), vec![0u8; 0x200]).unwrap();
+    let carts = slot_store::scan_shelf(d.path(), Platform::PdGba).unwrap();
+    let ds = carts
+        .iter()
+        .find(|c| c.stem == "Pokemon Platinum")
+        .expect("the DS game");
+    assert_eq!(ds.platform, Platform::PdNds);
+    assert_eq!(carts.len(), 2, "beside the GBA game");
+    assert!(Platform::PdNds.is_pokedaisy());
+    assert_eq!(Platform::PdNds.shelf(), Platform::PdGba);
+    assert_eq!(Platform::PdNds.hardware(), Platform::Nds);
+    assert_eq!(Platform::PdNds.save_dir_name(), "NDS");
+    assert_eq!(Core::default_for(Platform::PdNds), Core::PokedaisyNds);
+    assert_eq!(Core::choices(Platform::PdNds), vec![Core::PokedaisyNds]);
+    assert_eq!(Core::parse("pokedaisy_ds"), Some(Core::PokedaisyNds));
+    assert!(Core::PokedaisyNds.is_dsperate() && Core::Dsperate.is_dsperate());
+    assert!(!slot_store::scan_shelf(d.path(), Platform::Nds)
+        .unwrap()
+        .iter()
+        .any(|c| c.stem == "Pokemon Platinum"));
 }

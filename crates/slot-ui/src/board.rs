@@ -116,6 +116,7 @@ pub fn shows_board_alone(platform: slot_store::Platform) -> bool {
             | slot_store::Platform::PdGba
             | slot_store::Platform::PdGb
             | slot_store::Platform::PdGbc
+            | slot_store::Platform::PdNds
             // slotPlus 3.3: PICO-8 carts play on fake-08 alone.
             | slot_store::Platform::Pico8
     )
@@ -162,7 +163,8 @@ pub fn board_face(cart: &Cart) -> CartFace {
         over(&mut face, &mark, WS_ROM_X, WS_ROM_Y);
         return face;
     }
-    let chip = match cart.platform {
+    // slotPlus 3.4: a PokeDaisy DS card has a DS card's board.
+    let chip = match cart.platform.hardware() {
         slot_store::Platform::Pm => {
             Some((bitmaps::Mould::Pm, (PM_ROM_X, PM_ROM_Y, PM_ROM_W, PM_ROM_H)))
         }

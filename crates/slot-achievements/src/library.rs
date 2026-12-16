@@ -205,7 +205,9 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         // RetroAchievements has no PICO-8 sets; not tracked either.
         Platform::Pico8 => 0,
         // A PokeDaisy game is its own system's, for RetroAchievements as for everything else.
-        Platform::PdGba | Platform::PdGb | Platform::PdGbc => console_of(platform.hardware()),
+        Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => {
+            console_of(platform.hardware())
+        }
     }
 }
 

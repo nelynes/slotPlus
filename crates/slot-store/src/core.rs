@@ -33,10 +33,12 @@ pub enum Core {
     /// slotPlus 3.3: the player's own PICO-8 (`Bios/pico8_64`), which slot steps aside for,
     /// the PICO-8 board's second choice. Only when it's on the card (`core_for_platform`).
     Pico8,
+    /// slotPlus 3.4: PokeDaisy over DSperate, for the PokeDaisy shelf's DS games.
+    PokedaisyNds,
 }
 
 impl Core {
-    pub const ALL: [Core; 15] = [
+    pub const ALL: [Core; 16] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Armgba,
@@ -50,6 +52,7 @@ impl Core {
         Core::Pokemini,
         Core::PokedaisyGba,
         Core::PokedaisyGbc,
+        Core::PokedaisyNds,
         Core::Fake08,
         Core::Pico8,
     ];
@@ -57,7 +60,7 @@ impl Core {
     /// slotPlus 3.3: every core in the order of its number (`index`), for lists looked up
     /// by it. `ALL` is in the picker's order, which no longer matches since armGBA came in
     /// last with a number of its own and sits beside gpSP.
-    pub const BY_INDEX: [Core; 16] = [
+    pub const BY_INDEX: [Core; 17] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
@@ -74,6 +77,7 @@ impl Core {
         Core::Armgba,
         Core::Fake08,
         Core::Pico8,
+        Core::PokedaisyNds,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -94,6 +98,7 @@ impl Core {
             Core::Armgba => "armgba",
             Core::Fake08 => "fake08",
             Core::Pico8 => "pico8",
+            Core::PokedaisyNds => "pokedaisy_ds",
         }
     }
 
@@ -112,7 +117,7 @@ impl Core {
             Core::Ngp => "Beetle NeoPop",
             Core::Pce => "Beetle PCE Fast",
             Core::Pokemini => "PokeMini",
-            Core::PokedaisyGba | Core::PokedaisyGbc => "PokeDaisy",
+            Core::PokedaisyGba | Core::PokedaisyGbc | Core::PokedaisyNds => "PokeDaisy",
             Core::Dsperate => "DSperate",
             Core::Music => "slotPlus Music",
             Core::Armgba => "armGBA",
@@ -139,6 +144,7 @@ impl Core {
             "armgba" => Some(Core::Armgba),
             "fake08" => Some(Core::Fake08),
             "pico8" => Some(Core::Pico8),
+            "pokedaisy_ds" => Some(Core::PokedaisyNds),
             _ => None,
         }
     }
@@ -167,9 +173,16 @@ impl Core {
             Core::Pokemini => platform == Platform::Pm,
             Core::PokedaisyGba => platform == Platform::PdGba,
             Core::PokedaisyGbc => matches!(platform, Platform::PdGb | Platform::PdGbc),
+            Core::PokedaisyNds => platform == Platform::PdNds,
             Core::Fake08 | Core::Pico8 => platform == Platform::Pico8,
             Core::Music => false,
         }
+    }
+
+    /// slotPlus 3.4: whether it's DSperate underneath (the DS shelf's, or PokeDaisy's DS core),
+    /// so DS games' thread layout, speed and a frame ahead apply to it.
+    pub fn is_dsperate(self) -> bool {
+        matches!(self, Core::Dsperate | Core::PokedaisyNds)
     }
 
     /// slotPlus 3.3: whether games played on it have save states: not on the player's own
@@ -219,6 +232,7 @@ impl Core {
             Platform::Pm => Core::Pokemini,
             Platform::PdGba => Core::PokedaisyGba,
             Platform::PdGb | Platform::PdGbc => Core::PokedaisyGbc,
+            Platform::PdNds => Core::PokedaisyNds,
             Platform::Nds => Core::Dsperate,
             Platform::Pico8 => Core::Fake08,
         }

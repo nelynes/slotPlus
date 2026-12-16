@@ -15,12 +15,12 @@ use slot_store::{
 };
 use slot_ui::{
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
-    grown, lid_at, lid_from_shaped, lift_of, repeat_gap, shelf_cart_shaped, BezelArt,
-    ClockFaces, ClockPicker, ClockRow, ClockScreen, Draw, FfState, GbShell, Guide, Hud, HudKind,
-    Icon, LinkBadge, Millis, Placed, Polaroids, PowerChoice, QuickMenu, QuickMenuFaces, QuickRow,
-    QuickValue, Refusal, Seats, Shelf, ShotMode, ShotViewer, SlotChrome, TexId, Toast, CART_W, CHIP_H,
-    CHIP_W,
-    GBA_SEATS, HINT_EDGE, HOP_LIFT, MOUTH_H, REPEAT_DELAY_MS, SHADOW_H, SHADOW_W, TURN_PAD,
+    grown, lid_at, lid_from_shaped, lift_of, repeat_gap, shelf_cart_shaped, BezelArt, ClockFaces,
+    ClockPicker, ClockRow, ClockScreen, Draw, FfState, GbShell, Guide, Hud, HudKind, Icon,
+    LinkBadge, Millis, Placed, Polaroids, PowerChoice, QuickMenu, QuickMenuFaces, QuickRow,
+    QuickValue, Refusal, Seats, Shelf, ShotMode, ShotViewer, SlotChrome, TexId, Toast, CART_W,
+    CHIP_H, CHIP_W, GBA_SEATS, HINT_EDGE, HOP_LIFT, MOUTH_H, REPEAT_DELAY_MS, SHADOW_H, SHADOW_W,
+    TURN_PAD,
 };
 
 use crate::art::jobs::{no_art_jobs, ArtEvent, ArtJob, ArtJobs};
@@ -33,7 +33,6 @@ pub use shelf::PairFor;
 // slotPlus 3.4: Pick for Me.
 #[path = "app_pick.rs"]
 mod pick;
-pub use pick::SPIN_MS;
 use crate::art::make::Kind as ArtKind;
 use crate::audio::Sfx;
 use crate::ble::{Ble, BleWant, Heard};
@@ -43,8 +42,8 @@ use crate::fetch_art::{
 };
 use crate::hold_picker::{self, Hold, HoldPicker};
 use crate::invite::{best_host, worth_a_look, Advert, Spot};
-use crate::link_family::Family;
 use crate::invite_card::{InviteCard, InviteFaces};
+use crate::link_family::Family;
 use crate::link_kind::{link_carried, link_dual, link_kind, serial_option, LinkKind};
 use crate::link_radio::{radio_jobs, HostAp, LinkRole, RadioJob, RadioJobs, RadioRole};
 use crate::link_screen::LinkSprites;
@@ -52,14 +51,15 @@ use crate::link_start::{link_port, LinkFail, LinkProgress, LinkStarter, LinkStep
 use crate::loading_mark::LoadingMark;
 use crate::persist::{self, Snapshot};
 use crate::print_scene::{print_draws, Cue, PrintArtState, PrintFrame, PrintTextures};
-use crate::unwrap_scene::{unwrap_draws, UnwrapScene, UnwrapTextures};
-use crate::server::{ServerNet, ServerPaper, ServerSession};
 use crate::romm::{no_romm_jobs, PairFail, RommEvent, RommJob, RommJobs};
+use crate::server::{ServerNet, ServerPaper, ServerSession};
+use crate::stylus::Stylus;
+use crate::unwrap_scene::{unwrap_draws, UnwrapScene, UnwrapTextures};
 use crate::update::{
     no_update_jobs, Kind, Release, UpdateEvent, UpdateFail, UpdateJob, UpdateJobs,
 };
-use crate::stylus::Stylus;
 use crate::video_mode::{self, DsLayout, DsPart, DsScreen, DsView, VideoMode};
+pub use pick::SPIN_MS;
 use slot_store::{
     read_carousel, read_controls, read_shortcuts, write_carousel, write_controls, write_shortcuts,
     Binding, CarouselKeys, Controls, Device, GameButton, Modifier, ShortcutKeys, LID_OFF_MIN,
@@ -155,10 +155,19 @@ const CRUMBLE_CELL: f32 = 6.0;
 enum Deleting {
     /// X held on the cart. `asks` (slotPlus 3.4, Rename & Delete on): a tap renames it, and
     /// a full hold asks first.
-    Holding { since: Millis, stem: String, asks: bool },
+    Holding {
+        since: Millis,
+        stem: String,
+        asks: bool,
+    },
     /// slotPlus 3.4: "Delete <name>?", waiting for A or B.
-    Asking { stem: String },
-    Crumbling { since: Millis, stem: String },
+    Asking {
+        stem: String,
+    },
+    Crumbling {
+        since: Millis,
+        stem: String,
+    },
 }
 
 /// slotPlus 3.4: an X let go sooner than this is a tap, which renames the cart.
@@ -557,7 +566,10 @@ pub struct PairFaces {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyboardFor {
-    Password { ssid: String, hidden: bool },
+    Password {
+        ssid: String,
+        hidden: bool,
+    },
     CollectionName,
     NetworkName,
     /// slotPlus: the RetroAchievements page's account.
@@ -567,7 +579,10 @@ pub enum KeyboardFor {
     RommPort,
     Nickname,
     /// slotPlus 3.4: a cart's name on the shelf.
-    CartName { platform: Platform, stem: String },
+    CartName {
+        platform: Platform,
+        stem: String,
+    },
 }
 
 pub struct NetLegends {
@@ -2119,7 +2134,10 @@ impl App {
                         rack => rack.name().to_string(),
                     };
                     let n = shelf.carts.len();
-                    (name, format!("{n} {}", if n == 1 { "game" } else { "games" }))
+                    (
+                        name,
+                        format!("{n} {}", if n == 1 { "game" } else { "games" }),
+                    )
                 })
                 .collect(),
         )
@@ -3371,8 +3389,8 @@ impl App {
         let platform = self.playing_platform();
         // slotPlus: on a screen with no bezels yet (a TV, or a panel other than 640x480) the
         // Bezel row would change nothing, so it isn't offered.
-        let no_bezel = (platform.hardware() == Platform::Gba && !self.framed_panel())
-            || self.table_panel();
+        let no_bezel =
+            (platform.hardware() == Platform::Gba && !self.framed_panel()) || self.table_panel();
         let mut hidden = Vec::new();
         // None of the added systems' cores has colour correction to set. Their
         // bezel is None, the SP frame on a 4:3 panel, or a png of the card's own.
@@ -3459,9 +3477,15 @@ impl App {
                 QuickRow::Blending,
             ]);
         }
+        // slotPlus 3.4: PokeDaisy's DS stage takes no shader, and DSperate has no colour
+        // correction.
+        if platform == Platform::PdNds {
+            hidden.extend([QuickRow::Shader, QuickRow::ColourCorrection]);
+        }
         // A DS game records no rewind (its states are ~6 MB each), so it
         // offers none. Nor does PICO-8: see `records_rewind`.
-        if matches!(platform, Platform::Nds | Platform::Pico8) {
+        // slotPlus 3.4: PokeDaisy's DS games neither.
+        if matches!(platform.hardware(), Platform::Nds | Platform::Pico8) {
             hidden.extend([QuickRow::Rewind, QuickRow::ScRewind]);
         }
         if !self.left_stick {
@@ -3800,9 +3824,7 @@ impl App {
             QuickRow::KidAllowance => Some(
                 QuickValue::ALLOWANCE
                     .into_iter()
-                    .find(|v| {
-                        v.minutes().map_or(0, u16::from) == self.state.kid_allowance
-                    })
+                    .find(|v| v.minutes().map_or(0, u16::from) == self.state.kid_allowance)
                     .unwrap_or(QuickValue::Off),
             ),
             QuickRow::KidVolumeCap => Some(
@@ -4358,6 +4380,7 @@ impl App {
             Platform::Gba | Platform::Gbav | Platform::PdGba => &mut self.state.bezel_gba,
             Platform::PdGb => &mut self.state.bezel_gb,
             Platform::PdGbc => &mut self.state.bezel_gbc,
+            Platform::PdNds => &mut self.state.bezel_nds,
             #[cfg(feature = "nds")]
             Platform::Nds => &mut self.state.bezel_gba,
             Platform::Gb => &mut self.state.bezel_gb,
@@ -4377,7 +4400,9 @@ impl App {
 
     pub fn resolved_bezel(&self, platform: Platform) -> BezelPick {
         let pick = match platform {
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => return BezelPick::None,
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => {
+                return BezelPick::None
+            }
             // slotPlus 3.3: no PICO-8 bezels yet.
             Platform::Pico8 => return BezelPick::None,
             Platform::Gba | Platform::Gbav => &self.state.bezel_gba,
@@ -4456,7 +4481,9 @@ impl App {
             | Platform::Nds
             | Platform::Pm
             | Platform::Pico8 => &mut self.state.overlay_gbc,
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => &mut self.state.overlay_gbc,
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => {
+                &mut self.state.overlay_gbc
+            }
         }
     }
 
@@ -4475,7 +4502,7 @@ impl App {
             | Platform::Nds
             | Platform::Pm
             | Platform::Pico8 => return None,
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => return None,
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => return None,
         };
         let name = pick.as_deref()?;
         self.overlay_entries(platform)
@@ -5242,7 +5269,8 @@ impl App {
         s.kid_mode = KidMode::Off;
         s.kid_shelf = d.kid_shelf;
         s.kid_allowance = d.kid_allowance;
-        (s.kid_volume_cap, s.kid_bedtime, s.kid_wake) = (d.kid_volume_cap, d.kid_bedtime, d.kid_wake);
+        (s.kid_volume_cap, s.kid_bedtime, s.kid_wake) =
+            (d.kid_volume_cap, d.kid_bedtime, d.kid_wake);
         s.mono = d.mono;
         self.controls = Controls::default();
     }
@@ -5713,7 +5741,16 @@ impl App {
             (false, false) => "Not Set",
         };
         let [status, systems, sets, none, badges] = self.ra_scan_values();
-        [name, password.into(), "Casual".into(), status, systems, sets, none, badges]
+        [
+            name,
+            password.into(),
+            "Casual".into(),
+            status,
+            systems,
+            sets,
+            none,
+            badges,
+        ]
     }
 
     pub fn set_quick_achievement_faces(&mut self, faces: [Option<[(TexId, u32, u32); 2]>; 8]) {
@@ -5904,7 +5941,10 @@ impl App {
         }
         let (Some(from), Some(to)) = (
             self.seated_cart().map(|c| c.platform),
-            self.shelves[RECENTS_AT].1.carts.get(self.shelves[RECENTS_AT].1.index),
+            self.shelves[RECENTS_AT]
+                .1
+                .carts
+                .get(self.shelves[RECENTS_AT].1.index),
         ) else {
             return self.refuse();
         };
@@ -5964,14 +6004,16 @@ impl App {
         let Some(cart) = self.seated_cart().cloned() else {
             return;
         };
-        let home = self.rack_at(Rack::Of(cart.platform.shelf())).and_then(|at| {
-            let shelf = &self.shelves[at].1;
-            let i = shelf
-                .carts
-                .iter()
-                .position(|c| c.platform == cart.platform && c.stem == cart.stem)?;
-            Some((at, i))
-        });
+        let home = self
+            .rack_at(Rack::Of(cart.platform.shelf()))
+            .and_then(|at| {
+                let shelf = &self.shelves[at].1;
+                let i = shelf
+                    .carts
+                    .iter()
+                    .position(|c| c.platform == cart.platform && c.stem == cart.stem)?;
+                Some((at, i))
+            });
         if let Some((at, i)) = home {
             self.land_on(at);
             self.shelves[at].1.select(i);
@@ -5995,7 +6037,10 @@ impl App {
     fn swap_slide(&self) -> Option<(Option<(TexId, TexId)>, Option<(TexId, TexId)>, f32)> {
         let swap = self.swap.as_ref()?;
         let landed = swap.landed?;
-        let (from, to) = (self.slot_of(swap.from_platform), self.slot_of(swap.to_platform));
+        let (from, to) = (
+            self.slot_of(swap.from_platform),
+            self.slot_of(swap.to_platform),
+        );
         if from == to {
             return None;
         }
@@ -6117,7 +6162,10 @@ impl App {
             return;
         };
         let keys = slot_store::screen_keys(platform);
-        let lines: Vec<_> = lines.into_iter().filter(|(k, _)| keys.contains(k)).collect();
+        let lines: Vec<_> = lines
+            .into_iter()
+            .filter(|(k, _)| keys.contains(k))
+            .collect();
         self.game_screen = Some(GameScreen {
             platform,
             stem: stem.to_string(),
@@ -6147,7 +6195,8 @@ impl App {
     /// The 3-second hold of SELECT on the in-game Screen page: from the whole shelf to this
     /// game only, starting from the shelf's values; or back, dropping the game's own.
     pub fn toggle_game_screen(&mut self) {
-        let Some((platform, stem)) = self.seated_cart().map(|c| (c.platform, c.stem.clone())) else {
+        let Some((platform, stem)) = self.seated_cart().map(|c| (c.platform, c.stem.clone()))
+        else {
             return;
         };
         match self.game_screen.take() {
@@ -6602,10 +6651,8 @@ impl App {
             return;
         }
         let now = self.unix_now();
-        let games: Vec<(Platform, String)> = self
-            .carts()
-            .map(|c| (c.platform, c.stem.clone()))
-            .collect();
+        let games: Vec<(Platform, String)> =
+            self.carts().map(|c| (c.platform, c.stem.clone())).collect();
         if !self.play_log.is_empty() {
             let arrived: Vec<PathBuf> = self
                 .carts()
@@ -6632,7 +6679,12 @@ impl App {
         }
     }
 
-    fn reface_if(&mut self, platform: Platform, stem: &str, before: Option<slot_ui::shelf_life::Look>) {
+    fn reface_if(
+        &mut self,
+        platform: Platform,
+        stem: &str,
+        before: Option<slot_ui::shelf_life::Look>,
+    ) {
         let cart = self
             .carts()
             .find(|c| c.platform == platform && c.stem == stem)
@@ -7799,7 +7851,10 @@ impl App {
     /// so taking one every other frame held Forlorn Shores to about 35 fps.
     pub fn records_rewind(&self) -> bool {
         self.state.rewind
-            && !matches!(self.playing_platform(), Platform::Nds | Platform::Pico8)
+            && !matches!(
+                self.playing_platform().hardware(),
+                Platform::Nds | Platform::Pico8
+            )
     }
 
     pub fn picture_rect(&self) -> [f32; 4] {
@@ -8035,8 +8090,9 @@ impl App {
             // slotPlus 3.3: a PokeDaisy Game Boy game takes the Game Boy's LCD shaders while
             // PokeDaisy says the game is on screen.
             platform @ (Platform::PdGb | Platform::PdGbc) => self.pokedaisy_gb_shader(platform),
-            // slotPlus: otherwise PokeDaisy's canvas holds its companion's text: no shader.
-            Platform::PdGba => Shader::Off,
+            // slotPlus: otherwise PokeDaisy's canvas holds its companion's text: no shader. Its DS
+            // stage mixes the two screens with its own windows, so it has none either (3.4).
+            Platform::PdGba | Platform::PdNds => Shader::Off,
             // slotPlus 3.3: PICO-8 has no LCD to look like: Off or Shimmerless.
             Platform::Pico8 => self.state.shader_pico8,
         }
@@ -8048,9 +8104,7 @@ impl App {
         match self.playing_platform() {
             // slotPlus 3.4: a Super Game Boy on a TV had no LCD to look like; only Shimmerless,
             // which smooths an uneven scale, stays.
-            _ if self.sgb_bordered() && self.screen_shader() != Shader::Shimmerless => {
-                Shader::Off
-            }
+            _ if self.sgb_bordered() && self.screen_shader() != Shader::Shimmerless => Shader::Off,
             Platform::Nds if !self.ds_view_shown().shaded() => Shader::Off,
             _ => self.screen_shader(),
         }
@@ -8107,6 +8161,8 @@ impl App {
             // slotPlus 3.3: PokeDaisy's Game Boy games follow the Game Boy's and the Color's.
             Platform::PdGb => self.state.colour_correction_gb,
             Platform::PdGbc => self.state.colour_correction_gbc,
+            // slotPlus 3.4: DSperate has no colour correction option.
+            Platform::PdNds => false,
         }
     }
 
@@ -9486,9 +9542,7 @@ impl App {
                     }
                 }
                 Action::FavoriteHold
-                    if self.edit.is_none()
-                        && !self.picker_open()
-                        && self.studio.is_none() =>
+                    if self.edit.is_none() && !self.picker_open() && self.studio.is_none() =>
                 {
                     self.open_removing(now)
                 }
@@ -9509,9 +9563,7 @@ impl App {
                 Action::ShelfPicker if self.shelf_picker_offered() => self.open_shelf_picker(),
                 _ if self.edit.is_some() && !self.picker_open() => self.edit_input(action, now),
                 Action::SelectTap if !self.picker_open() => self.open_studio(),
-                Action::GbaDown(Btn::Start) if !self.picker_open() => {
-                    self.open_core_picker()
-                }
+                Action::GbaDown(Btn::Start) if !self.picker_open() => self.open_core_picker(),
                 _ if self.core_picker.is_some() => self.core_picker_input(action),
                 _ if self.hold_picker.is_some() => self.hold_picker_input(action),
                 Action::PreviousShelf => self.switch_shelf(-1),
@@ -9536,12 +9588,19 @@ impl App {
                 Action::GbaDown(Btn::X) if self.can_delete_selected() => {
                     let stem = self.selected_stem().unwrap_or_default().to_string();
                     let asks = self.can_edit_selected();
-                    self.deleting = Some(Deleting::Holding { since: now, stem, asks });
+                    self.deleting = Some(Deleting::Holding {
+                        since: now,
+                        stem,
+                        asks,
+                    });
                 }
                 Action::GbaUp(Btn::X)
                     if matches!(self.deleting, Some(Deleting::Holding { .. })) =>
                 {
-                    if let Some(Deleting::Holding { since, asks: true, .. }) = self.deleting {
+                    if let Some(Deleting::Holding {
+                        since, asks: true, ..
+                    }) = self.deleting
+                    {
                         if now.saturating_sub(since) < RENAME_TAP_MS {
                             self.deleting = None;
                             return self.open_rename();
@@ -9550,9 +9609,7 @@ impl App {
                     self.deleting = None
                 }
                 Action::GbaDown(Btn::A) => self.play_held = Some(now),
-                Action::GbaDown(Btn::B) if self.can_wipe() => {
-                    self.wipe = Some(Wipe::Holding(now))
-                }
+                Action::GbaDown(Btn::B) if self.can_wipe() => self.wipe = Some(Wipe::Holding(now)),
                 Action::GbaUp(Btn::B) => {
                     if matches!(self.wipe, Some(Wipe::Holding(_))) {
                         self.wipe = None;
@@ -9880,7 +9937,9 @@ impl App {
             }
             QuickRow::RaPassword => self.open_keyboard(
                 "RetroAchievements Password",
-                Some(&self.achievement_settings.username.clone()).filter(|n| !n.is_empty()).map(String::as_str),
+                Some(&self.achievement_settings.username.clone())
+                    .filter(|n| !n.is_empty())
+                    .map(String::as_str),
                 KeyboardFor::AchievementsPassword,
                 slot_ui::Layout::General,
                 "",
@@ -10665,6 +10724,8 @@ impl App {
             // slotPlus 3.3: PokeDaisy's Game Boy games share the Game Boy's, from a shorter list.
             Platform::PdGb => (&mut self.state.shader_gb, &Shader::POKEDAISY_GB[..]),
             Platform::PdGbc => (&mut self.state.shader_gbc, &Shader::POKEDAISY_GB[..]),
+            // slotPlus 3.4: none over PokeDaisy's DS stage.
+            Platform::PdNds => (&mut self.state.shader_nds, &[Shader::Off][..]),
             Platform::Ws => (&mut self.state.shader_ws, &Shader::WS[..]),
             Platform::Lynx => (&mut self.state.shader_lynx, &Shader::LYNX[..]),
             Platform::Gg => (&mut self.state.shader_gg, &Shader::GG[..]),
@@ -10732,7 +10793,8 @@ impl App {
                 | Platform::Tg16
                 | Platform::Nds
                 | Platform::Pm
-                | Platform::Pico8 => return true,
+                | Platform::Pico8
+                | Platform::PdNds => return true,
             };
             self.change_setting(row, true);
             let said = match self.colour_correction() {
@@ -10758,7 +10820,10 @@ impl App {
         let (kind, value) = match action {
             Action::BlueLightUp => (HudKind::BlueLight, up(s.blue_light, 1, BLUE_LIGHT_MAX)),
             Action::BlueLightDown => (HudKind::BlueLight, s.blue_light.saturating_sub(1)),
-            Action::VolumeUp => (HudKind::Volume, up(self.level(), VOLUME_STEP, self.volume_cap())),
+            Action::VolumeUp => (
+                HudKind::Volume,
+                up(self.level(), VOLUME_STEP, self.volume_cap()),
+            ),
             Action::VolumeDown => (HudKind::Volume, self.level().saturating_sub(VOLUME_STEP)),
             _ => return false,
         };
@@ -12328,12 +12393,22 @@ impl App {
                             draw_empty_slot(self.canvas(), self.slot_faces, out);
                         } else if self.swap_slide().is_some() {
                             // slotPlus 3.4: a swap's slots slide past each other.
-                            self.shelf()
-                                .draw_row(self.canvas(), None, self.shelf_shake(), 0.0, 1.0, out);
+                            self.shelf().draw_row(
+                                self.canvas(),
+                                None,
+                                self.shelf_shake(),
+                                0.0,
+                                1.0,
+                                out,
+                            );
                             self.draw_swap_slot(out);
                         } else if !self.draw_unwrap(out) {
-                            self.shelf()
-                                .draw(self.canvas(), self.shelf_shake(), self.slot_now(), out);
+                            self.shelf().draw(
+                                self.canvas(),
+                                self.shelf_shake(),
+                                self.slot_now(),
+                                out,
+                            );
                             self.draw_wipe(out);
                             self.draw_tear(out);
                         }
@@ -13176,7 +13251,11 @@ impl App {
         if t < 1.0 {
             let (dx, dy, turn) = delete_shake(t, self.now());
             shelf.draw_cart_at(i, [rect[0] + dx, rect[1] + dy, w, h], &mut layers);
-            slot_ui::turn_about(&mut layers, [x + dx + w / 2.0, rect[1] + dy + h / 2.0], turn);
+            slot_ui::turn_about(
+                &mut layers,
+                [x + dx + w / 2.0, rect[1] + dy + h / 2.0],
+                turn,
+            );
             out.extend(layers);
         } else {
             shelf.draw_cart_at(i, rect, &mut layers);
@@ -13220,12 +13299,7 @@ impl App {
     /// slotPlus 3.4: with Rename & Delete on, X Rename at the top right, over the wallpaper:
     /// unseen until the cart in front has been left alone a while, then fading in, and gone
     /// at the next press. X Deleting... shows there in full while X is held.
-    fn draw_rename_hint(
-        &self,
-        faces: [[(TexId, u32); 3]; 2],
-        holding: bool,
-        out: &mut Vec<Draw>,
-    ) {
+    fn draw_rename_hint(&self, faces: [[(TexId, u32); 3]; 2], holding: bool, out: &mut Vec<Draw>) {
         let alpha = match holding {
             true => 1.0,
             false => self.rename_hint_alpha(),
@@ -14645,7 +14719,11 @@ impl App {
     /// slotPlus: X on a screenshot prints it on the Game Boy Printer. (SELECT is the
     /// grid's multi-select, and the first half of SELECT+X shortcuts.)
     fn print_shot(&mut self) {
-        let shot = self.shot_viewer.as_ref().and_then(|v| v.selected()).cloned();
+        let shot = self
+            .shot_viewer
+            .as_ref()
+            .and_then(|v| v.selected())
+            .cloned();
         let (Some(shot), Some(cart)) = (shot, self.seated_cart().cloned()) else {
             return self.refuse();
         };
@@ -15527,7 +15605,11 @@ impl App {
                     (i + 1) as f32 / TEAR_STRIPS as f32,
                 );
                 // The rip wanders from row to row, a ragged edge down the middle.
-                let (u0, u1) = if side < 0.0 { (0.0, jag(i)) } else { (jag(i), 1.0) };
+                let (u0, u1) = if side < 0.0 {
+                    (0.0, jag(i))
+                } else {
+                    (jag(i), 1.0)
+                };
                 let (xa, xb) = (x + w * u0, x + w * u1);
                 let (ya, yb) = (top + h * v0, top + h * v1);
                 out.push(Draw::Quad {
@@ -18692,7 +18774,10 @@ impl App {
         print_draws(frame, tex, self.canvas(), out);
         // slotPlus 3.4: the readable achievement list, over the paper.
         if self.server.is_none() {
-            let alpha = self.set_print.as_ref().map_or(0.0, |p| p.easy_alpha(self.now()));
+            let alpha = self
+                .set_print
+                .as_ref()
+                .map_or(0.0, |p| p.easy_alpha(self.now()));
             if alpha > 0.0 {
                 out.push(tex.easy_draw(self.canvas(), alpha));
             }
@@ -20361,8 +20446,7 @@ impl App {
         }
         let since = self.working_role(role.client_id()).1;
         // slotPlus 3.3: a Pokémon game links on armGBA, whatever core it plays on.
-        if self.seated_family().is_some() && self.link_core.is_none() && self.core != Core::Armgba
-        {
+        if self.seated_family().is_some() && self.link_core.is_none() && self.core != Core::Armgba {
             self.link_core = Some(Core::Armgba);
         }
         let loaded = self.link_loaded.unwrap_or("auto");
@@ -21617,7 +21701,7 @@ pub fn overlay_slot(platform: Platform) -> usize {
         | Platform::Nds
         | Platform::Pm
         | Platform::Pico8 => 3,
-        Platform::PdGba | Platform::PdGb | Platform::PdGbc => 3,
+        Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => 3,
     }
 }
 
@@ -21640,6 +21724,7 @@ fn bezel_slot(platform: Platform) -> usize {
         Platform::PdGba => 0,
         Platform::PdGb => 1,
         Platform::PdGbc => 2,
+        Platform::PdNds => 8,
     }
 }
 

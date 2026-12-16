@@ -138,7 +138,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Gg => GG_SHELL,
         Platform::Ngp => NGP_SHELL,
         Platform::Tg16 => TG16_SHELL,
-        Platform::Nds => NDS_SHELL,
+        Platform::Nds | Platform::PdNds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
         Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,
         Platform::Pico8 => PICO8_SHELL,

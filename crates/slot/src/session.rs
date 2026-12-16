@@ -256,7 +256,7 @@ impl Session {
         // is started as the last one goes on screen, so it has the whole of a present to run
         // in, not what's left of the step timeout (Mario Kart DS's races take 11-13 ms a frame).
         let ahead = crate::ds_view::playing(self)
-            || (self.app.core() == Core::Dsperate
+            || (self.app.core().is_dsperate()
                 && matches!(self.app.phase(), Phase::Playing { .. })
                 && crate::ds_tune::ahead());
         self.emu.as_ref().is_some_and(|emu| match ahead {
@@ -517,9 +517,11 @@ impl Session {
             let controls = self.app.controls();
             let mask = match self.app.core() {
                 // slotPlus: the music cart's X (More) and Y (play order), as Muse's.
-                Core::PokedaisyGba | Core::PokedaisyGbc | Core::Dsperate | Core::Music => {
-                    self.pad.mask_with_own_xy(&controls)
-                }
+                Core::PokedaisyGba
+                | Core::PokedaisyGbc
+                | Core::PokedaisyNds
+                | Core::Dsperate
+                | Core::Music => self.pad.mask_with_own_xy(&controls),
                 _ => self.pad.mask(&controls),
             };
             let mask = match self.app.core() {
@@ -690,7 +692,8 @@ impl Session {
             self.app.set_ra_scan_report(self.achievements.scan_report());
         }
         // slotPlus 3.4: Wi-Fi stays up in a game while its badges are still to come.
-        self.app.set_badges_wanted(self.achievements.badges_wanted());
+        self.app
+            .set_badges_wanted(self.achievements.badges_wanted());
         let (changed, sets) = self.achievements.achievement_sets();
         if self.achievement_sets_seen != Some(changed) {
             self.achievement_sets_seen = Some(changed);
@@ -954,10 +957,10 @@ impl Session {
             emu.set_speed(speed);
             emu.set_rewinding(self.actually_rewinding());
             emu.set_face_xy(self.app.core() == Core::Dsperate);
-            emu.set_skip_slow(self.app.core() == Core::Dsperate);
+            emu.set_skip_slow(self.app.core().is_dsperate());
             emu.set_pointer(self.app.pointer());
             emu.set_rewind_recording(self.app.records_rewind());
-            ds_running = self.app.core() == Core::Dsperate && speed != Speed::Paused;
+            ds_running = self.app.core().is_dsperate() && speed != Speed::Paused;
         }
         crate::cpu_governor::hold_full(ds_running);
         crate::ds_tune::hold(ds_running);
@@ -993,7 +996,8 @@ impl Session {
         {
             if self.app.splore_ready() {
                 let fill = self.app.splore_fill();
-                self.app.begin_hand_off(crate::app::HandOff::Splore { fill });
+                self.app
+                    .begin_hand_off(crate::app::HandOff::Splore { fill });
             }
             return;
         }
@@ -1007,7 +1011,8 @@ impl Session {
         }) {
             if let Some(rom) = self.app.native_pico8_seated() {
                 let fill = self.app.splore_fill();
-                self.app.begin_hand_off(crate::app::HandOff::Cart { rom, fill });
+                self.app
+                    .begin_hand_off(crate::app::HandOff::Cart { rom, fill });
             }
             return;
         }
@@ -1151,7 +1156,8 @@ impl Session {
                     | Platform::Ngp
                     | Platform::Tg16
                     | Platform::Nds
-            ) || loaded.platform.is_pokedaisy())
+            // slotPlus 3.4: not PokeDaisy's DS core, which has no memory for them to read.
+            ) || (loaded.platform.is_pokedaisy() && loaded.platform != Platform::PdNds))
             && loaded.player.is_none()
             // slotPlus: the music cart has no achievements.
             && !loaded.rom.is_dir();

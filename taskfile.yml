@@ -24,12 +24,10 @@ vars:
   SDL2_VERSION: 2.30.8
   SDL2_SHA256: 380c295ea76b9bd72d90075793971c8bcb232ba0a69a9b14da4ae8f603350058
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
-  # PokeDaisy v1.6.2.2 (2026-11-26), and the submodules that commit pins: mGBA, armGBA, zlib
-  POKEDAISY_COMMIT: fd7fbf65ff1c5f37d4f0dcc3a4e7ec55bb4b285d
-  POKEDAISY_MGBA_COMMIT: 26b7884bc25a5933960f3cdcd98bac1ae14d42e2
-  POKEDAISY_ARMGBA_COMMIT: d528d09e750cb781c476a3a21d567fb227679578
-  POKEDAISY_ZLIB_COMMIT: 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf
-  POKEDAISY_COMMITS: '{{.POKEDAISY_COMMIT}}:{{.POKEDAISY_MGBA_COMMIT}}:{{.POKEDAISY_ARMGBA_COMMIT}}:{{.POKEDAISY_ZLIB_COMMIT}}'
+  # PokeDaisy: upstream's dev branch at 41d451e0 (2026-12-15, 1.7.1-beta.5+; the user, 2026-12-15),
+  # cloned with the submodules it pins (mGBA, armGBA, zlib, dsperate-lr), whose commits go in the
+  # source's SLOTPLUS-SOURCE.txt. 1.6.2.2 (fd7fbf65) before.
+  POKEDAISY_COMMIT: 41d451e0
   DSPERATE_COMMIT: 0688b410e0fc7f373023a7b4b0eb6caf48ce5f6d
   EXFATPROGS_VERSION: 1.4.3
   EXFATPROGS_SHA256: 4b5052cba6ff9f6dcb1c63eeeac328620472c5b0b3caf3d38e4ada50e75469d3
@@ -50,11 +48,12 @@ vars:
     | (package(slot-retro) & (binary(options) | binary(netpacket) | binary(libretro)))
   NGP_COMMIT: a50d5ac288a81f2104ddf43195a4efdd15c72227
   PCE_COMMIT: 3f946f277aef3aa99a95551618bbcd1dd2bda0d9
-  # Nintendo DS: DSperate's libretro wrapper, and DSperate itself (v3.4.1; the wrapper pins v3.3.0).
-  # v4.x is slower on the RG SP (Mario Kart DS's races ~52 fps, even with 3.4.1's DS_FAST
-  # constants), so stay on v3.4.1 until a newer one is measured on the handheld.
-  DSPERATE_LR_COMMIT: 27b9d76fb4c900d29f9629806f316527b5da90c2
-  DSPERATE_COMMIT: ecb27c96a80dd2c4bf31a0316f9eef9354d73e04
+  # Nintendo DS: DSperate's libretro wrapper, and DSperate itself, built as dsperate_libretro.so:
+  # from slotPlus 3.4 v4.6.0 on the wrapper's v4.6 branch (v4.6.0-lr.1, which lays its threads out
+  # as DSperate's own frontend does), to try with Config/ds_tune.txt's `version = 4.6`; 3.4.1
+  # before. Its patches are cores/dsperate/v46, its wrapper's own among them.
+  DSPERATE_LR_COMMIT: aaa949075c23bd361302c24b1e6da1981579f6d8
+  DSPERATE_COMMIT: 6e87946d10732cd6d56b6399bdf4d53029086b42
   # The newest DSperate, built beside the pinned one as dsperate_next_libretro.so for trying on the
   # handheld (Config/ds_tune.txt: version = next): v4.4.2, and the wrapper's v4.2 branch, which adds
   # dsperate_timing (classic keeps 3.x's CPU costs). Its own DSperate patches are cores/dsperate/next.
@@ -615,40 +614,35 @@ tasks:
 
   core:pokedaisy:
     desc: >-
-        Build PokeDaisy's two aarch64 linux cores (GBA on armGBA, GB/GBC on mGBA) for the
-        PokeDaisy shelf, from one source tarball put together from its pinned archives,
-        which ships beside them as their GPL-3.0 corresponding source
+        Build PokeDaisy's three aarch64 linux cores (GBA on armGBA, GB/GBC on mGBA, DS on
+        DSperate) for the PokeDaisy shelf, from one source tarball cloned from its pinned commit
+        with its submodules, which ships beside them as their GPL-3.0 corresponding source
     status:
       - test -f vendor/pokedaisy_gba_libretro.so
       - test -f vendor/pokedaisy_gbc_libretro.so
+      - test -f vendor/pokedaisy_ds_libretro.so
       - test -f vendor/pokedaisy-src.tar.gz
       - test "$(cat vendor/pokedaisy-src.sha 2>/dev/null)" = "{{.POKEDAISY_COMMIT}}"
-      - test "$(cat vendor/pokedaisy_libretro.meta 2>/dev/null)" = "$(sh cores/pokedaisy/build.sh stamp {{.POKEDAISY_COMMITS}})"
-      - test "$(cat vendor/pokedaisy-src.meta 2>/dev/null)" = "$(sh cores/pokedaisy/build.sh stamp {{.POKEDAISY_COMMITS}})"
+      - test "$(cat vendor/pokedaisy_libretro.meta 2>/dev/null)" = "$(sh cores/pokedaisy/build.sh stamp {{.POKEDAISY_COMMIT}})"
+      - test "$(cat vendor/pokedaisy-src.meta 2>/dev/null)" = "$(sh cores/pokedaisy/build.sh stamp {{.POKEDAISY_COMMIT}})"
     cmds:
       - |
         set -euo pipefail
-        mkdir -p vendor target-device/pokedaisy-archives
-        rm -f vendor/pokedaisy_gba_libretro.so vendor/pokedaisy_gbc_libretro.so vendor/pokedaisy_libretro.meta \
-              vendor/pokedaisy-src.tar.gz vendor/pokedaisy-src.sha vendor/pokedaisy-src.meta
-        a=target-device/pokedaisy-archives
-        curl -fsSL -o $a/pokedaisy.tar.gz \
-          "https://gitlab.com/pokedaisy/pokedaisy/-/archive/{{.POKEDAISY_COMMIT}}/pokedaisy-{{.POKEDAISY_COMMIT}}.tar.gz"
-        curl -fsSL -o $a/mgba.tar.gz "https://github.com/mgba-emu/mgba/archive/{{.POKEDAISY_MGBA_COMMIT}}.tar.gz"
-        curl -fsSL -o $a/armgba.tar.gz "https://github.com/ratherDashing/armGBA/archive/{{.POKEDAISY_ARMGBA_COMMIT}}.tar.gz"
-        curl -fsSL -o $a/zlib.tar.gz "https://github.com/madler/zlib/archive/{{.POKEDAISY_ZLIB_COMMIT}}.tar.gz"
-        sh cores/pokedaisy/build.sh assemble {{.POKEDAISY_COMMITS}} \
-          $a/pokedaisy.tar.gz $a/mgba.tar.gz $a/armgba.tar.gz $a/zlib.tar.gz vendor/pokedaisy-src.tar.gz
+        mkdir -p vendor
+        rm -f vendor/pokedaisy_gba_libretro.so vendor/pokedaisy_gbc_libretro.so vendor/pokedaisy_ds_libretro.so \
+              vendor/pokedaisy_libretro.meta vendor/pokedaisy-src.tar.gz vendor/pokedaisy-src.sha vendor/pokedaisy-src.meta
+        sh cores/pokedaisy/build.sh fetch {{.POKEDAISY_COMMIT}} vendor/pokedaisy-src.tar.gz
       - task: device:sh
         vars:
           CMD: >-
-            sh cores/pokedaisy/build.sh build {{.POKEDAISY_COMMITS}} vendor/pokedaisy-src.tar.gz
+            sh cores/pokedaisy/build.sh build {{.POKEDAISY_COMMIT}} vendor/pokedaisy-src.tar.gz
             target-device/pokedaisy vendor
       - file vendor/pokedaisy_gba_libretro.so | grep -q aarch64
       - file vendor/pokedaisy_gbc_libretro.so | grep -q aarch64
+      - file vendor/pokedaisy_ds_libretro.so | grep -q aarch64
       - echo "{{.POKEDAISY_COMMIT}}" > vendor/pokedaisy-src.sha
       - cp vendor/pokedaisy_libretro.meta vendor/pokedaisy-src.meta
-      - 'echo "built vendor/pokedaisy_gba_libretro.so and vendor/pokedaisy_gbc_libretro.so @ {{.POKEDAISY_COMMIT}}"'
+      - 'echo "built vendor/pokedaisy_gba_libretro.so, _gbc_ and _ds_ @ {{.POKEDAISY_COMMIT}}"'
 
   core:gearsystem:
     desc: >-
@@ -748,7 +742,7 @@ tasks:
       - test -f vendor/dsperatecore-src.tar.gz
       - test "$(cat vendor/dsperate-src.sha 2>/dev/null)" = "{{.DSPERATE_LR_COMMIT}}"
       - test "$(cat vendor/dsperatecore-src.sha 2>/dev/null)" = "{{.DSPERATE_COMMIT}}"
-      - test "$(cat vendor/dsperate_libretro.so.meta 2>/dev/null)" = "$(sh cores/dsperate/build.sh stamp {{.DSPERATE_LR_COMMIT}} {{.DSPERATE_COMMIT}})"
+      - test "$(cat vendor/dsperate_libretro.so.meta 2>/dev/null)" = "$(DSPERATE_PATCHES=v46 sh cores/dsperate/build.sh stamp {{.DSPERATE_LR_COMMIT}} {{.DSPERATE_COMMIT}})"
     cmds:
       - |
         set -euo pipefail
@@ -766,7 +760,7 @@ tasks:
         vars:
           CMD: >-
             if [ -x /opt/gcc-13.3/bin/g++ ]; then export DSPERATE_GCC=/opt/gcc-13.3; fi;
-            sh cores/dsperate/build.sh build {{.DSPERATE_LR_COMMIT}} {{.DSPERATE_COMMIT}}
+            DSPERATE_PATCHES=v46 sh cores/dsperate/build.sh build {{.DSPERATE_LR_COMMIT}} {{.DSPERATE_COMMIT}}
             vendor/dsperate-src.tar.gz vendor/dsperatecore-src.tar.gz
             target-device/dsperate vendor/dsperate_libretro.so
       - file vendor/dsperate_libretro.so | grep -q aarch64
@@ -1014,6 +1008,7 @@ tasks:
       - file vendor/fake08_libretro.so | grep -q aarch64
       - file vendor/pokedaisy_gba_libretro.so | grep -q aarch64
       - file vendor/pokedaisy_gbc_libretro.so | grep -q aarch64
+      - file vendor/pokedaisy_ds_libretro.so | grep -q aarch64
       - file vendor/gambatte_libretro.so | grep -q aarch64
       - cp vendor/mgba_libretro.so {{.OUT}}/System/
       - cp vendor/gpsp_libretro.so {{.OUT}}/System/
@@ -1033,6 +1028,7 @@ tasks:
       - cp pico8/run.sh pico8/wget {{.OUT}}/System/pico8/
       - chmod +x {{.OUT}}/System/pico8/run.sh {{.OUT}}/System/pico8/wget
       - cp vendor/pokedaisy_gba_libretro.so vendor/pokedaisy_gbc_libretro.so {{.OUT}}/System/
+      - cp vendor/pokedaisy_ds_libretro.so {{.OUT}}/System/
       - cp vendor/gambatte_libretro.so {{.OUT}}/System/
       - cp vendor/fsck.exfat {{.OUT}}/System/
       - cp -r licenses {{.OUT}}/System/licenses

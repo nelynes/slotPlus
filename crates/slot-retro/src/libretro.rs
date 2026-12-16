@@ -828,7 +828,8 @@ impl LibretroCore {
 
     /// Whether the core is DSperate, asking for the game's path alone (need_fullpath). Other
     /// cores asking for it (gpSP, fake-08, the Beetle cores) still get the file read too, as
-    /// they always have: some take the bytes when they're there.
+    /// they always have: some take the bytes when they're there. slotPlus 3.4: PokeDaisy's DS
+    /// core is DSperate underneath, and a DS game can be 512 MB, so it gets the path alone too.
     fn maps_the_file(&self) -> bool {
         let Some(get) = self.api.get_system_info else {
             return false;
@@ -839,7 +840,9 @@ impl LibretroCore {
             true => return false,
             false => unsafe { std::ffi::CStr::from_ptr(info.library_name) },
         };
-        info.need_fullpath && name.to_bytes() == b"DSperate"
+        let name = name.to_bytes();
+        let pokedaisy_ds = name.starts_with(b"PokeDaisy") && name.ends_with(b"DS");
+        info.need_fullpath && (name == b"DSperate" || pokedaisy_ds)
     }
 
     fn unload(&mut self) {
@@ -902,7 +905,10 @@ impl RetroCore for LibretroCore {
         if !self.loaded || console != crate::DS_CONSOLE {
             return Vec::new();
         }
-        let regions = [(0x0200_0000, 0, 0x40_0000), (0x0E00_0000, 0x100_0000, 0x4000)];
+        let regions = [
+            (0x0200_0000, 0, 0x40_0000),
+            (0x0E00_0000, 0x100_0000, 0x4000),
+        ];
         regions
             .into_iter()
             .filter_map(|(physical, start, size)| {
@@ -1268,8 +1274,18 @@ mod tests {
     /// while its companion or quick menu is, or for a rectangle that makes no sense.
     #[test]
     fn a_pokedaisy_game_rect_reads_as_the_games_place_or_none() {
-        let rect = |x, y, w, h, active| super::PdGameRect { x, y, w, h, scale: 1, active };
-        assert_eq!(super::pd_game_rect(&rect(100, 48, 160, 144, 1)), Some([100, 48, 160, 144]));
+        let rect = |x, y, w, h, active| super::PdGameRect {
+            x,
+            y,
+            w,
+            h,
+            scale: 1,
+            active,
+        };
+        assert_eq!(
+            super::pd_game_rect(&rect(100, 48, 160, 144, 1)),
+            Some([100, 48, 160, 144])
+        );
         assert_eq!(super::pd_game_rect(&rect(100, 48, 160, 144, 0)), None);
         assert_eq!(super::pd_game_rect(&rect(0, 0, 0, 0, 1)), None);
         assert_eq!(super::pd_game_rect(&rect(-1, 0, 160, 144, 1)), None);
@@ -1285,7 +1301,8 @@ mod tests {
         assert_eq!((ram[0x3fff], ram[0x4000], ram[0x10000]), (1, 0, 2));
         // The Lynx: 64 KB of RAM and nothing else.
         let lynx = vec![3u8; 0x10000];
-        let valid = super::plain_layout(super::plain_spans(13).unwrap(), Some(&lynx), None, &mut ram);
+        let valid =
+            super::plain_layout(super::plain_spans(13).unwrap(), Some(&lynx), None, &mut ram);
         assert_eq!(valid.regions().len(), 1);
         assert_eq!(valid.regions()[0].len, 0x10000);
     }
@@ -1301,7 +1318,11 @@ mod tests {
                 (save > 0).then_some(&b[..]),
                 &mut ram,
             );
-            valid.regions().iter().map(|r| (r.start, r.len)).collect::<Vec<_>>()
+            valid
+                .regions()
+                .iter()
+                .map(|r| (r.start, r.len))
+                .collect::<Vec<_>>()
         };
         // Game Gear: Gearsystem's 8 KB, then 32 KB of cart RAM at 0x2000.
         assert_eq!(spans(15, 0x2000, 0x8000), [(0, 0x2000), (0x2000, 0x8000)]);
@@ -1421,7 +1442,10 @@ mod tests {
         host.fps = 60.0;
         let ask = |host: &mut Host| {
             let _active = Active::bind(host);
-            let mut state = ThrottleState { mode: 99, rate: -1.0 };
+            let mut state = ThrottleState {
+                mode: 99,
+                rate: -1.0,
+            };
             let mut ff = true;
             let ok = unsafe {
                 environment(GET_THROTTLE_STATE, &mut state as *mut _ as *mut c_void)

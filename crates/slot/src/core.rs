@@ -9,8 +9,9 @@ pub use slot_store::SUNLIGHT_MAX;
 
 const CORE_ENV: &str = "SLOT_CORE";
 
-/// slotPlus 3.3: DSperate 4.4.2, which plays DS games unless Config/ds_tune.txt asks for 3.4.1
-/// (`dsperate_libretro.so`, kept beside it, and the one used if this file is missing).
+/// slotPlus 3.3: DSperate 4.4.2, which plays DS games unless Config/ds_tune.txt asks for 4.6
+/// (`dsperate_libretro.so` from 3.4, 3.4.1 before; kept beside it, and the one used if this file
+/// is missing).
 const NEXT_DSPERATE: &str = "dsperate_next_libretro.so";
 
 pub const SUNLIGHT_OPTION: &str = "mgba_solar_sensor_level";
@@ -42,7 +43,7 @@ fn candidates(root: &Path, core: Core) -> Vec<PathBuf> {
     }
     let name = dylib_name(core);
     let mut paths = vec![root.join("System").join(&name)];
-    // slotPlus 3.3: DSperate 4.4.2 first, unless Config/ds_tune.txt asks for 3.4.1.
+    // slotPlus 3.3: DSperate 4.4.2 first, unless Config/ds_tune.txt asks for 4.6.
     if core == Core::Dsperate && crate::ds_tune::wants_next() {
         paths.insert(0, root.join("System").join(NEXT_DSPERATE));
     }
@@ -84,7 +85,7 @@ pub fn open_core(
         return open_ds(root, &candidates(root, core));
     }
     // slotPlus 3.3: DSperate's thread layout and knobs, set before it loads.
-    crate::ds_tune::prepare(root, core == Core::Dsperate);
+    crate::ds_tune::prepare(root, core.is_dsperate());
     let paths = candidates(root, core);
     match open_named(root, core, platform, serial, colour, palette, link, &paths) {
         Some(core) => Opened { core, named: true },
@@ -195,8 +196,11 @@ fn open_named(
                     let (w, h) = big.source_size();
                     opened.set_video_size(w, h);
                 }
-                if matches!(core, Core::PokedaisyGba | Core::PokedaisyGbc) {
-                    apply_pokedaisy(&mut opened);
+                if matches!(
+                    core,
+                    Core::PokedaisyGba | Core::PokedaisyGbc | Core::PokedaisyNds
+                ) {
+                    apply_pokedaisy(&mut opened, platform);
                 }
                 // slotPlus 3.4: room for the Super Game Boy's border.
                 if core == Core::Mgba && sgb_bordered(palette) {
@@ -216,9 +220,13 @@ fn open_named(
 /// canvas, and X and Y reach it as buttons.
 pub const POKEDAISY_PANEL: &str = "720x480";
 
-fn apply_pokedaisy(core: &mut LibretroCore) {
+fn apply_pokedaisy(core: &mut LibretroCore, platform: Platform) {
     core.set_option("pokedaisy_panel", POKEDAISY_PANEL);
-    let (w, h) = Platform::PdGba.source_size();
+    // slotPlus 3.4: its DS core's stage, 512x384, needs the bigger buffer.
+    let (w, h) = match platform {
+        Platform::PdNds => Platform::PdNds.source_size(),
+        _ => Platform::PdGba.source_size(),
+    };
     core.set_video_size(w, h);
     core.set_takes_xy(true);
 }
@@ -321,6 +329,7 @@ pub fn colour_option(
         | Core::Pokemini
         | Core::Fake08
         | Core::Pico8
+        | Core::PokedaisyNds
         | Core::Music => None,
         Core::Gpsp => Some((
             "gpsp_color_correction",
@@ -452,6 +461,8 @@ pub fn option_prefix(which: Core) -> &'static str {
     match which {
         Core::Cygne => "wswan",
         Core::Pce => "pce_fast",
+        // slotPlus 3.4: PokeDaisy's DS core takes the wrapper's options, `dsperate_*`.
+        Core::PokedaisyNds => "dsperate",
         other => other.as_str(),
     }
 }
@@ -623,7 +634,10 @@ fn armgba_options(core: &mut dyn RetroCore, bios: bool) {
         ("armgba_hd_affine", "disabled"),
         ("armgba_clock_source", "real"),
         ("armgba_bios", if bios { "nintendo" } else { "open-source" }),
-        ("armgba_skip_bios", if bios { "disabled" } else { "enabled" }),
+        (
+            "armgba_skip_bios",
+            if bios { "disabled" } else { "enabled" },
+        ),
     ];
     for (key, value) in options {
         core.set_option(key, value);
@@ -690,7 +704,7 @@ pub fn apply_core_options(
             core.set_option(key, value);
         }
     }
-    if which == Core::Dsperate {
+    if which.is_dsperate() {
         // The recompiler is what makes the DS fast enough on the H700.
         core.set_option("dsperate_jit", "enabled");
         if let Some(timing) = crate::ds_tune::timing() {
@@ -699,6 +713,13 @@ pub fn apply_core_options(
         if let Some(skip) = crate::ds_tune::frameskip() {
             core.set_option("dsperate_frameskip", &skip);
         }
+        // slotPlus 3.4: DSperate 4.6's wrapper lays its threads out itself, on slot's DS_PIN;
+        // `pin = off` frees them there too. Older wrappers have no such option.
+        let threads = match crate::ds_tune::pinned() {
+            true => "layout",
+            false => "free",
+        };
+        core.set_option("dsperate_threads", threads);
     }
     if which == Core::Cygne {
         // Slot does all the button mapping, so the core must always read the
@@ -888,7 +909,10 @@ mod tests {
         }
         let root = Path::new("/sd");
         assert_eq!(save_dir_for(root, Core::Ngp), Path::new("/sd/Saves/NGP"));
-        assert_eq!(save_dir_for(root, Core::Fake08), Path::new("/sd/Saves/PICO8"));
+        assert_eq!(
+            save_dir_for(root, Core::Fake08),
+            Path::new("/sd/Saves/PICO8")
+        );
         assert_eq!(save_dir_for(root, Core::Mgba), Path::new("/sd/Saves"));
         assert_eq!(save_dir_for(root, Core::Gearsystem), Path::new("/sd/Saves"));
     }
@@ -958,7 +982,8 @@ mod tests {
     #[test]
     fn gambatte_spells_blending_off_and_color_correction() {
         assert_eq!(
-            blending_off(Core::Gambatte), Some(("gambatte_mix_frames", "disabled"))
+            blending_off(Core::Gambatte),
+            Some(("gambatte_mix_frames", "disabled"))
         );
         assert_eq!(
             colour_option(Core::Gambatte, Platform::Gbc, true),
@@ -977,9 +1002,13 @@ mod tests {
     #[test]
     fn each_core_spells_frame_blending_off_its_own_way() {
         assert_eq!(
-            blending_off(Core::Mgba), Some(("mgba_interframe_blending", "OFF"))
+            blending_off(Core::Mgba),
+            Some(("mgba_interframe_blending", "OFF"))
         );
-        assert_eq!(blending_off(Core::Gpsp), Some(("gpsp_frame_mixing", "disabled")));
+        assert_eq!(
+            blending_off(Core::Gpsp),
+            Some(("gpsp_frame_mixing", "disabled"))
+        );
     }
 
     #[test]

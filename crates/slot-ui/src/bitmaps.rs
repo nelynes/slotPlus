@@ -558,8 +558,8 @@ pub fn bespoke_slot(platform: slot_store::Platform) -> Option<[&'static [u8]; 3]
             ])
         }
         // slotPlus's own for the PokeDaisy shelf, a meadow with daisies, for any of its three
-        // systems' carts.
-        Platform::PdGba | Platform::PdGb | Platform::PdGbc => {
+        // systems' carts (and, from 3.4, its DS cards).
+        Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => {
             static B: OnceLock<Vec<u8>> = OnceLock::new();
             static F: OnceLock<Vec<u8>> = OnceLock::new();
             static P: OnceLock<Vec<u8>> = OnceLock::new();

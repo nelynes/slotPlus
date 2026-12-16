@@ -281,6 +281,7 @@ pub fn mould_for(platform: Platform) -> Mould {
         // slotPlus: a PokeDaisy cart is its own system's cart.
         Platform::PdGba => Mould::Gba,
         Platform::PdGb | Platform::PdGbc => Mould::Notched,
+        Platform::PdNds => Mould::Nds,
     }
 }
 
@@ -350,7 +351,8 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
         | Platform::Nds
         | Platform::Pm
         | Platform::Pico8
-        | Platform::PdGba => None,
+        | Platform::PdGba
+        | Platform::PdNds => None,
         Platform::Gb | Platform::Gbc | Platform::PdGb | Platform::PdGbc => {
             Some(match cart.shell.map(|c| c.outline) {
                 Some(Outline::Notched) => GbShell::Notched,
