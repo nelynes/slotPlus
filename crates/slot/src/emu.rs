@@ -268,6 +268,8 @@ struct Shared {
     /// slotPlus: the LCD icons a WonderSwan game last had lit.
     lcd_icons: AtomicU8,
     state: AtomicU8,
+    /// slotPlus (GKD): why the core didn't take the game, once `state` is Failed.
+    failure: Mutex<Option<String>>,
     rewind: AtomicBool,
     rewind_fill: AtomicU8,
     /// The core takes X and Y as buttons of its own (the DS), so turbo leaves
@@ -387,6 +389,7 @@ impl EmuHandle {
             observed: AtomicU8::new(Speed::Paused as u8),
             lcd_icons: AtomicU8::new(0),
             state: AtomicU8::new(CoreState::Loading as u8),
+            failure: Mutex::new(None),
             rewind: AtomicBool::new(false),
             rewind_fill: AtomicU8::new(0),
             face_xy: AtomicBool::new(false),
@@ -655,6 +658,11 @@ impl EmuHandle {
         self.shared.rewind_fill.load(Ordering::Relaxed)
     }
 
+    /// slotPlus (GKD): why the load failed, in the core's words where it gave any.
+    pub fn failure(&self) -> Option<String> {
+        self.shared.failure.lock().ok().and_then(|why| why.clone())
+    }
+
     pub fn state(&self) -> CoreState {
         match self.shared.state.load(Ordering::Acquire) {
             0 => CoreState::Loading,
@@ -823,6 +831,9 @@ impl Worker {
         let rom = crate::rom_patch::prepare(&rom);
         if let Err(e) = core.load(&rom) {
             eprintln!("slot: {e}");
+            if let Ok(mut why) = self.shared.failure.lock() {
+                *why = Some(e.to_string());
+            }
             self.shared
                 .state
                 .store(CoreState::Failed as u8, Ordering::Release);

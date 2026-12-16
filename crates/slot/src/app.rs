@@ -852,6 +852,12 @@ pub struct App {
     reset_prompt: Option<QuickRow>,
     /// slotPlus 3.3: Default Cores asks before a system's every cart, now and later, changes core.
     default_core_prompt: Option<(Platform, Core)>,
+    /// slotPlus (GKD): arqSNES refused a game for want of a chip's firmware: the game, and the
+    /// file missing from the BIOS folder. Asks whether to play the cart on Snes9x.
+    firmware_prompt: Option<MissingFirmware>,
+    firmware_legends: Vec<(TexId, u32, u32)>,
+    /// The player said yes: the cart goes in again once it is back on the shelf.
+    firmware_relaunch: bool,
     /// slotPlus 3.3: the shelf picker (#49): the shelves it lists (where each lands) and the one
     /// chosen.
     shelf_picker: Option<(Vec<usize>, usize)>,
@@ -1485,6 +1491,23 @@ enum Leaving {
     },
 }
 
+/// slotPlus (GKD): a game a core refused for want of a chip's firmware, and the file it wanted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MissingFirmware {
+    pub stem: String,
+    pub platform: Platform,
+    pub file: String,
+}
+
+/// slotPlus (GKD): the firmware file a core's refusal names, from arqSNES's "The <board> board
+/// needs <file> in the system folder" (libretro.c, at the pinned commit).
+pub fn missing_firmware(why: &str) -> Option<String> {
+    let (_, rest) = why.split_once(" needs ")?;
+    let (file, _) = rest.split_once(" in the system folder")?;
+    let file = file.trim();
+    (!file.is_empty() && !file.contains(' ') && !file.contains('/')).then(|| file.to_string())
+}
+
 impl App {
     pub fn new(carts: Vec<Cart>) -> Self {
         let shelves = shelves_of(carts, 0);
@@ -1704,6 +1727,9 @@ impl App {
             repair_prompt: false,
             reset_prompt: None,
             default_core_prompt: None,
+            firmware_prompt: None,
+            firmware_legends: Vec::new(),
+            firmware_relaunch: false,
             shelf_picker: None,
             shelf_picker_faces: Vec::new(),
             default_core_legends: Vec::new(),
@@ -7462,6 +7488,7 @@ impl App {
             && !self.repair_prompt
             && self.reset_prompt.is_none()
             && self.default_core_prompt.is_none()
+            && self.firmware_prompt.is_none()
             && self.studio.is_none()
             && self.fetch_art.is_none();
         match self.phase {
@@ -9499,6 +9526,14 @@ impl App {
             }
             return;
         }
+        if self.firmware_prompt.is_some() {
+            match action {
+                Action::GbaDown(Btn::A) => self.switch_for_firmware(),
+                Action::GbaDown(Btn::B) => self.firmware_prompt = None,
+                _ => {}
+            }
+            return;
+        }
         if let Some((system, core)) = self.default_core_prompt {
             match action {
                 Action::GbaDown(Btn::A) => self.set_default_core(system, core),
@@ -11323,6 +11358,11 @@ impl App {
             }
             self.phase = phase;
             self.refused_from = None;
+            // slotPlus (GKD): a cart switched to Snes9x for want of firmware goes back in.
+            if matches!(self.phase, Phase::Shelf) && std::mem::take(&mut self.firmware_relaunch) {
+                self.insert(false);
+                return;
+            }
             if matches!(self.phase, Phase::Shelf) {
                 if let Some(seat) = self.invite_return.take() {
                     self.sit(seat);
@@ -11910,11 +11950,27 @@ impl App {
     }
 
     pub fn on_core_failed(&mut self) {
+        self.on_core_failed_because(None);
+    }
+
+    /// slotPlus (GKD): the core didn't take the game, `why` in its own words where it gave
+    /// any. arqSNES refusing for want of a chip's firmware asks whether to play the cart on
+    /// Snes9x, which needs none.
+    pub fn on_core_failed_because(&mut self, why: Option<&str>) {
         let caught = self.seat();
         let Phase::Inserting { cart, .. } = &mut self.phase else {
             return;
         };
         let cart = std::mem::take(cart);
+        let file = why.and_then(missing_firmware);
+        if let (Core::ArqSnes, Some(file), Some(platform)) = (self.core, file, self.seated_platform)
+        {
+            self.firmware_prompt = Some(MissingFirmware {
+                stem: cart.clone(),
+                platform,
+                file,
+            });
+        }
         self.refuse_out(cart, caught);
     }
 
@@ -12281,6 +12337,7 @@ impl App {
             || self.clean_all.is_some()
             || self.reset_prompt.is_some()
             || self.default_core_prompt.is_some()
+            || self.firmware_prompt.is_some()
             || self.shelf_picker.is_some()
             || self.forget_prompt
             || self.delete_prompt
@@ -12391,6 +12448,13 @@ impl App {
         }
         if let Some(row) = self.reset_prompt {
             return self.draw_prompt(&self.reset_prompt_faces(row), out);
+        }
+        if self.firmware_prompt.is_some() {
+            if let (Some([title, d1, d2]), [cancel, switch]) =
+                (self.default_core_text, &self.firmware_legends[..])
+            {
+                return self.draw_prompt(&[title, d1, d2, *cancel, *switch], out);
+            }
         }
         if self.default_core_prompt.is_some() {
             if let (Some([title, d1, d2]), [cancel, change]) =
@@ -20678,6 +20742,14 @@ impl App {
 
     /// slotPlus 3.3: what Default Cores asks: the system and the core, while the prompt is up.
     pub fn default_core_lines(&self) -> Option<[String; 3]> {
+        // slotPlus (GKD): the missing-firmware prompt is drawn with the same three lines.
+        if let Some(missing) = &self.firmware_prompt {
+            return Some([
+                format!("This game requires chip BIOS {}", missing.file),
+                "in the /BIOS folder, and it is missing.".into(),
+                "Switch to Snes9x core?".into(),
+            ]);
+        }
         let (system, core) = self.default_core_prompt?;
         let name = match system {
             Platform::Gba => "GBA",
@@ -20697,6 +20769,49 @@ impl App {
 
     pub fn set_default_core_legends(&mut self, legends: Vec<(TexId, u32, u32)>) {
         self.default_core_legends = legends;
+    }
+
+    /// slotPlus (GKD): the missing-firmware prompt's legends, Cancel and Switch.
+    pub fn set_firmware_legends(&mut self, legends: Vec<(TexId, u32, u32)>) {
+        self.firmware_legends = legends;
+    }
+
+    /// slotPlus (GKD): the game arqSNES refused and the file it wanted, while the prompt is up.
+    pub fn firmware_prompt(&self) -> Option<&MissingFirmware> {
+        self.firmware_prompt.as_ref()
+    }
+
+    /// The player's yes: the cart is set to Snes9x and goes in again, at once if it is
+    /// already back on the shelf, else when it lands there.
+    fn switch_for_firmware(&mut self) {
+        let Some(missing) = self.firmware_prompt.take() else {
+            return;
+        };
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        match slot_store::write_selected_core(&root, missing.platform, &missing.stem, Core::Snes9x)
+        {
+            Ok(()) => eprintln!(
+                "slot: core: {} plays on snes9x now, for want of {}",
+                missing.stem, missing.file
+            ),
+            Err(e) => {
+                eprintln!("slot: core: could not write selected_core.txt: {e}");
+                return;
+            }
+        }
+        // Only if the cart it was about is still the one picked.
+        let picked = self
+            .selected_cart()
+            .is_some_and(|c| c.stem == missing.stem && c.platform == missing.platform);
+        if !picked {
+            return;
+        }
+        match self.phase {
+            Phase::Shelf => self.insert(false),
+            _ => self.firmware_relaunch = true,
+        }
     }
 
     /// slotPlus 3.3: one core for a whole system, its carts' own choices given up for it.

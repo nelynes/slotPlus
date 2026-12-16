@@ -126,3 +126,30 @@ fn an_snes_cores_work_ram_is_where_achievements_look() {
         assert_eq!(spans.first(), Some(&(0, 0x20000)), "{core:?}: {spans:?}");
     }
 }
+
+/// slotPlus (GKD): a cart with a DSP chip and no firmware in the BIOS folder: arqSNES refuses
+/// it and names the file, which is what slot's prompt reads; Snes9x plays it without.
+#[test]
+fn arqsnes_names_the_firmware_a_dsp_cart_wants() {
+    let _g = common::core_lock();
+    let d = tempfile::tempdir().unwrap();
+    let plain = spinning_rom(d.path());
+    let mut rom = std::fs::read(&plain).unwrap();
+    rom[0x7fc0 + 0x16] = 0x03; // ROM and a DSP
+    let path = d.path().join("Kart (USA).sfc");
+    std::fs::write(&path, rom).unwrap();
+    if let Some(mut arq) = opened(Core::ArqSnes, d.path()) {
+        let why = arq
+            .load(&path)
+            .expect_err("no firmware, no game")
+            .to_string();
+        assert_eq!(
+            slot::app::missing_firmware(&why).as_deref(),
+            Some("dsp1b.rom"),
+            "{why}"
+        );
+    }
+    if let Some(mut snes9x) = opened(Core::Snes9x, d.path()) {
+        snes9x.load(&path).expect("Snes9x needs no firmware");
+    }
+}

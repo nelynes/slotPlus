@@ -1,5 +1,5 @@
 use std::cell::Cell;
-use std::ffi::{c_char, c_int, c_uint, c_void, CString};
+use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
 use std::marker::PhantomData;
 use std::path::Path;
 use std::ptr;
@@ -75,6 +75,9 @@ struct Host {
     save_dir: CString,
     rumble: Rumble,
     asked_for_rumble: bool,
+    /// slotPlus (GKD): what the core last told the player (SET_MESSAGE): why it refused a
+    /// game, for one that says.
+    message: Option<String>,
     netpacket: Option<NetpacketCallback>,
     net: Link,
     net_peer: Option<u16>,
@@ -296,6 +299,19 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
                 (*(data as *mut RumbleInterface)).set_rumble_state = set_rumble_state;
             })
             .is_some()
+        }
+        SET_MESSAGE => {
+            if data.is_null() {
+                return false;
+            }
+            // `struct retro_message` starts with the text's pointer.
+            let text = *(data as *const *const c_char);
+            if text.is_null() {
+                return false;
+            }
+            let text = CStr::from_ptr(text).to_string_lossy().into_owned();
+            eprintln!("slot-retro: the core says: {text}");
+            with_host(|h| h.message = Some(text)).is_some()
         }
         GET_LOG_INTERFACE => {
             if data.is_null() {
@@ -795,6 +811,7 @@ impl LibretroCore {
             save_dir: cdir(save_dir)?,
             rumble: Rumble::default(),
             asked_for_rumble: false,
+            message: None,
             netpacket: None,
             net: Link::default(),
             net_peer: None,
@@ -1080,7 +1097,12 @@ impl RetroCore for LibretroCore {
         if !ok {
             self.rom = Vec::new();
             self.rom_path = None;
-            return Err(CoreError::Load(format!("core refused {}", rom.display())));
+            // slotPlus (GKD): with the core's own reason after it, where it gave one.
+            let why = self.host.message.take();
+            return Err(CoreError::Load(match why {
+                Some(why) => format!("core refused {}: {why}", rom.display()),
+                None => format!("core refused {}", rom.display()),
+            }));
         }
         self.loaded = true;
         let mut av = SystemAvInfo::default();
@@ -1479,6 +1501,7 @@ mod tests {
             save_dir: CString::new(".").unwrap(),
             rumble: Rumble::default(),
             asked_for_rumble: false,
+            message: None,
             netpacket: None,
             net: Link::default(),
             net_peer: None,

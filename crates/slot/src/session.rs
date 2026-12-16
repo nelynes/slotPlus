@@ -1094,8 +1094,9 @@ impl Session {
                 self.app.on_core_ready()
             }
             Some(CoreState::Failed) | None => {
+                let why = self.emu.as_ref().and_then(EmuHandle::failure);
                 self.emu = None;
-                self.app.on_core_failed();
+                self.app.on_core_failed_because(why.as_deref());
             }
         }
     }

@@ -3044,6 +3044,12 @@ fn sync_default_core(app: &mut App, compositor: &mut Compositor, state: &mut Def
             .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h))
             .collect();
         app.set_default_core_legends(legends);
+        // slotPlus (GKD): and the missing-firmware prompt's, which is drawn the same way.
+        let legends = prompt_legends(ink, "Cancel", "Switch")
+            .into_iter()
+            .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h))
+            .collect();
+        app.set_firmware_legends(legends);
         state.legends = true;
     }
     let lines = app.default_core_lines();
