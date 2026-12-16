@@ -7108,6 +7108,11 @@ impl App {
     }
 
     pub fn source_rect(&self) -> [f32; 4] {
+        // slotPlus 3.4: PokeDaisy lays out its own DS screens: its frame, as `picture` crops it,
+        // not the window DSperate's stacked pair is cut from.
+        if self.playing_platform().is_pokedaisy() {
+            return self.picture().1;
+        }
         match self.playing_platform().hardware() {
             // slotPlus 3.3: PICO-8's square, as `picture` lays it out.
             Platform::Gba | Platform::Gb | Platform::Gbc | Platform::Pico8 => self.picture().1,
@@ -7419,6 +7424,9 @@ impl App {
 
     pub fn picture_fills(&self) -> bool {
         match self.playing_platform().hardware() {
+            _ if self.playing_platform().is_pokedaisy() => {
+                self.picture().0 == Sizing::Panel && self.game_layout().panel
+            }
             Platform::Gba => self.picture().0 == Sizing::Panel && self.game_layout().panel,
             _ => self.video_mode == VideoMode::Stretch,
         }

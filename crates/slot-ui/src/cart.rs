@@ -246,7 +246,8 @@ pub fn mould_of(cart: &Cart) -> Mould {
         Platform::Gg => Mould::Gg,
         Platform::Ngp => Mould::Ngp,
         Platform::Tg16 => Mould::Tg16,
-        Platform::Nds => Mould::Nds,
+        // slotPlus 3.4: PokeDaisy's DS games are DS cards too.
+        Platform::Nds | Platform::PdNds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
         _ => match gb_shell_of(cart) {
@@ -670,7 +671,7 @@ fn ink_rgba(colour: [u8; 3], coverage: &[u8]) -> Vec<u8> {
 
 fn handwritten(s: &Spec, cart: &Cart) -> Option<CartFace> {
     #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
+    if cart.platform.hardware() == Platform::Nds {
         return None;
     }
     let (mut face, written) = hand_parts(s, cart)?;
@@ -686,7 +687,7 @@ fn handwritten(s: &Spec, cart: &Cart) -> Option<CartFace> {
 
 pub fn writes_by_hand(cart: &Cart) -> bool {
     #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
+    if cart.platform.hardware() == Platform::Nds {
         return false;
     }
     cart.label.is_none() && crate::hand::hand_font().is_some()
@@ -703,7 +704,7 @@ pub struct HandReveal {
 pub fn hand_reveal(cart: &Cart, frames: u32) -> Option<HandReveal> {
     let s = spec(shape_of(cart));
     #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
+    if cart.platform.hardware() == Platform::Nds {
         return None;
     }
     let (mut blank, written) = hand_parts(&s, cart)?;
@@ -741,7 +742,7 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     let label = match art {
         Some(rgba) => rgba,
         #[cfg(feature = "nds")]
-        None if cart.platform == Platform::Nds => banner_label(&s, cart),
+        None if cart.platform.hardware() == Platform::Nds => banner_label(&s, cart),
         None => {
             let title = label_text(cart);
             generated_label(&s, &title, label_colour(&title))

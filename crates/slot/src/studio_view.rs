@@ -698,7 +698,7 @@ pub fn tray(canvas_w: f32, cart: &slot_store::Cart) -> Tray {
 
 pub fn well_of(cart: &slot_store::Cart) -> [u32; 4] {
     #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
+    if cart.platform.hardware() == Platform::Nds {
         return [
             slot_ui::DS_LABEL_X,
             slot_ui::DS_LABEL_Y,

@@ -3008,6 +3008,29 @@ fn choosing_armgba_on_a_game_boy_cart_writes_it() {
     );
 }
 
+/// slotPlus 3.4: PokeDaisy lays out its own DS screens, so its DS game shows the frame the core
+/// drew, centred in the buffer, not the window DSperate's stacked screens are cut from.
+#[test]
+fn a_pokedaisy_ds_game_shows_the_whole_frame_its_core_drew() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Platinum.nds");
+    let mut s = session_playing(d.path());
+    assert_eq!(s.app().playing_platform(), Platform::PdNds);
+    for (w, h) in [(512u32, 384u32), (576, 384), (720, 480)] {
+        s.app_mut().set_frame_shape((w, h));
+        let (x, y) = ((720 - w) / 2, (480 - h) / 2);
+        assert_eq!(
+            s.app().source_rect(),
+            [
+                x as f32 / 720.0,
+                y as f32 / 480.0,
+                w as f32 / 720.0,
+                h as f32 / 480.0
+            ],
+            "{w}x{h}"
+        );
+    }
+}
+
 /// slotPlus 3.3: a PokeDaisy GBA game takes the GBA's shader and colour correction. The shader
 /// lies over PokeDaisy's gameplay canvas (the game's own 240x160) and never over its
 /// companion's or quick menu's.

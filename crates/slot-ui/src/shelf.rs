@@ -946,7 +946,7 @@ fn recede_alpha(face_alpha: f32) -> f32 {
 fn is_ds(platform: slot_store::Platform) -> bool {
     #[cfg(feature = "nds")]
     {
-        platform == slot_store::Platform::Nds
+        platform.hardware() == slot_store::Platform::Nds
     }
     #[cfg(not(feature = "nds"))]
     {

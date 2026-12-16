@@ -335,9 +335,9 @@ pub fn colour_option(
             "gpsp_color_correction",
             if on { "enabled" } else { "disabled" },
         )),
-        // slotPlus 3.3: PokeDaisy's GBA core is armGBA underneath, and passes its colour
-        // correction through: armGBA corrects the game's frame before PokeDaisy draws its
-        // canvas, so the HUD and companion keep their own colours.
+        // slotPlus 3.3: PokeDaisy's GBA core is armGBA underneath, and takes its option. From
+        // 3.4 slotPlus's patch has PokeDaisy correct instead, as the game's pixels go into its
+        // canvas: the game and EXPAND's map round it alike, the HUD and companion untouched.
         Core::PokedaisyGba => Some((
             "armgba_color_correction",
             if on { "enabled" } else { "disabled" },

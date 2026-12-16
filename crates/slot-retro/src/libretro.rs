@@ -93,7 +93,9 @@ struct Host {
 
 /// slotPlus 3.3: PokeDaisy's private call (its `linux/pd_env.h`, added by slotPlus's
 /// `cores/pokedaisy` patch): where the game is in the core's canvas, with every frame it draws.
-const PD_ENV_SET_GAME_RECT: c_uint = 0x20004;
+/// slotPlus 3.4: 0x2F001, well past PokeDaisy's own numbers: 1.7.1 gave 0x20004 to its
+/// companion window.
+const PD_ENV_SET_GAME_RECT: c_uint = 0x2F001;
 
 #[repr(C)]
 struct PdGameRect {
