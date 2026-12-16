@@ -16146,9 +16146,11 @@ impl App {
         if cart.platform == Platform::Pico8 && slot_store::pico8::native(&root).is_none() {
             board = vec![Core::Fake08; 2];
         }
-        // slotPlus (GKD): a Satellaview memory pack plays on Snes9x alone (arqSNES starts the
-        // BS-X cartridge, not the pack's game).
-        if slot_store::is_memory_pack(&root, &cart.stem, cart.platform) {
+        // slotPlus (GKD): a Satellaview memory pack plays on Snes9x alone if arqSNES is on the
+        // board (it starts the BS-X cartridge, not the pack's game).
+        if slot_store::is_memory_pack(&root, &cart.stem, cart.platform)
+            && Core::pair(cart.platform).contains(&Core::ArqSnes)
+        {
             board = vec![Core::Snes9x; 2];
         }
         let cores: Vec<Seat> = board.into_iter().map(Seat::Core).collect();

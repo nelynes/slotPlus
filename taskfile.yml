@@ -58,8 +58,9 @@ vars:
   ARQN64_COMMIT: ea725c3bd335ccb7499c8f236aa777894ce00e90
   ARQULATORS_COMMIT: cea14fe8882a6c5d5ed61a9ebdb3c0958df8944c
   ARQN64_COMMITS: '{{.ARQN64_COMMIT}}:{{.ARQULATORS_COMMIT}}'
-  # Super Nintendo (GKD): arqSNES (1.2 and its Arqulators bump), the SNES board's second core,
-  # with the Arqulators it pins, which is not arqN64's.
+  # Super Nintendo (GKD): arqSNES (1.2 and its Arqulators bump), with the Arqulators it pins,
+  # which is not arqN64's. Backlogged (the user, 2026-12-16): built only by `task core:arqsnes`,
+  # not packaged.
   ARQSNES_COMMIT: 06bec15be5362062e7e2df0a2f5d5b7f6dd2d720
   ARQSNES_ARQULATORS_COMMIT: 4e5c6cc32dc355d957ebf2df0ec32e7ce1d6b7ad
   ARQSNES_COMMITS: '{{.ARQSNES_COMMIT}}:{{.ARQSNES_ARQULATORS_COMMIT}}'
@@ -1172,7 +1173,7 @@ tasks:
       - core:pce
       - core:fceumm
       - core:snes9x
-      - core:arqsnes
+      - core:snes9x2010
       - core:arqn64
       - core:picodrive
       - core:pokemini
@@ -1212,7 +1213,7 @@ tasks:
       - file vendor/pce_libretro.so | grep -q aarch64
       - file vendor/fceumm_libretro.so | grep -q aarch64
       - file vendor/snes9x_libretro.so | grep -q aarch64
-      - file vendor/arqsnes_libretro.so | grep -q aarch64
+      - file vendor/snes9x2010_libretro.so | grep -q aarch64
       - file vendor/arqn64_libretro.so | grep -q aarch64
       - file vendor/picodrive_libretro.so | grep -q aarch64
       - file vendor/dsperate_libretro.so | grep -q aarch64
@@ -1232,7 +1233,7 @@ tasks:
       - cp vendor/pce_libretro.so {{.OUT}}/System/
       - cp vendor/fceumm_libretro.so {{.OUT}}/System/
       - cp vendor/snes9x_libretro.so {{.OUT}}/System/
-      - cp vendor/arqsnes_libretro.so {{.OUT}}/System/
+      - cp vendor/snes9x2010_libretro.so {{.OUT}}/System/
       - cp vendor/arqn64_libretro.so {{.OUT}}/System/
       - cp vendor/picodrive_libretro.so {{.OUT}}/System/
       - cp vendor/dsperate_libretro.so {{.OUT}}/System/
@@ -1311,7 +1312,7 @@ tasks:
         sha="$(cat vendor/fceumm-src.sha)"
         cp vendor/fceumm-src.tar.gz "{{.OUT}}/System/licenses/fceumm-${sha}.tar.gz"
         cp vendor/fceumm-src.meta "{{.OUT}}/System/licenses/fceumm-${sha}.meta"
-        for name in snes9x arqsnes arqn64 picodrive; do
+        for name in snes9x snes9x2010 arqn64 picodrive; do
           sha="$(cat vendor/${name}-src.sha)"
           cp vendor/${name}-src.tar.gz "{{.OUT}}/System/licenses/${name}-${sha}.tar.gz"
           cp vendor/${name}-src.meta "{{.OUT}}/System/licenses/${name}-${sha}.meta"

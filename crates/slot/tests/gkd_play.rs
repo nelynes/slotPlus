@@ -153,7 +153,7 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
     assert_eq!(a.quick_menu(), Some(QuickRow::SysDefaultCore));
     press(&mut a, Btn::Right);
     let lines = a.default_core_lines().expect("a change of core asks first");
-    assert_eq!(lines[0], "Play SNES on arqSNES?");
+    assert_eq!(lines[0], "Play SNES on Snes9x 2010?");
     press(&mut a, Btn::B);
 
     // Kept, each system on its own; the GBA, untouched, still plays on the card's.

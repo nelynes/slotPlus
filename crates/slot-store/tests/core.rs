@@ -313,10 +313,10 @@ fn the_core_list_has_twenty_one_entries() {
     assert_eq!(Core::BY_INDEX[Core::Fceumm.index()], Core::Fceumm);
     assert_eq!(
         Core::choices(Platform::Snes),
-        vec![Core::Snes9x, Core::ArqSnes]
+        vec![Core::Snes9x, Core::Snes9x2010]
     );
-    // snes9x2010 is still known by name, though it is off the board and runs nothing.
-    assert!(!Core::Snes9x2010.runs(Platform::Snes));
+    // arqSNES is still known by name, though it is backlogged and runs nothing.
+    assert!(!Core::ArqSnes.runs(Platform::Snes));
     assert_eq!(Core::ArqSnes.as_str(), "arqsnes");
     assert_eq!(Core::ArqSnes.text(), "arqSNES");
     for core in [Core::Snes9x, Core::Snes9x2010, Core::ArqSnes] {
@@ -536,6 +536,7 @@ fn a_memory_pack_always_plays_on_snes9x() {
     );
     assert_eq!(
         slot_store::core_for_platform(d.path(), "Star Fox (USA)", Platform::Snes, Core::Gambatte),
-        Core::ArqSnes
+        // arqSNES is backlogged: a game set to it plays on the default too.
+        Core::Snes9x
     );
 }

@@ -37,15 +37,16 @@ pub enum Core {
     Fceumm,
     /// slotPlus (GKD): snes9x, the SNES shelf's default where there is speed to spare.
     Snes9x,
-    /// slotPlus: snes9x2010, lighter; the default on slower handhelds, if the shelf comes to
-    /// them. Not on the SNES board now that arqSNES has its second socket.
+    /// slotPlus: snes9x2010, lighter, the SNES board's second socket (and the default on
+    /// slower handhelds, if the shelf comes to them).
     Snes9x2010,
     /// slotPlus (GKD): arqN64, the Nintendo 64 shelf's core.
     ArqN64,
     /// slotPlus (GKD): PicoDrive, for the Master System, Genesis and 32X shelves.
     PicoDrive,
-    /// slotPlus (GKD): arqSNES, the SNES board's second socket (the user, 2026-12-16), to
-    /// try against Snes9x.
+    /// slotPlus (GKD): arqSNES, tried as the SNES board's second socket (2026-12-16) and
+    /// backlogged by the user the same day (its chip firmware files made for a poor
+    /// experience). Known by name; runs nothing and isn't packaged.
     ArqSnes,
 }
 
@@ -209,10 +210,10 @@ impl Core {
             Core::Ngp => platform == Platform::Ngp,
             Core::Pce => platform == Platform::Tg16,
             Core::Fceumm => platform == Platform::Nes,
-            Core::Snes9x | Core::ArqSnes => platform == Platform::Snes,
-            // slotPlus (GKD): off the SNES board while arqSNES has its socket (the user,
-            // 2026-12-16): a game set to it plays on the shelf's default.
-            Core::Snes9x2010 => false,
+            Core::Snes9x | Core::Snes9x2010 => platform == Platform::Snes,
+            // slotPlus (GKD): backlogged (the user, 2026-12-16): a game set to it plays on
+            // the shelf's default.
+            Core::ArqSnes => false,
             Core::ArqN64 => platform == Platform::N64,
             Core::PicoDrive => matches!(platform, Platform::Sms | Platform::Md | Platform::Sega32x),
             Core::Dsperate => platform == Platform::Nds,
@@ -237,8 +238,7 @@ impl Core {
             // slotPlus 3.3: fake-08, or the player's own PICO-8 when it's on the card.
             Platform::Pico8 => [Core::Fake08, Core::Pico8],
             // slotPlus (GKD): snes9x and the lighter snes9x2010.
-            // slotPlus (GKD): Snes9x and arqSNES (the user, 2026-12-16), to compare the two.
-            Platform::Snes => [Core::Snes9x, Core::ArqSnes],
+            Platform::Snes => [Core::Snes9x, Core::Snes9x2010],
             // slotPlus (GKD): the Master System on PicoDrive (as plorpOS) or Gearsystem.
             Platform::Sms => [Core::PicoDrive, Core::Gearsystem],
             // slotPlus: one core, so both sockets hold it.

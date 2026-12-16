@@ -252,7 +252,7 @@ fn the_nes_shelf_is_offered_only_where_home_consoles_are() {
         slot_store::Core::Fceumm
     );
     // slotPlus (GKD): the SNES shelf likewise, with carts and Satellaview memory packs, and
-    // snes9x and arqSNES on its board (in the same test: the switch is global).
+    // snes9x and snes9x2010 on its board (in the same test: the switch is global).
     let snes = d.path().join("Games").join("SNES");
     std::fs::create_dir_all(&snes).unwrap();
     for name in [
@@ -273,7 +273,7 @@ fn the_nes_shelf_is_offered_only_where_home_consoles_are() {
     assert_eq!(carts.len(), 3);
     assert_eq!(
         slot_store::Core::board(Platform::Snes),
-        [slot_store::Core::Snes9x, slot_store::Core::ArqSnes]
+        [slot_store::Core::Snes9x, slot_store::Core::Snes9x2010]
     );
     assert_eq!(
         slot_store::Core::default_for(Platform::Snes),
