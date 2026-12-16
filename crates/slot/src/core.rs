@@ -198,6 +198,10 @@ fn open_named(
                 if matches!(core, Core::PokedaisyGba | Core::PokedaisyGbc) {
                     apply_pokedaisy(&mut opened);
                 }
+                // slotPlus 3.4: room for the Super Game Boy's border.
+                if core == Core::Mgba && sgb_bordered(palette) {
+                    opened.set_video_size(SGB_FRAME.0, SGB_FRAME.1);
+                }
                 eprintln!("slot: core {}", path.display());
                 return Some(Box::new(opened));
             }
@@ -235,6 +239,23 @@ pub fn palette_for(
             _ if chosen == GbColors::Sgb && !takes_sgb(core, rom) => GbColors::Auto,
             _ => chosen,
         })
+}
+
+/// slotPlus 3.4: whether a Super Game Boy game wears its border: only with the picture on a TV,
+/// where the 256x224 frame has room (set by the session before a game opens).
+static SGB_BORDERS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// slotPlus 3.4: the Super Game Boy's whole picture, border and all, with the Game Boy's
+/// 160x144 in its middle.
+pub const SGB_FRAME: (u32, u32) = (256, 224);
+
+pub fn set_sgb_borders(on: bool) {
+    SGB_BORDERS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// slotPlus 3.4: whether a game opening with this palette wears the Super Game Boy's border.
+pub fn sgb_bordered(palette: Option<GbColors>) -> bool {
+    palette == Some(GbColors::Sgb) && SGB_BORDERS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// slotPlus 3.3: whether this game runs on a Super Game Boy on this core: one made for it (its
@@ -640,10 +661,15 @@ pub fn apply_core_options(
         core.set_option(&format!("{}_frameskip", option_prefix(which)), "auto");
     }
     if which == Core::Mgba {
-        core.set_option("mgba_sgb_borders", "OFF");
+        // slotPlus 3.4: a Super Game Boy game's border shows on a TV; on the handheld it stays
+        // off, so the picture is the Game Boy's.
+        let borders = match sgb_bordered(palette) {
+            true => "ON",
+            false => "OFF",
+        };
+        core.set_option("mgba_sgb_borders", borders);
         match palette {
-            // slotPlus 3.3: a game made for the Super Game Boy, on one; borders off, so the
-            // picture stays the Game Boy's.
+            // slotPlus 3.3: a game made for the Super Game Boy, on one.
             Some(GbColors::Sgb) => {
                 core.set_option("mgba_gb_model", "Super Game Boy");
                 core.set_option("mgba_gb_colors_preset", "0");

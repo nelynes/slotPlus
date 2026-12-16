@@ -4545,6 +4545,7 @@ impl App {
     fn picture_in_band(&self, layout: GameLayout) -> (f32, f32) {
         let [_, y, _, h] = layout.rect;
         let (top, tall) = match self.source_rect() == WHOLE_TEXTURE {
+            true if self.sgb_bordered() => (0.0, 1.0),
             true => {
                 let rows = self.playing_platform().picture().1 as f32;
                 let src = slot_gfx::SRC_H as f32;
@@ -7125,8 +7126,19 @@ impl App {
         self.platform.source_size()
     }
 
+    /// slotPlus 3.4: a Super Game Boy game on a TV, drawing its border round the Game Boy's
+    /// picture: its frames are the Super Game Boy's whole 256x224.
+    pub fn sgb_bordered(&self) -> bool {
+        matches!(self.playing_platform(), Platform::Gb | Platform::Gbc)
+            && self.shown == crate::core::SGB_FRAME
+    }
+
     fn picture(&self) -> (Sizing, [f32; 4]) {
         let platform = self.playing_platform();
+        // slotPlus 3.4: the border and all, at a whole scale, as a Super Game Boy drew it.
+        if self.sgb_bordered() {
+            return (Sizing::Integer, WHOLE_TEXTURE);
+        }
         if platform.is_pokedaisy() {
             let (bw, bh) = platform.source_size();
             let (w, h) = self.pokedaisy_frame(platform);
@@ -7190,6 +7202,7 @@ impl App {
             return slot_gfx::game_layout(self.panel, platform.picture(), sizing);
         }
         let picture = match source == WHOLE_TEXTURE {
+            true if self.sgb_bordered() => crate::core::SGB_FRAME,
             true => (slot_gfx::SRC_W, slot_gfx::SRC_H),
             false => platform.picture(),
         };
@@ -8029,6 +8042,11 @@ impl App {
     /// is drawn big enough for it, from 2x.
     pub fn drawn_shader(&self) -> Shader {
         match self.playing_platform() {
+            // slotPlus 3.4: a Super Game Boy on a TV had no LCD to look like; only Shimmerless,
+            // which smooths an uneven scale, stays.
+            _ if self.sgb_bordered() && self.screen_shader() != Shader::Shimmerless => {
+                Shader::Off
+            }
             Platform::Nds if !self.ds_view_shown().shaded() => Shader::Off,
             _ => self.screen_shader(),
         }

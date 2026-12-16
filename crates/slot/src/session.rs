@@ -1076,6 +1076,8 @@ impl Session {
         let player = self.app.link_player();
         let chosen = self.app.gb_colors();
         let colour = self.app.colour_correction_for(platform);
+        // slotPlus 3.4: a Super Game Boy game wears its border on a TV.
+        crate::core::set_sgb_borders(self.app.external_display());
         let join = std::thread::Builder::new()
             .name("slot-open".into())
             .spawn(move || {

@@ -2,7 +2,7 @@ mod common;
 
 use slot::link_kind::{serial_option, LinkKind};
 use slot_retro::LibretroCore;
-use slot_store::{Core, Platform};
+use slot_store::{Core, GbColors, Platform};
 
 fn dylib_for(core: Core) -> std::path::PathBuf {
     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -245,7 +245,10 @@ fn a_linked_game_never_takes_a_named_palette() {
     std::fs::write(&rom, bytes).unwrap();
     let p = slot_store::GbColors::Palette(slot_store::GbPalette::DEFAULT);
     let gb = slot_store::Platform::Gb;
-    assert_eq!(slot::core::palette_for(slot_store::Core::Mgba, p, gb, &rom, None), Some(p));
+    assert_eq!(
+        slot::core::palette_for(slot_store::Core::Mgba, p, gb, &rom, None),
+        Some(p)
+    );
     for player in [0, 1] {
         assert_eq!(
             slot::core::palette_for(slot_store::Core::Mgba, p, gb, &rom, Some(player)),
@@ -254,11 +257,23 @@ fn a_linked_game_never_takes_a_named_palette() {
         );
     }
     assert_eq!(
-        slot::core::palette_for(slot_store::Core::Mgba, slot_store::GbColors::Auto, gb, &rom, None),
+        slot::core::palette_for(
+            slot_store::Core::Mgba,
+            slot_store::GbColors::Auto,
+            gb,
+            &rom,
+            None
+        ),
         Some(slot_store::GbColors::Auto)
     );
     assert_eq!(
-        slot::core::palette_for(slot_store::Core::Mgba, p, slot_store::Platform::Gba, &rom, None),
+        slot::core::palette_for(
+            slot_store::Core::Mgba,
+            p,
+            slot_store::Platform::Gba,
+            &rom,
+            None
+        ),
         None
     );
 }
@@ -475,14 +490,21 @@ fn armgba_on_a_game_boy_game_has_its_own_colour_option_and_five_looks() {
     let sgb = GbColors::Palette(slot_store::GbPalette::parse("SGB 1-A").unwrap());
     assert_eq!(pick(GbColors::Auto), Some(GbColors::Auto));
     assert_eq!(pick(grayscale), Some(grayscale));
-    assert_eq!(pick(sgb), Some(GbColors::Auto), "a palette armGBA hasn't got is Auto");
+    assert_eq!(
+        pick(sgb),
+        Some(GbColors::Auto),
+        "a palette armGBA hasn't got is Auto"
+    );
     assert_eq!(
         slot::core::palette_options(Core::Armgba, GbColors::Auto),
         [("armgba_gb_model", "Game Boy Color")]
     );
     assert_eq!(
         slot::core::palette_options(Core::Armgba, grayscale),
-        [("armgba_gb_model", "Game Boy"), ("armgba_gb_screen", "grayscale")]
+        [
+            ("armgba_gb_model", "Game Boy"),
+            ("armgba_gb_screen", "grayscale")
+        ]
     );
     assert_eq!(
         slot::core::palette_for(Core::Gambatte, GbColors::Auto, Platform::Gb, &rom, None),
@@ -518,7 +540,11 @@ fn the_super_game_boy_is_only_for_a_game_made_for_it_on_mgba() {
     assert_eq!(pick(Core::Mgba, &plain), Some(GbColors::Auto));
     assert_eq!(pick(Core::Gambatte, &made), Some(GbColors::Auto));
     assert_eq!(pick(Core::Armgba, &made), Some(GbColors::Auto));
-    assert_eq!(pick(Core::Mgba, &colour), None, "a Game Boy Color game stays one");
+    assert_eq!(
+        pick(Core::Mgba, &colour),
+        None,
+        "a Game Boy Color game stays one"
+    );
     assert!(slot::core::takes_sgb(Core::Mgba, &made));
     assert!(!slot::core::takes_sgb(Core::Mgba, &plain));
     assert!(!slot::core::takes_sgb(Core::Gambatte, &made));
@@ -560,4 +586,64 @@ fn the_super_game_boy_asks_mgba_for_one_without_borders() {
     assert_eq!(get("mgba_sgb_borders"), Some("OFF"));
     assert_eq!(get("mgba_gb_colors_preset"), Some("0"));
     assert_eq!(get("mgba_gb_colors"), Some("SGB 1-A"));
+}
+
+/// slotPlus 3.4: the Super Game Boy's border is worn only with the picture on a TV, and only by
+/// a game on the Super Game Boy.
+#[test]
+fn the_super_game_boy_border_is_for_a_tv() {
+    let _g = common::core_lock();
+    slot::core::set_sgb_borders(false);
+    assert!(!slot::core::sgb_bordered(Some(GbColors::Sgb)));
+    slot::core::set_sgb_borders(true);
+    assert!(slot::core::sgb_bordered(Some(GbColors::Sgb)));
+    assert!(!slot::core::sgb_bordered(Some(GbColors::Auto)));
+    assert!(!slot::core::sgb_bordered(None));
+    slot::core::set_sgb_borders(false);
+}
+
+/// slotPlus 3.4: on mGBA's Super Game Boy, borders on, the frame is the Super Game Boy's whole
+/// 256x224 (as opened for a TV); off, the Game Boy's 160x144.
+#[test]
+fn mgba_draws_the_super_game_boy_border_into_a_bigger_frame() {
+    let _g = common::core_lock();
+    let path = dylib_for(Core::Mgba);
+    if !path.exists() {
+        eprintln!("no mgba dylib on this host, skipping");
+        return;
+    }
+    let d = tempfile::tempdir().unwrap();
+    let rom = d.path().join("Sgb.gb");
+    let mut bytes = vec![0u8; 0x8000];
+    bytes[0x100..0x104].copy_from_slice(&[0x00, 0xC3, 0x50, 0x01]);
+    bytes[0x150..0x152].copy_from_slice(&[0x18, 0xFE]);
+    // The first bytes of the header's logo, which mGBA looks for to take it as a Game Boy ROM.
+    bytes[0x104..0x108].copy_from_slice(&[0xCE, 0xED, 0x66, 0x66]);
+    bytes[0x146] = 0x03;
+    bytes[0x14B] = 0x33;
+    std::fs::write(&rom, bytes).unwrap();
+    for (tv, want) in [(true, slot::core::SGB_FRAME), (false, (160, 144))] {
+        slot::core::set_sgb_borders(tv);
+        let mut core = LibretroCore::open(&path).expect("open core");
+        let palette = Some(GbColors::Sgb);
+        slot::core::apply_core_options(
+            &mut core,
+            Core::Mgba,
+            Platform::Gb,
+            "auto",
+            false,
+            false,
+            palette,
+        );
+        if slot::core::sgb_bordered(palette) {
+            core.set_video_size(slot::core::SGB_FRAME.0, slot::core::SGB_FRAME.1);
+        }
+        use slot_retro::RetroCore;
+        core.load(&rom).expect("load");
+        for _ in 0..10 {
+            core.run_frame(slot_retro::ButtonMask(0));
+        }
+        assert_eq!(core.frame_size(), want, "on a TV: {tv}");
+    }
+    slot::core::set_sgb_borders(false);
 }
