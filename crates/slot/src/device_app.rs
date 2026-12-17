@@ -121,11 +121,15 @@ pub fn run() {
     let target = slot::baseos::var("BASEOS_TARGET").unwrap_or_default();
     let keymap = slot::input::evdev::Keymap::of_system();
     frontend.set_left_stick(keymap.has_stick(&target));
-    // slotPlus 3.4: BaseOS 1.6 sets the panel's refresh rate; a TV keeps its own.
+    // slotPlus 3.4: BaseOS 1.6 sets the panel's refresh rate; a TV keeps its own. BaseOS loads
+    // the driver beside slot's start, so it may not be there yet: looked for again every two
+    // seconds for the first minute.
     let mut panel_rate = match on_tv {
         true => None,
         false => slot_power::PanelRate::open(),
     };
+    let mut panel_rate_looked = Instant::now();
+    let mut panel_rate_looks = 0;
     frontend.set_panel_rate(panel_rate.is_some());
     frontend.upload_boot_faces(&mut compositor);
     slot::boot_time::mark("faces");
@@ -185,6 +189,19 @@ pub fn run() {
             eprintln!("slot: hdmi: the cable changed, saving and starting again");
             frontend.relaunch();
             return;
+        }
+        if panel_rate.is_none()
+            && !on_tv
+            && panel_rate_looks < 30
+            && began.duration_since(panel_rate_looked) >= Duration::from_secs(2)
+        {
+            panel_rate_looked = began;
+            panel_rate_looks += 1;
+            panel_rate = slot_power::PanelRate::open();
+            if panel_rate.is_some() {
+                eprintln!("slot: panel rate: BaseOS's driver is there");
+                frontend.set_panel_rate(true);
+            }
         }
         if let Some(rate) = panel_rate.as_mut() {
             rate.follow(frontend.matched_fps(), began);
