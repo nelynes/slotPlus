@@ -1,0 +1,2 @@
+# PokeDaisy's supported games, from its source at the commit slotPlus builds.
+# Filled from PokeDaisy's list; see src/pokedaisy_add.rs for the format.

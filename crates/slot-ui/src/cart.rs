@@ -727,6 +727,10 @@ pub fn hand_reveal(cart: &Cart, frames: u32) -> Option<HandReveal> {
 
 pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     let s = spec(shape_of(cart));
+    // slotPlus 3.4: the PokeDaisy shelf's "Add Game to PokeDaisy": only a cart's outline.
+    if slot_store::pokedaisy_add::is_add_cart(cart) {
+        return outline_face(&s, cart);
+    }
     // slotPlus 3.3: a PICO-8 cart's label is its own picture, name and author, read from the
     // cart; never written by hand.
     let art = match cart.platform {
@@ -753,6 +757,51 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
         paste_decal(&mut face, decal);
     }
     clip_to_silhouette(&s, &mut face);
+    face
+}
+
+/// slotPlus 3.4: a cart drawn as its dashed outline only, with its words written inside it
+/// in chalk: the shelf's "Add Game to PokeDaisy".
+fn outline_face(s: &Spec, cart: &Cart) -> CartFace {
+    const INK: [u8; 3] = [0xee, 0xec, 0xe6];
+    let (w, h) = (s.w as usize, s.h as usize);
+    let inside = |x: i64, y: i64| {
+        x >= 0
+            && y >= 0
+            && (x as usize) < w
+            && (y as usize) < h
+            && s.mask[y as usize * w + x as usize] > 127
+    };
+    let mut rgba = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            if !inside(x as i64, y as i64) {
+                continue;
+            }
+            // Within three pixels of the edge, and along a dash: 14 on, 8 off around it.
+            let edge = (1..=3).any(|d| {
+                [(-d, 0), (d, 0), (0, -d), (0, d)]
+                    .iter()
+                    .any(|(dx, dy)| !inside(x as i64 + dx, y as i64 + dy))
+            });
+            if edge && (x + y) % 22 < 14 {
+                let o = (y * w + x) * 4;
+                rgba[o..o + 3].copy_from_slice(&INK);
+                rgba[o + 3] = 200;
+            }
+        }
+    }
+    let mut face = CartFace {
+        rgba,
+        w: s.w,
+        h: s.h,
+    };
+    if let Some(font) = crate::hand::hand_font() {
+        let (_, _, lw, lh) = s.label;
+        let words = crate::lang::t("Add Game to PokeDaisy");
+        let written = font.write(words, &[], &cart.stem, lw, lh, [0x30, 0x30, 0x30]);
+        paste_ink(s, &mut face, INK, &written.ink);
+    }
     face
 }
 

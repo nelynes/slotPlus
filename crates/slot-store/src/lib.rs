@@ -26,6 +26,7 @@ pub mod music;
 pub mod names;
 pub mod pico8;
 pub mod play_log;
+pub mod pokedaisy_add;
 mod ring;
 mod scan;
 mod shots;

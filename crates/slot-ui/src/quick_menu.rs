@@ -2503,6 +2503,19 @@ pub fn pick_legend_faces(ink: [u8; 3], back: &str, go: &str) -> [UndoFace; 2] {
     ]
 }
 
+/// slotPlus 3.4: Add Game to PokeDaisy's legends: B Back and A Add on its reel, then B
+/// Cancel, X Copy and A Move under its question.
+pub fn daisy_legend_faces(ink: [u8; 3]) -> [UndoFace; 5] {
+    use crate::lang::t;
+    [
+        with_hint(button_face(ButtonLegend::B), t("Back"), Some(ink), true),
+        with_hint(button_face(ButtonLegend::A), t("Add"), Some(ink), false),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), Some(ink), true),
+        with_hint(button_face(ButtonLegend::X), t("Copy"), Some(ink), false),
+        with_hint(button_face(ButtonLegend::A), t("Move"), Some(ink), false),
+    ]
+}
+
 pub fn add_legend(ink: [u8; 3], n: usize) -> UndoFace {
     with_hint(
         button_face(ButtonLegend::Start),

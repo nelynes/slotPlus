@@ -859,6 +859,12 @@ impl Frontend {
                 .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
         });
         self.session.app_mut().set_delete_ask_legend_faces(ask);
+        // slotPlus 3.4: Add Game to PokeDaisy's B Back / A Add and B Cancel / X Copy / A Move.
+        let daisy = [false, true].map(|light| {
+            slot_ui::daisy_legend_faces(footer_ink(light))
+                .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
+        });
+        self.session.app_mut().set_daisy_legend_faces(daisy);
         // slotPlus 3.4: B Back / A Swap under the cart switcher.
         let swap = [false, true].map(|light| {
             slot_ui::swap_legend_faces(footer_ink(light))

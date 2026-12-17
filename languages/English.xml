@@ -542,8 +542,15 @@
   <string en="Picture in Picture">Picture in Picture</string>
 
   <!-- crates/slot/src/app.rs -->
+  <string en="Add to PokeDaisy">Add to PokeDaisy</string>
   <string en="Rename">Rename</string>
   <string en="Delete {name}?">Delete {name}?</string>
+
+  <!-- crates/slot/src/app_daisy.rs -->
+  <string en="Moving...">Moving...</string>
+  <string en="{name} · {size} · {shelf}">{name} · {size} · {shelf}</string>
+  <string en="Copying... {pct}%">Copying... {pct}%</string>
+  <string en="Move or copy {name}? {size}">Move or copy {name}? {size}</string>
 
   <!-- Settings: notes at the top of some pages (crates/slot/src/frontend.rs) -->
   <string en="Delete">Delete</string>
@@ -556,6 +563,9 @@
   <string en="Supports single button and MENU+button.">Supports single button and MENU+button.</string>
   <string en="Supports single button and two button chords.">Supports single button and two button chords.</string>
 
+  <!-- crates/slot-ui/src/cart.rs -->
+  <string en="Add Game to PokeDaisy">Add Game to PokeDaisy</string>
+
   <!-- Settings: what the buttons do, along the foot of the screen (crates/slot-ui/src/quick_menu.rs) -->
   <string en="Back">Back</string>
   <string en="Change">Change</string>
@@ -564,6 +574,10 @@
   <string en="Set">Set</string>
   <string en="Clear">Clear</string>
   <string en="Reset All">Reset All</string>
+  <string en="Add">Add</string>
+  <string en="Cancel">Cancel</string>
+  <string en="Copy">Copy</string>
+  <string en="Move">Move</string>
 
   <!-- Toasts with a name in them ({name} stays as it is) (crates/slot-ui/src/toast.rs) -->
   <string en="Same as Console {name}">Same as Console {name}</string>

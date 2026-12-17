@@ -33,6 +33,9 @@ pub use shelf::PairFor;
 // slotPlus 3.4: Pick for Me.
 #[path = "app_pick.rs"]
 mod pick;
+// slotPlus 3.4: Add Game to PokeDaisy.
+#[path = "app_daisy.rs"]
+mod daisy;
 use crate::art::make::Kind as ArtKind;
 use crate::audio::Sfx;
 use crate::ble::{Ble, BleWant, Heard};
@@ -602,13 +605,19 @@ enum Rack {
     Collection(usize),
     Of(Platform),
     AllGames,
+    /// slotPlus 3.4: the games that can be added to the PokeDaisy shelf, while its reel is up.
+    Adding,
 }
 
 impl Rack {
     fn platform(self) -> Option<Platform> {
         match self {
             Rack::Of(p) => Some(p),
-            Rack::Recents | Rack::Favorites | Rack::Collection(_) | Rack::AllGames => None,
+            Rack::Recents
+            | Rack::Favorites
+            | Rack::Collection(_)
+            | Rack::AllGames
+            | Rack::Adding => None,
         }
     }
 
@@ -619,6 +628,8 @@ impl Rack {
             Rack::Collection(i) => format!("collection/{i}"),
             Rack::Of(p) => p.dir_name().to_ascii_lowercase(),
             Rack::AllGames => slot_store::KID_SHELF_ALL.into(),
+            // Its wallpaper is the PokeDaisy shelf's.
+            Rack::Adding => Platform::PdGba.dir_name().to_ascii_lowercase(),
         }
     }
 
@@ -629,6 +640,7 @@ impl Rack {
             Rack::Collection(_) => "",
             Rack::Of(p) => p.name(),
             Rack::AllGames => "All Games",
+            Rack::Adding => slot_ui::lang::t("Add to PokeDaisy"),
         }
     }
 }
@@ -786,6 +798,10 @@ pub struct App {
     /// slotPlus 3.4: "Delete <name>?", and B Keep / A Delete in dark and light ink.
     delete_ask: Option<(TexId, u32, u32)>,
     delete_ask_legends: Option<[[(TexId, u32); 2]; 2]>,
+    /// slotPlus 3.4: Add Game to PokeDaisy, and its legends: B Back / A Add on the reel,
+    /// B Cancel / X Copy / A Move under the question.
+    daisy: daisy::DaisyAdd,
+    daisy_legends: Option<[[(TexId, u32); 5]; 2]>,
     tear: Option<Tear>,
     /// Whether anything is drawing cart faces, so a tear can be shown at all.
     shows_tears: bool,
@@ -1271,7 +1287,7 @@ fn shelves_of(carts: Vec<Cart>, collections: usize) -> Vec<(Rack, Shelf)> {
                 .filter(|p| p.shelf() == **p)
                 .map(|p| Rack::Of(*p)),
         )
-        .chain(std::iter::once(Rack::AllGames))
+        .chain([Rack::AllGames, Rack::Adding])
         .map(|r| (r, Vec::new()))
         .collect();
     for cart in carts {
@@ -1694,6 +1710,8 @@ impl App {
             delete_hint_faces: None,
             delete_ask: None,
             delete_ask_legends: None,
+            daisy: Default::default(),
+            daisy_legends: None,
             tear: None,
             shows_tears: false,
             kid_frac: 0.0,
@@ -2353,6 +2371,10 @@ impl App {
     }
 
     fn slot_name_alpha(&self) -> f32 {
+        // slotPlus 3.4: Move or copy is printed there.
+        if self.daisy_asking() {
+            return 0.0;
+        }
         let Some(at) = self.shelf_named else {
             return 0.0;
         };
@@ -2390,7 +2412,7 @@ impl App {
             return (at == self.kid_shelf_at()).then_some(at);
         }
         match (self.state.shelf_mode, rack) {
-            (_, Rack::AllGames) => None,
+            (_, Rack::AllGames | Rack::Adding) => None,
             (ShelfMode::All, Rack::Collection(_)) => None,
             (ShelfMode::All, Rack::Favorites) => self.stack_landing(),
             (ShelfMode::Collections, Rack::Of(_)) if !self.shows_systems() => None,
@@ -3293,6 +3315,10 @@ impl App {
     }
 
     fn note_shelf(&mut self) {
+        // slotPlus 3.4: the reel of games to add to PokeDaisy is never the shelf to come back to.
+        if self.shelves[self.shelf_at].0 == Rack::Adding {
+            return;
+        }
         self.note_collection();
         let Some(cart) = self.shelf().carts.get(self.shelf().index) else {
             return self.persist_soon();
@@ -6523,6 +6549,10 @@ impl App {
     }
 
     pub fn title_text(&self) -> Option<String> {
+        // slotPlus 3.4: on the reel of games to add to PokeDaisy, each one's size and shelf.
+        if self.daisy_picking() {
+            return self.daisy_title();
+        }
         if !self.state.show_titles {
             return None;
         }
@@ -6540,7 +6570,7 @@ impl App {
 
     fn title_alpha(&self) -> f32 {
         // slotPlus 3.4: "Delete <name>?" is printed there instead.
-        if self.delete_asking() {
+        if self.delete_asking() || self.daisy_asking() {
             return 0.0;
         }
         if !self.state.show_titles || (self.name_pending && self.slot_text().is_some()) {
@@ -6593,6 +6623,7 @@ impl App {
             .iter()
             .filter(|(r, _)| r.platform().is_some())
             .flat_map(|(_, shelf)| shelf.carts.iter())
+            .filter(|c| !slot_store::pokedaisy_add::is_add_cart(c))
     }
 
     pub fn seated_cart(&self) -> Option<&Cart> {
@@ -6678,8 +6709,9 @@ impl App {
     /// to come wrapped still comes unwrapped when the card holds a save for it.
     pub fn face_look(&self, cart: &Cart) -> slot_ui::shelf_life::Look {
         use slot_ui::shelf_life::{dust_level, wear_level, Look};
-        // slotPlus 3.3: Splore isn't a game: never wrapped, dusty, worn or stamped.
-        if slot_store::pico8::is_splore(cart) {
+        // slotPlus 3.3: Splore isn't a game: never wrapped, dusty, worn or stamped. 3.4: nor
+        // is "Add Game to PokeDaisy".
+        if slot_store::pico8::is_splore(cart) || slot_store::pokedaisy_add::is_add_cart(cart) {
             return Look::default();
         }
         let record = self.play_log.get(cart.platform, &cart.stem);
@@ -9667,6 +9699,10 @@ impl App {
                 return self.in_game_menu_input(row, action);
             }
         }
+        // slotPlus 3.4: Add Game to PokeDaisy's cart and reel.
+        if self.daisy_input(action) {
+            return;
+        }
         let now = self.now();
         if self.tear.is_some() && matches!(self.phase, Phase::Shelf) {
             // The film is coming off: the cart goes in when it has.
@@ -11647,6 +11683,7 @@ impl App {
     }
 
     fn timers(&mut self) {
+        self.daisy_tick();
         // slotPlus 3.4: a language stepped to but not confirmed is forgotten off its row.
         if self.language_pending.is_some() && self.quick_menu() != Some(QuickRow::Language) {
             self.language_pending = None;
@@ -12605,6 +12642,7 @@ impl App {
                         } else if self.draw_leaving(out)
                             || self.draw_pressing(out)
                             || self.draw_deleting(out)
+                            || self.draw_daisy_ask(out)
                         {
                         } else if let Some(part) = self.ds_parted() {
                             self.shelf().draw_row_parted(self.canvas(), None, part, out);
@@ -12654,7 +12692,7 @@ impl App {
                     slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, 1.0, out);
                     self.draw_picking_legends(out);
                     self.draw_heading(out);
-                } else if !self.swapping() && !self.delete_asking() {
+                } else if !self.swapping() && !self.delete_asking() && !self.daisy_picking() {
                     draw_footer(
                         self.canvas(),
                         self.gauge(),
@@ -12669,6 +12707,8 @@ impl App {
                     self.draw_kid_icon(out);
                     self.draw_delete_hint(out);
                 }
+                // slotPlus 3.4: Add Game to PokeDaisy's reel fading in, and its legends.
+                self.draw_daisy(out);
                 if let Some(icon) = self.achievement_sync {
                     slot_ui::draw_footer_sync(self.canvas(), self.shelf_clock, icon, out);
                 }
@@ -14505,6 +14545,10 @@ impl App {
 
     /// slotPlus 3.4: what "Delete <name>?" asks, while it asks.
     pub fn delete_ask_text(&self) -> Option<String> {
+        // slotPlus 3.4: Move or copy, for a game added to PokeDaisy, in the same place.
+        if let Some(text) = self.daisy_ask_text() {
+            return Some(text);
+        }
         let Some(Deleting::Asking { stem }) = &self.deleting else {
             return None;
         };
@@ -18982,6 +19026,8 @@ impl App {
         self.name_pending = true;
         self.core_stale = true;
         self.rescanned = true;
+        // slotPlus 3.4: the games that can be added to PokeDaisy, looked for again.
+        self.find_daisy_games();
     }
 
     fn server_frame(&self) -> Option<(PrintFrame, PrintTextures)> {

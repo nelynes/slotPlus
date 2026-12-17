@@ -842,7 +842,11 @@ impl Shelf {
                 turn_about(&mut out[start..], centre, deg);
                 continue;
             }
-            if alpha < 1.0 && !is_ds(cart.platform) {
+            // slotPlus 3.4: "Add Game to PokeDaisy" is only an outline: nothing behind it.
+            if alpha < 1.0
+                && !is_ds(cart.platform)
+                && !slot_store::pokedaisy_add::is_add_cart(cart)
+            {
                 let backing = self.shadows[self.mould(i).index()];
                 if let Some(tex) = backing {
                     out.push(Draw::Tex {

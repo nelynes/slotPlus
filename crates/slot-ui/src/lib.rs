@@ -170,7 +170,7 @@ pub use power_menu::{heading_face, menu_detail_face, menu_face, PowerChoice, MEN
 pub use quick_menu::{
     add_legend, clock_legend_faces, core_button_legends, delete_legends, draw_menu_ground, MenuGround,
     fetch_choice_legends, fetch_legends, fetch_skip_legend, link_button_legends, picking_legend_faces,
-    pick_legend_faces, swap_legend_faces,
+    pick_legend_faces, swap_legend_faces, daisy_legend_faces,
     pm_button_label_faces, print_stop_legend, ra_refresh_legend,
     prompt_legends, quick_description_face, quick_label_face, quick_legend_faces,
     quick_new_dot_face, quick_pointer_face, quick_row_top, quick_row_top_at, quick_scroll, quick_value_face,

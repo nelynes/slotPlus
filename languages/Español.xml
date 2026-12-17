@@ -566,4 +566,15 @@
   <string en="Delete {name}?">¿Borrar {name}?</string>
   <string en="Supports single button and MENU+button.">Admite un botón solo y MENU+botón.</string>
   <string en="Supports single button and two button chords.">Admite un botón solo y combinaciones de dos botones.</string>
+  <!-- slotPlus 3.4: Add Game to PokeDaisy -->
+  <string en="Add Game to PokeDaisy">Añadir juego a PokeDaisy</string>
+  <string en="Add to PokeDaisy">Añadir a PokeDaisy</string>
+  <string en="{name} · {size} · {shelf}">{name} · {size} · {shelf}</string>
+  <string en="Move or copy {name}? {size}">¿Mover o copiar {name}? {size}</string>
+  <string en="Moving...">Moviendo...</string>
+  <string en="Copying... {pct}%">Copiando... {pct}%</string>
+  <string en="Add">Añadir</string>
+  <string en="Cancel">Cancelar</string>
+  <string en="Copy">Copiar</string>
+  <string en="Move">Mover</string>
 </language>
