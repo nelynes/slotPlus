@@ -14381,7 +14381,10 @@ impl App {
             return None;
         };
         let cart = self.shelf().carts.iter().find(|c| &c.stem == stem)?;
-        Some(format!("Delete {}?", slot_ui::label_text(cart)))
+        Some(slot_ui::lang::tf(
+            "Delete {name}?",
+            &[("name", &slot_ui::label_text(cart))],
+        ))
     }
 
     pub fn set_delete_ask_face(&mut self, face: Option<(TexId, u32, u32)>) {
@@ -14420,7 +14423,7 @@ impl App {
         };
         let original = slot_ui::clean_label(&cart.stem);
         self.open_keyboard(
-            "Rename",
+            slot_ui::lang::t("Rename"),
             Some(&original),
             KeyboardFor::CartName {
                 platform: cart.platform,

@@ -60,10 +60,11 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The string literals that open each `t(` and `tf(` call in `text`.
+/// The string literals that open each `t(` and `tf(` call in `text` (a line break may come
+/// before the literal).
 fn calls(text: &str) -> Vec<String> {
     let mut found = Vec::new();
-    for name in ["t(\"", "tf(\""] {
+    for name in ["t(", "tf("] {
         let mut from = 0;
         while let Some(at) = text[from..].find(name) {
             let at = from + at;
@@ -72,8 +73,12 @@ fn calls(text: &str) -> Vec<String> {
             if before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.') {
                 continue;
             }
+            let rest = text[from..].trim_start();
+            let Some(rest) = rest.strip_prefix('"') else {
+                continue;
+            };
             let mut s = String::new();
-            let mut chars = text[from..].chars();
+            let mut chars = rest.chars();
             while let Some(c) = chars.next() {
                 match c {
                     '"' => break,

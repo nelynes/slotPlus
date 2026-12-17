@@ -552,4 +552,11 @@
   <!-- Toasts with a name in them ({name} stays as it is) (crates/slot-ui/src/toast.rs) -->
   <string en="Same as Console {name}">Igual a la consola: {name}</string>
   <string en="Same as {name}">Igual de: {name}</string>
+  <string en="Delete">Borrar</string>
+  <string en="Deleting...">Borrando...</string>
+  <string en="Rename">Renombrar</string>
+  <string en="Keep">Conservar</string>
+  <string en="Delete {name}?">¿Borrar {name}?</string>
+  <string en="Supports single button and MENU+button.">Admite un botón solo y MENU+botón.</string>
+  <string en="Supports single button and two button chords.">Admite un botón solo y combinaciones de dos botones.</string>
 </language>

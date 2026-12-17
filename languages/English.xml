@@ -534,11 +534,20 @@
   <string en="Side by Side">Side by Side</string>
   <string en="Picture in Picture">Picture in Picture</string>
 
+  <!-- crates/slot/src/app.rs -->
+  <string en="Rename">Rename</string>
+  <string en="Delete {name}?">Delete {name}?</string>
+
   <!-- Settings: notes at the top of some pages (crates/slot/src/frontend.rs) -->
+  <string en="Delete">Delete</string>
+  <string en="Deleting...">Deleting...</string>
+  <string en="Keep">Keep</string>
   <string en="Changes affect all games on this shelf.">Changes affect all games on this shelf.</string>
   <string en="Hold SELECT to change this game only.">Hold SELECT to change this game only.</string>
   <string en="Changes affect only this game.">Changes affect only this game.</string>
   <string en="Hold SELECT to change the whole shelf.">Hold SELECT to change the whole shelf.</string>
+  <string en="Supports single button and MENU+button.">Supports single button and MENU+button.</string>
+  <string en="Supports single button and two button chords.">Supports single button and two button chords.</string>
 
   <!-- Settings: what the buttons do, along the foot of the screen (crates/slot-ui/src/quick_menu.rs) -->
   <string en="Back">Back</string>

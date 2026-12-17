@@ -845,8 +845,9 @@ impl Frontend {
         });
         self.session.app_mut().set_picking_faces(picking);
         // slotPlus 3.3: X Delete / X Deleting... beside the clock on the PICO-8 shelf.
+        use slot_ui::lang::t;
         let delete = [false, true].map(|light| {
-            ["Delete", "Deleting...", "Rename"].map(|label| {
+            [t("Delete"), t("Deleting..."), t("Rename")].map(|label| {
                 let f = slot_ui::hint_coloured("X", label, footer_ink(light));
                 (compositor.create_texture(f.w, f.h, &f.rgba), f.w)
             })
@@ -854,7 +855,7 @@ impl Frontend {
         self.session.app_mut().set_delete_hint_faces(delete);
         // slotPlus 3.4: B Keep / A Delete under "Delete <name>?".
         let ask = [false, true].map(|light| {
-            slot_ui::pick_legend_faces(footer_ink(light), "Keep", "Delete")
+            slot_ui::pick_legend_faces(footer_ink(light), t("Keep"), t("Delete"))
                 .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
         });
         self.session.app_mut().set_delete_ask_legend_faces(ask);
