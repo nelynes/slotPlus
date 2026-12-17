@@ -150,3 +150,33 @@ fn the_english_template_holds_every_string() {
     let (_, strings) = slot_ui::lang::parse(&xml).expect("the template reads back");
     assert!(strings.len() > 300, "only {} strings", strings.len());
 }
+
+/// slotPlus's own languages: each reads, says its own name, and its help lines fit on one line
+/// as the English ones do.
+#[test]
+fn every_shipped_language_reads_and_its_help_fits() {
+    let helps: std::collections::HashSet<&str> = QuickRow::ALL
+        .iter()
+        .flat_map(|r| [r.help_for_english(false), r.help_for_english(true)])
+        .collect();
+    let dir = repo().join("languages");
+    let mut long = Vec::new();
+    for entry in std::fs::read_dir(&dir).expect("languages/").flatten() {
+        let path = entry.path();
+        if path.file_name().is_some_and(|n| n == "English.xml") {
+            continue;
+        }
+        let xml = std::fs::read_to_string(&path).expect("a language file");
+        let (name, strings) = slot_ui::lang::parse(&xml).expect("it reads");
+        assert_ne!(name, "English", "{}", path.display());
+        for (en, said) in &strings {
+            if helps.contains(en.as_str()) && !said.trim().is_empty() {
+                let face = slot_ui::quick_description_face(&[said.as_str()]);
+                if face.w > 640 || face.h > 23 {
+                    long.push(format!("{name} {}px: {said}", face.w));
+                }
+            }
+        }
+    }
+    assert!(long.is_empty(), "{}", long.join("\n"));
+}
