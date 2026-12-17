@@ -1,4 +1,4 @@
-use slot_gfx::{Canvas, Draw, TexId, OUT_H, OUT_W};
+use slot_gfx::{Canvas, Draw, TexId, OUT_H};
 use slot_store::{Cart, Platform};
 
 use crate::bitmaps::Mould;
@@ -11,16 +11,6 @@ use crate::silhouette::GbShell;
 use crate::slot_chrome::{draw_empty_slot, MOUTH_H};
 
 const SIDE_SCALE: f32 = 0.78;
-const HIDDEN_BELOW: f32 = 0.25;
-const SHOWN_FROM: f32 = 0.5;
-
-fn edge_fade(canvas: Canvas, x: f32, w: f32) -> f32 {
-    if canvas.w <= OUT_W as f32 || w <= 0.0 {
-        return 1.0;
-    }
-    let shown = ((x + w).min(canvas.w) - x.max(0.0)).max(0.0) / w;
-    ((shown - HIDDEN_BELOW) / (SHOWN_FROM - HIDDEN_BELOW)).clamp(0.0, 1.0)
-}
 const SIDE_ALPHA: f32 = 1.0;
 
 pub fn rest_y(canvas: Canvas, h: f32) -> f32 {
@@ -747,7 +737,7 @@ impl Shelf {
             let offset = target + slot as f32 + dx - self.scroll;
             let t = offset.abs().min(1.0);
             let scale = shrink(offset, Some(cart.platform)) * grow;
-            let mut alpha = (1.0 + (SIDE_ALPHA - 1.0) * t) * (1.0 - recede);
+            let alpha = (1.0 + (SIDE_ALPHA - 1.0) * t) * (1.0 - recede);
             let (cw, ch) = cart_box(cart.platform);
             let (w, h) = (cw as f32 * scale, ch as f32 * scale);
             let away = offset.signum() * (1.0 + offset.abs());
@@ -759,7 +749,9 @@ impl Shelf {
             let x = self.centre(canvas, slot) + dx * step - w / 2.0
                 + away * PART * recede
                 + slot.signum() as f32 * spread;
-            alpha *= edge_fade(canvas, x, w);
+            // slotPlus (GKD): a cart the screen's edge cuts stays opaque, as on the 720 canvas;
+            // Slot faded it on wider canvases by how little of it showed (the user,
+            // 2026-12-16: neighbours were half faded on some shelves and not others).
             if x + w <= 0.0 || x >= canvas.w || alpha <= 0.0 {
                 continue;
             }

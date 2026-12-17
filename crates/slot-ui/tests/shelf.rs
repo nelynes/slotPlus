@@ -729,6 +729,55 @@ fn a_cart_off_centre_stays_opaque() {
     assert_eq!(alpha, 1.0, "an off-centre cart faded to {alpha}");
 }
 
+/// The user (2026-12-16): on the GKD's 800-wide canvas a neighbour the screen's edge cuts was
+/// half faded on some shelves; every cart drawn is opaque, on any canvas.
+#[test]
+fn a_cart_the_screen_edge_cuts_stays_opaque_on_a_wider_canvas() {
+    // Genesis carts, shown large, so the neighbours run off the screen's sides.
+    let mut s = Shelf::new(
+        (0..3)
+            .map(|i| Cart {
+                platform: Platform::Md,
+                stem: format!("Game {i}"),
+                rom: format!("Games/Genesis/Game {i}.md").into(),
+                label: None,
+                code: String::new(),
+                shell: None,
+                title: format!("GAME {i}"),
+                tags: Vec::new(),
+            })
+            .collect(),
+    );
+    s.set_faces(vec![
+        TexId::from_raw(10),
+        TexId::from_raw(11),
+        TexId::from_raw(12),
+    ]);
+    // Just wider than the RG SP's 720, where Slot's fade began.
+    let canvas = Canvas { w: 730.0, h: 720.0 };
+    let mut out = Vec::new();
+    s.draw_row(canvas, Some("Game 1"), 0.0, 0.0, 1.0, &mut out);
+    let sides: Vec<(f32, f32, f32)> = out
+        .iter()
+        .filter_map(|d| match *d {
+            Draw::Tex {
+                tex, alpha, x, w, ..
+            } if tex == TexId::from_raw(10) || tex == TexId::from_raw(12) => Some((alpha, x, w)),
+            _ => None,
+        })
+        .collect();
+    assert!(!sides.is_empty(), "the neighbours are drawn");
+    assert!(
+        sides
+            .iter()
+            .any(|&(_, x, w)| (x + w).min(730.0) - x.max(0.0) < w / 2.0),
+        "less than half of a neighbour shows: {sides:?}"
+    );
+    for (alpha, x, w) in sides {
+        assert_eq!(alpha, 1.0, "a neighbour at {x}..{} faded to {alpha}", x + w);
+    }
+}
+
 fn gb_shelf_with(n: usize) -> Shelf {
     Shelf::new(
         (0..n)
