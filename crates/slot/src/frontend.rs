@@ -2852,7 +2852,7 @@ fn sync_quick_language(app: &mut App, compositor: &mut Compositor, state: &mut Q
     if app.quick_menu().is_none() {
         return;
     }
-    let text = app.language_name();
+    let text = app.language_shown();
     if text == state.shown {
         return;
     }

@@ -975,6 +975,8 @@ pub struct App {
     /// slotPlus 3.4: the languages on the card (English, built in, isn't among them), and the
     /// Language row's value.
     languages: Vec<slot_ui::lang::Language>,
+    /// slotPlus 3.4: the language Left/Right has stepped to on System → Language, waiting for A.
+    language_pending: Option<String>,
     quick_language_faces: Option<[(TexId, u32, u32); 2]>,
     kid_faces: Vec<(TexId, u32, u32)>,
     /// slotPlus Clean All Carts: the prompt is up (`Some`), and since when B has been held.
@@ -1833,6 +1835,7 @@ impl App {
             quick_kid_shelf_faces: None,
             quick_nickname_faces: None,
             languages: Vec::new(),
+            language_pending: None,
             quick_language_faces: None,
             kid_faces: Vec::new(),
             clean_all: None,
@@ -4063,9 +4066,16 @@ impl App {
             .collect()
     }
 
-    /// slotPlus 3.4: the next language (or the one before), kept, and slot starts again in it:
-    /// its words are drawn once, as it starts.
-    fn next_language(&mut self, forward: bool) {
+    /// slotPlus 3.4: the language the Language row shows: the one stepped to, or the one in use.
+    pub fn language_shown(&self) -> String {
+        self.language_pending
+            .clone()
+            .unwrap_or_else(|| self.language_name())
+    }
+
+    /// slotPlus 3.4: Left/Right on System → Language steps the row to the next language (or the
+    /// one before); nothing changes until A.
+    fn step_language(&mut self, forward: bool) {
         let choices = self.language_choices();
         let n = choices.len();
         if n < 2 {
@@ -4073,9 +4083,18 @@ impl App {
         }
         let at = choices
             .iter()
-            .position(|c| *c == self.language_name())
+            .position(|c| *c == self.language_shown())
             .unwrap_or(0);
-        let to = &choices[if forward { (at + 1) % n } else { (at + n - 1) % n }];
+        let to = choices[if forward { (at + 1) % n } else { (at + n - 1) % n }].clone();
+        self.language_pending = (to != self.language_name()).then_some(to);
+    }
+
+    /// slotPlus 3.4: A on System → Language keeps the language stepped to, and slot starts again
+    /// in it: its words are drawn once, as it starts. With nothing stepped to, A does nothing.
+    fn confirm_language(&mut self) {
+        let Some(to) = self.language_pending.take() else {
+            return self.refuse();
+        };
         self.state.language = match to.as_str() {
             slot_ui::lang::ENGLISH => String::new(),
             name => name.to_string(),
@@ -10032,7 +10051,7 @@ impl App {
             | QuickRow::RaSetsNone
             | QuickRow::RaSetsBadges => {}
             QuickRow::RommProtocol | QuickRow::RommSelfSigned => self.change_setting(row, true),
-            QuickRow::Language => self.next_language(true),
+            QuickRow::Language => self.confirm_language(),
             QuickRow::Nickname => {
                 let text = self.state.nickname.clone();
                 self.open_keyboard(
@@ -10776,7 +10795,7 @@ impl App {
             | QuickRow::ShelfUnlink
             | QuickRow::Nickname
             | QuickRow::Server => return,
-            QuickRow::Language => return self.next_language(right),
+            QuickRow::Language => return self.step_language(right),
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => return,
         }
@@ -11523,6 +11542,10 @@ impl App {
     }
 
     fn timers(&mut self) {
+        // slotPlus 3.4: a language stepped to but not confirmed is forgotten off its row.
+        if self.language_pending.is_some() && self.quick_menu() != Some(QuickRow::Language) {
+            self.language_pending = None;
+        }
         self.spin_tick();
         let on = self.selected_cart().map(|c| (c.platform, c.stem.clone()));
         if on != self.rested_on {

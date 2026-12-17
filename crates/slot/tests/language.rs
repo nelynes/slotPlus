@@ -76,7 +76,18 @@ fn a_language_on_the_card_is_chosen_under_system_and_used_from_the_next_start() 
     assert_eq!(a.language_choices(), ["English", "Español"]);
     assert_eq!(a.language_name(), "English");
     open_at(&mut a, QuickRow::Language);
+    // Left/Right only step the row; A keeps the language and starts slot again.
     press(&mut a, Btn::Right);
+    assert_eq!(a.language_shown(), "Español");
+    assert_eq!(a.language_name(), "English");
+    assert!(!a.relaunching(), "slot started again before A");
+    press(&mut a, Btn::Right);
+    assert_eq!(a.language_shown(), "English");
+    press(&mut a, Btn::A);
+    assert!(!a.relaunching(), "A with English still in use started slot again");
+    press(&mut a, Btn::Left);
+    assert_eq!(a.language_shown(), "Español");
+    press(&mut a, Btn::A);
     assert_eq!(a.language_name(), "Español");
     assert!(a.relaunching(), "slot didn't start again for the language");
     assert_eq!(read_slot_state(d.path()).language, "Español");

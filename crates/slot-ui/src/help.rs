@@ -219,7 +219,7 @@ impl QuickRow {
             QuickRow::ScDoubleTap => "What a double tap of MENU opens in a game.",
             QuickRow::DateTime => "Sets the clock and time zone.",
             QuickRow::Nickname => "Your name, used for link play and the DS.",
-            QuickRow::Language => "The menus' language. Slot starts again to change it.",
+            QuickRow::Language => "The menus' language: pick it, then A to start again in it.",
             QuickRow::LidOff => "How long the lid can stay shut before power off.",
             QuickRow::BatteryDisplay => "Shows the battery as an icon, a percentage or both.",
             QuickRow::About => "Version, credits and licenses.",

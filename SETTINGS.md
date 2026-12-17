@@ -134,7 +134,7 @@ The handheld itself.
 - **Kid Mode:** Mode, Kid Shelf (which shelf Kid Mode shows), Play Time (a daily limit, from 15 minutes to 2 hours), Volume Limit (the loudest the volume goes: 80, 70, 60 or 50%), Bedtime (no play from 6:00 pm to 11:00 pm, in 15-minute steps) and Wake-Up (when play can start again, 5:00 to 10:00 am). At bedtime a game saves and its cart comes out, with a warning five minutes before, as when Play Time runs out. Bedtime needs the clock set. New in 3.4
 - **Date & Time**
 - **Nickname:** your name for link play, the back of a HuCard and the DS
-- **Language** (3.4): the language of slotPlus's menus, once the card has one besides English (Spanish comes with slotPlus). slotPlus starts again to change it. To translate slotPlus yourself, see `Languages/README.txt` on the card
+- **Language** (3.4): the language of slotPlus's menus, once the card has one besides English (Spanish comes with slotPlus). Left/Right picks one and A confirms it; slotPlus then starts again in it. To translate slotPlus yourself, see `Languages/README.txt` on the card
 - **Lid Power Off**
 - **Mono Sound:** both ears hear the same sound, for one earbud or one good ear. New in 3.4
 - **Battery Display**

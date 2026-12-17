@@ -391,7 +391,7 @@
   <string en="New achievement badges downloaded.">New achievement badges downloaded.</string>
   <string en="Pair with your RomM server to get games from it.">Pair with your RomM server to get games from it.</string>
   <string en="Your name, used for link play and the DS.">Your name, used for link play and the DS.</string>
-  <string en="The menus' language. Slot starts again to change it.">The menus' language. Slot starts again to change it.</string>
+  <string en="The menus' language: pick it, then A to start again in it.">The menus' language: pick it, then A to start again in it.</string>
   <string en="HTTPS for a secure server, HTTP for a plain one.">HTTPS for a secure server, HTTP for a plain one.</string>
   <string en="Your RomM server's address.">Your RomM server's address.</string>
   <string en="Your RomM server's port.">Your RomM server's port.</string>
