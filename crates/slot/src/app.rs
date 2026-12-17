@@ -1377,7 +1377,7 @@ const CORE_HIDDEN: [QuickRow; 71] = [
     // Play: Fast Forward and Rewind.
     QuickRow::FastForwardSound,
     QuickRow::Rumble,
-    // slotPlus 3.4: Match Refresh Rate is experimental: Core keeps the panel's own.
+    // slotPlus 3.4: Match Refresh Rate: Core keeps it on.
     QuickRow::MatchRefresh,
     QuickRow::LeftStick,
     QuickRow::ResumeInsert,
@@ -5280,6 +5280,7 @@ impl App {
         let life = s.shrink_wrap || s.dust || s.wear;
         (s.shrink_wrap, s.dust, s.wear) = (life, life, life);
         s.rumble = true;
+        s.match_refresh = true;
         s.left_stick_dpad = true;
         (s.resume_insert, s.resume_power_on) = (true, true);
         s.ff_sound = false;

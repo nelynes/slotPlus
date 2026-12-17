@@ -100,7 +100,7 @@ How games play.
 
 ### Screen
 
-- **General:** Brightness, Blue Light, Saturation and Contrast; from 3.4, on BaseOS 1.6 or later, **Match Refresh Rate** (Ultra, off to start with, experimental): while a game plays, the screen runs at that game's own refresh rate (59.73 Hz for the Game Boy family, for example) rather than its usual one, so every frame is shown once and the game runs at its true speed. The Lynx, WonderSwan and Pokémon mini are faster than the screen can safely go and keep its usual rate, as does a TV over HDMI
+- **General:** Brightness, Blue Light, Saturation and Contrast; from 3.4, on BaseOS 1.6 or later, **Match Refresh Rate** (on to start with; Core keeps it on): while a game plays, the screen runs at that game's own refresh rate (59.73 Hz for the Game Boy family, for example) rather than its usual one, so every frame is shown once and the game runs at its true speed. The Lynx, WonderSwan and Pokémon mini are faster than the screen can safely go and keep its usual rate, as does a TV over HDMI
 - A page for each system with games on the card:
   - **Game Boy Advance:** Shader, Overlay, Color Correction, Frame Blending, Bezel, Scale
   - **Game Boy Color:** the same, plus Stretch

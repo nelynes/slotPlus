@@ -70,7 +70,7 @@ impl QuickRow {
             QuickRow::FastForwardSound => "Plays sound while fast forwarding.",
             QuickRow::Rewind => "Lets you rewind the last few seconds of play.",
             QuickRow::Rumble => "Rumble for games that support it.",
-            QuickRow::MatchRefresh => "Runs the screen at the game's own speed. Experimental.",
+            QuickRow::MatchRefresh => "Runs the screen at the game's own speed.",
             QuickRow::LeftStick => "Lets the left stick work as the D-pad.",
             QuickRow::ResumeInsert => "Picks up where you left off: on insert, power on, or both.",
             QuickRow::ResumePowerOn => "Puts the last game back in when the handheld starts.",

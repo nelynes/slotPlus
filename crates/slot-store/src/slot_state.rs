@@ -543,7 +543,8 @@ pub struct SlotState {
     /// slotPlus 3.4: a PICO-8 game not yet sized with L1 or R1 starts filling the screen's
     /// height (square), as L1 does.
     pub pico8_fill: bool,
-    /// slotPlus 3.4: run the panel at the playing game's own refresh rate (BaseOS 1.6).
+    /// slotPlus 3.4: run the panel at the playing game's own refresh rate (BaseOS 1.6). On to
+    /// start with (the user, 2026-12-17, after it worked on the handheld).
     pub match_refresh: bool,
     /// slotPlus 3.4: the motor's strength, 0 Low, 1 Medium, 2 High (BaseOS 1.6).
     pub rumble_level: u8,
@@ -844,7 +845,7 @@ impl Default for SlotState {
             shader_pico8: Shader::Shimmerless,
             pm_full_screen: false,
             pico8_fill: false,
-            match_refresh: false,
+            match_refresh: true,
             rumble_level: 1,
             resume_insert: true,
             resume_power_on: true,

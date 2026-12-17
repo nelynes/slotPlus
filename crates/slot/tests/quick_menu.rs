@@ -2850,19 +2850,21 @@ fn the_pico8_page_has_fill_for_games_not_yet_sized() {
 }
 
 /// slotPlus 3.4: Match Refresh Rate shows only where BaseOS can set the panel's rate (1.6),
-/// is off to start with, and is kept.
+/// is on to start with, and is kept.
 #[test]
 fn match_refresh_rate_shows_only_where_baseos_can_set_the_panel() {
     let (d, mut a, _) = on_carousel();
     assert!(a.hidden_rows().contains(&QuickRow::MatchRefresh), "BaseOS before 1.6");
     a.set_panel_rate(true);
     assert!(!a.hidden_rows().contains(&QuickRow::MatchRefresh));
-    assert!(!a.matches_refresh(), "off to start with");
+    assert!(a.matches_refresh(), "on to start with");
     open_at(&mut a, QuickRow::MatchRefresh);
-    assert_eq!(a.quick_value(QuickRow::MatchRefresh), Some(QuickValue::Off));
+    assert_eq!(a.quick_value(QuickRow::MatchRefresh), Some(QuickValue::On));
+    press(&mut a, Btn::Right);
+    assert!(!a.matches_refresh());
+    assert!(!read_slot_state(d.path()).match_refresh, "kept on the card");
     press(&mut a, Btn::Right);
     assert!(a.matches_refresh());
-    assert!(read_slot_state(d.path()).match_refresh, "kept on the card");
     a.set_panel_rate(false);
     assert!(!a.matches_refresh(), "on, but nothing to set on this BaseOS");
 }
