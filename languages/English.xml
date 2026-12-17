@@ -16,6 +16,7 @@
   <string en="Fast Forward Sound">Fast Forward Sound</string>
   <string en="Screen">Screen</string>
   <string en="Rumble">Rumble</string>
+  <string en="Match Refresh Rate">Match Refresh Rate</string>
   <string en="Date &amp; Time">Date &amp; Time</string>
   <string en="About">About</string>
   <string en="Shader">Shader</string>
@@ -164,6 +165,9 @@
   <string en="Double-Tap MENU">Double-Tap MENU</string>
 
   <!-- Settings: the rows' values -->
+  <string en="Low">Low</string>
+  <string en="Medium">Medium</string>
+  <string en="High">High</string>
   <string en="On">On</string>
   <string en="Off">Off</string>
   <string en="LCD">LCD</string>
@@ -268,6 +272,7 @@
   <string en="Brightness, color, and how each system's games look.">Brightness, color, and how each system's games look.</string>
   <string en="Brightness, and how each system's games look.">Brightness, and how each system's games look.</string>
   <string en="Rumble for games that support it.">Rumble for games that support it.</string>
+  <string en="Runs the screen at the game's own speed. Experimental.">Runs the screen at the game's own speed. Experimental.</string>
   <string en="Sets the clock and time zone.">Sets the clock and time zone.</string>
   <string en="Version, credits and licenses.">Version, credits and licenses.</string>
   <string en="A filter over the picture, like an LCD grid or dots.">A filter over the picture, like an LCD grid or dots.</string>

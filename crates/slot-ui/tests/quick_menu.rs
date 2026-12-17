@@ -196,7 +196,13 @@ fn the_rows_run_in_the_order_the_user_chose() {
     assert_eq!(QuickRow::ScreenNds.label(), "Nintendo DS");
     assert_eq!(
         QuickRow::SCREEN_GENERAL.map(QuickRow::label),
-        ["Brightness", "Blue Light", "Saturation", "Contrast"]
+        [
+            "Brightness",
+            "Blue Light",
+            "Saturation",
+            "Contrast",
+            "Match Refresh Rate"
+        ]
     );
     assert_eq!(
         QuickRow::SCREEN_GBA.map(QuickRow::label),
@@ -363,6 +369,9 @@ fn the_values_read_as_the_menu_prints_them() {
     assert_eq!(
         QuickValue::ALL.map(QuickValue::text),
         [
+            "Low",
+            "Medium",
+            "High",
             "1.5×",
             "2×",
             "3×",

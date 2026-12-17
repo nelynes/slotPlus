@@ -277,6 +277,8 @@ struct Shared {
     fixed_present: AtomicBool,
     locked: AtomicBool,
     present_ns: AtomicU64,
+    /// slotPlus 3.4: the game's own frame rate in mHz, as its core gave it (0: not yet).
+    game_mhz: AtomicU32,
     requested: AtomicBool,
     clock: Mutex<Clock>,
     clocked: Condvar,
@@ -385,6 +387,7 @@ impl EmuHandle {
             fixed_present: AtomicBool::new(false),
             locked: AtomicBool::new(false),
             present_ns: AtomicU64::new(PRESENT.as_nanos() as u64),
+            game_mhz: AtomicU32::new(0),
             requested: AtomicBool::new(false),
             clock: Mutex::new(Clock::default()),
             clocked: Condvar::new(),
@@ -532,6 +535,14 @@ impl EmuHandle {
 
     pub fn latest_frame(&self) -> Option<FrameRef> {
         self.frames.latest()
+    }
+
+    /// slotPlus 3.4: the game's own frame rate, once its core has said.
+    pub fn game_fps(&self) -> Option<f64> {
+        match self.shared.game_mhz.load(Ordering::Relaxed) {
+            0 => None,
+            mhz => Some(f64::from(mhz) / 1000.0),
+        }
     }
 
     pub fn set_speed(&self, speed: Speed) {
@@ -812,6 +823,9 @@ impl Worker {
             }
         }
         let av = core.av_info();
+        self.shared
+            .game_mhz
+            .store((av.fps.max(0.0) * 1000.0).round() as u32, Ordering::Relaxed);
         let device_hz = match ring.sample_rate() {
             0 => av.sample_rate,
             hz => hz as f64,

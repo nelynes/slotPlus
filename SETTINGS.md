@@ -93,14 +93,14 @@ How games play.
 
 - **Fast Forward:** Off, 1.5×, 2×, 3×, 4× or 6×, each with or without sound
 - **Rewind**
-- **Rumble**
+- **Rumble:** On or Off; from 3.4, on BaseOS 1.6 or later, Off, Low, Medium or High, as strong as the game asks within that
 - **Left Stick as D-Pad**
 - **Resume:** when a game picks up where you left it: Off, when a cart goes in (Insert), when the handheld starts (Power On), or Both; holding A on a cart for half a second starts it from the beginning anyway (its in-game save is kept), except in a locked Kid Mode
 - **Default Cores** (Ultra, on the shelf): one row for each system with games and more than one core, to play every cart of that system on one core, those on the card and those added later. It asks before it changes them; a single cart can still be changed on its own board
 
 ### Screen
 
-- **General:** Brightness, Blue Light, Saturation and Contrast
+- **General:** Brightness, Blue Light, Saturation and Contrast; from 3.4, on BaseOS 1.6 or later, **Match Refresh Rate** (Ultra, off to start with, experimental): while a game plays, the screen runs at that game's own refresh rate (59.73 Hz for the Game Boy family, for example) rather than its usual one, so every frame is shown once and the game runs at its true speed. The Lynx, WonderSwan and Pokémon mini are faster than the screen can safely go and keep its usual rate, as does a TV over HDMI
 - A page for each system with games on the card:
   - **Game Boy Advance:** Shader, Overlay, Color Correction, Frame Blending, Bezel, Scale
   - **Game Boy Color:** the same, plus Stretch

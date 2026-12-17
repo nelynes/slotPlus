@@ -665,3 +665,46 @@ fn one_screen_has_no_bottom_backlight_to_switch() {
         .join("class/backlight/backlight-lcd0/bl_power")
         .exists());
 }
+
+/// slotPlus 3.4: a rumble pad plugged in at power-on (a node on a USB bus) doesn't take the
+/// handheld's own motor's place.
+#[cfg(unix)]
+#[test]
+fn the_handhelds_own_motor_comes_before_a_controllers() {
+    let d = tempfile::tempdir().unwrap();
+    let devices = d.path().join("devices");
+    let pad = devices.join("platform/soc/usbc0/usb1/1-1/1-1:1.0/input/input5");
+    let own = devices.join("platform/gpio-keys/input/input0");
+    let input = d.path().join("class/input");
+    fs::create_dir_all(&input).unwrap();
+    for (node, dir) in [("event0", &pad), ("event3", &own)] {
+        let caps = dir.join("device/capabilities");
+        fs::create_dir_all(&caps).unwrap();
+        fs::write(caps.join("ff"), "107030000 0\n").unwrap();
+        std::os::unix::fs::symlink(dir, input.join(node)).unwrap();
+    }
+    assert_eq!(rumble_node(d.path()).as_deref(), Some("event3"));
+    // A controller alone is still a motor.
+    fs::remove_file(input.join("event3")).unwrap();
+    assert_eq!(rumble_node(d.path()).as_deref(), Some("event0"));
+}
+
+/// slotPlus 3.4: what a core asks of the motor goes on as the effect's strength, in
+/// sixteenths, and Rumble's Low, Medium and High never cross or reach the full 100%.
+#[test]
+fn rumble_strength_reaches_the_motor_in_steps() {
+    use slot_power::{rumble_duty, rumble_magnitude};
+    assert_eq!(rumble_magnitude(0), 0);
+    assert_eq!(rumble_magnitude(1), 0x1000);
+    assert_eq!(rumble_magnitude(0x1000), 0x1000);
+    assert_eq!(rumble_magnitude(0x1001), 0x2000);
+    assert_eq!(rumble_magnitude(u16::MAX), u16::MAX);
+    let (mut last_least, mut last_most) = (0, 0);
+    for level in 0..3 {
+        let (least, most) = rumble_duty(level);
+        assert!(least < most && most < 100);
+        assert!(least > last_least && most > last_most);
+        (last_least, last_most) = (least, most);
+    }
+    assert_eq!(rumble_duty(1), (40, 60), "Medium is BaseOS's own");
+}

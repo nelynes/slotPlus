@@ -900,6 +900,8 @@ pub struct App {
     root: Option<PathBuf>,
     state: SlotState,
     left_stick: bool,
+    /// slotPlus 3.4: BaseOS can set the panel's refresh rate (1.6 on, on the panel).
+    panel_rate: bool,
     controls: Controls,
     capture: Option<BindCapture>,
     plugged_face: Option<TexId>,
@@ -1346,7 +1348,14 @@ struct GameScreen {
     shelf: Vec<(String, String)>,
 }
 
-const CORE_HIDDEN: [QuickRow; 70] = [
+/// slotPlus 3.4: Rumble's strengths, after Off.
+const RUMBLE_LEVELS: [QuickValue; 3] = [
+    QuickValue::RumbleLow,
+    QuickValue::RumbleMedium,
+    QuickValue::RumbleHigh,
+];
+
+const CORE_HIDDEN: [QuickRow; 71] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
     // slotPlus 3.4: renaming and deleting carts on the handheld.
@@ -1368,6 +1377,8 @@ const CORE_HIDDEN: [QuickRow; 70] = [
     // Play: Fast Forward and Rewind.
     QuickRow::FastForwardSound,
     QuickRow::Rumble,
+    // slotPlus 3.4: Match Refresh Rate is experimental: Core keeps the panel's own.
+    QuickRow::MatchRefresh,
     QuickRow::LeftStick,
     QuickRow::ResumeInsert,
     QuickRow::ResumePowerOn,
@@ -1772,6 +1783,7 @@ impl App {
             root: None,
             state: SlotState::default(),
             left_stick: false,
+            panel_rate: false,
             controls: Controls::default(),
             capture: None,
             plugged_face: None,
@@ -3788,7 +3800,12 @@ impl App {
             QuickRow::Pico8Shader => Some(shader_value(self.state.shader_pico8)),
             QuickRow::PmFullScreen => Some(QuickValue::flag(self.state.pm_full_screen)),
             QuickRow::Pico8Fill => Some(QuickValue::flag(self.pico8_filled())),
-            QuickRow::Rumble => Some(QuickValue::flag(self.state.rumble)),
+            QuickRow::Rumble => Some(match (self.state.rumble, self.rumble_levels()) {
+                (false, _) => QuickValue::Off,
+                (true, false) => QuickValue::On,
+                (true, true) => RUMBLE_LEVELS[usize::from(self.state.rumble_level.min(2))],
+            }),
+            QuickRow::MatchRefresh => Some(QuickValue::flag(self.state.match_refresh)),
             QuickRow::LeftStick => Some(QuickValue::flag(self.state.left_stick_dpad)),
             QuickRow::ResumeInsert => Some(QuickValue::resume(
                 self.state.resume_insert,
@@ -5007,6 +5024,10 @@ impl App {
         // slotPlus 3.4: a Language row only once the card has another language.
         if self.languages.is_empty() {
             hidden.push(QuickRow::Language);
+        }
+        // slotPlus 3.4: Match Refresh Rate only where BaseOS can set the panel's rate.
+        if !self.panel_rate {
+            hidden.push(QuickRow::MatchRefresh);
         }
         if !own {
             hidden.push(QuickRow::WallpaperTint);
@@ -8096,6 +8117,10 @@ impl App {
 
     pub fn set_power(&mut self, mut power: Power) {
         power.set_backlight(self.state.brightness + 1);
+        // slotPlus 3.4: the motor as strong as Rumble says.
+        if power.rumble_levels() {
+            power.set_rumble_level(self.state.rumble_level);
+        }
         self.headphones = power.headphones();
         self.hud.set_headphones(self.headphones);
         let secs = power.now();
@@ -8162,8 +8187,23 @@ impl App {
         self.state.rumble
     }
 
+    /// slotPlus 3.4: whether Rumble has strengths to pick (BaseOS 1.6's pulsed motor).
+    pub fn rumble_levels(&self) -> bool {
+        self.power.as_ref().is_some_and(|p| p.rumble_levels())
+    }
+
     pub fn set_left_stick(&mut self, present: bool) {
         self.left_stick = present;
+    }
+
+    /// slotPlus 3.4: whether BaseOS can set the panel's refresh rate here.
+    pub fn set_panel_rate(&mut self, present: bool) {
+        self.panel_rate = present;
+    }
+
+    /// slotPlus 3.4: Match Refresh Rate is on, and BaseOS can do it.
+    pub fn matches_refresh(&self) -> bool {
+        self.panel_rate && self.state.match_refresh
     }
 
     pub fn left_stick_dpad(&self) -> bool {
@@ -10183,6 +10223,7 @@ impl App {
             | QuickRow::Pico8Shader
             | QuickRow::GbPalette
             | QuickRow::Rumble
+            | QuickRow::MatchRefresh
             | QuickRow::LeftStick
             | QuickRow::Theme
             | QuickRow::Recents
@@ -10617,7 +10658,24 @@ impl App {
                 s.shader_pm = to;
             }
             QuickRow::Pico8Shader => s.shader_pico8 = s.shader_pico8.step(&Shader::PICO8, right),
+            QuickRow::Rumble if self.power.as_ref().is_some_and(|p| p.rumble_levels()) => {
+                // slotPlus 3.4: Off, Low, Medium, High.
+                let at = match s.rumble {
+                    false => 0,
+                    true => 1 + usize::from(s.rumble_level.min(2)),
+                };
+                let to = if right { (at + 1) % 4 } else { (at + 3) % 4 };
+                s.rumble = to > 0;
+                if to > 0 {
+                    s.rumble_level = (to - 1) as u8;
+                    let level = s.rumble_level;
+                    if let Some(power) = &mut self.power {
+                        power.set_rumble_level(level);
+                    }
+                }
+            }
             QuickRow::Rumble => s.rumble = !s.rumble,
+            QuickRow::MatchRefresh => s.match_refresh = !s.match_refresh,
             QuickRow::LeftStick => s.left_stick_dpad = !s.left_stick_dpad,
             QuickRow::ResumeInsert => {
                 // Off, Insert, Power On, Both.

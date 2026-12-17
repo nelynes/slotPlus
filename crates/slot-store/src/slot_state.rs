@@ -543,6 +543,10 @@ pub struct SlotState {
     /// slotPlus 3.4: a PICO-8 game not yet sized with L1 or R1 starts filling the screen's
     /// height (square), as L1 does.
     pub pico8_fill: bool,
+    /// slotPlus 3.4: run the panel at the playing game's own refresh rate (BaseOS 1.6).
+    pub match_refresh: bool,
+    /// slotPlus 3.4: the motor's strength, 0 Low, 1 Medium, 2 High (BaseOS 1.6).
+    pub rumble_level: u8,
     pub resume_insert: bool,
     pub resume_power_on: bool,
     pub rewind: bool,
@@ -840,6 +844,8 @@ impl Default for SlotState {
             shader_pico8: Shader::Shimmerless,
             pm_full_screen: false,
             pico8_fill: false,
+            match_refresh: false,
+            rumble_level: 1,
             resume_insert: true,
             resume_power_on: true,
             rewind: true,
@@ -1093,6 +1099,8 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("shader_pico8={}\n", s.shader_pico8.name()));
     text.push_str(&format!("pm_full_screen={}\n", u8::from(s.pm_full_screen)));
     text.push_str(&format!("pico8_fill={}\n", u8::from(s.pico8_fill)));
+    text.push_str(&format!("match_refresh={}\n", u8::from(s.match_refresh)));
+    text.push_str(&format!("rumble_level={}\n", s.rumble_level));
     if s.gb_sgb {
         text.push_str("gb_sgb=1\n");
     }
@@ -1246,6 +1254,8 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shader_pico8 = None;
     let mut pm_full_screen = None;
     let mut pico8_fill = None;
+    let mut match_refresh = None;
+    let mut rumble_level = None;
     let mut gb_sgb = None;
     let mut auto_load = None;
     let mut resume_insert = None;
@@ -1432,6 +1442,8 @@ fn parse(text: &str) -> Option<SlotState> {
             }
             "pm_full_screen" => pm_full_screen = flag(value),
             "pico8_fill" => pico8_fill = flag(value),
+            "match_refresh" => match_refresh = flag(value),
+            "rumble_level" => rumble_level = value.parse::<u8>().ok().filter(|l| *l <= 2),
             "gb_sgb" => gb_sgb = flag(value),
             "shader_lynx" => {
                 shader_lynx = Shader::parse(value).filter(|s| Shader::LYNX.contains(s))
@@ -1494,6 +1506,8 @@ fn parse(text: &str) -> Option<SlotState> {
         shader_pico8: shader_pico8.unwrap_or(fallback.shader_pico8),
         pm_full_screen: pm_full_screen.unwrap_or(fallback.pm_full_screen),
         pico8_fill: pico8_fill.unwrap_or(fallback.pico8_fill),
+        match_refresh: match_refresh.unwrap_or(fallback.match_refresh),
+        rumble_level: rumble_level.unwrap_or(fallback.rumble_level),
         resume_insert: resume_insert
             .or(auto_load.map(|(insert, _)| insert))
             .unwrap_or(fallback.resume_insert),

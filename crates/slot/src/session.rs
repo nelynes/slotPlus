@@ -237,6 +237,15 @@ impl Session {
         self.emu.as_ref()
     }
 
+    /// slotPlus 3.4: the rate to run the panel at: the playing game's own with Match Refresh
+    /// Rate on, else None (the panel's own).
+    pub fn matched_fps(&self) -> Option<f64> {
+        if !self.app.matches_refresh() || !matches!(self.app.phase(), Phase::Playing { .. }) {
+            return None;
+        }
+        self.emu.as_ref()?.game_fps()
+    }
+
     pub fn set_fixed_present(&mut self, fixed: bool) {
         self.fixed_present = fixed;
         if let Some(emu) = &self.emu {

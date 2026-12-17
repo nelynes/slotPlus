@@ -1678,6 +1678,11 @@ impl Frontend {
         self.session.app()
     }
 
+    /// slotPlus 3.4: see `Session::matched_fps`.
+    pub fn matched_fps(&self) -> Option<f64> {
+        self.session.matched_fps()
+    }
+
     pub fn ds_overlay(&self) -> Option<&crate::overlay::DecodedOverlay> {
         self.overlay.ds.as_ref()
     }
@@ -1720,6 +1725,11 @@ impl Frontend {
 
     pub fn set_romm_jobs(&mut self, jobs: Box<dyn crate::romm::RommJobs>) {
         self.session.app_mut().set_romm_jobs(jobs);
+    }
+
+    /// slotPlus 3.4: see `App::set_panel_rate`.
+    pub fn set_panel_rate(&mut self, present: bool) {
+        self.session.app_mut().set_panel_rate(present);
     }
 
     pub fn set_left_stick(&mut self, present: bool) {

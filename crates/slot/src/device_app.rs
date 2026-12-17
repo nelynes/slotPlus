@@ -121,6 +121,12 @@ pub fn run() {
     let target = slot::baseos::var("BASEOS_TARGET").unwrap_or_default();
     let keymap = slot::input::evdev::Keymap::of_system();
     frontend.set_left_stick(keymap.has_stick(&target));
+    // slotPlus 3.4: BaseOS 1.6 sets the panel's refresh rate; a TV keeps its own.
+    let mut panel_rate = match on_tv {
+        true => None,
+        false => slot_power::PanelRate::open(),
+    };
+    frontend.set_panel_rate(panel_rate.is_some());
     frontend.upload_boot_faces(&mut compositor);
     slot::boot_time::mark("faces");
     frontend.upload_bezel(&mut compositor, window);
@@ -180,6 +186,9 @@ pub fn run() {
             frontend.relaunch();
             return;
         }
+        if let Some(rate) = panel_rate.as_mut() {
+            rate.follow(frontend.matched_fps(), began);
+        }
         input.steer_with_stick(frontend.app().left_stick_dpad());
         input.set_pad_swap(frontend.app().pad_swap());
         frontend.advance(&mut input);
@@ -203,6 +212,11 @@ pub fn run() {
             loading_shown += 1;
         } else if let Some(to) = frontend.take_hand_off() {
             frontend.relaunch();
+            // slot becomes PICO-8's script, so BaseOS doesn't see it exit: the panel's own
+            // rate back first.
+            if let Some(rate) = panel_rate.as_mut() {
+                rate.follow(None, Instant::now());
+            }
             let e = slot::pico8_native::hand_off(&root, to.clone());
             eprintln!("slot: could not hand off to {to:?}: {e}");
             return;

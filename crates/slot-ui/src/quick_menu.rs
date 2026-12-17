@@ -13,6 +13,8 @@ pub enum QuickRow {
     FastForwardSound,
     Screen,
     Rumble,
+    /// slotPlus 3.4: run the panel at the game's own refresh rate (BaseOS 1.6).
+    MatchRefresh,
     DateTime,
     About,
     GbaShader,
@@ -243,11 +245,12 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 206 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 207 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
         QuickRow::Rumble,
+        QuickRow::MatchRefresh,
         QuickRow::DateTime,
         QuickRow::About,
         QuickRow::GbaShader,
@@ -654,11 +657,12 @@ impl QuickRow {
         QuickRow::ScreenPico8,
     ];
 
-    pub const SCREEN_GENERAL: [QuickRow; 4] = [
+    pub const SCREEN_GENERAL: [QuickRow; 5] = [
         QuickRow::Brightness,
         QuickRow::BlueLight,
         QuickRow::Saturation,
         QuickRow::Contrast,
+        QuickRow::MatchRefresh,
     ];
 
     /// The WonderSwan, Lynx, Game Gear, NeoGeo Pocket and TurboGrafx-16 cores
@@ -804,7 +808,8 @@ impl QuickRow {
             QuickRow::Brightness
             | QuickRow::BlueLight
             | QuickRow::Saturation
-            | QuickRow::Contrast => &QuickRow::SCREEN_GENERAL,
+            | QuickRow::Contrast
+            | QuickRow::MatchRefresh => &QuickRow::SCREEN_GENERAL,
             QuickRow::PlayBrightness
             | QuickRow::PlayBlueLight
             | QuickRow::PlaySaturation
@@ -1056,7 +1061,7 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 10] = [
+    pub const NEW: [QuickRow; 11] = [
         QuickRow::EditCarts,
         // 3.4: Kid Mode's volume limit and bedtime, mono sound, the cart switcher (in a
         // game, and its double tap of MENU), RetroShelf and Language.
@@ -1070,6 +1075,8 @@ impl QuickRow {
         QuickRow::ScDoubleTap,
         // 3.4: PICO-8's Fill, on its Screen page and in game.
         QuickRow::Pico8Fill,
+        // 3.4: Match Refresh Rate (BaseOS 1.6).
+        QuickRow::MatchRefresh,
     ];
 
     /// slotPlus: which version `NEW` is the list for. The rows whose dots have been cleared
@@ -1126,6 +1133,7 @@ impl QuickRow {
             QuickRow::FastForwardSound => "Fast Forward Sound",
             QuickRow::Screen => "Screen",
             QuickRow::Rumble => "Rumble",
+            QuickRow::MatchRefresh => "Match Refresh Rate",
             QuickRow::LeftStick => "Left Stick as D-Pad",
             QuickRow::ScreenGeneral => "General",
             QuickRow::Brightness | QuickRow::PlayBrightness => "Brightness",
@@ -1467,6 +1475,10 @@ impl QuickRow {
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum QuickValue {
+    /// slotPlus 3.4: Rumble's strengths (BaseOS 1.6's pulsed motor).
+    RumbleLow,
+    RumbleMedium,
+    RumbleHigh,
     Speed1_5,
     Speed2,
     Speed3,
@@ -1651,7 +1663,10 @@ pub enum QuickValue {
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 172] = [
+    pub const ALL: [QuickValue; 175] = [
+        QuickValue::RumbleLow,
+        QuickValue::RumbleMedium,
+        QuickValue::RumbleHigh,
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -2019,6 +2034,9 @@ impl QuickValue {
             QuickValue::Speed4 => "4×",
             QuickValue::Speed6 => "6×",
             QuickValue::On => "On",
+            QuickValue::RumbleLow => "Low",
+            QuickValue::RumbleMedium => "Medium",
+            QuickValue::RumbleHigh => "High",
             QuickValue::Off => "Off",
             QuickValue::Speed1_5Sound => "1.5× Sound",
             QuickValue::Speed2Sound => "2× Sound",

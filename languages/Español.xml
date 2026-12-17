@@ -101,6 +101,7 @@
   <string en="Blue Light">Luz Azul</string>
   <string en="Saturation">Saturación</string>
   <string en="Contrast">Contraste</string>
+  <string en="Match Refresh Rate">Igualar Frecuencia</string>
   <string en="Undo Save">Deshacer Guardo</string>
   <string en="Undo Load">Deshacer Carga</string>
   <string en="Scale">Escala</string>
@@ -165,6 +166,9 @@
 
   <!-- Settings: the rows' values -->
   <string en="On">Prendido</string>
+  <string en="Low">Baja</string>
+  <string en="Medium">Media</string>
+  <string en="High">Alta</string>
   <string en="Off">Apagado</string>
   <string en="LCD">LCD</string>
   <string en="Grid">Grid</string>
@@ -268,6 +272,7 @@
   <string en="Brightness, color, and how each system's games look.">Brillo, color y cómo se ven los juegos de cada sistema.</string>
   <string en="Brightness, and how each system's games look.">Brillo y cómo se ven los juegos de cada sistema.</string>
   <string en="Rumble for games that support it.">Vibración para los juegos que la tienen.</string>
+  <string en="Runs the screen at the game's own speed. Experimental.">La pantalla va a la velocidad del juego. Experimental.</string>
   <string en="Sets the clock and time zone.">Ajusta el reloj y la zona horaria.</string>
   <string en="Version, credits and licenses.">Versión, créditos y licencias.</string>
   <string en="A filter over the picture, like an LCD grid or dots.">Un filtro sobre la imagen, como una rejilla LCD o puntos.</string>

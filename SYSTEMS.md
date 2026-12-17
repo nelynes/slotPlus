@@ -461,6 +461,10 @@ Yan-chan, the little cart from Play-On's stairs, keeps you company. On the shelf
 
 As with Play-On, shut the lid while a book plays and only the screen goes off. With the lid shut, L1 and R1 go to the chapter before and the next, L2 plays and pauses, and R2 goes back 15 seconds.
 
+## USB-C headphones
+
+USB-C headphones or a USB DAC, in the USB-C port (through an OTG adapter if they need one), take the sound within a second of going in, and it goes back to the speaker or the headphone jack when they come out. On the RG SP this works on any BaseOS; BaseOS 1.6 brings it to every Anbernic H700 handheld. The handheld doesn't charge while they're in.
+
 ## A wired controller
 
 A USB controller, in the USB-C port through an OTG adapter, plays alongside the built-in buttons, on the handheld or on a TV over HDMI. Plug it in or out at any time; a banner says when one is connected or unplugged. The handheld doesn't charge while it's in.
@@ -469,4 +473,5 @@ A USB controller, in the USB-C port through an OTG adapter, plays alongside the 
 - **A at the bottom?** Settings → Controls → Swap A/B and X/Y turns the controller's face buttons round. The row shows only while a controller is plugged in, and it never changes the built-in buttons.
 - **No home button?** Hold SELECT + START together for the menu.
 - **Controls** in Settings move the game's buttons for the controller and the built-in buttons alike.
+- **Rumble** stays on the handheld, even with a rumble controller plugged in when it starts (from 3.4).
 - Most controllers that work on a computer without a driver work here: Xbox-style, PlayStation, Switch-style and USB SNES-style pads among them. `Logs/slot.log` names each one it finds and the buttons it reports.

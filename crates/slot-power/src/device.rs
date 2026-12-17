@@ -249,11 +249,51 @@ pub fn has_bit(mask: &str, bit: u16) -> bool {
 }
 
 pub fn rumble_node(sysfs: &Path) -> Option<String> {
-    let dir = first_dir(&sysfs.join("class/input"), |node| {
-        fs::read_to_string(node.join("device/capabilities/ff"))
-            .is_ok_and(|ff| has_bit(&ff, FF_RUMBLE))
-    })?;
+    let motors: Vec<PathBuf> = all_dirs(&sysfs.join("class/input"))
+        .into_iter()
+        .filter(|node| {
+            fs::read_to_string(node.join("device/capabilities/ff"))
+                .is_ok_and(|ff| has_bit(&ff, FF_RUMBLE))
+        })
+        .collect();
+    // slotPlus 3.4: the handheld's own motor before a controller's, for a rumble pad plugged
+    // in at power-on: a node on a USB bus is a controller.
+    let on_usb = |node: &PathBuf| {
+        fs::canonicalize(node).is_ok_and(|p| {
+            p.components().any(|c| {
+                let c = c.as_os_str().to_string_lossy();
+                c.strip_prefix("usb")
+                    .is_some_and(|n| n.parse::<u32>().is_ok())
+            })
+        })
+    };
+    let dir = motors
+        .iter()
+        .find(|node| !on_usb(node))
+        .or_else(|| motors.first())?;
     Some(dir.file_name()?.to_string_lossy().into_owned())
+}
+
+/// slotPlus 3.4: BaseOS 1.6's pulsed motor (`h700_rumble_pwm`), whose strength can be set.
+pub const RUMBLE_PWM: &str = "/sys/module/h700_rumble_pwm/parameters";
+
+/// slotPlus 3.4: the motor's least and most duty, in percent, for Rumble's Low, Medium and
+/// High. Medium is BaseOS's own (40 to 60); High stops short of the full, harsh 100.
+pub fn rumble_duty(level: u8) -> (u8, u8) {
+    match level {
+        0 => (25, 40),
+        1 => (40, 60),
+        _ => (60, 85),
+    }
+}
+
+/// slotPlus 3.4: the strength a core asked for, as the effect's magnitude: in steps of a
+/// sixteenth, so a core easing its motor in and out doesn't send one effect a frame.
+pub fn rumble_magnitude(strength: u16) -> u16 {
+    match strength {
+        0 => 0,
+        s => ((u32::from(s) + 0x0fff) & !0x0fff).min(0xffff) as u16,
+    }
 }
 
 pub fn motor_change(strength: u16, running: bool) -> Option<bool> {
@@ -269,6 +309,8 @@ struct Motor {
     name: String,
     id: i16,
     running: bool,
+    /// slotPlus 3.4: the magnitude the effect was last sent with.
+    magnitude: u16,
 }
 
 #[cfg(unix)]
@@ -369,10 +411,10 @@ fn close_on_exec() {
     }
 }
 
-fn upload(node: &fs::File, id: i16) -> Option<i16> {
+fn upload(node: &fs::File, id: i16, magnitude: u16) -> Option<i16> {
     #[cfg(not(unix))]
     {
-        let _ = (node, id);
+        let _ = (node, id, magnitude);
         None
     }
     #[cfg(unix)]
@@ -385,8 +427,8 @@ fn upload(node: &fs::File, id: i16) -> Option<i16> {
             replay: FfReplay::default(),
             _align: 0,
             rumble: FfRumble {
-                strong: u16::MAX,
-                weak: u16::MAX,
+                strong: magnitude,
+                weak: magnitude,
             },
             _tail: [0; 28],
         };
@@ -410,7 +452,7 @@ impl Motor {
             .open(Path::new(DEV_INPUT).join(&name))
             .map_err(|e| eprintln!("slot: rumble {name}: {e}"))
             .ok()?;
-        let Some(id) = upload(&node, -1) else {
+        let Some(id) = upload(&node, -1, u16::MAX) else {
             eprintln!("slot: rumble {name}: {}", std::io::Error::last_os_error());
             return None;
         };
@@ -419,12 +461,35 @@ impl Motor {
             name,
             id,
             running: false,
+            magnitude: u16::MAX,
         })
+    }
+
+    /// slotPlus 3.4: the effect at another strength. Sent again while it plays, it carries
+    /// on at the new one.
+    fn strengthen(&mut self, magnitude: u16) {
+        if magnitude == self.magnitude {
+            return;
+        }
+        match upload(&self.node, self.id, magnitude) {
+            Some(id) => {
+                self.id = id;
+                self.magnitude = magnitude;
+            }
+            None => eprintln!(
+                "slot: rumble {}: {}",
+                self.name,
+                std::io::Error::last_os_error()
+            ),
+        }
     }
 
     fn play(&mut self, on: bool) {
         if on {
-            match upload(&self.node, self.id).or_else(|| upload(&self.node, -1)) {
+            let magnitude = self.magnitude;
+            match upload(&self.node, self.id, magnitude)
+                .or_else(|| upload(&self.node, -1, magnitude))
+            {
                 Some(id) => self.id = id,
                 None => eprintln!(
                     "slot: rumble {}: {}",
@@ -737,8 +802,36 @@ impl Platform for DevicePlatform {
         let Some(motor) = &mut self.motor else {
             return;
         };
+        // slotPlus 3.4: as strong as the core asked (BaseOS 1.6 grades it; before, the motor
+        // was only on or off).
+        if strength > 0 {
+            motor.strengthen(rumble_magnitude(strength));
+        }
         if let Some(on) = motor_change(strength, motor.running) {
             motor.play(on);
+        }
+    }
+
+    fn rumble_levels(&self) -> bool {
+        self.motor.is_some() && Path::new(RUMBLE_PWM).is_dir()
+    }
+
+    fn set_rumble_level(&mut self, level: u8) {
+        let (least, most) = rumble_duty(level);
+        let dir = Path::new(RUMBLE_PWM);
+        // The most first going up and the least first going down, so the least is never set
+        // above the most.
+        let order = match fs::read_to_string(dir.join("max_duty_pct"))
+            .ok()
+            .and_then(|v| v.trim().parse::<u8>().ok())
+        {
+            Some(now) if most > now => [("max_duty_pct", most), ("min_duty_pct", least)],
+            _ => [("min_duty_pct", least), ("max_duty_pct", most)],
+        };
+        for (node, value) in order {
+            if let Err(e) = fs::write(dir.join(node), format!("{value}\n")) {
+                eprintln!("slot: rumble {node}: {e}");
+            }
         }
     }
 }

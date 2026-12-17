@@ -2848,3 +2848,91 @@ fn the_pico8_page_has_fill_for_games_not_yet_sized() {
     assert_eq!(a.first_picture(Platform::Pico8), VideoMode::Stretch);
     assert_eq!(a.first_picture(Platform::Gb), VideoMode::Actual, "PICO-8's alone");
 }
+
+/// slotPlus 3.4: Match Refresh Rate shows only where BaseOS can set the panel's rate (1.6),
+/// is off to start with, and is kept.
+#[test]
+fn match_refresh_rate_shows_only_where_baseos_can_set_the_panel() {
+    let (d, mut a, _) = on_carousel();
+    assert!(a.hidden_rows().contains(&QuickRow::MatchRefresh), "BaseOS before 1.6");
+    a.set_panel_rate(true);
+    assert!(!a.hidden_rows().contains(&QuickRow::MatchRefresh));
+    assert!(!a.matches_refresh(), "off to start with");
+    open_at(&mut a, QuickRow::MatchRefresh);
+    assert_eq!(a.quick_value(QuickRow::MatchRefresh), Some(QuickValue::Off));
+    press(&mut a, Btn::Right);
+    assert!(a.matches_refresh());
+    assert!(read_slot_state(d.path()).match_refresh, "kept on the card");
+    a.set_panel_rate(false);
+    assert!(!a.matches_refresh(), "on, but nothing to set on this BaseOS");
+}
+
+/// A handheld with BaseOS 1.6's pulsed motor, keeping the strength slot sets.
+struct PulsedMotor {
+    root: std::path::PathBuf,
+    level: std::sync::Arc<std::sync::atomic::AtomicU8>,
+}
+
+impl slot_power::Platform for PulsedMotor {
+    fn set_backlight(&mut self, _step: u8) {}
+    fn battery(&self) -> Option<slot_power::Battery> {
+        None
+    }
+    fn charge(&self) -> slot_power::Charge {
+        slot_power::Charge::Unknown
+    }
+    fn set_led(&mut self, _state: slot_power::LedState) {}
+    fn poweroff(&mut self) -> ! {
+        panic!("poweroff")
+    }
+    fn restart(&mut self) -> ! {
+        panic!("restart")
+    }
+    fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+    fn now(&self) -> i64 {
+        CLOCK_IS_SET
+    }
+    fn set_clock(&mut self, _secs: i64) {}
+    fn set_rumble(&mut self, _strength: u16) {}
+    fn rumble_levels(&self) -> bool {
+        true
+    }
+    fn set_rumble_level(&mut self, level: u8) {
+        self.level.store(level, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// slotPlus 3.4: with BaseOS 1.6's pulsed motor, Rumble is Off, Low, Medium or High, and the
+/// motor is set to the strength picked; before 1.6 it stays On or Off.
+#[test]
+fn rumble_has_strengths_with_a_pulsed_motor() {
+    use std::sync::atomic::{AtomicU8, Ordering};
+    let (d, mut a, _) = on_carousel();
+    open_at(&mut a, QuickRow::Rumble);
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::On), "before 1.6");
+    let level = std::sync::Arc::new(AtomicU8::new(u8::MAX));
+    let motor = PulsedMotor {
+        root: d.path().to_path_buf(),
+        level: level.clone(),
+    };
+    a.set_power(slot_power::Power::new(
+        Box::new(motor),
+        std::time::Duration::from_secs(60),
+    ));
+    assert_eq!(level.load(Ordering::Relaxed), 1, "Medium, as BaseOS's own");
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::RumbleMedium));
+    press(&mut a, Btn::Right);
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::RumbleHigh));
+    assert_eq!(level.load(Ordering::Relaxed), 2);
+    press(&mut a, Btn::Right);
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::Off));
+    assert!(!a.rumble_enabled());
+    press(&mut a, Btn::Right);
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::RumbleLow));
+    assert_eq!(level.load(Ordering::Relaxed), 0);
+    let kept = read_slot_state(d.path());
+    assert!(kept.rumble);
+    assert_eq!(kept.rumble_level, 0);
+}

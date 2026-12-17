@@ -74,6 +74,14 @@ impl Power {
         self.platform.set_rumble(strength);
     }
 
+    pub fn rumble_levels(&self) -> bool {
+        self.platform.rumble_levels()
+    }
+
+    pub fn set_rumble_level(&mut self, level: u8) {
+        self.platform.set_rumble_level(level);
+    }
+
     pub fn relink_adb(&mut self) -> bool {
         self.platform.relink_adb()
     }
