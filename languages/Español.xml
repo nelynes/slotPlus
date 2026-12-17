@@ -543,6 +543,7 @@
   <!-- Settings: what the buttons do, along the foot of the screen (crates/slot-ui/src/quick_menu.rs) -->
   <string en="Back">Regresar</string>
   <string en="Open">Abrir</string>
+  <string en="Change">Cambiar</string>
   <string en="Restart">Reiniciar</string>
   <string en="Set">Fijar</string>
   <string en="Clear">Despejar</string>
