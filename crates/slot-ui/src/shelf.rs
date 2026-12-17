@@ -505,8 +505,12 @@ impl Shelf {
 
     pub fn selected_at(&self, canvas: Canvas) -> (f32, f32) {
         let (w, _) = self.slot_width(0);
-        let scale = shrink(self.placed() - self.scroll);
+        let scale = shrink(self.placed() - self.scroll, self.platform_at(0));
         (self.centre(canvas, 0) - w * scale / 2.0, scale)
+    }
+
+    fn platform_at(&self, slot: i32) -> Option<Platform> {
+        self.cart_at_offset(slot).map(|i| self.carts[i].platform)
     }
 
     fn slot_width(&self, slot: i32) -> (f32, bool) {
@@ -518,10 +522,11 @@ impl Shelf {
 
     fn pitch(&self, a: i32, u: f32) -> f32 {
         let ((wa, gba_a), (wb, gba_b)) = (self.slot_width(a), self.slot_width(a + 1));
-        let (sa, sb) = (shrink(a as f32 - u), shrink((a + 1) as f32 - u));
+        let (pa, pb) = (self.platform_at(a), self.platform_at(a + 1));
+        let (sa, sb) = (shrink(a as f32 - u, pa), shrink((a + 1) as f32 - u, pb));
         let gap_of = if gba_a || gba_b { CART_W as f32 } else { wa };
         // The gap between neighbours grows with the shelf's zoom, like the carts.
-        let zoom = shelf_zoom();
+        let zoom = (zoom_of(pa) + zoom_of(pb)) / 2.0;
         wa * sa / 2.0 + gap_of * (zoom - (sa + sb) / 2.0) + wb * sb / 2.0
     }
 
@@ -741,7 +746,7 @@ impl Shelf {
             let (dx, dy, grow) = shift(i);
             let offset = target + slot as f32 + dx - self.scroll;
             let t = offset.abs().min(1.0);
-            let scale = shrink(offset) * grow;
+            let scale = shrink(offset, Some(cart.platform)) * grow;
             let mut alpha = (1.0 + (SIDE_ALPHA - 1.0) * t) * (1.0 - recede);
             let (cw, ch) = cart_box(cart.platform);
             let (w, h) = (cw as f32 * scale, ch as f32 * scale);
@@ -870,8 +875,25 @@ pub fn turn_about(draws: &mut [Draw], centre: [f32; 2], deg: f32) {
     }
 }
 
-fn shrink(offset: f32) -> f32 {
-    (1.0 + (SIDE_SCALE - 1.0) * offset.abs().min(1.0)) * shelf_zoom()
+fn shrink(offset: f32, platform: Option<Platform>) -> f32 {
+    (1.0 + (SIDE_SCALE - 1.0) * offset.abs().min(1.0)) * zoom_of(platform)
+}
+
+/// slotPlus (GKD): how much larger a system's carts are shown on its shelf than the scale
+/// they were drawn at. The home consoles' carts were drawn at the NES pak's scale, which
+/// left the SNES, N64, Genesis and Master System ones small beside the handhelds' paks (the
+/// user, 2026-12-16); the NES pak, already about a Game Boy pak's size, stays.
+pub fn shelf_boost(platform: Platform) -> f32 {
+    match platform.hardware() {
+        Platform::Snes | Platform::N64 => 1.25,
+        Platform::Md | Platform::Sega32x | Platform::Sms => 1.35,
+        _ => 1.0,
+    }
+}
+
+/// The shelf's zoom for a system's carts: the screen's zoom and the system's boost.
+pub fn zoom_of(platform: Option<Platform>) -> f32 {
+    shelf_zoom() * platform.map_or(1.0, shelf_boost)
 }
 
 /// slotPlus (GKD): how much larger than life the shelf shows its carts. The tall screen

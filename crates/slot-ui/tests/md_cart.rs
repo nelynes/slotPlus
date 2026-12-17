@@ -223,3 +223,29 @@ fn only_the_32x_stem_goes_into_the_slot() {
     );
     assert!(out.is_empty());
 }
+
+/// The user (2026-12-16): the SNES, N64, Genesis and Master System carts looked small beside
+/// the Game Boy's on their shelves; they are shown larger, the NES's and handhelds' as drawn.
+#[test]
+fn home_console_carts_are_shown_larger_on_their_shelves() {
+    use slot_store::Platform;
+    use slot_ui::{cart_box, shelf_boost};
+    for p in [Platform::Gb, Platform::Gba, Platform::Nes, Platform::Tg16] {
+        assert_eq!(shelf_boost(p), 1.0, "{p:?}");
+    }
+    let gb = cart_box(Platform::Gb);
+    for p in [
+        Platform::Snes,
+        Platform::N64,
+        Platform::Md,
+        Platform::Sms,
+        Platform::Sega32x,
+    ] {
+        let k = shelf_boost(p);
+        assert!(k > 1.0, "{p:?}");
+        let (w, h) = cart_box(p);
+        // Still no taller than a Game Boy pak, and no wider than about one and a half.
+        assert!(h as f32 * k < gb.1 as f32, "{p:?}");
+        assert!(w as f32 * k < gb.0 as f32 * 1.35, "{p:?}");
+    }
+}
