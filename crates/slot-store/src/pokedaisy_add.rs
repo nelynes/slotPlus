@@ -1,11 +1,12 @@
 //! slotPlus 3.4: games on the card that PokeDaisy supports, outside the PokeDaisy shelf, and
 //! moving or copying one onto it ("Add Game to PokeDaisy" on the shelf).
 //!
-//! PokeDaisy tells an original game by its header (the game code, and for some its revision)
-//! and a ROM hack by the SHA-1 of the whole file, which most hacks need as they keep their base
-//! game's code. Its list is `data/pokedaisy_roms.txt`, read from PokeDaisy's own source at the
-//! commit slotPlus builds. A file is only hashed when its header is a game a hack can be built
-//! on, and once: the hash is kept in `Cache/pokedaisy_sha1.txt` against its size and time.
+//! The rules are PokeDaisy's own (its CompanionSupport.isSupported, as its website's ROM
+//! check has them): a GBA Ruby, Sapphire or LeafGreen by its game code and revision; FireRed,
+//! Emerald and their hacks by the SHA-1 of the whole file (or Hasep by its own table); a Game
+//! Boy or Game Boy Color game by its SHA-1; a DS cart by its code and revision. The tables are
+//! `data/pokedaisy_roms.txt`, from PokeDaisy's source. Only Pokémon carts are hashed, and once:
+//! the hash is kept in `Cache/pokedaisy_sha1.txt` against its size and time.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -14,60 +15,130 @@ use std::time::UNIX_EPOCH;
 
 use crate::{atomic_write, Cart, Platform};
 
-/// The list: one line per game, `#` comments. Original games:
-/// `<system> <code> <revision or *> <name>`, with `system` one of `gb`, `gbc`, `gba` and `nds`.
-/// A Game Boy game's code is its header title. Hacks: `sha1 <40 hex> <system> <name>`.
+/// The list, from PokeDaisy's own `website/src/data/compat.json` (`tools/pokedaisy_list.py`
+/// writes it, and says what each line is).
 const LIST: &str = include_str!("../data/pokedaisy_roms.txt");
 
 const HASHES: &str = "Cache/pokedaisy_sha1.txt";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Original {
-    system: Platform,
+/// A trimmed or save-patched dump of a retail FireRed or Emerald: bytes up to `end`, with
+/// `ranges` zeroed, hash to `sha1`; it is then the retail cart `retail`.
+#[derive(Clone, Debug)]
+struct Dump {
     code: String,
-    rev: Option<u8>,
-    name: String,
+    rev: u8,
+    end: usize,
+    ranges: Vec<(usize, usize)>,
+    sha1: String,
+    retail: String,
+}
+
+/// A hack carrying its own table of addresses (Hasep): any build, by its table's magic.
+#[derive(Clone, Debug)]
+struct Table {
+    code: String,
+    min_size: u64,
+    magic: Vec<u8>,
+    format: u16,
+    layout: u16,
+    search: usize,
+    title: String,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct List {
-    originals: Vec<Original>,
-    hacks: HashMap<String, (Platform, String)>,
-}
-
-fn system(word: &str) -> Option<Platform> {
-    match word {
-        "gb" => Some(Platform::Gb),
-        "gbc" => Some(Platform::Gbc),
-        "gba" => Some(Platform::Gba),
-        "nds" => Some(Platform::Nds),
-        _ => None,
-    }
+    max: u64,
+    base: HashMap<String, String>,
+    hack_codes: HashMap<String, String>,
+    retail: HashMap<String, (Vec<u8>, String)>,
+    titles: HashMap<String, String>,
+    hacks: HashMap<String, String>,
+    dumps: Vec<Dump>,
+    tables: Vec<Table>,
+    gb: HashMap<String, String>,
+    ds: HashMap<(String, u8), String>,
 }
 
 impl List {
     pub fn parse(text: &str) -> List {
-        let mut list = List::default();
+        let mut list = List {
+            max: 16 << 20,
+            ..List::default()
+        };
         for line in text.lines().map(str::trim) {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            let mut words = line.splitn(4, char::is_whitespace);
-            let (Some(a), Some(b), Some(c)) = (words.next(), words.next(), words.next()) else {
-                continue;
-            };
-            let rest = words.next().unwrap_or("").trim().to_string();
-            if a == "sha1" {
-                if let (true, Some(sys)) = (b.len() == 40, system(c)) {
-                    list.hacks.insert(b.to_ascii_lowercase(), (sys, rest));
+            let (kind, rest) = line.split_once(' ').unwrap_or((line, ""));
+            let mut words = rest.split(' ');
+            let mut word = || words.next().unwrap_or("").to_string();
+            match kind {
+                "max" => list.max = word().parse().unwrap_or(list.max),
+                "base" | "hackcode" | "title" | "hack" | "gb" => {
+                    let key = word();
+                    let title = rest[key.len()..].trim().to_string();
+                    let map = match kind {
+                        "base" => &mut list.base,
+                        "hackcode" => &mut list.hack_codes,
+                        "title" => &mut list.titles,
+                        "hack" => &mut list.hacks,
+                        _ => &mut list.gb,
+                    };
+                    map.insert(key, title);
                 }
-            } else if let Some(sys) = system(a) {
-                list.originals.push(Original {
-                    system: sys,
-                    code: b.replace('_', " "),
-                    rev: c.parse().ok(),
-                    name: rest,
-                });
+                "retail" => {
+                    let (code, revs) = (word(), word());
+                    let title = words.collect::<Vec<_>>().join(" ");
+                    let revs = revs.split(',').filter_map(|r| r.parse().ok()).collect();
+                    list.retail.insert(code, (revs, title));
+                }
+                "ds" => {
+                    let (code, rev) = (word(), word());
+                    let title = words.collect::<Vec<_>>().join(" ");
+                    if let Ok(rev) = rev.parse() {
+                        list.ds.insert((code, rev), title);
+                    }
+                }
+                "dump" => {
+                    let (code, rev, end, ranges, sha1, retail) =
+                        (word(), word(), word(), word(), word(), word());
+                    let ranges = ranges
+                        .split(';')
+                        .filter_map(|r| {
+                            let (a, z) = r.split_once('-')?;
+                            Some((a.parse().ok()?, z.parse().ok()?))
+                        })
+                        .collect();
+                    if let (Ok(rev), Ok(end)) = (rev.parse(), end.parse()) {
+                        list.dumps.push(Dump {
+                            code,
+                            rev,
+                            end,
+                            ranges,
+                            sha1,
+                            retail,
+                        });
+                    }
+                }
+                "table" => {
+                    let (code, min, magic, format, layout, search) =
+                        (word(), word(), word(), word(), word(), word());
+                    let title = words.collect::<Vec<_>>().join(" ");
+                    if let (Ok(min_size), Ok(format), Ok(layout), Ok(search)) =
+                        (min.parse(), format.parse(), layout.parse(), search.parse())
+                    {
+                        list.tables.push(Table {
+                            code,
+                            min_size,
+                            magic: magic.into_bytes(),
+                            format,
+                            layout,
+                            search,
+                            title,
+                        });
+                    }
+                }
+                _ => {}
             }
         }
         list
@@ -78,40 +149,45 @@ impl List {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.originals.is_empty() && self.hacks.is_empty()
-    }
-
-    fn original(&self, system: Platform, code: &str, rev: Option<u8>) -> Option<&Original> {
-        self.originals
-            .iter()
-            .find(|o| o.system == system && o.code == code && (o.rev.is_none() || o.rev == rev))
-    }
-
-    /// Whether a hack could be built on this game: any original of the system with its code.
-    fn hack_base(&self, system: Platform, code: &str) -> bool {
-        self.originals
-            .iter()
-            .any(|o| o.system == system && o.code == code)
+        self.retail.is_empty() && self.base.is_empty() && self.gb.is_empty() && self.ds.is_empty()
     }
 }
 
-/// A game's header code and revision as PokeDaisy reads them: the GBA's game code and
-/// version byte, a Game Boy game's title and version byte, the DS's game code and version.
-pub fn header_of(rom: &Path, system: Platform) -> Option<(String, u8)> {
+/// What a file's header says, as PokeDaisy reads it: a Game Boy cart (by its logo), a DS cart
+/// (by its logo's checksum) with its code and revision, or a GBA cart's code and revision.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Header {
+    Gb { title: String },
+    Nds { code: String, rev: u8 },
+    Gba { code: String, rev: u8 },
+}
+
+pub fn header_of(rom: &Path) -> Option<Header> {
     let mut head = vec![0u8; 0x200];
     let mut file = std::fs::File::open(rom).ok()?;
     let got = file.read(&mut head).ok()?;
     head.truncate(got);
-    let text = |bytes: &[u8]| {
-        let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
-        String::from_utf8_lossy(&bytes[..end]).trim().to_string()
-    };
-    match system {
-        Platform::Gba => Some((text(head.get(0xac..0xb0)?), *head.get(0xbc)?)),
-        Platform::Nds => Some((text(head.get(0x0c..0x10)?), *head.get(0x1e)?)),
-        Platform::Gb | Platform::Gbc => Some((text(head.get(0x134..0x143)?), *head.get(0x14c)?)),
-        _ => None,
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    if head.len() >= 0x150 && head[0x104..0x108] == [0xce, 0xed, 0x66, 0x66] {
+        let title = &head[0x134..0x144];
+        let end = title.iter().position(|b| *b == 0).unwrap_or(title.len());
+        return Some(Header::Gb {
+            title: text(&title[..end]).trim().to_ascii_uppercase(),
+        });
     }
+    if head.len() >= 0x160 && head[0x15c] == 0x56 && head[0x15d] == 0xcf {
+        return Some(Header::Nds {
+            code: text(&head[0x0c..0x10]),
+            rev: head[0x1e],
+        });
+    }
+    let code = head.get(0xac..0xb0)?;
+    code.iter()
+        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        .then(|| Header::Gba {
+            code: text(code),
+            rev: head[0xbc],
+        })
 }
 
 /// The SHA-1 of a whole file, as lowercase hex.
@@ -207,30 +283,104 @@ impl Hashes {
     }
 }
 
-/// What PokeDaisy calls this game, if it supports it.
-fn supported(list: &List, hashes: &mut Hashes, root: &Path, cart: &Cart) -> Option<String> {
-    let system = match cart.platform {
-        Platform::Gba | Platform::Gb | Platform::Gbc | Platform::Nds => cart.platform,
-        _ => return None,
-    };
-    let (code, rev) = header_of(&cart.rom, system)?;
-    // A Game Boy Color game sometimes sits on the Game Boy shelf, and the other way round.
-    let systems = match system {
-        Platform::Gb | Platform::Gbc => vec![Platform::Gb, Platform::Gbc],
-        s => vec![s],
-    };
-    let base = systems.iter().any(|s| list.hack_base(*s, &code));
-    if base && !list.hacks.is_empty() {
-        if let Some(sha) = hashes.sha1(root, &cart.rom) {
-            if let Some((_, name)) = list.hacks.get(&sha) {
-                return Some(name.clone());
-            }
+/// Header titles of Pokémon carts on the Game Boy, as PokeDaisy lists a game it doesn't
+/// read: only these are hashed, never the shelf's other games.
+const GB_TITLES: [&str; 2] = ["POKEMON", "PM_"];
+
+/// A retail dump's hash, with its patchable bytes zeroed (PokeDaisy's RetailDumps).
+fn dump_sha1(rom: &Path, dump: &Dump) -> Option<String> {
+    use sha1::{Digest, Sha1};
+    let mut bytes = std::fs::read(rom).ok()?;
+    bytes.truncate(dump.end);
+    for &(a, z) in &dump.ranges {
+        let z = z.min(bytes.len());
+        if a < z {
+            bytes[a..z].fill(0);
         }
     }
-    systems
-        .iter()
-        .find_map(|s| list.original(*s, &code, Some(rev)))
-        .map(|o| o.name.clone())
+    Some(
+        Sha1::digest(&bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    )
+}
+
+/// Hasep's own table of addresses (PokeDaisy's tableHackOf).
+fn has_table(rom: &Path, t: &Table) -> bool {
+    let mut head = vec![0u8; t.search];
+    let Ok(mut file) = std::fs::File::open(rom) else {
+        return false;
+    };
+    let Ok(got) = file.read(&mut head) else {
+        return false;
+    };
+    head.truncate(got);
+    let n = t.magic.len();
+    (0..head.len().saturating_sub(20)).step_by(4).any(|i| {
+        head.get(i..i + n) == Some(&t.magic[..]) && {
+            let u16_at = |o: usize| u16::from_le_bytes([head[i + o], head[i + o + 1]]);
+            u16_at(8) == t.format && u16_at(10) == t.layout && u16_at(12) >= 8
+        }
+    })
+}
+
+/// What PokeDaisy calls this game, if it supports it: PokeDaisy's own rules (its website's
+/// `verdict`, the same as its app's CompanionSupport.isSupported).
+fn supported(list: &List, hashes: &mut Hashes, root: &Path, cart: &Cart) -> Option<String> {
+    if !matches!(
+        cart.platform,
+        Platform::Gba | Platform::Gb | Platform::Gbc | Platform::Nds
+    ) {
+        return None;
+    }
+    let size = std::fs::metadata(&cart.rom).ok()?.len();
+    match header_of(&cart.rom)? {
+        Header::Gb { title } => {
+            if !GB_TITLES.iter().any(|t| title.starts_with(t)) {
+                return None;
+            }
+            list.gb.get(&hashes.sha1(root, &cart.rom)?).cloned()
+        }
+        Header::Nds { code, rev } => list.ds.get(&(code, rev)).cloned(),
+        Header::Gba { code, rev } => {
+            if let Some((revs, title)) = list.retail.get(&code) {
+                if size > list.max {
+                    // A hack edited into the retail game in place (Royal Sapphire), by its hash.
+                    return list.hacks.get(&hashes.sha1(root, &cart.rom)?).cloned();
+                }
+                return revs.contains(&rev).then(|| title.clone());
+            }
+            let own = list.hack_codes.contains_key(&code);
+            if !own && !list.base.contains_key(&code) {
+                return None;
+            }
+            if let Some(t) = list
+                .tables
+                .iter()
+                .find(|t| t.code == code && size > t.min_size && has_table(&cart.rom, t))
+            {
+                return Some(t.title.clone());
+            }
+            let sha1 = hashes.sha1(root, &cart.rom)?;
+            if let Some(hack) = list.hacks.get(&sha1) {
+                return Some(hack.clone());
+            }
+            if own || size > list.max {
+                return None;
+            }
+            if let Some(title) = list.titles.get(&sha1) {
+                return Some(title.clone());
+            }
+            let dump = list
+                .dumps
+                .iter()
+                .find(|d| d.code == code && d.rev == rev && size >= d.end as u64)?;
+            (dump_sha1(&cart.rom, dump)? == dump.sha1)
+                .then(|| list.titles.get(&dump.retail).cloned())
+                .flatten()
+        }
+    }
 }
 
 /// The stem of the PokeDaisy shelf's "Add Game to PokeDaisy" cart, which is its title too.
@@ -414,32 +564,70 @@ mod tests {
     }
 
     #[test]
-    fn originals_by_header_and_hacks_by_hash() {
+    fn pokedaisys_own_rules_pick_the_games() {
         let d = tempfile::tempdir().unwrap();
         let games = d.path().join("Games/GBA");
         let emerald = gba(&games, "Emerald.gba", b"BPEE", 0, 0);
-        let firered = gba(&games, "FireRed.gba", b"BPRE", 0, 0);
         let hack = gba(&games, "Unbound.gba", b"BPRE", 0, 7);
+        let other_hack = gba(&games, "Other.gba", b"BPRE", 0, 9);
+        let ruby = gba(&games, "Ruby.gba", b"AXVE", 1, 0);
+        let ruby_rev9 = gba(&games, "Ruby9.gba", b"AXVE", 9, 0);
         let other = gba(&games, "Metroid.gba", b"AMTE", 0, 0);
-        let hack_sha = sha1_of(&hack).unwrap();
+        let (emerald_sha, hack_sha) = (sha1_of(&emerald).unwrap(), sha1_of(&hack).unwrap());
         let list = List::parse(&format!(
-            "# test\ngba BPEE * Emerald\ngba BPRE 1 FireRed (Rev 1)\nsha1 {hack_sha} gba Unbound\n"
+            "# test\nbase BPEE Pokémon Emerald\nbase BPRE Pokémon FireRed\n\
+             retail AXVE 0,1 Pokémon Ruby\ntitle {emerald_sha} Pokémon Emerald\n\
+             hack {hack_sha} Unbound v2.1\nds CPUE 0 Pokémon Platinum\n"
         ));
-        let carts: Vec<Cart> = [emerald, firered, hack, other]
+        let carts: Vec<Cart> = [emerald, hack, other_hack, ruby, ruby_rev9, other]
             .into_iter()
             .map(|r| cart(Platform::Gba, r))
             .collect();
         let found = candidates(d.path(), &list, &carts);
         let names: Vec<&str> = found.iter().map(|c| c.name.as_str()).collect();
-        // FireRed rev 0 isn't on the list (only rev 1); Metroid isn't a Pokémon game.
-        assert_eq!(names, ["Emerald", "Unbound"]);
+        // A FireRed nobody knows the hash of is an unknown hack; Ruby's revision 9 isn't
+        // one PokeDaisy reads; Metroid isn't a Pokémon game.
+        assert_eq!(names, ["Pokémon Emerald", "Unbound v2.1", "Pokémon Ruby"]);
         assert_eq!(found[0].bytes, 0x200);
-        // The hack's hash is kept, and a game already on the PokeDaisy shelf isn't offered.
+        // The hashes are kept, and a game already on the PokeDaisy shelf isn't offered.
         assert!(d.path().join(HASHES).is_file());
         std::fs::create_dir_all(d.path().join("Games/PokeDaisy")).unwrap();
         std::fs::write(d.path().join("Games/PokeDaisy/Emerald.gba"), b"x").unwrap();
         let found = candidates(d.path(), &list, &carts);
+        assert_eq!(found.len(), 2);
+    }
+
+    #[test]
+    fn ds_carts_by_code_and_revision() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path().join("Games/NDS");
+        std::fs::create_dir_all(&dir).unwrap();
+        let nds = |name: &str, code: &[u8; 4], rev: u8| {
+            let mut rom = vec![0u8; 0x200];
+            rom[0x0c..0x10].copy_from_slice(code);
+            rom[0x1e] = rev;
+            rom[0x15c] = 0x56;
+            rom[0x15d] = 0xcf;
+            let path = dir.join(name);
+            std::fs::write(&path, rom).unwrap();
+            cart(Platform::Nds, path)
+        };
+        let carts = [
+            nds("Platinum.nds", b"CPUE", 0),
+            nds("Plat1.nds", b"CPUE", 1),
+        ];
+        let list = List::parse("ds CPUE 0 Pokémon Platinum\n");
+        let found = candidates(d.path(), &list, &carts);
         assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "Pokémon Platinum");
+    }
+
+    #[test]
+    fn the_shipped_list_is_filled() {
+        let list = List::shipped();
+        assert!(!list.is_empty());
+        assert!(list.retail.contains_key("AXVE") && list.base.contains_key("BPRE"));
+        assert!(list.gb.len() > 20 && list.ds.len() > 20 && !list.hacks.is_empty());
     }
 
     #[test]

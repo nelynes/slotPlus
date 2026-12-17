@@ -54,8 +54,9 @@ fn on_pokedaisy(gba_games: &[(&str, &[u8; 4])]) -> (tempfile::TempDir, App) {
     s.favorites = s.recents.clone();
     write_slot_state(d.path(), &s).unwrap();
     let mut a = App::boot(d.path());
+    // By code and revision, as PokeDaisy takes its retail Ruby and Sapphire.
     a.set_daisy_list(List::parse(
-        "gba AXVE * Ruby\ngba BPEE * Emerald\ngba BPRE * FireRed\n",
+        "retail AXVE 0 Ruby\nretail BPEE 0 Emerald\nretail BPRE 0 FireRed\n",
     ));
     settle(&mut a);
     (d, a)
