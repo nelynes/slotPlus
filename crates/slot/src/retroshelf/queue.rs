@@ -138,7 +138,8 @@ pub fn hint(platform: Platform, rom: &Path) -> Option<&'static str> {
         Platform::Ngp if colour("ngc") => "ngpc",
         Platform::Ngp => "ngp",
         Platform::Tg16 => "pce",
-        Platform::Nds => "nds",
+        // slotPlus 3.4: PokeDaisy's DS games too (they went unsent).
+        Platform::Nds | Platform::PdNds => "nds",
         Platform::Pm => "pokemini",
         Platform::Pico8 => "pico8",
         _ => return None,
@@ -206,5 +207,14 @@ mod tests {
         );
         assert_eq!(hint(Platform::Ws, &rom), Some("wsc"));
         assert_eq!(hint(Platform::Gbav, &rom), None);
+    }
+
+    #[test]
+    fn every_pokedaisy_game_is_sent_as_its_own_system() {
+        let rom = Path::new("/mnt/sdcard/Games/PokeDaisy/Platinum.nds");
+        assert_eq!(hint(Platform::PdNds, rom), Some("nds"));
+        assert_eq!(hint(Platform::PdGba, rom), Some("gba"));
+        assert_eq!(hint(Platform::PdGb, rom), Some("gb"));
+        assert_eq!(hint(Platform::PdGbc, rom), Some("gbc"));
     }
 }
