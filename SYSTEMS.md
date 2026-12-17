@@ -380,7 +380,7 @@ In Gamebit, the PokeDaisy folder is one system with all three systems' games in 
 | L1 | Fill the screen's height, still square |
 | R1 | Back to 3x |
 
-PICO-8 has no L or R, so L1 and R1 size the picture, as on the Game Boy.
+PICO-8 has no L or R, so L1 and R1 size the picture, as on the Game Boy: L1 fills the screen's height (480 pixels square), R1 goes back to 3x (384 square). Each game remembers its choice. From 3.4 the same is on the Screen page: in a game, its Stretch row is Fill for that game; under Settings → Screen → PICO-8, **Fill** is how a game you haven't sized yet starts.
 
 ### Splore
 

@@ -53,6 +53,7 @@
   <string en="Pokémon mini">Pokémon mini</string>
   <string en="Full Screen">Pantalla Completa</string>
   <string en="PICO-8">PICO-8</string>
+  <string en="Fill">Llenar</string>
   <string en="Look">Estilo</string>
   <string en="Previous Shelf">Estante Previo</string>
   <string en="Next Shelf">Estante Próximo</string>
@@ -309,6 +310,7 @@
   <string en="Shows the picture larger, filling more of the screen.">Muestra la imagen más grande, llenando la pantalla.</string>
   <string en="How PICO-8 games look.">Cómo se ven los juegos de PICO-8.</string>
   <string en="Shimmerless keeps pixels even when L1 fills the screen.">Shimmerless deja los píxeles parejos al llenar con L1.</string>
+  <string en="Fills the screen's height, still square. L1 and R1 too.">Llena el alto de la pantalla, cuadrado. También L1 y R1.</string>
   <string en="Theme, wallpaper, cart slot and shelf life.">Tema, fondo, ranura de cartucho y Shelf Life.</string>
   <string en="How your carts age on the shelf.">Cómo envejecen tus cartuchos en el estante.</string>
   <string en="The button that moves to the previous shelf.">El botón que pasa al estante anterior.</string>

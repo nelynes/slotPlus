@@ -1346,7 +1346,7 @@ struct GameScreen {
     shelf: Vec<(String, String)>,
 }
 
-const CORE_HIDDEN: [QuickRow; 69] = [
+const CORE_HIDDEN: [QuickRow; 70] = [
     // slotPlus 3.3: each system comes set up in Core.
     QuickRow::DefaultCores,
     // slotPlus 3.4: renaming and deleting carts on the handheld.
@@ -1409,6 +1409,7 @@ const CORE_HIDDEN: [QuickRow; 69] = [
     // slotPlus 3.3: PICO-8's Shader has no Retro look; Core keeps it Shimmerless.
     QuickRow::ScreenPico8,
     QuickRow::Pico8Shader,
+    QuickRow::Pico8Fill,
     QuickRow::GbColourCorrection,
     // Controls: only the game's own buttons.
     QuickRow::ControlsShelf,
@@ -3443,7 +3444,10 @@ impl App {
         if self.scale_choices(self.playing_platform()).len() < 2 {
             hidden.push(QuickRow::Scale);
         }
-        if platform != Platform::Pm && self.stretch_choices(self.playing_platform()).len() < 2 {
+        // The Pokémon mini's Stretch is its Full Screen, PICO-8's its Fill (slotPlus 3.4).
+        if !matches!(platform, Platform::Pm | Platform::Pico8)
+            && self.stretch_choices(self.playing_platform()).len() < 2
+        {
             hidden.push(QuickRow::Stretch);
         }
         // slotPlus's other cores have no frame blending to pick.
@@ -3466,15 +3470,15 @@ impl App {
         }
         // slotPlus: PokeDaisy draws its own canvas over the whole screen, so the picture's
         // settings have nothing to change there.
-        // slotPlus 3.3: PICO-8 has only O and X, and of the screen settings only a shader (Off
-        // or Shimmerless): no overlay, bezel, palette, colour correction or blending. Its size
-        // is L1 and R1 (actual, filled), so no Scale or Stretch either.
+        // slotPlus 3.3: PICO-8 has only O and X, and of the screen settings only a shader (Off,
+        // LCD from 3.4, or Shimmerless): no overlay, bezel, palette, colour correction or
+        // blending. Its size is L1 and R1 (actual, filled), so no Scale; slotPlus 3.4: its
+        // Stretch row is Fill, the same as L1 and R1.
         if platform == Platform::Pico8 {
             hidden.extend([
                 QuickRow::GameL,
                 QuickRow::GameR,
                 QuickRow::Scale,
-                QuickRow::Stretch,
                 QuickRow::Overlay,
                 QuickRow::Bezel,
                 QuickRow::Palette,
@@ -3702,6 +3706,7 @@ impl App {
             (QuickRow::Shader, Platform::Pico8) => QuickRow::Pico8Shader,
             (QuickRow::Bezel, Platform::Pm) => QuickRow::PmBezel,
             (QuickRow::Stretch, Platform::Pm) => QuickRow::PmFullScreen,
+            (QuickRow::Stretch, Platform::Pico8) => QuickRow::Pico8Fill,
             (QuickRow::Scale, Platform::Gba) => QuickRow::GbaScale,
             (QuickRow::Scale, Platform::Gb) => QuickRow::GbScale,
             (QuickRow::Scale, Platform::Gbc) => QuickRow::GbcScale,
@@ -3782,6 +3787,7 @@ impl App {
             QuickRow::PmShader => Some(shader_value(self.state.shader_pm)),
             QuickRow::Pico8Shader => Some(shader_value(self.state.shader_pico8)),
             QuickRow::PmFullScreen => Some(QuickValue::flag(self.state.pm_full_screen)),
+            QuickRow::Pico8Fill => Some(QuickValue::flag(self.pico8_filled())),
             QuickRow::Rumble => Some(QuickValue::flag(self.state.rumble)),
             QuickRow::LeftStick => Some(QuickValue::flag(self.state.left_stick_dpad)),
             QuickRow::ResumeInsert => Some(QuickValue::resume(
@@ -7016,6 +7022,29 @@ impl App {
         }
     }
 
+    /// slotPlus 3.4: whether a PICO-8 game is playing (its Fill row is then the game's own).
+    fn playing_pico8(&self) -> bool {
+        matches!(self.phase, Phase::Playing { .. }) && self.playing_platform() == Platform::Pico8
+    }
+
+    /// slotPlus 3.4: PICO-8's Fill row: the playing game's picture, or from the shelf, how a
+    /// game not yet sized starts.
+    fn pico8_filled(&self) -> bool {
+        match self.playing_pico8() {
+            true => self.video_mode == VideoMode::Stretch,
+            false => self.state.pico8_fill,
+        }
+    }
+
+    /// slotPlus 3.4: how a game sized with neither L1 nor R1 starts: PICO-8 as its Fill
+    /// says, anything else at actual size.
+    pub fn first_picture(&self, platform: Platform) -> VideoMode {
+        match platform == Platform::Pico8 && self.state.pico8_fill {
+            true => VideoMode::Stretch,
+            false => VideoMode::Actual,
+        }
+    }
+
     fn pm_picture(&self) -> VideoMode {
         match self.state.pm_full_screen {
             true => VideoMode::Stretch,
@@ -10216,6 +10245,7 @@ impl App {
             | QuickRow::NdsBezel
             | QuickRow::PmBezel
             | QuickRow::PmFullScreen
+            | QuickRow::Pico8Fill
             | QuickRow::GbaScale
             | QuickRow::GbScale
             | QuickRow::GbcScale
@@ -10367,6 +10397,21 @@ impl App {
             };
             self.cycle_scale(platform, right);
             self.persist();
+            return;
+        }
+        // slotPlus 3.4: in a PICO-8 game, Fill is its L1 and R1 (kept for the game); from the
+        // shelf, it's how a game not yet sized starts.
+        if row == QuickRow::Pico8Fill {
+            if self.playing_pico8() {
+                let fill = self.video_mode != VideoMode::Stretch;
+                self.set_picture(match fill {
+                    true => VideoMode::Stretch,
+                    false => VideoMode::Actual,
+                });
+            } else {
+                self.state.pico8_fill = !self.state.pico8_fill;
+                self.persist();
+            }
             return;
         }
         if row == QuickRow::PmFullScreen {
@@ -10697,6 +10742,7 @@ impl App {
             | QuickRow::NdsBezel
             | QuickRow::PmBezel
             | QuickRow::PmFullScreen
+            | QuickRow::Pico8Fill
             | QuickRow::ScreenWs
             | QuickRow::ScreenLynx
             | QuickRow::ScreenGg

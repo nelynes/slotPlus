@@ -5,6 +5,7 @@ use common::{
     CLOCK_IS_SET,
 };
 use slot::app::{App, Phase};
+use slot::video_mode::VideoMode;
 use slot_input::{Action, Btn};
 use slot_store::{
     read_slot_state, write_slot_state, Appearance, BatteryDisplay, BezelPick, Blending, GbColors,
@@ -2825,4 +2826,25 @@ fn default_cores_is_not_offered_in_a_game() {
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     let a = app_playing_in(d.path(), "Emerald");
     assert!(a.hidden_rows().contains(&QuickRow::DefaultCores));
+}
+
+/// slotPlus 3.4: PICO-8's page has Fill, how a game not yet sized with L1 or R1 starts.
+#[test]
+fn the_pico8_page_has_fill_for_games_not_yet_sized() {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    std::fs::create_dir_all(d.path().join("Games/PICO8")).unwrap();
+    std::fs::write(d.path().join("Games/PICO8/Celeste.p8"), b"__lua__\n").unwrap();
+    let state = SlotState {
+        clock_set: true,
+        ..SlotState::default()
+    };
+    write_slot_state(d.path(), &state).unwrap();
+    let (mut a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
+    open_at(&mut a, QuickRow::Pico8Fill);
+    assert_eq!(a.quick_value(QuickRow::Pico8Fill), Some(QuickValue::Off));
+    assert_eq!(a.first_picture(Platform::Pico8), VideoMode::Actual);
+    press(&mut a, Btn::Right);
+    assert!(read_slot_state(d.path()).pico8_fill, "Fill did not reach the card");
+    assert_eq!(a.first_picture(Platform::Pico8), VideoMode::Stretch);
+    assert_eq!(a.first_picture(Platform::Gb), VideoMode::Actual, "PICO-8's alone");
 }

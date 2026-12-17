@@ -1089,8 +1089,10 @@ impl Session {
         self.app.set_core(core);
         self.app.set_platform(platform);
         self.app.enter_game_screen(platform, stem);
-        self.app
-            .set_video_mode(crate::video_mode::video_mode_for(&self.root, stem));
+        // slotPlus 3.4: a game not yet sized starts as its system's first picture.
+        let picture = crate::video_mode::chosen_video_mode(&self.root, stem)
+            .unwrap_or_else(|| self.app.first_picture(platform));
+        self.app.set_video_mode(picture);
         self.app
             .set_ds_view(crate::video_mode::ds_view_for(&self.root, stem));
         self.app.set_link_loaded(serial);

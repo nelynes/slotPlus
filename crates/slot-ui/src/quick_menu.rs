@@ -77,6 +77,8 @@ pub enum QuickRow {
     /// slotPlus 3.3: PICO-8's page under Screen, its Shader alone.
     ScreenPico8,
     Pico8Shader,
+    /// slotPlus 3.4: PICO-8's Fill: the screen's height, square, as L1 (R1 for 3x).
+    Pico8Fill,
     General,
     ShelfPrev,
     ShelfNext,
@@ -241,7 +243,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 205 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 206 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -309,6 +311,7 @@ impl QuickRow {
         QuickRow::PmFullScreen,
         QuickRow::ScreenPico8,
         QuickRow::Pico8Shader,
+        QuickRow::Pico8Fill,
         QuickRow::General,
         QuickRow::ShelfPrev,
         QuickRow::ShelfNext,
@@ -680,7 +683,7 @@ impl QuickRow {
 
     /// slotPlus 3.3: PICO-8 has no LCD to imitate and no bezel: only Shimmerless, for the
     /// screen-high Fill.
-    pub const SCREEN_PICO8: [QuickRow; 1] = [QuickRow::Pico8Shader];
+    pub const SCREEN_PICO8: [QuickRow; 2] = [QuickRow::Pico8Shader, QuickRow::Pico8Fill];
 
     pub const SCREEN_GBA: [QuickRow; 6] = [
         QuickRow::GbaShader,
@@ -813,7 +816,7 @@ impl QuickRow {
             QuickRow::Tg16Shader | QuickRow::Tg16Bezel => &QuickRow::SCREEN_TG16,
             QuickRow::NdsShader | QuickRow::NdsBezel => &QuickRow::SCREEN_NDS,
             QuickRow::PmShader | QuickRow::PmBezel | QuickRow::PmFullScreen => &QuickRow::SCREEN_PM,
-            QuickRow::Pico8Shader => &QuickRow::SCREEN_PICO8,
+            QuickRow::Pico8Shader | QuickRow::Pico8Fill => &QuickRow::SCREEN_PICO8,
             QuickRow::GbaShader
             | QuickRow::GbaOverlay
             | QuickRow::GbaColourCorrection
@@ -962,7 +965,7 @@ impl QuickRow {
             QuickRow::Tg16Shader => Some(QuickRow::ScreenTg16),
             QuickRow::NdsShader => Some(QuickRow::ScreenNds),
             QuickRow::PmShader => Some(QuickRow::ScreenPm),
-            QuickRow::Pico8Shader => Some(QuickRow::ScreenPico8),
+            QuickRow::Pico8Shader | QuickRow::Pico8Fill => Some(QuickRow::ScreenPico8),
             QuickRow::FastForward => Some(QuickRow::Game),
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
@@ -1053,7 +1056,7 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 9] = [
+    pub const NEW: [QuickRow; 10] = [
         QuickRow::EditCarts,
         // 3.4: Kid Mode's volume limit and bedtime, mono sound, the cart switcher (in a
         // game, and its double tap of MENU), RetroShelf and Language.
@@ -1065,6 +1068,8 @@ impl QuickRow {
         QuickRow::Mono,
         QuickRow::SwapCart,
         QuickRow::ScDoubleTap,
+        // 3.4: PICO-8's Fill, on its Screen page and in game.
+        QuickRow::Pico8Fill,
     ];
 
     /// slotPlus: which version `NEW` is the list for. The rows whose dots have been cleared
@@ -1310,6 +1315,7 @@ impl QuickRow {
             QuickRow::PmFullScreen => "Full Screen",
             QuickRow::ScreenPico8 => "PICO-8",
             QuickRow::Pico8Shader => "Shader",
+            QuickRow::Pico8Fill => "Fill",
             QuickRow::GbaOverlay
             | QuickRow::GbOverlay
             | QuickRow::GbcOverlay

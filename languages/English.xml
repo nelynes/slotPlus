@@ -53,6 +53,7 @@
   <string en="Pokémon mini">Pokémon mini</string>
   <string en="Full Screen">Full Screen</string>
   <string en="PICO-8">PICO-8</string>
+  <string en="Fill">Fill</string>
   <string en="Look">Look</string>
   <string en="Previous Shelf">Previous Shelf</string>
   <string en="Next Shelf">Next Shelf</string>
@@ -309,6 +310,7 @@
   <string en="Shows the picture larger, filling more of the screen.">Shows the picture larger, filling more of the screen.</string>
   <string en="How PICO-8 games look.">How PICO-8 games look.</string>
   <string en="Shimmerless keeps pixels even when L1 fills the screen.">Shimmerless keeps pixels even when L1 fills the screen.</string>
+  <string en="Fills the screen's height, still square. L1 and R1 too.">Fills the screen's height, still square. L1 and R1 too.</string>
   <string en="Theme, wallpaper, cart slot and shelf life.">Theme, wallpaper, cart slot and shelf life.</string>
   <string en="How your carts age on the shelf.">How your carts age on the shelf.</string>
   <string en="The button that moves to the previous shelf.">The button that moves to the previous shelf.</string>

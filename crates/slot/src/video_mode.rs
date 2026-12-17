@@ -30,10 +30,14 @@ impl VideoMode {
 }
 
 pub fn video_mode_for(root: &Path, stem: &str) -> VideoMode {
+    chosen_video_mode(root, stem).unwrap_or_default()
+}
+
+/// slotPlus 3.4: the game's own picture, if it has been given one.
+pub fn chosen_video_mode(root: &Path, stem: &str) -> Option<VideoMode> {
     ini::value(root, VIDEO_MODE_FILE, stem)
         .as_deref()
         .and_then(VideoMode::parse)
-        .unwrap_or_default()
 }
 
 pub fn write_video_mode(root: &Path, stem: &str, mode: VideoMode) -> std::io::Result<()> {

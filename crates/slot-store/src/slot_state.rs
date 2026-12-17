@@ -540,6 +540,9 @@ pub struct SlotState {
     pub shader_pico8: Shader,
     /// A Pokémon mini game fills the screen (7.5x) instead of sitting at 6x.
     pub pm_full_screen: bool,
+    /// slotPlus 3.4: a PICO-8 game not yet sized with L1 or R1 starts filling the screen's
+    /// height (square), as L1 does.
+    pub pico8_fill: bool,
     pub resume_insert: bool,
     pub resume_power_on: bool,
     pub rewind: bool,
@@ -836,6 +839,7 @@ impl Default for SlotState {
             shader_pm: Shader::Grid,
             shader_pico8: Shader::Shimmerless,
             pm_full_screen: false,
+            pico8_fill: false,
             resume_insert: true,
             resume_power_on: true,
             rewind: true,
@@ -1088,6 +1092,7 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("shader_pm={}\n", s.shader_pm.name()));
     text.push_str(&format!("shader_pico8={}\n", s.shader_pico8.name()));
     text.push_str(&format!("pm_full_screen={}\n", u8::from(s.pm_full_screen)));
+    text.push_str(&format!("pico8_fill={}\n", u8::from(s.pico8_fill)));
     if s.gb_sgb {
         text.push_str("gb_sgb=1\n");
     }
@@ -1240,6 +1245,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shader_pm = None;
     let mut shader_pico8 = None;
     let mut pm_full_screen = None;
+    let mut pico8_fill = None;
     let mut gb_sgb = None;
     let mut auto_load = None;
     let mut resume_insert = None;
@@ -1425,6 +1431,7 @@ fn parse(text: &str) -> Option<SlotState> {
                 shader_pico8 = Shader::parse(value).filter(|s| Shader::PICO8.contains(s))
             }
             "pm_full_screen" => pm_full_screen = flag(value),
+            "pico8_fill" => pico8_fill = flag(value),
             "gb_sgb" => gb_sgb = flag(value),
             "shader_lynx" => {
                 shader_lynx = Shader::parse(value).filter(|s| Shader::LYNX.contains(s))
@@ -1486,6 +1493,7 @@ fn parse(text: &str) -> Option<SlotState> {
         shader_pm: shader_pm.unwrap_or(fallback.shader_pm),
         shader_pico8: shader_pico8.unwrap_or(fallback.shader_pico8),
         pm_full_screen: pm_full_screen.unwrap_or(fallback.pm_full_screen),
+        pico8_fill: pico8_fill.unwrap_or(fallback.pico8_fill),
         resume_insert: resume_insert
             .or(auto_load.map(|(insert, _)| insert))
             .unwrap_or(fallback.resume_insert),

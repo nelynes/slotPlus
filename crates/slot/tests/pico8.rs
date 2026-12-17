@@ -309,4 +309,31 @@ fn l1_fills_a_fake08_games_height_and_r1_puts_it_back() {
     a.apply(Action::GbaUp(Btn::R1));
     a.update(1.0 / 60.0);
     assert_eq!(a.game_layout().rect, [168.0, 48.0, 384.0, 384.0], "R1, 3x again");
+    // The in-game Screen page's Stretch row is PICO-8's Fill, the same as L1 and R1, and the
+    // game keeps it.
+    use slot_ui::{QuickRow, QuickValue};
+    assert_eq!(a.quick_value(QuickRow::Stretch), Some(QuickValue::Off));
+    assert!(!a.in_game_hidden().contains(&QuickRow::Stretch));
+    a.apply(Action::QuickMenu);
+    for step in [QuickRow::Settings, QuickRow::PlayScreen, QuickRow::Stretch] {
+        for _ in 0..12 {
+            if a.in_game_menu() == Some(step) {
+                break;
+            }
+            a.apply(Action::GbaDown(Btn::Down));
+            a.apply(Action::GbaUp(Btn::Down));
+        }
+        assert_eq!(a.in_game_menu(), Some(step), "never reached {step:?}");
+        if step != QuickRow::Stretch {
+            a.apply(Action::GbaDown(Btn::A));
+            a.apply(Action::GbaUp(Btn::A));
+        }
+    }
+    a.apply(Action::GbaDown(Btn::Right));
+    a.apply(Action::GbaUp(Btn::Right));
+    assert_eq!(a.quick_value(QuickRow::Stretch), Some(QuickValue::On));
+    assert_eq!(
+        slot::video_mode::chosen_video_mode(d.path(), "Aardvark"),
+        Some(slot::video_mode::VideoMode::Stretch)
+    );
 }

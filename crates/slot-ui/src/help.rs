@@ -95,6 +95,7 @@ impl QuickRow {
             QuickRow::ScreenPm => "How Pokémon mini games look.",
             QuickRow::ScreenPico8 => "How PICO-8 games look.",
             QuickRow::Pico8Shader => "Shimmerless keeps pixels even when L1 fills the screen.",
+            QuickRow::Pico8Fill => "Fills the screen's height, still square. L1 and R1 too.",
             QuickRow::Shader
             | QuickRow::GbaShader
             | QuickRow::GbcShader
