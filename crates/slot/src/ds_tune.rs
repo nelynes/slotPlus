@@ -226,6 +226,8 @@ pub fn prepare(root: &Path, ds: bool) {
     *pending = None;
     *current = None;
     AUX.store(0, Ordering::Relaxed);
+    // slotPlus 3.4: a DS game's sound has a deeper reserve.
+    crate::audio::set_deep(ds);
     if !ds {
         return;
     }

@@ -826,6 +826,7 @@ impl Worker {
         self.shared
             .game_mhz
             .store((av.fps.max(0.0) * 1000.0).round() as u32, Ordering::Relaxed);
+        ring.fit();
         let device_hz = match ring.sample_rate() {
             0 => av.sample_rate,
             hz => hz as f64,
