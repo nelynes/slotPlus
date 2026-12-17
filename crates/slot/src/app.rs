@@ -8191,7 +8191,7 @@ impl App {
             // slotPlus: otherwise PokeDaisy's canvas holds its companion's text: no shader. Its DS
             // stage mixes the two screens with its own windows, so it has none either (3.4).
             Platform::PdGba | Platform::PdNds => Shader::Off,
-            // slotPlus 3.3: PICO-8 has no LCD to look like: Off or Shimmerless.
+            // slotPlus 3.3: PICO-8: Off or Shimmerless (and LCD from 3.4).
             Platform::Pico8 => self.state.shader_pico8,
         }
     }

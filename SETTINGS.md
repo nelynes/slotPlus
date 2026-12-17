@@ -107,7 +107,7 @@ How games play.
   - **Game Boy:** the same as Game Boy Color, plus Palette (Auto, Super Game Boy for games made for it, then the palettes)
   - **WonderSwan, Atari Lynx, Game Gear, NeoGeo Pocket, TurboGrafx-16, Nintendo DS:** Shader and Bezel
   - **Pokémon mini:** Shader, Bezel and Full Screen
-  - **PICO-8:** Shader (Off or Shimmerless)
+  - **PICO-8:** Shader (Off, LCD or Shimmerless)
 
 In a game, SELECT + B / A steps through that system's shaders. The [systems guide](SYSTEMS.md) has what each system's page offers.
 

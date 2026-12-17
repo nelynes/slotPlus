@@ -760,8 +760,8 @@ impl Shader {
     /// The Pokémon mini's unlit screen picks from the Game Boy's list, Transparent among them.
     pub const PM: [Shader; 6] = Shader::GB;
     /// slotPlus 3.3: PICO-8 had no LCD to imitate: Off, or Shimmerless to keep its pixels even
-    /// when the picture fills the screen's height (3.75x).
-    pub const PICO8: [Shader; 2] = [Shader::Off, Shader::Shimmerless];
+    /// when the picture fills the screen's height (3.75x). slotPlus 3.4: LCD too, for the look.
+    pub const PICO8: [Shader; 3] = [Shader::Off, Shader::Lcd3x, Shader::Shimmerless];
 
     pub fn name(self) -> &'static str {
         match self {
