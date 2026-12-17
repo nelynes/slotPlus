@@ -121,7 +121,7 @@ fn a_memory_pack_docks_down_into_the_adapter_cart_which_flies_in_to_its_place() 
     // On the shelf: only the pack, in two parts, where it stands.
     let start = ys(&draws(0.0));
     assert!(start.iter().all(|(t, x, _)| *t == PACK && *x == 300.0));
-    // Docked: the adapter's foot is the box's foot, and the pack's top is the adapter's top.
+    // Docked: the adapter's foot is the box's foot.
     let end = draws(1.0);
     let (adapter_y, adapter_h) = end
         .iter()
@@ -134,15 +134,35 @@ fn a_memory_pack_docks_down_into_the_adapter_cart_which_flies_in_to_its_place() 
         })
         .unwrap();
     assert!((adapter_y + adapter_h - 592.0).abs() < 0.01);
-    let head = end
+    // The pack is drawn over the adapter, down to the near lip of the slot in its top (52
+    // rows down), the rest being in the slot: its head, down to row 106 of its picture, stands
+    // out above the lip, its top a little above the adapter's.
+    let (pack_at, pack_y, pack_h) = end
         .iter()
-        .rev()
-        .find_map(|d| match d {
-            Draw::Part { tex, y, .. } if *tex == PACK => Some(*y),
+        .enumerate()
+        .find_map(|(i, d)| match d {
+            Draw::Part { tex, y, h, .. } if *tex == PACK => Some((i, *y, *h)),
             _ => None,
         })
         .unwrap();
-    assert!((head + 45.0 - adapter_y).abs() < 0.01);
+    let adapter_at = end
+        .iter()
+        .position(|d| matches!(d, Draw::Tex { tex, .. } if *tex == ADAPTER))
+        .unwrap();
+    assert!(pack_at > adapter_at, "the pack is in front of the adapter");
+    assert!((pack_y + pack_h - (adapter_y + 52.0)).abs() < 0.01);
+    assert!((pack_y + 106.0 - (adapter_y + 52.0)).abs() < 0.01);
+    assert!(pack_y + 45.0 < adapter_y);
+    // Dropping, the pack goes out of sight at that lip, as it goes into the slot.
+    let dropping = draws(0.85);
+    let cut = dropping
+        .iter()
+        .find_map(|d| match d {
+            Draw::Part { tex, y, h, .. } if *tex == PACK => Some(*y + *h),
+            _ => None,
+        })
+        .unwrap();
+    assert!((cut - (adapter_y + 52.0)).abs() < 0.01);
     // Half way, the adapter is still coming in from the right.
     let mid = ys(&draws(0.4));
     assert!(mid.iter().any(|(t, x, _)| *t == ADAPTER && *x > 300.0));

@@ -551,7 +551,15 @@ struct DockSpec {
     /// The adapter's rows that stay on top of the console when it goes in, drawn in front of
     /// the slot (the 32X's head); None when the whole adapter goes into the slot.
     adapter_head: Option<f32>,
+    /// slotPlus (GKD): the adapter's row where a cart dropping in front of it goes out of
+    /// sight, the near lip of the slot in its top (the Satellaview's dark opening). None
+    /// when the cart's head stays in front and the rest goes behind the adapter (the 32X).
+    mouth: Option<f32>,
 }
+
+/// slotPlus (GKD): how far through docking the cart comes to rest in the adapter: the end
+/// of its drop, when the click sounds.
+pub const DOCK_SEATED: f32 = 0.92;
 
 impl Dock {
     /// Where a docked pair's box `[y, h]` stands: as given, but no lower than leaves the
@@ -569,16 +577,19 @@ impl Dock {
 
     fn spec(self) -> DockSpec {
         match self {
-            // The pack's top stands 45 down its picture; its head seats in the adapter's
-            // recess, and the adapter is as wide as the cart's box.
+            // The pack drops in front of the adapter's top into the dark slot there, going
+            // out of sight at the slot's near lip (52 down the adapter) until only its head
+            // stands out of it: the head's foot (106 down the pack's picture) at the lip,
+            // its top a little above the adapter's. The adapter is as wide as the cart's box.
             Dock::Satellaview => DockSpec {
-                level: 45.0,
+                level: 106.0 - 52.0,
                 head_foot: 106.0,
                 box_w: crate::bitmaps::SNES_CART_W as f32,
                 box_h: crate::bitmaps::SNES_CART_H as f32,
                 adapter_w: crate::bitmaps::BSX_W as f32,
                 adapter_h: crate::bitmaps::BSX_H as f32,
                 adapter_head: None,
+                mouth: Some(52.0),
             },
             // A 32X cart goes two fifths of the way down into the slot in the 32X's top;
             // the 32X is half as wide again as the cart.
@@ -592,6 +603,7 @@ impl Dock {
                 // Only the stem goes into the console's slot; the head sits on top of it
                 // (the user), as the 32X sat on the Genesis.
                 adapter_head: Some(crate::bitmaps::X32A_HEAD_FOOT as f32),
+                mouth: None,
             },
         }
     }
@@ -628,6 +640,20 @@ pub fn draw_docked_in(
     out: &mut Vec<Draw>,
 ) {
     let g = DockGeometry::new(kind, canvas, [x, y, w, h], dock);
+    if let Some(mouth) = g.spec.mouth {
+        // In front of the adapter, cut off at its slot's near lip: the rest is in the slot.
+        if g.fly > 0.0 {
+            out.push(g.adapter(adapter, alpha));
+        }
+        let lip = match g.fly > 0.0 {
+            true => g.adapter_y + mouth * g.u,
+            false => f32::INFINITY,
+        };
+        if let Some(part) = g.above(pack, lip, [x, w], alpha) {
+            out.push(part);
+        }
+        return;
+    }
     // Below the head goes in behind the adapter; the head stays in front.
     out.push(g.part(pack, true, [x, w], alpha));
     if g.fly > 0.0 {
@@ -705,7 +731,7 @@ impl DockGeometry {
         let phase = |a: f32, b: f32| ((dock - a) / (b - a)).clamp(0.0, 1.0);
         let rise = ease(phase(0.0, 0.3));
         let fly = phase(0.22, 0.62);
-        let drop = phase(0.62, 0.92);
+        let drop = phase(0.62, DOCK_SEATED);
         let drop = drop * drop; // it falls, and stops in the slot
         let pack_dy = raised * rise + (docked - raised) * drop;
         // The adapter comes in from beyond the right edge, slowing as it arrives.
@@ -723,6 +749,35 @@ impl DockGeometry {
             aw,
             ah,
         }
+    }
+
+    /// The adapter where it is.
+    fn adapter(&self, adapter: TexId, alpha: f32) -> Draw {
+        Draw::Tex {
+            x: self.adapter_x,
+            y: self.adapter_y,
+            w: self.aw,
+            h: self.ah,
+            tex: adapter,
+            alpha,
+        }
+    }
+
+    /// The cart down to the screen row `lip`, below which it is in the adapter's slot; None
+    /// when none of it is above.
+    fn above(&self, pack: TexId, lip: f32, [x, w]: [f32; 2], alpha: f32) -> Option<Draw> {
+        let s = &self.spec;
+        let top = self.y + self.pack_dy;
+        let v1 = ((lip - top) / self.u).min(s.box_h);
+        (v1 > 0.0).then(|| Draw::Part {
+            x,
+            y: top,
+            w,
+            h: v1 * self.u,
+            tex: pack,
+            alpha,
+            uv: [0.0, 0.0, 1.0, v1 / s.box_h],
+        })
     }
 
     /// The cart's head, or (`below`) the rest of it, which goes down inside the adapter.

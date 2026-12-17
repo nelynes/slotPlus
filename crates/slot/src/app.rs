@@ -11303,6 +11303,12 @@ impl App {
             };
         let fly = self.ds_fly_rates();
         let clicks = self.cart_clicks();
+        // slotPlus (GKD): a memory pack or 32X cart clicks into its adapter too, as it comes
+        // to rest there, before the two go in together.
+        let docks_at = self
+            .seated_cart()
+            .is_some_and(|c| self.adapter_of(c).is_some())
+            .then(|| -DOCK_S * (1.0 - slot_ui::DOCK_SEATED) - Sfx::Insert.lead());
         let next = match &mut self.phase {
             Phase::Shelf => {
                 let shelf = &mut self.shelves[at].1;
@@ -11328,6 +11334,9 @@ impl App {
                 };
                 let at = SEATED_AT - clicks.0.lead() * fly.0;
                 touched = !*resumed && was < at && *t >= at;
+                if let Some(at) = docks_at {
+                    touched |= !*resumed && was < at && *t >= at;
+                }
                 (*t >= INSERT_S && *core_ready).then(|| Phase::Playing {
                     cart: std::mem::take(cart),
                 })
