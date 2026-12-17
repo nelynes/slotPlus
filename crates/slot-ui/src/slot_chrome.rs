@@ -557,11 +557,28 @@ struct DockSpec {
     /// sight, the near lip of the slot in its top (the Satellaview's dark opening). None
     /// when the cart's head stays in front and the rest goes behind the adapter (the 32X).
     mouth: Option<f32>,
+    /// The row of the cart's picture its top is at.
+    top: f32,
 }
 
 /// slotPlus (GKD): how far through docking the cart comes to rest in the adapter: the end
 /// of its drop, when the click sounds.
 pub const DOCK_SEATED: f32 = 0.92;
+
+/// How far below the top of the screen a raised cart's top stays.
+const DOCK_MARGIN: f32 = 6.0;
+
+impl DockSpec {
+    /// How far the cart rises from docked, in rows (up, so less than 0): clear of the
+    /// adapter's top, or, for a cart dropping in front of the adapter into the slot in its
+    /// top, only clear of that slot's lip.
+    fn raise(&self) -> f32 {
+        match self.mouth {
+            Some(_) => -(self.box_h - self.head_foot + 6.0),
+            None => -(self.box_h - self.level + 6.0),
+        }
+    }
+}
 
 impl Dock {
     /// Where a docked pair's box `[y, h]` stands: as given, but no lower than leaves the
@@ -592,6 +609,7 @@ impl Dock {
                 adapter_h: crate::bitmaps::BSX_H as f32,
                 adapter_head: None,
                 mouth: Some(52.0),
+                top: 45.0,
             },
             // A 32X cart goes two fifths of the way down into the slot in the 32X's top;
             // the 32X is half as wide again as the cart.
@@ -606,6 +624,7 @@ impl Dock {
                 // (the user), as the 32X sat on the Genesis.
                 adapter_head: Some(crate::bitmaps::X32A_HEAD_FOOT as f32),
                 mouth: None,
+                top: 0.0,
             },
         }
     }
@@ -651,13 +670,13 @@ pub fn draw_docked_in(
             true => g.adapter_y + mouth * g.u,
             false => f32::INFINITY,
         };
-        if let Some(part) = g.above(pack, lip, [x, w], alpha) {
+        if let Some(part) = g.above(pack, lip, alpha) {
             out.push(part);
         }
         return;
     }
     // Below the head goes in behind the adapter; the head stays in front.
-    out.push(g.part(pack, true, [x, w], alpha));
+    out.push(g.part(pack, true, alpha));
     if g.fly > 0.0 {
         out.push(Draw::Tex {
             x: g.adapter_x,
@@ -668,7 +687,7 @@ pub fn draw_docked_in(
             alpha,
         });
     }
-    out.push(g.part(pack, false, [x, w], alpha));
+    out.push(g.part(pack, false, alpha));
 }
 
 /// slotPlus (GKD): what of a docked pair stays in front of the console's slot, drawn after
@@ -703,12 +722,14 @@ pub fn draw_docked_front(
         alpha,
         uv: [0.0, 0.0, 1.0, head / s.adapter_h],
     });
-    out.push(g.part(pack, false, [x, w], alpha));
+    out.push(g.part(pack, false, alpha));
 }
 
 /// Where a docking pair's pieces are, `dock` of the way through.
 struct DockGeometry {
     spec: DockSpec,
+    x: f32,
+    w: f32,
     u: f32,
     y: f32,
     pack_dy: f32,
@@ -720,7 +741,25 @@ struct DockGeometry {
 }
 
 impl DockGeometry {
+    /// Where the pieces are; the pair drawn smaller about the box's foot when, raised, the
+    /// cart would go off the top of the screen (a large shelf zoom), which it no longer does
+    /// as the pair shrinks on its way into the slot.
     fn new(kind: Dock, canvas: Canvas, [x, y, w, h]: [f32; 4], dock: f32) -> Self {
+        let s = kind.spec();
+        let u = h / s.box_h;
+        let tallest = (s.adapter_h + s.level - s.top - s.raise()) * u;
+        let room = y + h - DOCK_MARGIN;
+        match tallest > room && tallest > 0.0 {
+            true => {
+                let k = room / tallest;
+                let (nw, nh) = (w * k, h * k);
+                Self::at(kind, canvas, [x + (w - nw) / 2.0, y + h - nh, nw, nh], dock)
+            }
+            false => Self::at(kind, canvas, [x, y, w, h], dock),
+        }
+    }
+
+    fn at(kind: Dock, canvas: Canvas, [x, y, w, h]: [f32; 4], dock: f32) -> Self {
         let s = kind.spec();
         let u = h / s.box_h;
         let ah = s.adapter_h * u;
@@ -729,7 +768,7 @@ impl DockGeometry {
         // The cart's picture is drawn at this offset down from the box: 0 on the shelf, its
         // level row at the adapter's top when docked, and over the adapter before it drops.
         let docked = adapter_y - (y + s.level * u);
-        let raised = docked - (s.box_h - s.level + 6.0) * u;
+        let raised = docked + s.raise() * u;
         let phase = |a: f32, b: f32| ((dock - a) / (b - a)).clamp(0.0, 1.0);
         let rise = ease(phase(0.0, 0.3));
         let fly = phase(0.22, 0.62);
@@ -742,6 +781,8 @@ impl DockGeometry {
         let to = x - (aw - w) / 2.0;
         DockGeometry {
             spec: s,
+            x,
+            w,
             u,
             y,
             pack_dy,
@@ -767,7 +808,8 @@ impl DockGeometry {
 
     /// The cart down to the screen row `lip`, below which it is in the adapter's slot; None
     /// when none of it is above.
-    fn above(&self, pack: TexId, lip: f32, [x, w]: [f32; 2], alpha: f32) -> Option<Draw> {
+    fn above(&self, pack: TexId, lip: f32, alpha: f32) -> Option<Draw> {
+        let (x, w) = (self.x, self.w);
         let s = &self.spec;
         let top = self.y + self.pack_dy;
         let v1 = ((lip - top) / self.u).min(s.box_h);
@@ -783,7 +825,8 @@ impl DockGeometry {
     }
 
     /// The cart's head, or (`below`) the rest of it, which goes down inside the adapter.
-    fn part(&self, pack: TexId, below: bool, [x, w]: [f32; 2], alpha: f32) -> Draw {
+    fn part(&self, pack: TexId, below: bool, alpha: f32) -> Draw {
+        let (x, w) = (self.x, self.w);
         let s = &self.spec;
         let (v0, v1) = match below {
             true => (s.head_foot, s.box_h),
