@@ -29,7 +29,7 @@ const LINE_TWO_MID: f32 = 216.0;
 const LEGEND_MID: f32 = 299.0;
 const LEGEND_ROW_W: f32 = 340.0;
 const WHITE: [u8; 3] = [0xff, 0xff, 0xff];
-pub const NO_NAME: &str = "Player 1";
+pub const NO_NAME: &str = slot_ui::lang::to_translate("Player 1");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InviteCard {
@@ -43,7 +43,7 @@ impl InviteCard {
     pub fn nickname(&self) -> &str {
         match self.heard.nickname.as_deref() {
             Some(name) if !name.trim().is_empty() => name,
-            _ => NO_NAME,
+            _ => slot_ui::lang::t(NO_NAME),
         }
     }
 
@@ -84,7 +84,7 @@ pub fn line_one_face(nickname: &str) -> UndoFace {
     };
     let width = |s: &str| text::line_width(font, s, whole.px, whole.tracking);
     let name = nickname.to_uppercase();
-    let rest = " WANTS TO PLAY".to_string();
+    let rest = format!(" {}", slot_ui::lang::t("WANTS TO PLAY"));
     let full = width(&format!("{name}{rest}"));
     let w = (full.ceil() as u32).clamp(1, LINE_MAX_W as u32);
     let h = LINE_ONE_H;
@@ -118,7 +118,11 @@ pub fn line_two_face(title: &str) -> UndoFace {
 }
 
 pub fn legend_faces() -> [UndoFace; 2] {
-    small_prompt_legends(footer_ink(false), "Not now", "Join")
+    small_prompt_legends(
+        footer_ink(false),
+        slot_ui::lang::t("Not now"),
+        slot_ui::lang::t("Join"),
+    )
 }
 
 fn rounded_distance(x: f32, y: f32, w: f32, h: f32, r: f32) -> f32 {

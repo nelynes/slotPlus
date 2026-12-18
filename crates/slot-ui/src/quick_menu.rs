@@ -1,6 +1,7 @@
 use crate::bitmaps::{button_legend, ButtonLegend};
 use crate::draw::{Canvas, Draw, TexId, OUT_H, OUT_W};
 use crate::icon::{Icon, WARNING_INK};
+use crate::lang::{t, to_translate};
 use crate::plate::{blit, word_face, word_ink, UndoFace, CAP_GAP, HINT_EDGE};
 use crate::power_menu::{MENU_H, MENU_INK, MENU_PAD, MENU_PX};
 use crate::slot_chrome::{opening, MOUTH_H};
@@ -2301,17 +2302,21 @@ pub fn quick_label_face(row: QuickRow, lit: bool) -> UndoFace {
 /// What the Turbo A and Turbo B rows are called while a WonderSwan game is
 /// playing. Its X and Y are also the Y pad with R1 held and the X pad in
 /// vertical games, so they are named as buttons, not as turbo.
-pub const WS_TURBO_LABELS: [&str; 2] = ["X Button", "Y Button"];
+pub const WS_TURBO_LABELS: [&str; 2] = [to_translate("X Button"), to_translate("Y Button")];
 
 pub fn ws_turbo_label_faces() -> [[UndoFace; 2]; 2] {
-    WS_TURBO_LABELS.map(|t| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t, ink)))
+    WS_TURBO_LABELS.map(|l| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t(l), ink)))
 }
 
 /// The Pokémon mini's own names for the L, R and Select rows on the In-Game controls page.
-pub const PM_BUTTON_LABELS: [&str; 3] = ["Shake", "C Button", "Power"];
+pub const PM_BUTTON_LABELS: [&str; 3] = [
+    to_translate("Shake"),
+    to_translate("C Button"),
+    to_translate("Power"),
+];
 
 pub fn pm_button_label_faces() -> [[UndoFace; 2]; 3] {
-    PM_BUTTON_LABELS.map(|t| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t, ink)))
+    PM_BUTTON_LABELS.map(|l| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t(l), ink)))
 }
 
 fn cap_centre(label: &fontdue::Font, h: u32) -> f32 {
@@ -2457,7 +2462,6 @@ pub(crate) fn quick_text_face(label: &str, colour: [u8; 3]) -> UndoFace {
 }
 
 pub fn quick_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
-    use crate::lang::t;
     let hint = Some(ink);
     [
         with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
@@ -2479,20 +2483,20 @@ pub fn quick_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
 pub fn picking_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
-        with_hint(button_face(ButtonLegend::A), "Select", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Unselect", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
-        with_hint(button_face(ButtonLegend::A), "Add", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Keep", hint, true),
-        with_hint(button_face(ButtonLegend::A), "Remove", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Drop", hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Select"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Unselect"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Add"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Keep"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Remove"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Drop"), hint, false),
     ]
 }
 
 /// slotPlus 3.4: B Back and A Swap, under the cart switcher.
 pub fn swap_legend_faces(ink: [u8; 3]) -> [UndoFace; 2] {
-    pick_legend_faces(ink, "Back", "Swap")
+    pick_legend_faces(ink, t("Back"), t("Swap"))
 }
 
 /// slotPlus 3.4: B and A, each with its word, for a choice made at the foot of the screen.
@@ -2506,7 +2510,6 @@ pub fn pick_legend_faces(ink: [u8; 3], back: &str, go: &str) -> [UndoFace; 2] {
 /// slotPlus 3.4: Add Game to PokeDaisy's legends: B Back and A Add on its reel, then B
 /// Cancel, X Copy and A Move under its question.
 pub fn daisy_legend_faces(ink: [u8; 3]) -> [UndoFace; 5] {
-    use crate::lang::t;
     [
         with_hint(button_face(ButtonLegend::B), t("Back"), Some(ink), true),
         with_hint(button_face(ButtonLegend::A), t("Add"), Some(ink), false),
@@ -2516,10 +2519,14 @@ pub fn daisy_legend_faces(ink: [u8; 3]) -> [UndoFace; 5] {
     ]
 }
 
+fn t_add(n: usize) -> String {
+    crate::lang::tf("Add {n}", &[("n", &n.to_string())])
+}
+
 pub fn add_legend(ink: [u8; 3], n: usize) -> UndoFace {
     with_hint(
         button_face(ButtonLegend::Start),
-        &format!("Add {n}"),
+        &t_add(n),
         Some(ink),
         false,
     )
@@ -2567,18 +2574,18 @@ pub fn quick_description_face(lines: &[&str]) -> UndoFace {
 pub fn core_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
     let hint = Some(ink);
     vec![
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Swap",
+            t("Swap"),
             hint,
             true,
         ),
-        with_hint(button_face(ButtonLegend::A), "Choose", hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Choose"), hint, false),
         // The Lynx rotation picker's chip goes any of four ways.
-        with_hint(four_way(), "Swap", hint, true),
+        with_hint(four_way(), t("Swap"), hint, true),
         // slotPlus: SELECT prints the game's achievement set.
-        with_hint(button_face(ButtonLegend::Select), "Print", hint, false),
+        with_hint(button_face(ButtonLegend::Select), t("Print"), hint, false),
     ]
 }
 
@@ -2586,66 +2593,66 @@ pub fn core_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
 pub fn link_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
     let hint = Some(ink);
     vec![
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
-        with_hint(button_face(ButtonLegend::Select), "Mode", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
+        with_hint(button_face(ButtonLegend::Select), t("Mode"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Swap",
+            t("Swap"),
             hint,
             false,
         ),
-        with_hint(button_face(ButtonLegend::A), "Link", hint, false),
-        with_hint(button_face(ButtonLegend::A), "OK", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
-        with_hint(button_face(ButtonLegend::A), "End Link", hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Link"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("OK"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("End Link"), hint, false),
     ]
 }
 
 pub fn clock_legend_faces(ink: [u8; 3]) -> [UndoFace; 6] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::A), "Done", hint, false),
-        with_hint(up_down_pair(), "Change", hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Done"), hint, false),
+        with_hint(up_down_pair(), t("Change"), hint, false),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Page",
+            t("Page"),
             hint,
             false,
         ),
-        with_hint(button_face(ButtonLegend::A), "Change", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Select", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Done", hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Change"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Select"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Done"), hint, true),
     ]
 }
 
 pub fn repair_legends(ink: [u8; 3]) -> [UndoFace; 2] {
-    prompt_legends(ink, "Not now", "Repair")
+    prompt_legends(ink, t("Not now"), t("Repair"))
 }
 
 pub fn update_legends(ink: [u8; 3]) -> [UndoFace; 3] {
-    let [cancel, install] = prompt_legends(ink, "Cancel", "Install");
+    let [cancel, install] = prompt_legends(ink, t("Cancel"), t("Install"));
     [
         cancel,
         install,
-        with_hint(button_face(ButtonLegend::B), "Back", Some(ink), true),
+        with_hint(button_face(ButtonLegend::B), t("Back"), Some(ink), true),
     ]
 }
 
 pub fn delete_legends(ink: [u8; 3]) -> [UndoFace; 2] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Keep", hint, true),
-        with_hint(button_face(ButtonLegend::X), "Delete", hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Keep"), hint, true),
+        with_hint(button_face(ButtonLegend::X), t("Delete"), hint, false),
     ]
 }
 
 pub fn fetch_choice_legends(ink: [u8; 3]) -> [UndoFace; 2] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Pick",
+            t("Pick"),
             hint,
             false,
         ),
@@ -2653,7 +2660,7 @@ pub fn fetch_choice_legends(ink: [u8; 3]) -> [UndoFace; 2] {
 }
 
 pub fn fetch_legends(ink: [u8; 3]) -> UndoFace {
-    with_hint(button_face(ButtonLegend::B), "Stop", Some(ink), true)
+    with_hint(button_face(ButtonLegend::B), t("Stop"), Some(ink), true)
 }
 
 fn small_button(which: ButtonLegend) -> UndoFace {
@@ -2668,7 +2675,7 @@ fn small_button(which: ButtonLegend) -> UndoFace {
 }
 
 pub fn print_stop_legend(ink: [u8; 3]) -> UndoFace {
-    with_hint(small_button(ButtonLegend::B), "Stop", Some(ink), true)
+    with_hint(small_button(ButtonLegend::B), t("Stop"), Some(ink), true)
 }
 
 /// slotPlus: the achievement printout's own legends, printed on the paper: Up/Down to
@@ -2680,14 +2687,19 @@ pub fn print_list_legends(ink: [u8; 3]) -> [UndoFace; 2] {
     let rgba = crate::art::cover_rgba(&pair.rgba, pair.w, pair.h, w, h).unwrap_or_default();
     let small = UndoFace { rgba, w, h };
     [
-        with_hint(small, "Scroll", Some(ink), true),
-        with_hint(small_button(ButtonLegend::B), "Done", Some(ink), true),
+        with_hint(small, t("Scroll"), Some(ink), true),
+        with_hint(small_button(ButtonLegend::B), t("Done"), Some(ink), true),
     ]
 }
 
 /// slotPlus 3.4: Y Easy Read, on an achievement list's sheet.
 pub fn print_easy_legend(ink: [u8; 3]) -> UndoFace {
-    with_hint(small_button(ButtonLegend::Y), "Easy Read", Some(ink), true)
+    with_hint(
+        small_button(ButtonLegend::Y),
+        t("Easy Read"),
+        Some(ink),
+        true,
+    )
 }
 
 /// slotPlus 3.4: the readable list's legends: Scroll, Y Paper, B Done.
@@ -2695,7 +2707,7 @@ pub fn print_easy_back_legends(ink: [u8; 3]) -> Vec<UndoFace> {
     let [scroll, done] = print_list_legends(ink);
     vec![
         scroll,
-        with_hint(small_button(ButtonLegend::Y), "Paper", Some(ink), true),
+        with_hint(small_button(ButtonLegend::Y), t("Paper"), Some(ink), true),
         done,
     ]
 }
@@ -2708,14 +2720,14 @@ pub fn small_prompt_legends(ink: [u8; 3], no: &str, yes: &str) -> [UndoFace; 2] 
 }
 
 pub fn fetch_skip_legend(ink: [u8; 3]) -> UndoFace {
-    with_hint(button_face(ButtonLegend::X), "Skip", Some(ink), false)
+    with_hint(button_face(ButtonLegend::X), t("Skip"), Some(ink), false)
 }
 
 /// slotPlus: Download Achievement Sets' X, which downloads every set again.
 pub fn ra_refresh_legend(ink: [u8; 3]) -> UndoFace {
     with_hint(
         button_face(ButtonLegend::X),
-        "Refresh All",
+        t("Refresh All"),
         Some(ink),
         false,
     )

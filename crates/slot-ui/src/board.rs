@@ -819,7 +819,7 @@ pub fn lynx_back_face(cart: &Cart) -> CartFace {
         let (x, y) = hold_socket_at(i);
         over(&mut face, &named_socket_face(name), x, y);
     }
-    if let Some(layout) = word_layout("Rotation", 100.0) {
+    if let Some(layout) = word_layout(crate::lang::t("Rotation"), 100.0) {
         let line_h = (NAME_PX * 1.4).ceil() as u32;
         let top = BACK_FLAT_Y + BACK_FLAT_H / 2 - line_h / 2;
         let mut band = CartFace {

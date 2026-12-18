@@ -541,10 +541,121 @@
   <string en="Side by Side">Side by Side</string>
   <string en="Picture in Picture">Picture in Picture</string>
 
+  <!-- crates/slot/src/achievement_ui.rs -->
+  <string en="Achievements Ready">Achievements Ready</string>
+  <string en="Achievements Paused">Achievements Paused</string>
+  <string en="Achievements On">Achievements On</string>
+
   <!-- crates/slot/src/app.rs -->
+  <string en="Host">Host</string>
+  <string en="Join">Join</string>
+  <string en="Favorites">Favorites</string>
+  <string en="All Games">All Games</string>
   <string en="Add to PokeDaisy">Add to PokeDaisy</string>
+  <string en="New Collection">New Collection</string>
+  <string en="Move">Move</string>
+  <string en="Name already exists, use a different name">Name already exists, use a different name</string>
+  <string en="Name not allowed, use a different name">Name not allowed, use a different name</string>
+  <string en="Not Set">Not Set</string>
+  <string en="Paired">Paired</string>
+  <string en="Wi-Fi Is Off">Wi-Fi Is Off</string>
+  <string en="Connecting to Wi-Fi">Connecting to Wi-Fi</string>
+  <string en="Signing In">Signing In</string>
+  <string en="All Done">All Done</string>
+  <string en="Stopped">Stopped</string>
+  <string en="Trying Again Soon">Trying Again Soon</string>
+  <string en="Wi-Fi Lost">Wi-Fi Lost</string>
+  <string en="Check Username and Password">Check Username and Password</string>
+  <string en="Sign In First">Sign In First</string>
+  <string en="Card Can't Be Written">Card Can't Be Written</string>
+  <string en="None on Card">None on Card</string>
+  <string en="Set">Set</string>
+  <string en="Token">Token</string>
+  <string en="Casual">Casual</string>
+  <string en="RetroAchievements Username">RetroAchievements Username</string>
+  <string en="RetroAchievements Password">RetroAchievements Password</string>
+  <string en="Add to which collection?">Add to which collection?</string>
   <string en="Rename">Rename</string>
+  <string en="1 cart has no art">1 cart has no art</string>
+  <string en="Real Label">Real Label</string>
+  <string en="Logo Only">Logo Only</string>
+  <string en="Stopping">Stopping</string>
+  <string en="Fetching Box Art">Fetching Box Art</string>
+  <string en="Applying Labels">Applying Labels</string>
+  <string en="Fetching Art">Fetching Art</string>
+  <string en="Clock Not Set">Clock Not Set</string>
+  <string en="Added">Added</string>
+  <string en="No Art Found">No Art Found</string>
+  <string en="Connecting">Connecting</string>
+  <string en="Scan with">Scan with</string>
+  <string en="Your phone">Your phone</string>
+  <string en="Or enter">Or enter</string>
+  <string en="Waiting">Waiting</string>
+  <string en="Can't reach">Can't reach</string>
+  <string en="the server">the server</string>
+  <string en="or later needed">or later needed</string>
+  <string en="Pairing">Pairing</string>
+  <string en="was denied">was denied</string>
+  <string en="expired">expired</string>
+  <string en="Not Connected">Not Connected</string>
+  <string en="Nothing was changed. Try again later.">Nothing was changed. Try again later.</string>
+  <string en="Checking for updates">Checking for updates</string>
+  <string en="An update is available">An update is available</string>
+  <string en="Updates are available">Updates are available</string>
+  <string en="Battery is low">Battery is low</string>
+  <string en="Plug in before updating BaseOS. A installs anyway.">Plug in before updating BaseOS. A installs anyway.</string>
+  <string en="Saves stay. Core starts on its own settings.">Saves stay. Core starts on its own settings.</string>
+  <string en="Could not fetch update info">Could not fetch update info</string>
+  <string en="Try again later.">Try again later.</string>
+  <string en="Invalid Password">Invalid Password</string>
+  <string en="Invalid Port">Invalid Port</string>
+  <string en="Not connected">Not connected</string>
+  <string en="Join a Wi-Fi network first.">Join a Wi-Fi network first.</string>
+  <string en="Enter a server first">Enter a server first</string>
+  <string en="Set Server before pairing.">Set Server before pairing.</string>
+  <string en="Gamebit failed">Gamebit failed</string>
+  <string en="Gamebit has stopped.">Gamebit has stopped.</string>
+  <string en="Could not join Wi-Fi">Could not join Wi-Fi</string>
+  <string en="Check Wi-Fi in the Online menu.">Check Wi-Fi in the Online menu.</string>
+  <string en="Could not connect">Could not connect</string>
+  <string en="Check the network has internet access.">Check the network has internet access.</string>
+  <string en="Could not check for updates">Could not check for updates</string>
+  <string en="Set the date and time, then try again.">Set the date and time, then try again.</string>
+  <string en="Download failed">Download failed</string>
+  <string en="The download was damaged">The download was damaged</string>
+  <string en="The update could not be read">The update could not be read</string>
+  <string en="Not enough space on the card">Not enough space on the card</string>
+  <string en="Free some space, then try again.">Free some space, then try again.</string>
+  <string en="BaseOS refused the update">BaseOS refused the update</string>
+  <string en="This changes every cart on that shelf">This changes every cart on that shelf</string>
+  <string en="and every cart added to it later.">and every cart added to it later.</string>
+  <string en="undo save">undo save</string>
+  <string en="undo load">undo load</string>
+  <string en="undo reset">undo reset</string>
+  <string en="Delete this screenshot?">Delete this screenshot?</string>
+  <string en="It cannot be brought back.">It cannot be brought back.</string>
+  <string en="They cannot be brought back.">They cannot be brought back.</string>
+  <string en="Removed from {name}">Removed from {name}</string>
+  <string en="Move {name}">Move {name}</string>
+  <string en="Added to {name}">Added to {name}</string>
+  <string en="Added {n} to {name}">Added {n} to {name}</string>
+  <string en="{n} of {all}">{n} of {all}</string>
+  <string en="{new} new, {old} refreshed">{new} new, {old} refreshed</string>
+  <string en="{new} new, {old} already">{new} new, {old} already</string>
+  <string en="{n} new">{n} new</string>
+  <string en="Remove last game from {name}?">Remove last game from {name}?</string>
+  <string en="Remove from {name}?">Remove from {name}?</string>
   <string en="Delete {name}?">Delete {name}?</string>
+  <string en="{n} carts have no art">{n} carts have no art</string>
+  <string en="Forget {name}?">Forget {name}?</string>
+  <string en="{name} is up to date">{name} is up to date</string>
+  <string en="{version}. X switches to {name}.">{version}. X switches to {name}.</string>
+  <string en="{version} is the latest version.">{version} is the latest version.</string>
+  <string en="Switch to {name}?">Switch to {name}?</string>
+  <string en="A installs {version}. Saves stay.">A installs {version}. Saves stay.</string>
+  <string en="Play {name} on {core}?">Play {name} on {core}?</string>
+  <string en="Delete {n} screenshots?">Delete {n} screenshots?</string>
+  <string en="Recording">Recording</string>
 
   <!-- crates/slot/src/app_daisy.rs -->
   <string en="Moving...">Moving...</string>
@@ -552,7 +663,28 @@
   <string en="Copying... {pct}%">Copying... {pct}%</string>
   <string en="Move or copy {name}? {size}">Move or copy {name}? {size}</string>
 
+  <!-- crates/slot/src/app_shelf.rs -->
+  <string en="SETUP">SETUP</string>
+  <string en="OFF">OFF</string>
+  <string en="ON">ON</string>
+  <string en="Sending">Sending</string>
+  <string en="All sent">All sent</string>
+  <string en="1 play to send">1 play to send</string>
+  <string en="{n} plays to send">{n} plays to send</string>
+
+  <!-- crates/slot/src/face_builder.rs -->
+  <string en="Mastered">Mastered</string>
+
   <!-- Settings: notes at the top of some pages (crates/slot/src/frontend.rs) -->
+  <string en="Back">Back</string>
+  <string en="Open">Open</string>
+  <string en="Apply">Apply</string>
+  <string en="Write">Write</string>
+  <string en="Change">Change</string>
+  <string en="Reset">Reset</string>
+  <string en="Hex">Hex</string>
+  <string en="Done">Done</string>
+  <string en="Set the clock">Set the clock</string>
   <string en="Delete">Delete</string>
   <string en="Deleting...">Deleting...</string>
   <string en="Keep">Keep</string>
@@ -560,24 +692,240 @@
   <string en="Hold SELECT to change this game only.">Hold SELECT to change this game only.</string>
   <string en="Changes affect only this game.">Changes affect only this game.</string>
   <string en="Hold SELECT to change the whole shelf.">Hold SELECT to change the whole shelf.</string>
+  <string en="Caching New Labels">Caching New Labels</string>
+  <string en="Restarting">Restarting</string>
+  <string en="Powering Down">Powering Down</string>
+  <string en="Repairing SD Card">Repairing SD Card</string>
   <string en="Supports single button and MENU+button.">Supports single button and MENU+button.</string>
   <string en="Supports single button and two button chords.">Supports single button and two button chords.</string>
+  <string en="Linked">Linked</string>
+  <string en="Repair the SD card?">Repair the SD card?</string>
+  <string en="slot restarts when it is done.">slot restarts when it is done.</string>
+  <string en="Delete this save state?">Delete this save state?</string>
+  <string en="Hold to Clean All">Hold to Clean All</string>
+  <string en="Cancel">Cancel</string>
+  <string en="Clean all carts?">Clean all carts?</string>
+  <string en="Every cart loses its dust and wear,">Every cart loses its dust and wear,</string>
+  <string en="and every sealed cart is opened.">and every sealed cart is opened.</string>
+  <string en="Hold B for 5 seconds to clean them all.">Hold B for 5 seconds to clean them all.</string>
+  <string en="Keep holding B">Keep holding B</string>
+  <string en="Turn On">Turn On</string>
+  <string en="Turn on Kid Mode?">Turn on Kid Mode?</string>
+  <string en="Settings and editing lock.">Settings and editing lock.</string>
+  <string en="To unlock, hold START, SELECT, L2 and R2">To unlock, hold START, SELECT, L2 and R2</string>
+  <string en="while turning on.">while turning on.</string>
+  <string en="Reset all controls?">Reset all controls?</string>
+  <string en="Every button goes back to its default.">Every button goes back to its default.</string>
+  <string en="Reset all shortcuts?">Reset all shortcuts?</string>
+  <string en="Every shortcut goes back to its default.">Every shortcut goes back to its default.</string>
+  <string en="Reset all shelf keys?">Reset all shelf keys?</string>
+  <string en="Every shelf key goes back to its default.">Every shelf key goes back to its default.</string>
+
+  <!-- crates/slot/src/invite_card.rs -->
+  <string en="WANTS TO PLAY">WANTS TO PLAY</string>
+  <string en="Not now">Not now</string>
+  <string en="Player 1">Player 1</string>
+
+  <!-- crates/slot/src/link_start.rs -->
+  <string en="Waiting for a friend">Waiting for a friend</string>
+  <string en="The radio did not come up">The radio did not come up</string>
+  <string en="No one joined, try again">No one joined, try again</string>
+  <string en="Lost the connection">Lost the connection</string>
+  <string en="The cable came loose">The cable came loose</string>
+  <string en="Cancelled">Cancelled</string>
+  <string en="Check logs">Check logs</string>
+
+  <!-- crates/slot/src/monthly.rs -->
+  <string en="JANUARY">JANUARY</string>
+  <string en="FEBRUARY">FEBRUARY</string>
+  <string en="MARCH">MARCH</string>
+  <string en="APRIL">APRIL</string>
+  <string en="MAY">MAY</string>
+  <string en="JUNE">JUNE</string>
+  <string en="JULY">JULY</string>
+  <string en="AUGUST">AUGUST</string>
+  <string en="SEPTEMBER">SEPTEMBER</string>
+  <string en="OCTOBER">OCTOBER</string>
+  <string en="NOVEMBER">NOVEMBER</string>
+  <string en="DECEMBER">DECEMBER</string>
+
+  <!-- crates/slot/src/network_faces.rs -->
+  <string en="Retry">Retry</string>
+  <string en="Scan">Scan</string>
+  <string en="Connect">Connect</string>
+  <string en="Forget">Forget</string>
+  <string en="{name} was forgotten">{name} was forgotten</string>
+
+  <!-- crates/slot/src/networks.rs -->
+  <string en="Connected">Connected</string>
+  <string en="IP Address">IP Address</string>
+  <string en="Auto-Join">Auto-Join</string>
+  <string en="Wi-Fi Off">Wi-Fi Off</string>
+  <string en="None">None</string>
+  <string en="Other Network">Other Network</string>
+  <string en="Enter Password">Enter Password</string>
+  <string en="Scan for Networks">Scan for Networks</string>
+  <string en="Turn on Wi-Fi to see networks">Turn on Wi-Fi to see networks</string>
+  <string en="Scanning for networks">Scanning for networks</string>
+  <string en="Network Name">Network Name</string>
+  <string en="Leave it empty for an open network">Leave it empty for an open network</string>
+
+  <!-- crates/slot/src/romm/jobs.rs -->
+  <string en="Installs off on server">Installs off on server</string>
+  <string en="Pairing lacks permissions">Pairing lacks permissions</string>
+
+  <!-- crates/slot/src/set_print.rs -->
+  <string en="JAN">JAN</string>
+  <string en="FEB">FEB</string>
+  <string en="MAR">MAR</string>
+  <string en="APR">APR</string>
+  <string en="JUN">JUN</string>
+  <string en="JUL">JUL</string>
+  <string en="AUG">AUG</string>
+  <string en="SEP">SEP</string>
+  <string en="OCT">OCT</string>
+  <string en="NOV">NOV</string>
+  <string en="DEC">DEC</string>
+
+  <!-- crates/slot/src/studio_view.rs -->
+  <string en="Automatic">Automatic</string>
+  <string en="Custom">Custom</string>
+  <string en="Existing">Existing</string>
+  <string en="Handwritten">Handwritten</string>
+  <string en="Label Printer">Label Printer</string>
+  <string en="Label Color">Label Color</string>
+  <string en="Shell Color">Shell Color</string>
+  <string en="Finish">Finish</string>
+  <string en="Shape">Shape</string>
+  <string en="Solid">Solid</string>
+  <string en="Clear">Clear</string>
+  <string en="Glitter">Glitter</string>
+  <string en="Notched">Notched</string>
+  <string en="Rounded">Rounded</string>
+  <string en="Custom Shell">Custom Shell</string>
+  <string en="Custom Label">Custom Label</string>
+  <string en="Shell Hex">Shell Hex</string>
+  <string en="Label Hex">Label Hex</string>
+  <string en="No Connection">No Connection</string>
+  <string en="No New Labels">No New Labels</string>
+  <string en="No Other Labels">No Other Labels</string>
+
+  <!-- crates/slot/src/wifi/attempt.rs -->
+  <string en="Wrong Password">Wrong Password</string>
+  <string en="Not Found">Not Found</string>
+  <string en="No IP Address">No IP Address</string>
+  <string en="Could Not Connect">Could Not Connect</string>
+  <string en="Authenticating">Authenticating</string>
+  <string en="Getting IP">Getting IP</string>
+
+  <!-- crates/slot-ui/src/board.rs -->
+  <string en="Rotation">Rotation</string>
 
   <!-- crates/slot-ui/src/cart.rs -->
   <string en="Add Game to PokeDaisy">Add Game to PokeDaisy</string>
 
+  <!-- crates/slot-ui/src/clock.rs -->
+  <string en="Set Automatically">Set Automatically</string>
+  <string en="Date">Date</string>
+  <string en="Time">Time</string>
+  <string en="City">City</string>
+  <string en="Clock">Clock</string>
+  <string en="24-Hour">24-Hour</string>
+  <string en="12-Hour">12-Hour</string>
+
+  <!-- crates/slot-ui/src/guide.rs -->
+  <string en="Scroll">Scroll</string>
+  <string en="Page">Page</string>
+  <string en="Pan">Pan</string>
+  <string en="Zoom">Zoom</string>
+  <string en="Wrap">Wrap</string>
+  <string en="Guide Help">Guide Help</string>
+  <string en="Close">Close</string>
+  <string en="Help">Help</string>
+
+  <!-- crates/slot-ui/src/keyboard.rs -->
+  <string en="Shift">Shift</string>
+  <string en="Space">Space</string>
+  <string en="Cursor">Cursor</string>
+  <string en="Keyboard Help">Keyboard Help</string>
+
+  <!-- crates/slot-ui/src/pico8.rs -->
+  <string en="Find new carts">Find new carts</string>
+
+  <!-- crates/slot-ui/src/polaroids.rs -->
+  <string en="just now">just now</string>
+  <string en="{n} min ago">{n} min ago</string>
+  <string en="{n} hr ago">{n} hr ago</string>
+  <string en="Load">Load</string>
+
+  <!-- crates/slot-ui/src/printout.rs -->
+  <string en="UNDER A MINUTE">UNDER A MINUTE</string>
+  <string en="ACHIEVEMENTS">ACHIEVEMENTS</string>
+  <string en="MASTERED">MASTERED</string>
+  <string en="1 PT">1 PT</string>
+  <string en="EARNED">EARNED</string>
+  <string en="MONTHLY PLAY">MONTHLY PLAY</string>
+  <string en="1 GAME">1 GAME</string>
+  <string en="1 GAME, NEW">1 GAME, NEW</string>
+  <string en="MOST PLAYED">MOST PLAYED</string>
+  <string en="NEW">NEW</string>
+  <string en="NONE EARNED">NONE EARNED</string>
+  <string en="1 EARNED">1 EARNED</string>
+  <string en="{m} M">{m} M</string>
+  <string en="{h} H {m} M">{h} H {m} M</string>
+  <string en="{n} PTS">{n} PTS</string>
+  <string en="POINTS  {got} / {all}">POINTS  {got} / {all}</string>
+  <string en="PRINTED {date}">PRINTED {date}</string>
+  <string en="{n} GAMES">{n} GAMES</string>
+  <string en="{n} GAMES  ·  {k} NEW">{n} GAMES  ·  {k} NEW</string>
+  <string en="{n} EARNED">{n} EARNED</string>
+
   <!-- Settings: what the buttons do, along the foot of the screen (crates/slot-ui/src/quick_menu.rs) -->
-  <string en="Back">Back</string>
-  <string en="Change">Change</string>
-  <string en="Open">Open</string>
   <string en="Restart">Restart</string>
-  <string en="Set">Set</string>
-  <string en="Clear">Clear</string>
   <string en="Reset All">Reset All</string>
+  <string en="Unselect">Unselect</string>
   <string en="Add">Add</string>
-  <string en="Cancel">Cancel</string>
+  <string en="Remove">Remove</string>
+  <string en="Drop">Drop</string>
+  <string en="Swap">Swap</string>
   <string en="Copy">Copy</string>
-  <string en="Move">Move</string>
+  <string en="Choose">Choose</string>
+  <string en="Print">Print</string>
+  <string en="Link">Link</string>
+  <string en="OK">OK</string>
+  <string en="End Link">End Link</string>
+  <string en="Repair">Repair</string>
+  <string en="Install">Install</string>
+  <string en="Pick">Pick</string>
+  <string en="Stop">Stop</string>
+  <string en="Easy Read">Easy Read</string>
+  <string en="Paper">Paper</string>
+  <string en="Skip">Skip</string>
+  <string en="Refresh All">Refresh All</string>
+  <string en="Add {n}">Add {n}</string>
+  <string en="X Button">X Button</string>
+  <string en="Y Button">Y Button</string>
+  <string en="Shake">Shake</string>
+  <string en="C Button">C Button</string>
+  <string en="Power">Power</string>
+
+  <!-- crates/slot-ui/src/readable.rs -->
+  <string en="1 point">1 point</string>
+  <string en="{n} of {all} earned  ·  {got} of {points} points">{n} of {all} earned  ·  {got} of {points} points</string>
+  <string en="{n} points">{n} points</string>
+  <string en="{points}  ·  Earned {date}">{points}  ·  Earned {date}</string>
+  <string en="{points}  ·  Earned">{points}  ·  Earned</string>
+  <string en="{points}  ·  Not yet earned">{points}  ·  Not yet earned</string>
+
+  <!-- crates/slot-ui/src/receipt.rs -->
+  <string en="SCAN OR GO TO">SCAN OR GO TO</string>
+  <string en="PIN  {pin}">PIN  {pin}</string>
+
+  <!-- crates/slot-ui/src/shot_viewer.rs -->
+  <string en="View">View</string>
+  <string en="Zoom Out">Zoom Out</string>
+  <string en="Multi">Multi</string>
+  <string en="Tick">Tick</string>
 
   <!-- Toasts with a name in them ({name} stays as it is) (crates/slot-ui/src/toast.rs) -->
   <string en="Same as Console {name}">Same as Console {name}</string>

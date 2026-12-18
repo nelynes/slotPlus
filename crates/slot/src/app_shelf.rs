@@ -1,6 +1,7 @@
 //! slotPlus 3.4: RetroShelf in the app: the session being played, the queue going out,
 //! and Online → RetroShelf's page. The network work is the `retroshelf` worker's.
 
+use slot_ui::lang::{t, tf};
 use std::path::Path;
 
 use slot_input::{Action, Btn};
@@ -270,15 +271,15 @@ impl App {
     /// RetroShelf's own row on Online, and the Status row on its page.
     pub(super) fn shelf_texts(&self) -> [String; 2] {
         let row = match (self.shelf.conf.linked(), self.shelf.conf.paused) {
-            (false, _) => "SETUP",
-            (true, true) => "OFF",
-            (true, false) => "ON",
+            (false, _) => t("SETUP"),
+            (true, true) => t("OFF"),
+            (true, false) => t("ON"),
         };
         let status = match (self.shelf.sending, self.shelf.queued) {
-            (Some(_), _) => "Sending".to_string(),
-            (None, 0) => "All sent".to_string(),
-            (None, 1) => "1 play to send".to_string(),
-            (None, n) => format!("{n} plays to send"),
+            (Some(_), _) => t("Sending").to_string(),
+            (None, 0) => t("All sent").to_string(),
+            (None, 1) => t("1 play to send").to_string(),
+            (None, n) => tf("{n} plays to send", &[("n", &n.to_string())]),
         };
         [row.to_string(), status]
     }

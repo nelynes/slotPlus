@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use slot_ui::lang::{t, tf};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -68,7 +69,7 @@ use slot_store::{
     Binding, CarouselKeys, Controls, Device, GameButton, Modifier, ShortcutKeys, LID_OFF_MIN,
 };
 
-pub const RECORDING: &str = "Recording";
+pub const RECORDING: &str = slot_ui::lang::to_translate("Recording");
 pub const CLASH_MARK: &str = "!";
 
 #[derive(Copy, Clone, Debug)]
@@ -413,8 +414,8 @@ impl LinkRow {
 
     pub fn text(self) -> &'static str {
         match self {
-            LinkRow::Host => "Host",
-            LinkRow::Join => "Join",
+            LinkRow::Host => t("Host"),
+            LinkRow::Join => t("Join"),
         }
     }
 
@@ -635,12 +636,12 @@ impl Rack {
 
     fn name(self) -> &'static str {
         match self {
-            Rack::Recents => "Recents",
-            Rack::Favorites => "Favorites",
+            Rack::Recents => t("Recents"),
+            Rack::Favorites => t("Favorites"),
             Rack::Collection(_) => "",
             Rack::Of(p) => p.name(),
-            Rack::AllGames => "All Games",
-            Rack::Adding => slot_ui::lang::t("Add to PokeDaisy"),
+            Rack::AllGames => t("All Games"),
+            Rack::Adding => t("Add to PokeDaisy"),
         }
     }
 }
@@ -2710,7 +2711,7 @@ impl App {
         if self.collections[i].games.is_empty() {
             self.delete_collection(i);
         }
-        self.say_collection(format!("Removed from {name}"));
+        self.say_collection(tf("Removed from {name}", &[("name", &name)]));
         self.note_shelf();
     }
 
@@ -2749,7 +2750,7 @@ impl App {
     fn choice_name(&self, c: crate::editing::Choice) -> &str {
         match c {
             crate::editing::Choice::Collection(i) => &self.collections[i].name,
-            crate::editing::Choice::New => "New Collection",
+            crate::editing::Choice::New => t("New Collection"),
         }
     }
 
@@ -3000,9 +3001,9 @@ impl App {
 
     pub fn moving(&self) -> Option<String> {
         match self.edit.as_ref()? {
-            crate::editing::Edit::MovingGame { .. } => Some("Move".to_string()),
+            crate::editing::Edit::MovingGame { .. } => Some(t("Move").to_string()),
             crate::editing::Edit::MovingCollection { row, at, .. } => {
-                Some(format!("Move {}", row[*at]))
+                Some(tf("Move {name}", &[("name", &row[*at])]))
             }
             _ => None,
         }
@@ -3093,7 +3094,7 @@ impl App {
             Action::GbaDown(Btn::A) => {
                 return match self.picked() {
                     Some(Choice::New) => self.open_keyboard(
-                        "New Collection",
+                        t("New Collection"),
                         None,
                         KeyboardFor::CollectionName,
                         slot_ui::Layout::General,
@@ -3212,8 +3213,8 @@ impl App {
             }
         }
         self.say_collection(match added.len() {
-            1 => format!("Added to {name}"),
-            n => format!("Added {n} to {name}"),
+            1 => tf("Added to {name}", &[("name", &name)]),
+            n => tf("Added {n} to {name}", &[("n", &n.to_string()), ("name", &name)]),
         });
         self.note_shelf();
     }
@@ -3240,13 +3241,13 @@ impl App {
                 .iter()
                 .any(|c| c.name.eq_ignore_ascii_case(&name));
             let why = match taken {
-                true => "Name already exists, use a different name",
-                false => "Name not allowed, use a different name",
+                true => t("Name already exists, use a different name"),
+                false => t("Name not allowed, use a different name"),
             };
             match self.keyboard.as_mut() {
                 Some((kb, _)) => kb.refuse(why),
                 None => self.open_keyboard(
-                    "New Collection",
+                    t("New Collection"),
                     Some(why),
                     KeyboardFor::CollectionName,
                     slot_ui::Layout::General,
@@ -4382,7 +4383,7 @@ impl App {
             .iter()
             .find(|(r, _)| self.rack_key(*r) == self.state.kid_shelf)
             .map(|(r, _)| self.rack_name(*r).to_string())
-            .unwrap_or_else(|| "All Games".to_string())
+            .unwrap_or_else(|| t("All Games").to_string())
     }
 
     fn step_kid_mode(&mut self, right: bool) {
@@ -4439,7 +4440,7 @@ impl App {
     pub fn romm_texts(&self) -> [String; 6] {
         let host = self.romm.host();
         let server = match host.is_empty() {
-            true => "Not Set".to_string(),
+            true => t("Not Set").to_string(),
             false if host.chars().count() > ROMM_HOST_SHOWN => {
                 let head: String = host.chars().take(ROMM_HOST_SHOWN - 3).collect();
                 format!("{head}...")
@@ -4453,7 +4454,7 @@ impl App {
         }
         .to_string();
         let port = self.romm.port.map(|p| p.to_string()).unwrap_or_default();
-        let status = self.romm_note.clone().unwrap_or("Paired".to_string());
+        let status = self.romm_note.clone().unwrap_or(t("Paired").to_string());
         let [shelf, shelf_status] = self.shelf_texts();
         [row, server, port, status, shelf, shelf_status]
     }
@@ -4641,7 +4642,7 @@ impl App {
 
     pub fn overlay_label(&self, platform: Platform) -> String {
         self.resolved_overlay(platform)
-            .map_or_else(|| "Off".to_string(), |e| e.name)
+            .map_or_else(|| t("Off").to_string(), |e| e.name)
     }
 
     fn cycle_overlay(&mut self, platform: Platform, right: bool) {
@@ -5797,11 +5798,11 @@ impl App {
         let status = match r.state {
             ScanState::Idle if !self.ra_scan_started => {
                 match self.state.wifi_off || !self.wifi_configured() {
-                    true => "Wi-Fi Is Off".into(),
-                    false => "Connecting to Wi-Fi".into(),
+                    true => t("Wi-Fi Is Off").into(),
+                    false => t("Connecting to Wi-Fi").into(),
                 }
             }
-            ScanState::Idle | ScanState::SigningIn => "Signing In".into(),
+            ScanState::Idle | ScanState::SigningIn => t("Signing In").into(),
             ScanState::Running => {
                 let name = slot_ui::clean_label(&r.game);
                 match name.chars().count() > 26 {
@@ -5809,33 +5810,41 @@ impl App {
                     false => name,
                 }
             }
-            ScanState::Done => "All Done".into(),
-            ScanState::Stopped => "Stopped".into(),
-            ScanState::Offline if self.ra_scan_lost_at.is_some() => "Trying Again Soon".into(),
-            ScanState::Offline => "Wi-Fi Lost".into(),
-            ScanState::SignInFailed => "Check Username and Password".into(),
-            ScanState::NoAccount => "Sign In First".into(),
-            ScanState::CardError => "Card Can't Be Written".into(),
+            ScanState::Done => t("All Done").into(),
+            ScanState::Stopped => t("Stopped").into(),
+            ScanState::Offline if self.ra_scan_lost_at.is_some() => t("Trying Again Soon").into(),
+            ScanState::Offline => t("Wi-Fi Lost").into(),
+            ScanState::SignInFailed => t("Check Username and Password").into(),
+            ScanState::NoAccount => t("Sign In First").into(),
+            ScanState::CardError => t("Card Can't Be Written").into(),
         };
         let systems = match r.systems {
-            0 if r.state == ScanState::Done => "None on Card".into(),
+            0 if r.state == ScanState::Done => t("None on Card").into(),
             0 => "-".into(),
-            n => format!("{} of {n}", r.system.max(1).min(n)),
+            n => tf(
+                "{n} of {all}",
+                &[("n", &r.system.max(1).min(n).to_string()), ("all", &n.to_string())],
+            ),
         };
         [
             status,
             systems,
             // Sets an earlier run this visit saved count as already in a pick-up's report.
             match r.refresh {
-                true => format!("{} new, {} refreshed", r.new, r.refreshed),
-                false => format!(
-                    "{} new, {} already",
-                    r.new + new_before,
-                    r.already.saturating_sub(new_before)
+                true => tf(
+                    "{new} new, {old} refreshed",
+                    &[("new", &r.new.to_string()), ("old", &r.refreshed.to_string())],
+                ),
+                false => tf(
+                    "{new} new, {old} already",
+                    &[
+                        ("new", &(r.new + new_before).to_string()),
+                        ("old", &r.already.saturating_sub(new_before).to_string()),
+                    ],
                 ),
             },
             r.none.to_string(),
-            format!("{} new", r.badges + badges_before),
+            tf("{n} new", &[("n", &(r.badges + badges_before).to_string())]),
         ]
     }
 
@@ -5870,19 +5879,19 @@ impl App {
     pub fn achievements_values(&self) -> [String; 8] {
         let s = &self.achievement_settings;
         let name = match s.username.is_empty() {
-            true => "Not Set".to_string(),
+            true => t("Not Set").to_string(),
             false => s.username.clone(),
         };
         let password = match (s.has_password, s.has_token) {
-            (true, _) => "Set",
-            (false, true) => "Token",
-            (false, false) => "Not Set",
+            (true, _) => t("Set"),
+            (false, true) => t("Token"),
+            (false, false) => t("Not Set"),
         };
         let [status, systems, sets, none, badges] = self.ra_scan_values();
         [
             name,
             password.into(),
-            "Casual".into(),
+            t("Casual").into(),
             status,
             systems,
             sets,
@@ -7860,7 +7869,7 @@ impl App {
             .filter(|r| r.binds())
             .map(|r| self.bound_text(*r))
             .collect();
-        texts.push(RECORDING.to_string());
+        texts.push(t(RECORDING).to_string());
         texts.sort();
         texts.dedup();
         texts
@@ -7882,7 +7891,7 @@ impl App {
                     return None;
                 }
                 let text = match self.capture_row() == Some(*r) {
-                    true => RECORDING.to_string(),
+                    true => t(RECORDING).to_string(),
                     false => self.bound_text(*r),
                 };
                 self.binding_faces.get(&text).copied()
@@ -8528,6 +8537,7 @@ impl App {
     /// what loads.
     fn draw_hand_off(&self, out: &mut Vec<Draw>) {
         let text = match &self.hand_off {
+            // PICO-8's own lettering, which has only these letters: stays in English.
             Some(HandOff::Splore { .. }) => "Loading Splore...",
             Some(HandOff::Cart { .. }) => "Loading PICO-8...",
             None => return,
@@ -10133,14 +10143,14 @@ impl App {
                 let name = self.achievement_settings.username.clone();
                 let kb = slot_ui::Keyboard::new(
                     slot_ui::Layout::General,
-                    "RetroAchievements Username",
+                    t("RetroAchievements Username"),
                     None,
                     &name,
                 );
                 self.keyboard = Some((kb, KeyboardFor::AchievementsUser));
             }
             QuickRow::RaPassword => self.open_keyboard(
-                "RetroAchievements Password",
+                t("RetroAchievements Password"),
                 Some(&self.achievement_settings.username.clone())
                     .filter(|n| !n.is_empty())
                     .map(String::as_str),
@@ -10161,7 +10171,7 @@ impl App {
             QuickRow::Nickname => {
                 let text = self.state.nickname.clone();
                 self.open_keyboard(
-                    "Nickname",
+                    t("Nickname"),
                     None,
                     KeyboardFor::Nickname,
                     slot_ui::Layout::General,
@@ -10171,7 +10181,7 @@ impl App {
             QuickRow::RommServer => {
                 let text = self.romm.server.clone();
                 self.open_keyboard(
-                    "Server",
+                    t("Server"),
                     None,
                     KeyboardFor::RommServer,
                     slot_ui::Layout::Host,
@@ -10181,7 +10191,7 @@ impl App {
             QuickRow::RommPort => {
                 let text = self.romm.port.map(|p| p.to_string()).unwrap_or_default();
                 self.open_keyboard(
-                    "Port",
+                    t("Port"),
                     None,
                     KeyboardFor::RommPort,
                     slot_ui::Layout::Numeric,
@@ -14320,14 +14330,14 @@ impl App {
         use crate::editing::Edit;
         match self.edit.as_ref()? {
             Edit::Selecting { .. } => None,
-            Edit::Choosing { .. } => Some(("Add to which collection?".to_string(), false)),
+            Edit::Choosing { .. } => Some((t("Add to which collection?").to_string(), false)),
             Edit::Removing {
                 collection, last, ..
             } => {
                 let name = &self.collections[*collection].name;
                 Some(match last {
-                    true => (format!("Remove last game from {name}?"), true),
-                    false => (format!("Remove from {name}?"), false),
+                    true => (tf("Remove last game from {name}?", &[("name", name)]), true),
+                    false => (tf("Remove from {name}?", &[("name", name)]), false),
                 })
             }
             Edit::MovingGame { .. } | Edit::MovingCollection { .. } => {
@@ -14348,7 +14358,7 @@ impl App {
         self.collections
             .iter()
             .map(|c| c.name.clone())
-            .chain(std::iter::once("New Collection".to_string()))
+            .chain(std::iter::once(t("New Collection").to_string()))
             .collect()
     }
 
@@ -18285,40 +18295,43 @@ impl App {
     }
 
     pub fn fetch_art_lines(&self) -> Vec<String> {
-        let carts = |n: usize, one: &str, many: &str| match n {
-            1 => format!("1 cart {one}"),
-            n => format!("{n} carts {many}"),
+        let missing_art = |n: usize| match n {
+            1 => t("1 cart has no art").to_string(),
+            n => tf("{n} carts have no art", &[("n", &n.to_string())]),
+        };
+        let of = |n: usize, all: usize| {
+            tf("{n} of {all}", &[("n", &n.to_string()), ("all", &all.to_string())])
         };
         match &self.fetch_art {
             None => Vec::new(),
             Some(FetchArt::Choice { missing, .. }) => vec![
-                "Fetch Missing Art".into(),
-                carts(*missing, "has no art", "have no art"),
-                "Real Label".into(),
-                "Logo Only".into(),
+                t("Fetch Missing Art").into(),
+                missing_art(*missing),
+                t("Real Label").into(),
+                t("Logo Only").into(),
             ],
             Some(FetchArt::Running(run)) if run.boxes => match (run.stopping, run.counted) {
-                (true, _) => vec!["Stopping".into()],
+                (true, _) => vec![t("Stopping").into()],
                 (false, true) => vec![
-                    "Fetching Box Art".into(),
-                    format!("{} of {}", run.landed + run.missed.len(), run.total),
+                    t("Fetching Box Art").into(),
+                    of(run.landed + run.missed.len(), run.total),
                 ],
-                (false, false) if !self.wifi_up() => vec!["Connecting to Wi-Fi".into()],
-                (false, false) => vec!["Fetching Box Art".into()],
+                (false, false) if !self.wifi_up() => vec![t("Connecting to Wi-Fi").into()],
+                (false, false) => vec![t("Fetching Box Art").into()],
             },
             Some(FetchArt::Running(run)) => match &run.scene {
                 None if (run.skipping || run.closing.is_some()) && !run.stopping => vec![
-                    "Applying Labels".into(),
-                    format!("{} of {}", run.landed + run.missed.len(), run.total),
+                    t("Applying Labels").into(),
+                    of(run.landed + run.missed.len(), run.total),
                 ],
                 Some(scene) => vec![
-                    "Applying Labels".into(),
+                    t("Applying Labels").into(),
                     slot_ui::clean_label(&scene.cart.stem),
-                    format!("{} of {}", scene.number, run.total.max(scene.number)),
+                    of(scene.number, run.total.max(scene.number)),
                 ],
-                None if run.stopping => vec!["Stopping".into()],
-                None if !run.counted && !self.wifi_up() => vec!["Connecting to Wi-Fi".into()],
-                None => vec!["Fetching Art".into()],
+                None if run.stopping => vec![t("Stopping").into()],
+                None if !run.counted && !self.wifi_up() => vec![t("Connecting to Wi-Fi").into()],
+                None => vec![t("Fetching Art").into()],
             },
             Some(FetchArt::Summary {
                 stopped,
@@ -18328,15 +18341,15 @@ impl App {
                 ..
             }) => {
                 let heading = match failed {
-                    Some(UpdateFail::Offline | UpdateFail::NoWifi) => "Wi-Fi Lost",
-                    Some(UpdateFail::Clock) => "Clock Not Set",
-                    Some(_) => "Stopped",
-                    None if *stopped => "Stopped",
-                    None => "All Done",
+                    Some(UpdateFail::Offline | UpdateFail::NoWifi) => t("Wi-Fi Lost"),
+                    Some(UpdateFail::Clock) => t("Clock Not Set"),
+                    Some(_) => t("Stopped"),
+                    None if *stopped => t("Stopped"),
+                    None => t("All Done"),
                 };
-                let mut lines = vec![heading.into(), "Added".into(), landed.to_string()];
+                let mut lines = vec![heading.into(), t("Added").into(), landed.to_string()];
                 if !missed.is_empty() {
-                    lines.push("No Art Found".into());
+                    lines.push(t("No Art Found").into());
                     lines.push(missed.len().to_string());
                 }
                 lines
@@ -19585,7 +19598,7 @@ impl App {
                     self.romm_carts = Some(carts);
                     self.romm_gifts.push((platform, stem));
                 }
-                RommEvent::Note(note) => self.romm_note = Some(note),
+                RommEvent::Note(note) => self.romm_note = Some(t(&note).to_string()),
                 RommEvent::NoteCleared => self.romm_note = None,
                 RommEvent::Online(up) => self.romm_online = up,
                 RommEvent::PairShow { url, code }
@@ -19609,30 +19622,34 @@ impl App {
             return None;
         }
         let words = |slots: [(slot_ui::PairSlot, &str); 2]| {
-            slots.into_iter().map(|(s, t)| (s, t.to_string())).collect()
+            slots.into_iter().map(|(s, w)| (s, w.to_string())).collect()
         };
         Some(match &self.pair_screen {
             PairScreen::Starting => PairView {
                 url: None,
-                lines: vec![(Scan, "Connecting".into())],
+                lines: vec![(Scan, t("Connecting").into())],
             },
             PairScreen::Show { url, code } => PairView {
                 url: Some(url.clone()),
                 lines: vec![
-                    (Scan, "Scan with".into()),
-                    (Phone, "Your phone".into()),
-                    (Enter, "Or enter".into()),
+                    (Scan, t("Scan with").into()),
+                    (Phone, t("Your phone").into()),
+                    (Enter, t("Or enter").into()),
                     (Code, code.clone()),
-                    (Status, "Waiting".into()),
+                    (Status, t("Waiting").into()),
                 ],
             },
             PairScreen::Failed(fail) => PairView {
                 url: None,
                 lines: match fail {
-                    PairFail::Offline => words([(Scan, "Can't reach"), (Phone, "the server")]),
-                    PairFail::TooOld => words([(Scan, "RomM 5.4.0"), (Phone, "or later needed")]),
-                    PairFail::Denied => words([(Scan, "Pairing"), (Phone, "was denied")]),
-                    PairFail::Expired => words([(Scan, "Pairing"), (Phone, "expired")]),
+                    PairFail::Offline => {
+                        words([(Scan, t("Can't reach")), (Phone, t("the server"))])
+                    }
+                    PairFail::TooOld => {
+                        words([(Scan, "RomM 5.4.0"), (Phone, t("or later needed"))])
+                    }
+                    PairFail::Denied => words([(Scan, t("Pairing")), (Phone, t("was denied"))]),
+                    PairFail::Expired => words([(Scan, t("Pairing")), (Phone, t("expired"))]),
                 },
             },
         })
@@ -19870,7 +19887,9 @@ impl App {
 
     pub fn forget_prompt(&self) -> Option<String> {
         match (&self.phase, self.forget_prompt) {
-            (Phase::NetworkPage { ssid, .. }, true) => Some(format!("Forget {ssid}?")),
+            (Phase::NetworkPage { ssid, .. }, true) => {
+                Some(tf("Forget {name}?", &[("name", ssid)]))
+            }
             _ => None,
         }
     }
@@ -20060,11 +20079,11 @@ impl App {
 
     pub fn networks_value(&self) -> String {
         if self.state.wifi_off {
-            return "Off".into();
+            return t("Off").into();
         }
         match &self.wifi().status.ssid {
             Some(ssid) if self.wifi_up() => ssid.clone(),
-            _ => "Not Connected".into(),
+            _ => t("Not Connected").into(),
         }
     }
 
@@ -20090,52 +20109,57 @@ impl App {
 
     pub fn update_text(&self) -> Option<(String, String)> {
         let running = crate::build_info::Build::current().version;
-        let retry = "Nothing was changed. Try again later.";
+        let retry = t("Nothing was changed. Try again later.");
         let (title, detail) = match self.update.as_ref()? {
-            UpdateState::Checking => ("Checking for updates".into(), String::new()),
+            UpdateState::Checking => (t("Checking for updates").into(), String::new()),
             UpdateState::Available(offers, _) => (
                 match offers.len() {
-                    1 => "An update is available",
-                    _ => "Updates are available",
+                    1 => t("An update is available"),
+                    _ => t("Updates are available"),
                 }
                 .into(),
                 String::new(),
             ),
             UpdateState::Battery(_) => (
-                "Battery is low".into(),
-                "Plug in before updating BaseOS. A installs anyway.".into(),
+                t("Battery is low").into(),
+                t("Plug in before updating BaseOS. A installs anyway.").into(),
             ),
             UpdateState::UpToDate => (
-                format!("{} is up to date", crate::edition::NAME),
+                tf("{name} is up to date", &[("name", crate::edition::NAME)]),
                 match &self.other_edition {
-                    Some(_) => format!("{running}. X switches to {}.", crate::edition::OTHER_NAME),
-                    None => format!("{running} is the latest version."),
+                    Some(_) => tf(
+                        "{version}. X switches to {name}.",
+                        &[("version", running), ("name", crate::edition::OTHER_NAME)],
+                    ),
+                    None => tf("{version} is the latest version.", &[("version", running)]),
                 },
             ),
             UpdateState::Switch(r) => (
-                format!("Switch to {}?", crate::edition::OTHER_NAME),
+                tf("Switch to {name}?", &[("name", crate::edition::OTHER_NAME)]),
                 // Moving to Core starts its settings fresh (`settle_edition`), so it says so
                 // in place of the version.
                 match crate::edition::OTHER_KEY {
-                    "core" => "Saves stay. Core starts on its own settings.".into(),
-                    _ => format!("A installs {}. Saves stay.", r.version),
+                    "core" => t("Saves stay. Core starts on its own settings.").into(),
+                    _ => tf("A installs {version}. Saves stay.", &[("version", &r.version)]),
                 },
             ),
             UpdateState::CheckFailed => (
-                "Could not fetch update info".into(),
-                "Try again later.".into(),
+                t("Could not fetch update info").into(),
+                t("Try again later.").into(),
             ),
-            UpdateState::Notice(NetNotice::Password) => ("Invalid Password".into(), String::new()),
-            UpdateState::Notice(NetNotice::RommPort) => ("Invalid Port".into(), String::new()),
+            UpdateState::Notice(NetNotice::Password) => {
+                (t("Invalid Password").into(), String::new())
+            }
+            UpdateState::Notice(NetNotice::RommPort) => (t("Invalid Port").into(), String::new()),
             UpdateState::Notice(NetNotice::NoNetwork) => {
-                ("Not connected".into(), "Join a Wi-Fi network first.".into())
+                (t("Not connected").into(), t("Join a Wi-Fi network first.").into())
             }
             UpdateState::Notice(NetNotice::RommNoServer) => (
-                "Enter a server first".into(),
-                "Set Server before pairing.".into(),
+                t("Enter a server first").into(),
+                t("Set Server before pairing.").into(),
             ),
             UpdateState::Notice(NetNotice::ServerFailed) => {
-                ("Gamebit failed".into(), "Gamebit has stopped.".into())
+                (t("Gamebit failed").into(), t("Gamebit has stopped.").into())
             }
             UpdateState::Downloading(..)
             | UpdateState::Cancelling(..)
@@ -20143,24 +20167,24 @@ impl App {
             UpdateState::Failed(f) => {
                 let (title, detail) = match f {
                     UpdateFail::NoWifi => {
-                        ("Could not join Wi-Fi", "Check Wi-Fi in the Online menu.")
+                        (t("Could not join Wi-Fi"), t("Check Wi-Fi in the Online menu."))
                     }
                     UpdateFail::Offline => (
-                        "Could not connect",
-                        "Check the network has internet access.",
+                        t("Could not connect"),
+                        t("Check the network has internet access."),
                     ),
                     UpdateFail::Clock => (
-                        "Could not check for updates",
-                        "Set the date and time, then try again.",
+                        t("Could not check for updates"),
+                        t("Set the date and time, then try again."),
                     ),
-                    UpdateFail::Download => ("Download failed", retry),
-                    UpdateFail::Checksum => ("The download was damaged", retry),
-                    UpdateFail::Bad => ("The update could not be read", retry),
+                    UpdateFail::Download => (t("Download failed"), retry),
+                    UpdateFail::Checksum => (t("The download was damaged"), retry),
+                    UpdateFail::Bad => (t("The update could not be read"), retry),
                     UpdateFail::Space => (
-                        "Not enough space on the card",
-                        "Free some space, then try again.",
+                        t("Not enough space on the card"),
+                        t("Free some space, then try again."),
                     ),
-                    UpdateFail::Rejected(why) => ("BaseOS refused the update", why.as_str()),
+                    UpdateFail::Rejected(why) => (t("BaseOS refused the update"), why.as_str()),
                 };
                 (title.into(), detail.into())
             }
@@ -21037,9 +21061,9 @@ impl App {
             _ => "Game Boy",
         };
         Some([
-            format!("Play {name} on {}?", core.text()),
-            "This changes every cart on that shelf".into(),
-            "and every cart added to it later.".into(),
+            tf("Play {name} on {core}?", &[("name", name), ("core", core.text())]),
+            t("This changes every cart on that shelf").into(),
+            t("and every cart added to it later.").into(),
         ])
     }
 
@@ -21669,9 +21693,9 @@ impl App {
             return None;
         }
         match self.pending.as_ref()?.0 {
-            PendingUndo::Save { .. } => Some("undo save"),
-            PendingUndo::Load { .. } => Some("undo load"),
-            PendingUndo::Reset { .. } => Some("undo reset"),
+            PendingUndo::Save { .. } => Some(t("undo save")),
+            PendingUndo::Load { .. } => Some(t("undo load")),
+            PendingUndo::Reset { .. } => Some(t("undo reset")),
         }
     }
 
@@ -21734,12 +21758,12 @@ impl App {
         }
         Some(match self.shots_to_delete() {
             1 => (
-                "Delete this screenshot?".to_string(),
-                "It cannot be brought back.",
+                t("Delete this screenshot?").to_string(),
+                t("It cannot be brought back."),
             ),
             n => (
-                format!("Delete {n} screenshots?"),
-                "They cannot be brought back.",
+                tf("Delete {n} screenshots?", &[("n", &n.to_string())]),
+                t("They cannot be brought back."),
             ),
         })
     }

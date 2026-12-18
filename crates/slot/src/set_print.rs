@@ -7,6 +7,7 @@
 //! A screenshot prints the same way, from the screenshot viewer, and is kept beside the
 //! screenshot it came from.
 
+use slot_ui::lang::{t, to_translate};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
@@ -64,7 +65,18 @@ pub struct SetPrint {
 }
 
 const MONTHS: [&str; 12] = [
-    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    to_translate("JAN"),
+    to_translate("FEB"),
+    to_translate("MAR"),
+    to_translate("APR"),
+    to_translate("MAY"),
+    to_translate("JUN"),
+    to_translate("JUL"),
+    to_translate("AUG"),
+    to_translate("SEP"),
+    to_translate("OCT"),
+    to_translate("NOV"),
+    to_translate("DEC"),
 ];
 
 /// "16 NOV 2026", in the card's own time zone.
@@ -74,7 +86,7 @@ pub fn day_text(utc: u64, zone: Zone) -> String {
 
 fn local_day_text(local: i64) -> String {
     let (y, m, d) = slot_store::civil_from_days(local.div_euclid(86_400));
-    format!("{d} {} {y}", MONTHS[(m - 1).clamp(0, 11) as usize])
+    format!("{d} {} {y}", t(MONTHS[(m - 1).clamp(0, 11) as usize]))
 }
 
 /// "20 NOV 2026 · 10:45 PM": when a screenshot was taken, from its name, which is

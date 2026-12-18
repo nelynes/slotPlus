@@ -2,6 +2,7 @@
 //! away and shows this instead: large plain type on a dark screen, one achievement to a
 //! block, with its badge in colour, its points and whether it's been earned.
 
+use crate::lang::{t, tf};
 use crate::printout::{PrintList, PrintRow};
 use crate::quick_menu::print_easy_back_legends;
 use crate::text::{self, Layout};
@@ -86,10 +87,14 @@ impl Readable {
         let earned: Vec<&PrintRow> = list.rows.iter().filter(|r| r.earned).collect();
         let got: u32 = earned.iter().map(|r| r.points).sum();
         let all: u32 = list.rows.iter().map(|r| r.points).sum();
-        let tally = format!(
-            "{} of {} earned  ·  {got} of {all} points",
-            earned.len(),
-            list.rows.len()
+        let tally = tf(
+            "{n} of {all} earned  ·  {got} of {points} points",
+            &[
+                ("n", &earned.len().to_string()),
+                ("all", &list.rows.len().to_string()),
+                ("got", &got.to_string()),
+                ("points", &all.to_string()),
+            ],
         );
         let mut legends = Vec::new();
         let row = print_easy_back_legends(INK);
@@ -216,13 +221,16 @@ impl Readable {
 
 fn meta(row: &PrintRow) -> String {
     let points = match row.points {
-        1 => "1 point".to_string(),
-        n => format!("{n} points"),
+        1 => t("1 point").to_string(),
+        n => tf("{n} points", &[("n", &n.to_string())]),
     };
     match (row.earned, &row.date) {
-        (true, Some(date)) => format!("{points}  ·  Earned {}", title_case(date)),
-        (true, None) => format!("{points}  ·  Earned"),
-        (false, _) => format!("{points}  ·  Not yet earned"),
+        (true, Some(date)) => tf(
+            "{points}  ·  Earned {date}",
+            &[("points", &points), ("date", &title_case(date))],
+        ),
+        (true, None) => tf("{points}  ·  Earned", &[("points", &points)]),
+        (false, _) => tf("{points}  ·  Not yet earned", &[("points", &points)]),
     }
 }
 

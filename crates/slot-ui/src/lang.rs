@@ -43,6 +43,12 @@ pub fn t(en: &str) -> &str {
         .unwrap_or(en)
 }
 
+/// Marks an English string for the template where it can't be translated yet (a `const`, a
+/// table read before the language loads): it goes through `t` where it's shown.
+pub const fn to_translate(en: &'static str) -> &'static str {
+    en
+}
+
 /// `t`, with each `{key}` in it replaced by its value.
 pub fn tf(en: &str, args: &[(&str, &str)]) -> String {
     let mut text = t(en).to_string();

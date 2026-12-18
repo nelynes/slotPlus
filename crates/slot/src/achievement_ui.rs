@@ -81,9 +81,9 @@ impl Notifications {
                         .send(Built::Trophy(
                             slot_ui::ra_trophy_face(slot_ui::TROPHY_PX),
                             [
-                                pill_face("Achievements Ready", false),
-                                pill_face("Achievements Paused", true),
-                                pill_face("Achievements On", false),
+                                pill_face(slot_ui::lang::t("Achievements Ready"), false),
+                                pill_face(slot_ui::lang::t("Achievements Paused"), true),
+                                pill_face(slot_ui::lang::t("Achievements On"), false),
                             ],
                         ))
                         .is_err()
@@ -845,8 +845,8 @@ mod pill_tests {
 
     #[test]
     fn the_pills_are_one_plate_high_and_paused_is_grey() {
-        let ready = pill_face("Achievements Ready", false);
-        let paused = pill_face("Achievements Paused", true);
+        let ready = pill_face(slot_ui::lang::t("Achievements Ready"), false);
+        let paused = pill_face(slot_ui::lang::t("Achievements Paused"), true);
         assert_eq!((ready.h, paused.h), (READY_H, READY_H));
         assert!(paused.w > ready.w);
         // The trophy's middle: gold on Ready, grey on Paused.

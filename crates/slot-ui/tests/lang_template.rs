@@ -10,7 +10,7 @@ fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Every `t("…")` and `tf("…", …)` in the code, with the file it's in.
+/// Every `t("…")`, `tf("…", …)` and `to_translate("…")` in the code, with the file it's in.
 fn written_in_code() -> Vec<(String, Vec<String>)> {
     let mut files = Vec::new();
     for krate in ["slot-ui", "slot"] {
@@ -60,11 +60,11 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The string literals that open each `t(` and `tf(` call in `text` (a line break may come
-/// before the literal).
+/// The string literals that open each `t(`, `tf(` and `to_translate(` call in `text` (a line
+/// break may come before the literal).
 fn calls(text: &str) -> Vec<String> {
     let mut found = Vec::new();
-    for name in ["t(", "tf("] {
+    for name in ["t(", "tf(", "to_translate("] {
         let mut from = 0;
         while let Some(at) = text[from..].find(name) {
             let at = from + at;

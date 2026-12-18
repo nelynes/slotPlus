@@ -75,7 +75,7 @@ impl FaceBuilder {
                     let has_set = progress.is_some();
                     if let Some(p) = progress {
                         let words = match p.mastered() {
-                            true => "Mastered".to_string(),
+                            true => slot_ui::lang::t("Mastered").to_string(),
                             false => p.text(),
                         };
                         slot_ui::shelf_life::achievement_sticker(&mut board, cart, &words);

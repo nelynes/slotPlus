@@ -20,8 +20,9 @@ const MAX_PENDING: u64 = 600;
 const MAX_TRIES: u8 = 3;
 const TRIES_SPENT: &str = "Download kept failing";
 const ROM_GONE: &str = "Game is gone from the server";
-const INSTALLS_OFF: &str = "Installs off on server";
-const NO_PERMISSIONS: &str = "Pairing lacks permissions";
+/// Shown on the RomM page (translated there); a failure's reason goes to the server as it is.
+const INSTALLS_OFF: &str = slot_ui::lang::to_translate("Installs off on server");
+const NO_PERMISSIONS: &str = slot_ui::lang::to_translate("Pairing lacks permissions");
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum RommJob {

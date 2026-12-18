@@ -7,6 +7,7 @@
 //!
 //! A screenshot prints on the same paper, in the Game Boy Printer's four greys.
 
+use crate::lang::{t, tf};
 use crate::plate::UndoFace;
 use crate::quick_menu::print_list_legends;
 use crate::receipt::{
@@ -94,9 +95,12 @@ pub struct MonthGame {
 fn hours_text(seconds: u64) -> String {
     let minutes = seconds / 60;
     match (minutes / 60, minutes % 60) {
-        (0, 0) => "UNDER A MINUTE".to_string(),
-        (0, m) => format!("{m} M"),
-        (h, m) => format!("{h} H {m:02} M"),
+        (0, 0) => t("UNDER A MINUTE").to_string(),
+        (0, m) => tf("{m} M", &[("m", &m.to_string())]),
+        (h, m) => tf(
+            "{h} H {m} M",
+            &[("h", &h.to_string()), ("m", &format!("{m:02}"))],
+        ),
     }
 }
 
@@ -493,7 +497,7 @@ impl Printout {
         let wide = (PW - 2 * SIDE) as f32;
 
         let mut y = 14.0;
-        y += s.line("ACHIEVEMENTS", 13.0, None, y, 0.8) + 6.0;
+        y += s.line(t("ACHIEVEMENTS"), 13.0, None, y, 0.8) + 6.0;
         y = s.wrapped(&list.game.to_uppercase(), 19.0, None, wide, y, 1.0, 3) + 4.0;
         y += s.line(&format!("{earned} / {total}"), 30.0, None, y, 1.0);
         // How far along, as a bar.
@@ -507,7 +511,7 @@ impl Printout {
             let x = (PW - w) / 2;
             s.frame(x, y as usize, w, h, 2, 1.0);
             s.frame(x + 4, y as usize + 4, w - 8, h - 8, 1, 1.0);
-            s.line("MASTERED", 16.0, None, y + 8.0, 1.0);
+            s.line(t("MASTERED"), 16.0, None, y + 8.0, 1.0);
             y += h as f32 + 10.0;
         }
         s.rule(y as usize, true);
@@ -540,12 +544,12 @@ impl Printout {
                 5,
             );
             let pts = match row.points {
-                1 => "1 PT".to_string(),
-                n => format!("{n} PTS"),
+                1 => t("1 PT").to_string(),
+                n => tf("{n} PTS", &[("n", &n.to_string())]),
             };
             let meta = match (row.earned, &row.date) {
                 (true, Some(date)) => format!("{pts}  ·  {date}"),
-                (true, None) => format!("{pts}  ·  EARNED"),
+                (true, None) => format!("{pts}  ·  {}", t("EARNED")),
                 (false, _) => pts,
             };
             ty += 2.0 + s.line(&meta, 10.0, Some(TEXT_X as f32), ty + 2.0, a * 0.85);
@@ -555,8 +559,23 @@ impl Printout {
         }
 
         y += 2.0;
-        y += s.line(&format!("POINTS  {got} / {points}"), 13.0, None, y, 1.0) + 4.0;
-        y += s.line(&format!("PRINTED {}", list.printed), 11.0, None, y, 0.8) + 8.0;
+        y += s.line(
+            &tf(
+                "POINTS  {got} / {all}",
+                &[("got", &got.to_string()), ("all", &points.to_string())],
+            ),
+            13.0,
+            None,
+            y,
+            1.0,
+        ) + 4.0;
+        y += s.line(
+            &tf("PRINTED {date}", &[("date", &list.printed)]),
+            11.0,
+            None,
+            y,
+            0.8,
+        ) + 8.0;
         y += s.line("SLOTPLUS", 10.0, None, y, 0.6);
         s.grow(y as usize + 18);
         Printout::finish(s, false)
@@ -568,21 +587,24 @@ impl Printout {
         let mut s = Strip::new();
         let wide = (PW - 2 * SIDE) as f32;
         let mut y = 14.0;
-        y += s.line("MONTHLY PLAY", 13.0, None, y, 0.8) + 4.0;
+        y += s.line(t("MONTHLY PLAY"), 13.0, None, y, 0.8) + 4.0;
         y += s.line(&m.month, 19.0, None, y, 1.0) + 6.0;
         y += s.line(&hours_text(m.seconds), 30.0, None, y, 1.0) + 2.0;
         let games = match (m.played, m.new) {
-            (1, 0) => "1 GAME".to_string(),
-            (n, 0) => format!("{n} GAMES"),
-            (1, _) => "1 GAME, NEW".to_string(),
-            (n, k) => format!("{n} GAMES  ·  {k} NEW"),
+            (1, 0) => t("1 GAME").to_string(),
+            (n, 0) => tf("{n} GAMES", &[("n", &n.to_string())]),
+            (1, _) => t("1 GAME, NEW").to_string(),
+            (n, k) => tf(
+                "{n} GAMES  ·  {k} NEW",
+                &[("n", &n.to_string()), ("k", &k.to_string())],
+            ),
         };
         y += s.line(&games, 12.0, None, y, 0.9) + 8.0;
         s.rule(y as usize, false);
         y += 10.0;
 
         if !m.games.is_empty() {
-            y += s.line("MOST PLAYED", 12.0, None, y, 0.8) + 8.0;
+            y += s.line(t("MOST PLAYED"), 12.0, None, y, 0.8) + 8.0;
             let most = m.games.iter().map(|g| g.seconds).max().unwrap_or(1).max(1);
             let (tw, th) = (46usize, 34usize);
             let text_x = SIDE + 14 + tw + 8;
@@ -607,7 +629,7 @@ impl Printout {
                     2,
                 );
                 let time = match g.first {
-                    true => format!("{}  ·  NEW", hours_text(g.seconds)),
+                    true => format!("{}  ·  {}", hours_text(g.seconds), t("NEW")),
                     false => hours_text(g.seconds),
                 };
                 ty += 1.0 + s.line(&time, 10.0, Some(text_x as f32), ty + 1.0, 0.85);
@@ -620,16 +642,22 @@ impl Printout {
             y += 10.0;
         }
 
-        y += s.line("ACHIEVEMENTS", 12.0, None, y, 0.8) + 6.0;
+        y += s.line(t("ACHIEVEMENTS"), 12.0, None, y, 0.8) + 6.0;
         if m.achievements == 0 {
-            y += s.line("NONE EARNED", 12.0, None, y, 0.6) + 8.0;
+            y += s.line(t("NONE EARNED"), 12.0, None, y, 0.6) + 8.0;
         } else {
             let earned = match m.achievements {
-                1 => "1 EARNED".to_string(),
-                n => format!("{n} EARNED"),
+                1 => t("1 EARNED").to_string(),
+                n => tf("{n} EARNED", &[("n", &n.to_string())]),
             };
             y += s.line(&earned, 22.0, None, y, 1.0) + 2.0;
-            y += s.line(&format!("{} PTS", m.points), 12.0, None, y, 0.9) + 6.0;
+            y += s.line(
+                &tf("{n} PTS", &[("n", &m.points.to_string())]),
+                12.0,
+                None,
+                y,
+                0.9,
+            ) + 6.0;
             for (game, n) in m.achievement_games.iter().take(4) {
                 y = s.wrapped(
                     &format!("{}  ·  {n}", game.to_uppercase()),
@@ -645,7 +673,13 @@ impl Printout {
         }
         s.rule(y as usize, true);
         y += 10.0;
-        y += s.line(&format!("PRINTED {}", m.printed), 11.0, None, y, 0.8) + 8.0;
+        y += s.line(
+            &tf("PRINTED {date}", &[("date", &m.printed)]),
+            11.0,
+            None,
+            y,
+            0.8,
+        ) + 8.0;
         y += s.line("SLOTPLUS", 10.0, None, y, 0.6);
         s.grow(y as usize + 18);
         Printout::finish(s, false)

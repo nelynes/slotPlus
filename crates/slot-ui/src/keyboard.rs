@@ -5,6 +5,7 @@ use crate::draw::{Canvas, Draw, TexId};
 use crate::guide::{draw_help_screen, help_rows_face, GUIDE_HELP_HINT};
 use crate::hud::footer_ink;
 use crate::icon::{icon_coverage, Icon};
+use crate::lang::{t, to_translate};
 use crate::plate::{blit, hint_face, title_face, word_ink, UndoFace, CAP_GAP, HINT_EDGE};
 use crate::power_menu::{heading_face, MENU_INK};
 use crate::quick_menu::{button_face, button_pair, draw_menu_ground, DIM_INK};
@@ -234,12 +235,12 @@ impl Keyboard {
         match cap {
             Cap::Char(i) => self.value(i).to_string(),
             Cap::Special(s) => match s {
-                Delete => "Delete",
-                Done => "Done",
-                Shift => "Shift",
+                Delete => t("Delete"),
+                Done => t("Done"),
+                Shift => t("Shift"),
                 Symbols if self.symbols => "abc",
                 Symbols => "#+=",
-                Space => "Space",
+                Space => t("Space"),
             }
             .to_string(),
         }
@@ -658,7 +659,7 @@ fn legend(button: UndoFace, word: &str, button_first: bool, light: bool) -> Undo
     UndoFace { rgba, w, h }
 }
 
-pub const KEYBOARD_HELP_TITLE: &str = "Keyboard Help";
+pub const KEYBOARD_HELP_TITLE: &str = to_translate("Keyboard Help");
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Shortcut {
@@ -673,12 +674,12 @@ pub enum Shortcut {
 impl Shortcut {
     pub fn label(self) -> &'static str {
         match self {
-            Shortcut::Delete => "Delete",
-            Shortcut::Space => "Space",
-            Shortcut::Shift => "Shift",
-            Shortcut::Cursor => "Cursor",
-            Shortcut::Cancel => "Cancel",
-            Shortcut::Done => "Done",
+            Shortcut::Delete => t("Delete"),
+            Shortcut::Space => t("Space"),
+            Shortcut::Shift => t("Shift"),
+            Shortcut::Cursor => t("Cursor"),
+            Shortcut::Cancel => t("Cancel"),
+            Shortcut::Done => t("Done"),
         }
     }
 
@@ -728,11 +729,16 @@ pub fn keyboard_faces_on(kb: &Keyboard, canvas: Canvas, light_band: bool) -> Key
         stops,
         caps: keyboard_cap_faces(kb, canvas),
         help: keyboard_help_face(kb.layout()),
-        help_title: title_face(KEYBOARD_HELP_TITLE),
+        help_title: title_face(t(KEYBOARD_HELP_TITLE)),
         help_back: hint_face(GUIDE_HELP_HINT.0, GUIDE_HELP_HINT.1),
         legends: [
-            legend(button_face(ButtonLegend::Y), "Cancel", true, light_band),
-            legend(button_face(ButtonLegend::Menu), "Help", false, light_band),
+            legend(button_face(ButtonLegend::Y), t("Cancel"), true, light_band),
+            legend(
+                button_face(ButtonLegend::Menu),
+                t("Help"),
+                false,
+                light_band,
+            ),
         ],
     }
 }
