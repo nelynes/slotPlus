@@ -140,10 +140,16 @@ pub const LYNX_CART_H: u32 = 328;
 /// A Game Gear pak, a little wider than it is tall, at the WonderSwan's width.
 /// slotPlus (GKD): the NES Game Pak's art, as assets/src/carts.py draws it.
 pub const NES_CART_W: u32 = 304;
-pub const NES_CART_H: u32 = 338;
+pub const NES_CART_H: u32 = 343;
+/// slotPlus (GKD): how far the box grew at its top when the fronts from slot. for Android
+/// came in (assets/src/android_fronts.py): what was drawn on the old box sits this much lower.
+pub const NES_TOP: u32 = 5;
 /// slotPlus (GKD): the US SNES cart, at the NES pak's scale (assets/src/carts.py snes).
 pub const SNES_CART_W: u32 = 304;
-pub const SNES_CART_H: u32 = 192;
+pub const SNES_CART_H: u32 = 203;
+/// slotPlus (GKD): how far the box grew at its top when the fronts from slot. for Android
+/// came in (assets/src/android_fronts.py): what was drawn on the old box sits this much lower.
+pub const SNES_TOP: u32 = 11;
 /// slotPlus (GKD): the N64 Game Pak, 116 x 75 mm at the NES pak's scale
 /// (assets/src/carts.py n64).
 pub const N64_CART_W: u32 = 304;
@@ -151,16 +157,28 @@ pub const N64_CART_H: u32 = 196;
 /// slotPlus (GKD): the Master System cartridge, 107 x 70 mm at the NES pak's scale
 /// (assets/src/carts.py sms).
 pub const SMS_CART_W: u32 = 272;
-pub const SMS_CART_H: u32 = 178;
+pub const SMS_CART_H: u32 = 314;
+/// slotPlus (GKD): how far the box grew at its top when the fronts from slot. for Android
+/// came in (assets/src/android_fronts.py): what was drawn on the old box sits this much lower.
+pub const SMS_TOP: u32 = 136;
 /// slotPlus (GKD): the Genesis cartridge, 108 x 68 mm at the NES pak's scale
 /// (assets/src/carts.py md).
 pub const MD_CART_W: u32 = 274;
-pub const MD_CART_H: u32 = 172;
+pub const MD_CART_H: u32 = 269;
+/// slotPlus (GKD): how far the box grew at its top when the fronts from slot. for Android
+/// came in (assets/src/android_fronts.py): what was drawn on the old box sits this much lower.
+pub const MD_TOP: u32 = 97;
 pub const GG_CART_W: u32 = 352;
-pub const GG_CART_H: u32 = 329;
+pub const GG_CART_H: u32 = 414;
+/// slotPlus (GKD): how far the box grew at its top when the fronts from slot. for Android
+/// came in (assets/src/android_fronts.py): what was drawn on the old box sits this much lower.
+pub const GG_TOP: u32 = 85;
 /// A NeoGeo Pocket pak, a little wider than it is tall, at the Game Boy pak's width.
 pub const NGP_CART_W: u32 = 312;
-pub const NGP_CART_H: u32 = 268;
+pub const NGP_CART_H: u32 = 280;
+/// slotPlus (GKD): how far the box grew at its top when the fronts from slot. for Android
+/// came in (assets/src/android_fronts.py): what was drawn on the old box sits this much lower.
+pub const NGP_TOP: u32 = 12;
 /// A TurboGrafx-16 TurboChip: a HuCard the size of a credit card, 86 x 54 mm.
 pub const TG16_CART_W: u32 = 214;
 pub const TG16_CART_H: u32 = 337;
@@ -270,7 +288,7 @@ const STICKER_PNG: &[u8] = include_bytes!("../../../assets/sticker.png");
 // The slotPlus moulds, drawn by `assets/src/carts.py` in the style of the hand drawn ones.
 const WS_CART_PNG: &[u8] = include_bytes!("../../../assets/ws_cart.png");
 const WS_SHELL_PNG: &[u8] = include_bytes!("../../../assets/ws_neutral.png");
-const WS_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/ws_clear.png");
+const WS_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/ws_neutral.png");
 const WS_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/ws_interior.png");
 const WS_BOARD_PNG: &[u8] = include_bytes!("../../../assets/ws_board.png");
 const LYNX_CART_PNG: &[u8] = include_bytes!("../../../assets/lynx_cart.png");
@@ -281,12 +299,12 @@ const LYNX_BOARD_PNG: &[u8] = include_bytes!("../../../assets/lynx_board.png");
 const DISK_CART_PNG: &[u8] = include_bytes!("../../../assets/disk_cart.png");
 const SNES_CART_PNG: &[u8] = include_bytes!("../../../assets/snes_cart.png");
 const SNES_SHELL_PNG: &[u8] = include_bytes!("../../../assets/snes_neutral.png");
-const SNES_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/snes_clear.png");
+const SNES_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/snes_neutral.png");
 const SNES_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/snes_interior.png");
 const SNES_BOARD_PNG: &[u8] = include_bytes!("../../../assets/snes_board.png");
 const SFC_CART_PNG: &[u8] = include_bytes!("../../../assets/sfc_cart.png");
 const SFC_SHELL_PNG: &[u8] = include_bytes!("../../../assets/sfc_neutral.png");
-const SFC_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/sfc_clear.png");
+const SFC_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/sfc_neutral.png");
 const SFC_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/sfc_interior.png");
 const SFC_BOARD_PNG: &[u8] = include_bytes!("../../../assets/sfc_board.png");
 const N64_CART_PNG: &[u8] = include_bytes!("../../../assets/n64_cart.png");
@@ -296,17 +314,17 @@ const N64_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/n64_interior.png
 const N64_BOARD_PNG: &[u8] = include_bytes!("../../../assets/n64_board.png");
 const SMS_CART_PNG: &[u8] = include_bytes!("../../../assets/sms_cart.png");
 const SMS_SHELL_PNG: &[u8] = include_bytes!("../../../assets/sms_neutral.png");
-const SMS_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/sms_clear.png");
+const SMS_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/sms_neutral.png");
 const SMS_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/sms_interior.png");
 const SMS_BOARD_PNG: &[u8] = include_bytes!("../../../assets/sms_board.png");
 const MD_CART_PNG: &[u8] = include_bytes!("../../../assets/md_cart.png");
 const MD_SHELL_PNG: &[u8] = include_bytes!("../../../assets/md_neutral.png");
-const MD_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/md_clear.png");
+const MD_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/md_neutral.png");
 const MD_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/md_interior.png");
 const MD_BOARD_PNG: &[u8] = include_bytes!("../../../assets/md_board.png");
 const MDJ_CART_PNG: &[u8] = include_bytes!("../../../assets/mdj_cart.png");
 const MDJ_SHELL_PNG: &[u8] = include_bytes!("../../../assets/mdj_neutral.png");
-const MDJ_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/mdj_clear.png");
+const MDJ_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/mdj_neutral.png");
 const MDJ_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/mdj_interior.png");
 const MDJ_BOARD_PNG: &[u8] = include_bytes!("../../../assets/mdj_board.png");
 const X32_CART_PNG: &[u8] = include_bytes!("../../../assets/x32_cart.png");
@@ -326,22 +344,22 @@ const DISK_BOARD_PNG: &[u8] = include_bytes!("../../../assets/disk_board.png");
 const DISK_DECAL_PNG: &[u8] = include_bytes!("../../../assets/disk_decal.png");
 const FC_CART_PNG: &[u8] = include_bytes!("../../../assets/fc_cart.png");
 const FC_SHELL_PNG: &[u8] = include_bytes!("../../../assets/fc_neutral.png");
-const FC_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/fc_clear.png");
+const FC_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/fc_neutral.png");
 const FC_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/fc_interior.png");
 const FC_BOARD_PNG: &[u8] = include_bytes!("../../../assets/fc_board.png");
 const NES_CART_PNG: &[u8] = include_bytes!("../../../assets/nes_cart.png");
 const NES_SHELL_PNG: &[u8] = include_bytes!("../../../assets/nes_neutral.png");
-const NES_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/nes_clear.png");
+const NES_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/nes_neutral.png");
 const NES_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/nes_interior.png");
 const NES_BOARD_PNG: &[u8] = include_bytes!("../../../assets/nes_board.png");
 const GG_CART_PNG: &[u8] = include_bytes!("../../../assets/gg_cart.png");
 const GG_SHELL_PNG: &[u8] = include_bytes!("../../../assets/gg_neutral.png");
-const GG_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gg_clear.png");
+const GG_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gg_neutral.png");
 const GG_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gg_interior.png");
 const GG_BOARD_PNG: &[u8] = include_bytes!("../../../assets/gg_board.png");
 const NGP_CART_PNG: &[u8] = include_bytes!("../../../assets/ngp_cart.png");
 const NGP_SHELL_PNG: &[u8] = include_bytes!("../../../assets/ngp_neutral.png");
-const NGP_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/ngp_clear.png");
+const NGP_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/ngp_neutral.png");
 const NGP_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/ngp_interior.png");
 const NGP_BOARD_PNG: &[u8] = include_bytes!("../../../assets/ngp_board.png");
 const TG16_CART_PNG: &[u8] = include_bytes!("../../../assets/tg16_cart.png");

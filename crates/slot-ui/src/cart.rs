@@ -63,28 +63,28 @@ const PM_LABEL_BOTTOM_R: u32 = 26;
 // slotPlus 3.3: PICO-8, one tall well for the label (the cart's picture in a dark window, its
 // name and author on a strip below), as assets/src/carts.py pico8 draws it.
 /// slotPlus (GKD): the NES Game Pak's tall label, as `NES_LABEL` in assets/src/carts.py.
-pub const NES_LABEL_X: u32 = 125;
-pub const NES_LABEL_Y: u32 = 3;
-pub const NES_LABEL_W: u32 = 140;
-pub const NES_LABEL_H: u32 = 230;
+pub const NES_LABEL_X: u32 = 123;
+pub const NES_LABEL_Y: u32 = 0;
+pub const NES_LABEL_W: u32 = 141;
+pub const NES_LABEL_H: u32 = 233;
 /// slotPlus (GKD): the disk card's label, `DISK_LABEL` in carts.py moved by `DISK_AT`, and
 /// the card's own height on the pak's canvas.
 pub const DISK_LABEL_X: u32 = 77;
-pub const DISK_LABEL_Y: u32 = 242;
+pub const DISK_LABEL_Y: u32 = 242 + bitmaps::NES_TOP;
 pub const DISK_LABEL_W: u32 = 150;
 pub const DISK_LABEL_H: u32 = 60;
 pub const DISK_CARD_H: u32 = 228;
 /// slotPlus (GKD): the US SNES cart's wide label, as `SNES_LABEL` in carts.py.
-pub const SNES_LABEL_X: u32 = 50;
-pub const SNES_LABEL_Y: u32 = 0;
-pub const SNES_LABEL_W: u32 = 204;
-pub const SNES_LABEL_H: u32 = 87;
+pub const SNES_LABEL_X: u32 = 61;
+pub const SNES_LABEL_Y: u32 = 8;
+pub const SNES_LABEL_W: u32 = 180;
+pub const SNES_LABEL_H: u32 = 82;
 /// slotPlus (GKD): the Super Famicom cart's label, `SFC_LABEL` in carts.py: wide and high,
 /// the shape of Japan's and Europe's scans (600x209).
-pub const SFC_LABEL_X: u32 = 29;
+pub const SFC_LABEL_X: u32 = 26;
 pub const SFC_LABEL_Y: u32 = 10;
-pub const SFC_LABEL_W: u32 = 247;
-pub const SFC_LABEL_H: u32 = 86;
+pub const SFC_LABEL_W: u32 = 253;
+pub const SFC_LABEL_H: u32 = 87;
 /// slotPlus (GKD): the N64 Game Pak's tall label on its raised middle, `N64_LABEL` in
 /// carts.py: 140 by 161, the shape of the label scans (522x600).
 pub const N64_LABEL_X: u32 = 82;
@@ -93,50 +93,50 @@ pub const N64_LABEL_W: u32 = 140;
 pub const N64_LABEL_H: u32 = 161;
 /// slotPlus (GKD): the Master System cartridge's label, a strip along its top edge,
 /// `SMS_LABEL` in carts.py: 256 by 37, the shape of the label scans (600x87).
-pub const SMS_LABEL_X: u32 = 8;
-pub const SMS_LABEL_Y: u32 = 4;
-pub const SMS_LABEL_W: u32 = 256;
+pub const SMS_LABEL_X: u32 = 7;
+pub const SMS_LABEL_Y: u32 = 143;
+pub const SMS_LABEL_W: u32 = 258;
 pub const SMS_LABEL_H: u32 = 37;
 /// slotPlus (GKD): the Sega Card's label, from the top of the card down to its dark panel
 /// (`SMSCARD_LABEL` in assets/src/carts.py, from the card's corner at `SMSCARD_AT`). 100 by 82,
 /// the shape of Japan's label scans.
 pub const SMSCARD_LABEL_X: u32 = 86;
-pub const SMSCARD_LABEL_Y: u32 = 8;
+pub const SMSCARD_LABEL_Y: u32 = 8 + bitmaps::SMS_TOP;
 pub const SMSCARD_LABEL_W: u32 = 100;
 pub const SMSCARD_LABEL_H: u32 = 82;
 /// slotPlus (GKD): the Genesis cartridge's big label, running over its top edge, `MD_LABEL`
 /// in carts.py: 202 by 158, the shape of the label scans (600x469).
-pub const MD_LABEL_X: u32 = 36;
-pub const MD_LABEL_Y: u32 = 0;
-pub const MD_LABEL_W: u32 = 202;
-pub const MD_LABEL_H: u32 = 158;
+pub const MD_LABEL_X: u32 = 42;
+pub const MD_LABEL_Y: u32 = 85;
+pub const MD_LABEL_W: u32 = 190;
+pub const MD_LABEL_H: u32 = 157;
 /// slotPlus (GKD): Japan's Mega Drive cartridge's label, `MDJ_LABEL` in carts.py: 204 by
 /// 153, the shape of the label scans (600x450).
 pub const MDJ_LABEL_X: u32 = 35;
-pub const MDJ_LABEL_Y: u32 = 0;
+pub const MDJ_LABEL_Y: u32 = 85;
 pub const MDJ_LABEL_W: u32 = 204;
-pub const MDJ_LABEL_H: u32 = 153;
+pub const MDJ_LABEL_H: u32 = 154;
 /// slotPlus (GKD): the 32X cartridge's label, well rounded and clear of every edge,
 /// `X32_LABEL` in carts.py: 186 by 110, the shape of the label scans (600x354).
 pub const X32_LABEL_X: u32 = 44;
-pub const X32_LABEL_Y: u32 = 16;
+pub const X32_LABEL_Y: u32 = 16 + bitmaps::MD_TOP;
 pub const X32_LABEL_W: u32 = 186;
 pub const X32_LABEL_H: u32 = 110;
-pub const FC_CASSETTE_H: u32 = 172;
+pub const FC_CASSETTE_H: u32 = 182;
 /// slotPlus (GKD): the Satellaview memory pack's label, `PACK_LABEL` in carts.py scaled to
 /// the pack's true size and moved to where it stands on the SNES cart's canvas (`PACK_AT`,
 /// 75 by 45). About 4.3:1.
 pub const PACK_LABEL_X: u32 = 92;
-pub const PACK_LABEL_Y: u32 = 51;
+pub const PACK_LABEL_Y: u32 = 51 + bitmaps::SNES_TOP;
 pub const PACK_LABEL_W: u32 = 120;
 pub const PACK_LABEL_H: u32 = 28;
 /// slotPlus (GKD): how tall the memory pack stands in the foot of the SNES cart's canvas.
 pub const PACK_H: u32 = 147;
 /// slotPlus (GKD): the Famicom cassette's wide label, `FC_LABEL` in carts.py moved by `FC_AT`.
-pub const FC_LABEL_X: u32 = 35;
-pub const FC_LABEL_Y: u32 = 184;
-pub const FC_LABEL_W: u32 = 234;
-pub const FC_LABEL_H: u32 = 94;
+pub const FC_LABEL_X: u32 = 34;
+pub const FC_LABEL_Y: u32 = 180;
+pub const FC_LABEL_W: u32 = 236;
+pub const FC_LABEL_H: u32 = 117;
 pub const PICO8_LABEL_X: u32 = 24;
 pub const PICO8_LABEL_Y: u32 = 34;
 pub const PICO8_LABEL_W: u32 = 216;
@@ -180,10 +180,10 @@ pub const fn ws_label_panel(w: u32, h: u32) -> (u32, u32, u32, u32) {
     )
 }
 
-pub const WS_LABEL_X: u32 = ws_label_panel(WS_CART_W, WS_CART_H).0;
-pub const WS_LABEL_Y: u32 = ws_label_panel(WS_CART_W, WS_CART_H).1;
-pub const WS_LABEL_W: u32 = ws_label_panel(WS_CART_W, WS_CART_H).2 - WS_LABEL_X;
-pub const WS_LABEL_H: u32 = ws_label_panel(WS_CART_W, WS_CART_H).3 - WS_LABEL_Y;
+pub const WS_LABEL_X: u32 = 11;
+pub const WS_LABEL_Y: u32 = 29;
+pub const WS_LABEL_W: u32 = 331;
+pub const WS_LABEL_H: u32 = 121;
 
 // Atari Lynx (curved-lip card): the label runs nearly edge to edge below the
 // lip, down to the clear strip over the contacts.
@@ -215,10 +215,10 @@ pub const fn gg_label_panel(w: u32, h: u32) -> (u32, u32, u32, u32) {
     )
 }
 
-pub const GG_LABEL_X: u32 = gg_label_panel(GG_CART_W, GG_CART_H).0;
-pub const GG_LABEL_Y: u32 = gg_label_panel(GG_CART_W, GG_CART_H).1;
-pub const GG_LABEL_W: u32 = gg_label_panel(GG_CART_W, GG_CART_H).2 - GG_LABEL_X;
-pub const GG_LABEL_H: u32 = gg_label_panel(GG_CART_W, GG_CART_H).3 - GG_LABEL_Y;
+pub const GG_LABEL_X: u32 = 32;
+pub const GG_LABEL_Y: u32 = 123;
+pub const GG_LABEL_W: u32 = 289;
+pub const GG_LABEL_H: u32 = 209;
 
 // NeoGeo Pocket: a ridged cap across the top, the wide label in a recessed
 // frame, and below a seam two plaques with a down arrow between them.
@@ -233,10 +233,10 @@ pub const fn ngp_label_panel(w: u32, h: u32) -> (u32, u32, u32, u32) {
     )
 }
 
-pub const NGP_LABEL_X: u32 = ngp_label_panel(NGP_CART_W, NGP_CART_H).0;
-pub const NGP_LABEL_Y: u32 = ngp_label_panel(NGP_CART_W, NGP_CART_H).1;
-pub const NGP_LABEL_W: u32 = ngp_label_panel(NGP_CART_W, NGP_CART_H).2 - NGP_LABEL_X;
-pub const NGP_LABEL_H: u32 = ngp_label_panel(NGP_CART_W, NGP_CART_H).3 - NGP_LABEL_Y;
+pub const NGP_LABEL_X: u32 = 31;
+pub const NGP_LABEL_Y: u32 = 66;
+pub const NGP_LABEL_W: u32 = 252;
+pub const NGP_LABEL_H: u32 = 138;
 
 // TurboGrafx-16 HuCard: a portrait card with its contacts and a dark panel
 // across the top; the game art fills the lower half, square-cornered.
@@ -435,9 +435,35 @@ pub fn inserts_turned(cart: &Cart) -> bool {
 /// that much higher and its top shows in the slot as a pak's does. A disk card has turned
 /// over by then, which puts it at the top of the box already.
 pub fn seated_lift(cart: &Cart) -> f32 {
-    match mould_of(cart) {
-        Mould::Fc => (bitmaps::NES_CART_H - FC_CASSETTE_H) as f32 / bitmaps::NES_CART_H as f32,
-        _ => 0.0,
+    let mould = mould_of(cart);
+    mould_top(mould) as f32 / mould.size().1 as f32
+}
+
+/// How much of its box's height a cart fills, standing on its foot.
+pub fn mould_filled(mould: Mould) -> f32 {
+    let h = mould.size().1;
+    let rows = match mould {
+        Mould::Disk => DISK_CARD_H,
+        Mould::Pack => PACK_H,
+        other => h - mould_top(other),
+    };
+    rows as f32 / h as f32
+}
+
+/// The empty rows above a cart in its system's box, which is as tall as the system's tallest
+/// cart (`art` in assets/src/android_fronts.py's output; the carts we kept moved down by the
+/// box's growth). A disk card has turned over by the time it seats, so counts none.
+pub fn mould_top(mould: Mould) -> u32 {
+    match mould {
+        Mould::Fc => bitmaps::NES_CART_H - FC_CASSETTE_H,
+        Mould::Snes => 8,
+        Mould::Pack => bitmaps::SNES_TOP,
+        Mould::Md | Mould::Mdj => 85,
+        Mould::X32 => bitmaps::MD_TOP,
+        Mould::Sms => 140,
+        Mould::SmsCard => bitmaps::SMS_TOP,
+        Mould::Gg => 57,
+        _ => 0,
     }
 }
 

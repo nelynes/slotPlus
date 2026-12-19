@@ -24,14 +24,16 @@ fn a_master_system_cart_is_drawn_from_its_own_mould_with_a_strip_label() {
     let c = cart("Forest Quest.sms");
     assert_eq!(mould_of(&c), Mould::Sms);
     assert_eq!(mould_for(Platform::Sms), Mould::Sms);
-    assert_eq!(cart_box(Platform::Sms), (272, 178));
+    // The box is as tall as Japan's taller cart; this one stands in its foot.
+    assert_eq!(cart_box(Platform::Sms), (272, 314));
+    assert_eq!(slot_ui::mould_top(Mould::Sms), 140);
     // The label scans are 600x87.
-    assert_eq!(SMS_LABEL_W * 87 / SMS_LABEL_H, 601);
+    assert!((595..=610).contains(&(SMS_LABEL_W * 87 / SMS_LABEL_H)));
     // A strip along the top edge, inside the cart's sides, above the ridges (46 down).
     assert!(SMS_LABEL_X + SMS_LABEL_W <= 272 - SMS_LABEL_X);
-    assert!(SMS_LABEL_Y + SMS_LABEL_H < 46);
+    assert!(SMS_LABEL_Y >= 140 && SMS_LABEL_Y + SMS_LABEL_H < 140 + 46);
     let face = slot_ui::cart_face(&c);
-    assert_eq!((face.w, face.h), (272, 178));
+    assert_eq!((face.w, face.h), (272, 314));
 }
 
 #[test]
@@ -40,9 +42,9 @@ fn the_cart_is_black_inside_and_out() {
     let shell = slot_ui::default_shell(&c).colour;
     assert!(shell.iter().all(|&v| v < 0x40), "a black cart: {shell:?}");
     let back = slot_ui::board_face(&c);
-    assert_eq!((back.w, back.h), (272, 178));
+    assert_eq!((back.w, back.h), (272, 314));
     // The back plastic above the board, between the wall and the first sticker.
-    let i = ((24 * back.w + 30) * 4) as usize;
+    let i = (((136 + 24) * back.w + 30) * 4) as usize;
     assert!(
         back.rgba[i..i + 3].iter().all(|&v| v < 0x60),
         "the inside is black too: {:?}",
@@ -63,7 +65,7 @@ fn both_sockets_sit_on_the_board_under_the_rom() {
             "socket {place} is on the board"
         );
         assert!(
-            v >= 88.0 && v + sh <= 158.0,
+            v >= 136.0 + 88.0 && v + sh <= 136.0 + 158.0,
             "socket {place} clears the ROM and contacts"
         );
         assert!(u >= last, "the sockets don't overlap");
@@ -80,8 +82,8 @@ fn both_stickers_fit_on_the_back_above_the_board() {
     assert!(play.0 + slot_ui::shelf_life::STICKER_W + 8 <= gold.0);
     // Above the board, which starts 42 down.
     assert!(
-        play.1 + slot_ui::shelf_life::STICKER_H <= 42
-            && gold.1 + slot_ui::shelf_life::STICKER_H <= 42
+        play.1 + slot_ui::shelf_life::STICKER_H <= 136 + 42
+            && gold.1 + slot_ui::shelf_life::STICKER_H <= 136 + 42
     );
 }
 
@@ -101,7 +103,7 @@ fn a_small_licensed_game_comes_on_a_white_sega_card() {
     assert_eq!(Mould::SmsCard.size(), Mould::Sms.size());
     assert!(slot_ui::label_on_card(Mould::SmsCard));
     let face = slot_ui::cart_face(&c);
-    assert_eq!((face.w, face.h), (272, 178));
+    assert_eq!((face.w, face.h), (272, 314));
     // The label is the shape of Japan's 600x492 scans.
     assert_eq!(
         slot_ui::SMSCARD_LABEL_W * 492 / slot_ui::SMSCARD_LABEL_H,
@@ -151,7 +153,7 @@ fn a_card_board_has_its_sockets_one_above_the_other_on_the_card() {
         assert!(u >= 82.0 && u + sw <= 190.0, "socket {place} at {u}");
         // Under the ROM (which ends 20 down), each under the last, above the contacts (152).
         assert!(
-            v >= 20.0 && v >= last && v + sh < 152.0,
+            v >= 136.0 + 20.0 && v >= last && v + sh < 136.0 + 152.0,
             "socket {place} at {v}"
         );
         last = v + sh;
@@ -159,5 +161,5 @@ fn a_card_board_has_its_sockets_one_above_the_other_on_the_card() {
         assert!(cu > u && cv > v, "the chip sits in socket {place}");
     }
     let back = slot_ui::board_face(&c);
-    assert_eq!((back.w, back.h), (272, 178));
+    assert_eq!((back.w, back.h), (272, 314));
 }

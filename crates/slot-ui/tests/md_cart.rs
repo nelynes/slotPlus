@@ -23,15 +23,17 @@ fn a_genesis_cart_is_drawn_from_its_own_mould_with_a_big_label() {
     let c = cart(Platform::Md, "Jungle Dash.md");
     assert_eq!(mould_of(&c), Mould::Md);
     assert_eq!(mould_for(Platform::Md), Mould::Md);
-    assert_eq!(cart_box(Platform::Md), (274, 172));
-    // The label scans are 600x469.
-    assert_eq!(MD_LABEL_W * 469 / MD_LABEL_H, 599);
-    // It runs over the top edge, sits in the middle, and stops short of the foot.
-    assert_eq!(MD_LABEL_Y, 0);
+    // The box is as tall as the tallest Genesis cart; this one stands in its foot.
+    assert_eq!(cart_box(Platform::Md), (274, 269));
+    assert_eq!(slot_ui::mould_top(Mould::Md), 85);
+    // The label well is the front's own (slot. for Android's), near the scans' 600x469.
+    assert!((115..=130).contains(&(MD_LABEL_W * 100 / MD_LABEL_H)));
+    // It runs over the cart's top edge, sits in the middle, and stops short of the foot.
+    assert_eq!(MD_LABEL_Y, 85);
     assert_eq!(MD_LABEL_X + MD_LABEL_W, 274 - MD_LABEL_X);
     assert!(MD_LABEL_H < 172);
     let face = slot_ui::cart_face(&c);
-    assert_eq!((face.w, face.h), (274, 172));
+    assert_eq!((face.w, face.h), (274, 269));
 }
 
 #[test]
@@ -42,17 +44,17 @@ fn a_32x_cart_has_its_own_mould_with_a_rounded_label_clear_of_the_edges() {
     assert_eq!(mould_for(Platform::Sega32x), Mould::X32);
     // The label scans are 600x354.
     assert_eq!(X32_LABEL_W * 354 / X32_LABEL_H, 598);
-    assert!(X32_LABEL_Y > 8 && X32_LABEL_Y + X32_LABEL_H < 172 - 30);
+    assert!(X32_LABEL_Y > 97 + 8 && X32_LABEL_Y + X32_LABEL_H < 269 - 30);
     assert_eq!(X32_LABEL_X + X32_LABEL_W, 274 - X32_LABEL_X);
     let face = slot_ui::cart_face(&c);
-    assert_eq!((face.w, face.h), (274, 172));
+    assert_eq!((face.w, face.h), (274, 269));
     // Its stickers sit above its taller board, which starts 52 down.
     let back = slot_ui::board_face(&c);
     let play = slot_ui::shelf_life::sticker_at(&c, &back).expect("a play-time spot");
     let gold = slot_ui::shelf_life::gold_sticker_at(&c, &back).expect("an achievements spot");
     assert!(play.0 + slot_ui::shelf_life::STICKER_W + 8 <= gold.0);
-    assert!(play.1 + slot_ui::shelf_life::STICKER_H <= 52);
-    assert!(gold.1 + slot_ui::shelf_life::STICKER_H <= 52);
+    assert!(play.1 + slot_ui::shelf_life::STICKER_H <= 97 + 52);
+    assert!(gold.1 + slot_ui::shelf_life::STICKER_H <= 97 + 52);
 }
 
 #[test]
@@ -63,8 +65,8 @@ fn the_cart_opens_and_is_black_inside_and_out() {
     let shell = slot_ui::default_shell(&c).colour;
     assert!(shell.iter().all(|&v| v < 0x40), "a black cart: {shell:?}");
     let back = slot_ui::board_face(&c);
-    assert_eq!((back.w, back.h), (274, 172));
-    let i = ((40 * back.w + 30) * 4) as usize;
+    assert_eq!((back.w, back.h), (274, 269));
+    let i = (((97 + 40) * back.w + 30) * 4) as usize;
     assert!(
         back.rgba[i..i + 3].iter().all(|&v| v < 0x60),
         "the inside is black too: {:?}",
@@ -81,7 +83,8 @@ fn both_stickers_fit_on_the_back_above_the_board() {
     assert!(play.0 + slot_ui::shelf_life::STICKER_W + 8 <= gold.0);
     // Above the board, which starts 80 down.
     let h = slot_ui::shelf_life::STICKER_H;
-    assert!(play.1 + h <= 80 && gold.1 + h <= 80);
+    assert!(play.1 + h <= 97 + 80 && gold.1 + h <= 97 + 80);
+    assert!(play.1 >= 97 && gold.1 >= 97);
 }
 
 #[test]
@@ -94,14 +97,14 @@ fn a_japanese_game_comes_in_the_mega_drive_cart() {
         Mould::Md
     );
     // The label scans are 600x450; the label runs over the top edge, in the middle.
-    assert_eq!(MDJ_LABEL_W * 450 / MDJ_LABEL_H, 600);
-    assert_eq!(MDJ_LABEL_Y, 0);
+    assert!((125..=140).contains(&(MDJ_LABEL_W * 100 / MDJ_LABEL_H)));
+    assert_eq!(MDJ_LABEL_Y, 85);
     assert_eq!(MDJ_LABEL_X + MDJ_LABEL_W, 274 - MDJ_LABEL_X);
     // The same box and board as the Genesis cart.
     let face = slot_ui::cart_face(&c);
-    assert_eq!((face.w, face.h), (274, 172));
+    assert_eq!((face.w, face.h), (274, 269));
     let back = slot_ui::board_face(&c);
-    assert_eq!((back.w, back.h), (274, 172));
+    assert_eq!((back.w, back.h), (274, 269));
 }
 
 #[test]
@@ -244,7 +247,9 @@ fn home_console_carts_are_shown_larger_on_their_shelves() {
         let k = shelf_boost(p);
         assert!(k > 1.0, "{p:?}");
         let (w, h) = cart_box(p);
-        // Still no taller than a Game Boy pak, and no wider than about one and a half.
+        // The cart itself (its box is as tall as its system's tallest) is still no taller
+        // than a Game Boy pak, and no wider than about one and a half.
+        let h = h - slot_ui::mould_top(slot_ui::mould_for(p));
         assert!(h as f32 * k < gb.1 as f32, "{p:?}");
         assert!(w as f32 * k < gb.0 as f32 * 1.35, "{p:?}");
     }

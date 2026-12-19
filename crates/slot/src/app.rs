@@ -15115,19 +15115,11 @@ impl App {
     /// Where the opened cart's lid is, and how far it has turned.
     fn lid_of(&self, shell: Option<GbShell>, shelf: Placed, progress: f32) -> (Placed, f32) {
         if slot_ui::opens_in_place() {
-            // A Famicom cassette or disk card fills only the foot of the pak's canvas.
+            // A cart may fill only the foot of its system's box (a Famicom cassette in the
+            // pak's, a Genesis cart in the box of its tallest).
             let filled = self
                 .selected_cart()
-                .map_or(1.0, |c| match slot_ui::mould_of(c) {
-                    slot_ui::Mould::Fc => {
-                        slot_ui::FC_CASSETTE_H as f32 / self.selected_box().1 as f32
-                    }
-                    slot_ui::Mould::Disk => {
-                        slot_ui::DISK_CARD_H as f32 / self.selected_box().1 as f32
-                    }
-                    slot_ui::Mould::Pack => slot_ui::PACK_H as f32 / self.selected_box().1 as f32,
-                    _ => 1.0,
-                });
+                .map_or(1.0, |c| slot_ui::mould_filled(slot_ui::mould_of(c)));
             return slot_ui::lid_lifted(shelf, filled, progress);
         }
         lid_from_shaped(self.canvas(), shell, self.selected_box(), shelf, progress)

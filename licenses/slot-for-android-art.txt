@@ -7,5 +7,13 @@ which is licensed under the GNU General Public License, version 3, as slotPlus
 is. They are drawn at three times a cart's size. slotPlus resizes and places
 them with assets/src/android_fronts.py.
 
-  assets/gb_neutral.png, gbc_neutral.png, gbc_clear.png,
-  assets/gba_neutral.png, gba_clear.png
+  Game Boy, Game Boy Color, Game Boy Advance:
+    assets/gb_neutral.png, gbc_neutral.png, gbc_clear.png, gba_neutral.png, gba_clear.png
+  NES, Famicom, SNES, Super Famicom, Genesis, Mega Drive, Master System,
+  Game Gear, Neo Geo Pocket, WonderSwan (the front and its outline):
+    assets/{nes,fc,snes,sfc,md,mdj,sms,gg,ngp,ws}_neutral.png and _cart.png,
+    assets/ws_decal.png
+
+The label wells are theirs too (crates/slot-ui/src/home_art.rs there). The
+insides, boards and backs of these carts are slotPlus's own, redrawn to the new
+outlines.

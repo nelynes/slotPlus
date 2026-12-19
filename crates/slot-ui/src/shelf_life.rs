@@ -1504,9 +1504,9 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         // Low on the Pokémon mini board, either side of its mark.
         Platform::Pm => (38, 126),
         // Low on the Game Gear board, either side of the hole below the chip.
-        Platform::Gg => (24, 212),
+        Platform::Gg => (24, 212 + crate::bitmaps::GG_TOP),
         // On the left of the NeoGeo Pocket board, above the foot.
-        Platform::Ngp => (34, 104),
+        Platform::Ngp => (34, 104 + crate::bitmaps::NGP_TOP),
         // Below the big chip on a DS card's board, side by side.
         Platform::Nds => (40, 174),
         Platform::Gb | Platform::Gbc if gb_shell_of(cart).is_some() => (28, 14),
@@ -1518,24 +1518,33 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         // slotPlus (GKD): on the pak's back plastic, above the NES board.
         // A Famicom cassette's board fills it: low on the left, under the program ROM, over
         // the traces running down to the contacts.
-        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => (46, 273),
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => {
+            (46, 273 + crate::bitmaps::NES_TOP)
+        }
         // Along the foot of a disk card's back, under its name.
-        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => (70, 303),
-        Platform::Nes => (36, 48),
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => {
+            (70, 303 + crate::bitmaps::NES_TOP)
+        }
+        Platform::Nes => (36, 48 + crate::bitmaps::NES_TOP),
         // slotPlus (GKD): on the SNES cart's back plastic above the board, left of the
         // middle post.
         // A memory pack's back: on its head, above the board.
-        Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => (76, 46),
-        Platform::Snes | Platform::N64 => (56, 24),
+        Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => {
+            (76, 46 + crate::bitmaps::SNES_TOP)
+        }
+        Platform::Snes => (56, 24 + crate::bitmaps::SNES_TOP),
+        Platform::N64 => (56, 24),
         // slotPlus (GKD): on the Genesis shell's back plastic, above the board.
-        Platform::Md => (50, 28),
+        Platform::Md => (50, 28 + crate::bitmaps::MD_TOP),
         // slotPlus (GKD): on the 32X shell's back plastic, above its taller board.
-        Platform::Sega32x => (52, 16),
+        Platform::Sega32x => (52, 16 + crate::bitmaps::MD_TOP),
         // slotPlus (GKD): low on a Sega Card's board, under its sockets, the two stickers
         // overlapping as the card is narrow.
-        Platform::Sms if crate::cart::mould_of(cart) == crate::bitmaps::Mould::SmsCard => (84, 122),
+        Platform::Sms if crate::cart::mould_of(cart) == crate::bitmaps::Mould::SmsCard => {
+            (84, 122 + crate::bitmaps::SMS_TOP)
+        }
         // slotPlus (GKD): on the Master System shell's back plastic, above the board.
-        Platform::Sms => (48, 12),
+        Platform::Sms => (48, 12 + crate::bitmaps::SMS_TOP),
         _ => return None,
     };
     (spot.0 + sw <= back.w && spot.1 + sh <= back.h).then_some(spot)
@@ -1564,23 +1573,30 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Gba | Platform::Gbav => (59, 130),
         Platform::Ws => (66, 114),
         Platform::Pm => (186, 126),
-        Platform::Gg => (252, 212),
-        Platform::Ngp => (34, 166),
+        Platform::Gg => (252, 212 + crate::bitmaps::GG_TOP),
+        Platform::Ngp => (34, 166 + crate::bitmaps::NGP_TOP),
         Platform::Nds => (122, 174),
         Platform::Gb | Platform::Gbc if gb_shell_of(cart).is_some() => (28, 46),
         Platform::Tg16 => (124, 173),
         // slotPlus (GKD): beside the play-time sticker on each of the NES shelf's three.
-        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => (182, 273),
-        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => (158, 303),
-        Platform::Nes => (124, 48),
-        Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => (153, 46),
-        Platform::Snes | Platform::N64 => (172, 24),
-        Platform::Md => (148, 28),
-        Platform::Sega32x => (146, 16),
-        Platform::Sms if crate::cart::mould_of(cart) == crate::bitmaps::Mould::SmsCard => {
-            (112, 126)
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => {
+            (182, 273 + crate::bitmaps::NES_TOP)
         }
-        Platform::Sms => (148, 12),
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => {
+            (158, 303 + crate::bitmaps::NES_TOP)
+        }
+        Platform::Nes => (124, 48 + crate::bitmaps::NES_TOP),
+        Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => {
+            (153, 46 + crate::bitmaps::SNES_TOP)
+        }
+        Platform::Snes => (172, 24 + crate::bitmaps::SNES_TOP),
+        Platform::N64 => (172, 24),
+        Platform::Md => (148, 28 + crate::bitmaps::MD_TOP),
+        Platform::Sega32x => (146, 16 + crate::bitmaps::MD_TOP),
+        Platform::Sms if crate::cart::mould_of(cart) == crate::bitmaps::Mould::SmsCard => {
+            (112, 126 + crate::bitmaps::SMS_TOP)
+        }
+        Platform::Sms => (148, 12 + crate::bitmaps::SMS_TOP),
         _ => return None,
     };
     (spot.0 + sw <= back.w && spot.1 + sh <= back.h).then_some(spot)

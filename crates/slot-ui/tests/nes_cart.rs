@@ -56,7 +56,7 @@ fn the_pak_is_taller_than_wide_with_a_tall_label_and_steps_in_at_the_foot() {
     assert!(w * 100 >= h * 86 && w * 100 <= h * 94, "{w}x{h}");
     // Real labels are about two thirds as wide as tall, and reach the top edge.
     // The art set's scans are 365x600; the well is that shape, so a label shows whole.
-    assert_eq!(NES_LABEL_W * 600 / NES_LABEL_H, 365);
+    assert!((360..=368).contains(&(NES_LABEL_W * 600 / NES_LABEL_H)));
     assert!(NES_LABEL_Y <= 4);
     assert!(
         NES_LABEL_X > w * 3 / 8,
@@ -132,9 +132,10 @@ fn a_famicom_game_wears_the_smaller_cassette_with_a_wide_label() {
         .collect();
     assert_eq!(*rows.last().unwrap(), f.h - 1, "it stands on the shelf");
     let (w, h) = (cols.len() as u32, rows.len() as u32);
-    assert_eq!((w * 100 / f.w, h * 100 / f.h), (90, 50), "{w}x{h}");
+    assert_eq!((w * 100 / f.w, h * 100 / f.h), (90, 53), "{w}x{h}");
     assert_eq!(label_size(&cart), (FC_LABEL_W, FC_LABEL_H));
-    assert!(FC_LABEL_W * 10 >= FC_LABEL_H * 23 && FC_LABEL_W * 10 <= FC_LABEL_H * 27);
+    // The label well is the front's own (slot. for Android's): about twice as wide as tall.
+    assert!(FC_LABEL_W * 10 >= FC_LABEL_H * 19 && FC_LABEL_W * 10 <= FC_LABEL_H * 27);
     assert!(FC_LABEL_Y > rows[0] && FC_LABEL_X > cols[0]);
 }
 

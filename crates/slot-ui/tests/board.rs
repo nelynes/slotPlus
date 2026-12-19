@@ -636,7 +636,11 @@ fn a_game_gear_cart_shows_its_own_board_with_the_game_on_its_chip() {
         ..pm.clone()
     };
     let face = board_face(&pm);
-    assert_eq!((face.w, face.h), (352, 329), "the board fills the cart");
+    assert_eq!(
+        (face.w, face.h),
+        (352, 414),
+        "the board fills the cart's box"
+    );
     let at = |f: &CartFace, x: u32, y: u32| {
         let i = ((y * f.w + x) * 4) as usize;
         [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2], f.rgba[i + 3]]
@@ -668,7 +672,7 @@ fn a_game_gear_cart_shows_its_own_board_with_the_game_on_its_chip() {
     assert!(play.0 + sw <= gold.0, "side by side");
     for (x, y) in [play, gold] {
         assert!(
-            y >= chip.1 + chip.3 && y + sh < 286,
+            y >= chip.1 + chip.3 && y + sh < 85 + 286,
             "below the chip, above the contacts"
         );
         assert!(x >= 12 && x + sw <= 340, "on the board");
@@ -738,7 +742,11 @@ fn a_neogeo_pocket_cart_shows_its_own_board_under_its_foot() {
         ..pm.clone()
     };
     let face = board_face(&pm);
-    assert_eq!((face.w, face.h), (312, 268), "the board fills the cart");
+    assert_eq!(
+        (face.w, face.h),
+        (312, 280),
+        "the board fills the cart's box"
+    );
     let at = |f: &CartFace, x: u32, y: u32| {
         let i = ((y * f.w + x) * 4) as usize;
         [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2], f.rgba[i + 3]]

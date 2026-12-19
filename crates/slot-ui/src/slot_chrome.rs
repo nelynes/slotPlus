@@ -601,21 +601,21 @@ impl Dock {
             // stands out of it: the head's foot (106 down the pack's picture) at the lip,
             // its top a little above the adapter's. The adapter is as wide as the cart's box.
             Dock::Satellaview => DockSpec {
-                level: 106.0 - 52.0,
-                head_foot: 106.0,
+                level: 106.0 - 52.0 + crate::bitmaps::SNES_TOP as f32,
+                head_foot: 106.0 + crate::bitmaps::SNES_TOP as f32,
                 box_w: crate::bitmaps::SNES_CART_W as f32,
                 box_h: crate::bitmaps::SNES_CART_H as f32,
                 adapter_w: crate::bitmaps::BSX_W as f32,
                 adapter_h: crate::bitmaps::BSX_H as f32,
                 adapter_head: None,
                 mouth: Some(52.0),
-                top: 45.0,
+                top: 45.0 + crate::bitmaps::SNES_TOP as f32,
             },
             // A 32X cart goes two fifths of the way down into the slot in the 32X's top;
             // the 32X is half as wide again as the cart.
             Dock::Sega32x => DockSpec {
-                level: 104.0,
-                head_foot: 104.0,
+                level: 104.0 + crate::bitmaps::MD_TOP as f32,
+                head_foot: 104.0 + crate::bitmaps::MD_TOP as f32,
                 box_w: crate::bitmaps::MD_CART_W as f32,
                 box_h: crate::bitmaps::MD_CART_H as f32,
                 adapter_w: crate::bitmaps::X32A_W as f32,
@@ -624,7 +624,7 @@ impl Dock {
                 // (the user), as the 32X sat on the Genesis.
                 adapter_head: Some(crate::bitmaps::X32A_HEAD_FOOT as f32),
                 mouth: None,
-                top: 0.0,
+                top: crate::bitmaps::MD_TOP as f32,
             },
         }
     }

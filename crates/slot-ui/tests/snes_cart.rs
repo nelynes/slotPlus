@@ -20,11 +20,13 @@ fn cart(name: &str) -> Cart {
 fn an_snes_cart_is_drawn_from_its_own_mould_with_a_label_the_scans_shape() {
     let c = cart("Chrono Trigger (USA).sfc");
     assert_eq!(mould_of(&c), Mould::Snes);
-    assert_eq!(cart_box(Platform::Snes), (304, 192));
-    // The art set's US scans are 600x257.
-    assert_eq!(SNES_LABEL_W * 257 / SNES_LABEL_H, 602);
+    // The box is as tall as the Super Famicom cart, a little taller than this one.
+    assert_eq!(cart_box(Platform::Snes), (304, 203));
+    assert_eq!(slot_ui::mould_top(Mould::Snes), 8);
+    // The label well is the front's own (slot. for Android's), near the US scans' 600x257.
+    assert!((540..=610).contains(&(SNES_LABEL_W * 257 / SNES_LABEL_H)));
     let face = slot_ui::cart_face(&c);
-    assert_eq!((face.w, face.h), (304, 192));
+    assert_eq!((face.w, face.h), (304, 203));
 }
 
 #[test]
@@ -53,7 +55,7 @@ fn both_stickers_fit_on_the_back_above_the_board() {
     let gold = slot_ui::shelf_life::gold_sticker_at(&c, &back).expect("an achievements spot");
     assert!(play.0 + slot_ui::shelf_life::STICKER_W + 8 <= gold.0);
     // Above the board, which starts 58 down.
-    assert!(play.1 + 26 <= 58 && gold.1 + 26 <= 58);
+    assert!(play.1 + 26 <= 11 + 58 && gold.1 + 26 <= 11 + 58);
 }
 
 #[test]
@@ -66,9 +68,9 @@ fn japan_and_europe_wear_the_rounded_super_famicom_cart_with_its_wider_label() {
     }
     assert_eq!(mould_of(&cart("Super Metroid (Japan, USA) (En).sfc")), Mould::Snes);
     // Japan's and Europe's scans are 600x209.
-    assert_eq!(SFC_LABEL_W * 209 / SFC_LABEL_H, 600);
+    assert!((595..=612).contains(&(SFC_LABEL_W * 209 / SFC_LABEL_H)));
     let c = cart("Hoshi no Kirby - Super Deluxe (Japan).sfc");
-    assert_eq!(slot_ui::house_label::size_for(&c).0 * 100 / slot_ui::house_label::size_for(&c).1, 287);
+    assert_eq!(slot_ui::house_label::size_for(&c).0 * 100 / slot_ui::house_label::size_for(&c).1, 291);
     let back = slot_ui::board_face(&c);
     assert!(slot_ui::shelf_life::sticker_at(&c, &back).is_some());
     assert_ne!(slot_ui::shell_for(&c), slot_ui::shell_for(&cart("Chrono Trigger (USA).sfc")));
@@ -85,7 +87,8 @@ fn a_satellaview_game_wears_the_memory_pack_standing_in_the_foot_of_the_snes_can
     assert!(PACK_LABEL_Y >= h - PACK_H && PACK_LABEL_X + PACK_LABEL_W <= w);
     assert!(PACK_LABEL_Y + PACK_LABEL_H < h);
     // It goes in docked in the adapter cart, which fills the box's foot.
-    assert_eq!(slot_ui::seated_lift(&c), 0.0);
+    // The box grew 11 rows at its top since; the pair seats where it did.
+    assert!((slot_ui::seated_lift(&c) - 11.0 / 203.0).abs() < 1e-6);
     let back = slot_ui::board_face(&c);
     let play = slot_ui::shelf_life::sticker_at(&c, &back).unwrap();
     let gold = slot_ui::shelf_life::gold_sticker_at(&c, &back).unwrap();
@@ -104,7 +107,7 @@ fn a_memory_pack_docks_down_into_the_adapter_cart_which_flies_in_to_its_place() 
     const PACK: TexId = TexId::from_raw(1);
     const ADAPTER: TexId = TexId::from_raw(2);
     let canvas = Canvas { w: 800.0, h: 720.0 };
-    let bx = [300.0, 400.0, 304.0, 192.0];
+    let bx = [300.0, 400.0, 304.0, 203.0];
     let draws = |dock: f32| {
         let mut out = Vec::new();
         slot_ui::draw_docked(canvas, bx, PACK, ADAPTER, dock, 1.0, &mut out);
@@ -133,7 +136,7 @@ fn a_memory_pack_docks_down_into_the_adapter_cart_which_flies_in_to_its_place() 
             _ => None,
         })
         .unwrap();
-    assert!((adapter_y + adapter_h - 592.0).abs() < 0.01);
+    assert!((adapter_y + adapter_h - 603.0).abs() < 0.01);
     // The pack is drawn over the adapter, down to the near lip of the slot in its top (52
     // rows down), the rest being in the slot: its head, down to row 106 of its picture, stands
     // out above the lip, its top a little above the adapter's.
@@ -151,8 +154,9 @@ fn a_memory_pack_docks_down_into_the_adapter_cart_which_flies_in_to_its_place() 
         .unwrap();
     assert!(pack_at > adapter_at, "the pack is in front of the adapter");
     assert!((pack_y + pack_h - (adapter_y + 52.0)).abs() < 0.01);
-    assert!((pack_y + 106.0 - (adapter_y + 52.0)).abs() < 0.01);
-    assert!(pack_y + 45.0 < adapter_y);
+    // (The pack's picture has 11 more empty rows above it than when this was drawn.)
+    assert!((pack_y + 117.0 - (adapter_y + 52.0)).abs() < 0.01);
+    assert!(pack_y + 56.0 < adapter_y);
     // Dropping, the pack goes out of sight at that lip, as it goes into the slot.
     let dropping = draws(0.85);
     let cut = dropping

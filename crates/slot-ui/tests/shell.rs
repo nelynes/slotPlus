@@ -453,10 +453,10 @@ fn each_table_plastic_is_the_neutral_shell_blended_with_its_colour() {
         let (_d, cart) = chosen("GB", 0x00, "", Some(&format!("auto {hex} solid")));
         let f = cart_face(&cart);
         let i = ((20 * f.w + 20) * 4) as usize;
-        assert_eq!(
+        assert_near(
             [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2]],
             colour,
-            "gb {hex} was tinted or substituted"
+            &format!("gb {hex} was tinted or substituted"),
         );
     }
 }

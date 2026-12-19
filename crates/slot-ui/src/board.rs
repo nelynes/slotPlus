@@ -80,7 +80,7 @@ pub const PM_ROM_H: u32 = 46;
 /// slotPlus 3.3: the big square chip on a PICO-8 cart's board (assets/src/carts.py P8_ROM).
 /// slotPlus (GKD): the program ROM on the NES board, as `NES_ROM` in carts.py.
 pub const NES_ROM_X: u32 = 60;
-pub const NES_ROM_Y: u32 = 214;
+pub const NES_ROM_Y: u32 = 214 + bitmaps::NES_TOP;
 pub const NES_ROM_W: u32 = 88;
 pub const NES_ROM_H: u32 = 38;
 /// slotPlus (GKD): the blank sticker on a disk card's back, `DISK_NAME` moved by `DISK_AT`.
@@ -90,7 +90,7 @@ pub const DISK_NAME_W: u32 = 134;
 pub const DISK_NAME_H: u32 = 40;
 /// slotPlus (GKD): the same on the Famicom board, `FC_ROM` in carts.py moved by `FC_AT`.
 pub const FC_ROM_X: u32 = 41;
-pub const FC_ROM_Y: u32 = 226;
+pub const FC_ROM_Y: u32 = 226 + bitmaps::NES_TOP;
 pub const FC_ROM_W: u32 = 94;
 pub const FC_ROM_H: u32 = 38;
 /// slotPlus (GKD): the program ROM on the N64 board, as `N64_ROM` in carts.py.
@@ -101,33 +101,33 @@ pub const N64_ROM_H: u32 = 28;
 /// slotPlus (GKD): the ROM on a Sega Card's board, as `SMSCARD_ROM` in insides.py, moved to
 /// the card's place in the Master System canvas (`SMSCARD_AT` in carts.py, 80 across, 2 down).
 pub const SMSCARD_ROM_X: u32 = 104;
-pub const SMSCARD_ROM_Y: u32 = 8;
+pub const SMSCARD_ROM_Y: u32 = 8 + bitmaps::SMS_TOP;
 pub const SMSCARD_ROM_W: u32 = 64;
 pub const SMSCARD_ROM_H: u32 = 12;
 /// slotPlus (GKD): the program ROM on the Master System board, as `SMS_ROM` in carts.py.
 pub const SMS_ROM_X: u32 = 76;
-pub const SMS_ROM_Y: u32 = 60;
+pub const SMS_ROM_Y: u32 = 60 + bitmaps::SMS_TOP;
 pub const SMS_ROM_W: u32 = 120;
 pub const SMS_ROM_H: u32 = 24;
 /// slotPlus (GKD): the program ROM on the Genesis board, as `MD_ROM` in carts.py.
 pub const MD_ROM_X: u32 = 62;
-pub const MD_ROM_Y: u32 = 102;
+pub const MD_ROM_Y: u32 = 102 + bitmaps::MD_TOP;
 pub const MD_ROM_W: u32 = 150;
 pub const MD_ROM_H: u32 = 24;
 /// slotPlus (GKD): the program ROM on the 32X board, as `X32_ROM` in carts.py.
 pub const X32_ROM_X: u32 = 84;
-pub const X32_ROM_Y: u32 = 104;
+pub const X32_ROM_Y: u32 = 104 + bitmaps::MD_TOP;
 pub const X32_ROM_W: u32 = 130;
 pub const X32_ROM_H: u32 = 24;
 /// slotPlus (GKD): the program ROM on the SNES board, as `SNES_ROM` in carts.py.
 pub const SNES_ROM_X: u32 = 128;
-pub const SNES_ROM_Y: u32 = 66;
+pub const SNES_ROM_Y: u32 = 66 + bitmaps::SNES_TOP;
 pub const SNES_ROM_W: u32 = 126;
 pub const SNES_ROM_H: u32 = 26;
 /// slotPlus (GKD): the memory pack's flash chip marking (`PACK_FLASH` in carts.py, on the
 /// canvas).
 pub const PACK_ROM_X: u32 = 106;
-pub const PACK_ROM_Y: u32 = 83;
+pub const PACK_ROM_Y: u32 = 83 + bitmaps::SNES_TOP;
 pub const PACK_ROM_W: u32 = 92;
 pub const PACK_ROM_H: u32 = 21;
 pub const PICO8_ROM_X: u32 = 40;
@@ -136,12 +136,12 @@ pub const PICO8_ROM_W: u32 = 110;
 pub const PICO8_ROM_H: u32 = 110;
 /// slotPlus: the same on the Game Gear board's tall chip, as `GG_ROM` in carts.py.
 pub const GG_ROM_X: u32 = 136;
-pub const GG_ROM_Y: u32 = 112;
+pub const GG_ROM_Y: u32 = 112 + bitmaps::GG_TOP;
 pub const GG_ROM_W: u32 = 66;
 pub const GG_ROM_H: u32 = 90;
 /// slotPlus: the same on the NeoGeo Pocket board's tall chip, as `NGP_ROM` in carts.py.
 pub const NGP_ROM_X: u32 = 124;
-pub const NGP_ROM_Y: u32 = 63;
+pub const NGP_ROM_Y: u32 = 63 + bitmaps::NGP_TOP;
 pub const NGP_ROM_W: u32 = 66;
 pub const NGP_ROM_H: u32 = 121;
 /// slotPlus: the same on the DS card board's big chip, as `NDS_ROM` in carts.py.
@@ -804,7 +804,7 @@ pub const PICO8_SEATS: Seats = Seats {
 /// the save RAM would be (`SNES_SOCKETS` in assets/src/carts.py). The board's own pixels are
 /// its units; the chip sits in the middle of its socket.
 const SNES_SOCKET_U: [f32; 2] = [108.0, 186.0];
-const SNES_SOCKET_V: f32 = 102.0;
+const SNES_SOCKET_V: f32 = 102.0 + bitmaps::SNES_TOP as f32;
 
 pub const SNES_SEATS: Seats = Seats {
     tri: None,
@@ -827,14 +827,14 @@ pub const SNES_SEATS: Seats = Seats {
 /// slotPlus (GKD): the Master System board's two sockets, PicoDrive and Gearsystem, side by
 /// side under the ROM (`SMS_SOCKETS` in assets/src/carts.py).
 const SMS_SOCKET_U: [f32; 2] = [66.0, 142.0];
-const SMS_SOCKET_V: f32 = 94.0;
+const SMS_SOCKET_V: f32 = 94.0 + bitmaps::SMS_TOP as f32;
 
 /// slotPlus (GKD): a Sega Card's two sockets, one above the other under its ROM, as the card
 /// is too narrow for them side by side (`SMSCARD_SOCKETS` in insides.py, moved to the card's
 /// place in the Master System canvas).
 const SMSCARD_SOCKET_U: [f32; 2] = [88.0, 88.0];
-const SMSCARD_SOCKET_V: f32 = 26.0;
-const SMSCARD_LOWER_V: f32 = 74.0;
+const SMSCARD_SOCKET_V: f32 = 26.0 + bitmaps::SMS_TOP as f32;
+const SMSCARD_LOWER_V: f32 = 74.0 + bitmaps::SMS_TOP as f32;
 
 pub const SMSCARD_SEATS: Seats = Seats {
     socket_u: SMSCARD_SOCKET_U,
@@ -865,7 +865,7 @@ pub const SMS_SEATS: Seats = Seats {
 /// slotPlus (GKD): the memory pack's two sockets, under its flash chip (`PACK_SOCKETS` in
 /// assets/src/carts.py), on the SNES cart's canvas.
 const PACK_SOCKET_U: [f32; 2] = [86.0, 154.0];
-const PACK_SOCKET_V: f32 = 112.0;
+const PACK_SOCKET_V: f32 = 112.0 + bitmaps::SNES_TOP as f32;
 
 pub const PACK_SEATS: Seats = Seats {
     socket_u: PACK_SOCKET_U,
@@ -895,6 +895,14 @@ pub fn seats_for(platform: slot_store::Platform, shell: Option<GbShell>) -> Seat
         slot_store::Platform::Pico8 => PICO8_SEATS,
         slot_store::Platform::Snes => SNES_SEATS,
         slot_store::Platform::Sms => SMS_SEATS,
+        // slotPlus (GKD): these boards keep the Game Boy's sockets, laid out on boxes that
+        // have since grown at the top (the fronts from slot. for Android).
+        slot_store::Platform::Nes => seats(shell).lowered(bitmaps::NES_TOP, bitmaps::NES_CART_H),
+        slot_store::Platform::Md | slot_store::Platform::Sega32x => {
+            seats(shell).lowered(bitmaps::MD_TOP, bitmaps::MD_CART_H)
+        }
+        slot_store::Platform::Gg => seats(shell).lowered(bitmaps::GG_TOP, bitmaps::GG_CART_H),
+        slot_store::Platform::Ngp => seats(shell).lowered(bitmaps::NGP_TOP, bitmaps::NGP_CART_H),
         _ => seats(shell),
     }
 }
@@ -907,6 +915,21 @@ pub fn seats(shell: Option<GbShell>) -> Seats {
 }
 
 impl Seats {
+    /// These seats on a box that grew by `top` rows at its top, to `h` rows: everything
+    /// stays where it was above the foot.
+    fn lowered(self, top: u32, h: u32) -> Seats {
+        let old = (h - top) as f32;
+        let dv = top as f32 * self.units_h / old;
+        Seats {
+            socket_v: self.socket_v + dv,
+            chip_v: self.chip_v + dv,
+            lower_v: self.lower_v.map(|v| v + dv),
+            tri: self.tri.map(|t| t.map(|(u, v)| (u, v + dv))),
+            units_h: self.units_h * h as f32 / old,
+            ..self
+        }
+    }
+
     /// slotPlus 3.3: where the socket at `place` goes on a board of `count`, in board units.
     pub fn socket_uv(&self, place: usize, count: usize) -> (f32, f32) {
         match self.tri {

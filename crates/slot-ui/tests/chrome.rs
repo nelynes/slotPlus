@@ -862,7 +862,7 @@ fn only_the_hucard_and_the_disk_card_go_in_upside_down() {
     // A Famicom cassette stands in the foot of the pak's box, so it seats higher by the
     // empty top; a turned disk is at the top of its box already, and a pak fills it.
     let lift = slot_ui::seated_lift(&nes("Games/NES/Gimmick! (Japan).nes"));
-    assert!((lift - 166.0 / 338.0).abs() < 0.001, "{lift}");
+    assert!((lift - 161.0 / 343.0).abs() < 0.001, "{lift}");
     assert_eq!(slot_ui::seated_lift(&disk), 0.0);
     assert_eq!(slot_ui::seated_lift(&cart()), 0.0);
 }
