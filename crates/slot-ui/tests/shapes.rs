@@ -120,3 +120,43 @@ fn cart_studio_offers_every_shape_of_a_system() {
         Some(&[Outline::GameGear, Outline::GameGearCodemasters][..])
     );
 }
+
+#[test]
+fn a_game_whose_cart_had_its_own_colour_is_drawn_in_it() {
+    use slot_ui::shapes::own_colour;
+    use slot_ui::Mould;
+    // A Famicom cassette's, whichever of the three cassettes it is drawn as.
+    assert_eq!(
+        own_colour(Mould::Fc, "Rockman 2 - Dr. Wily no Nazo (Japan)"),
+        Some(([0x89, 0x22, 0x22], false))
+    );
+    assert_eq!(own_colour(Mould::Fc, "Some Unlisted Game (Japan)"), None);
+    // The red carts, and the gold one that glitters.
+    assert_eq!(
+        own_colour(Mould::Snes, "Doom (USA)"),
+        Some(([0xc9, 0x2b, 0x2b], false))
+    );
+    assert_eq!(
+        own_colour(Mould::Md, "Spider-Man & Venom - Maximum Carnage (USA)"),
+        Some(([0xea, 0x03, 0x03], false))
+    );
+    assert_eq!(
+        own_colour(Mould::Nes, "Nintendo World Championships 1990 (USA)"),
+        Some(([0x9e, 0x85, 0x36], true))
+    );
+    // By region: Micro Machines was Camerica's in the USA only.
+    assert!(own_colour(Mould::Nes, "Micro Machines (USA)").is_some());
+    assert_ne!(
+        own_colour(Mould::Nes, "Micro Machines (Europe)"),
+        own_colour(Mould::Nes, "Micro Machines (USA)")
+    );
+    // A black Sega cart is left to the system's own black; a black NES one is not.
+    assert_eq!(
+        own_colour(Mould::MdEa, "Battle Squadron (USA, Europe)"),
+        None
+    );
+    assert!(own_colour(Mould::Nes, "Action 52 (USA)").is_some());
+    // Only in the shape the game came in.
+    assert_eq!(own_colour(Mould::Sfc, "Doom (USA)"), None);
+    assert_eq!(own_colour(Mould::N64, "Doom (USA)"), None);
+}

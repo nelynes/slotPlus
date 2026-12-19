@@ -19,7 +19,7 @@ them with assets/src/android_fronts.py.
     assets/{fc_namco,fc_konami,md_ea,md_accolade,md_codemasters,md_vr,md_sk,
     sms_jp,gg_codemasters}_neutral.png and _cart.png, assets/md_ea_decal.png
 
-Which games came in which cart is from their lists too:
+Which games came in which cart, and in which colour, is from their lists too:
     crates/slot-ui/assets/famicom_shapes.tsv, crates/slot-ui/assets/home_shells.tsv
 
 The label wells are theirs too (crates/slot-ui/src/home_art.rs there). The

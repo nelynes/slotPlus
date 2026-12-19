@@ -4,8 +4,8 @@
 //!
 //! The lists are slot. for Android's (Baggio94/slot-for-android, GPL-3; read there from
 //! ScreenScraper's cart pictures): `famicom_shapes.tsv` is title key, colour, shape, and
-//! `home_shells.tsv` is system, shape, title key, region (us, eu or any), colour, finish. Only
-//! the shapes are used here.
+//! `home_shells.tsv` is system, shape, title key, region (us, eu or any), colour, finish. A game's
+//! shape comes from them (`own_shape`), and the colour its cart was (`own_colour`).
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -57,26 +57,35 @@ pub fn japan_only(stem: &str) -> bool {
             .any(|w| matches!(*w, "USA" | "Europe" | "World" | "Brazil" | "Korea"))
 }
 
-fn famicom() -> &'static HashMap<&'static str, Mould> {
-    static TABLE: OnceLock<HashMap<&'static str, Mould>> = OnceLock::new();
+fn hex(word: &str) -> Option<[u8; 3]> {
+    if word.len() != 6 || !word.is_ascii() {
+        return None;
+    }
+    let at = |i: usize| u8::from_str_radix(&word[i..i + 2], 16).ok();
+    Some([at(0)?, at(2)?, at(4)?])
+}
+
+fn famicom() -> &'static HashMap<&'static str, ([u8; 3], Option<Mould>)> {
+    static TABLE: OnceLock<HashMap<&'static str, ([u8; 3], Option<Mould>)>> = OnceLock::new();
     TABLE.get_or_init(|| {
         FAMICOM_TSV
             .lines()
             .filter_map(|line| {
                 let mut cols = line.split('\t');
-                let (key, _colour, shape) = (cols.next()?, cols.next()?, cols.next()?);
+                let (key, colour, shape) = (cols.next()?, cols.next()?, cols.next()?);
                 let mould = match shape.trim() {
-                    "konami" => Mould::FcKonami,
-                    "namco" => Mould::FcNamco,
-                    _ => return None,
+                    "konami" => Some(Mould::FcKonami),
+                    "namco" => Some(Mould::FcNamco),
+                    _ => None,
                 };
-                Some((key, mould))
+                Some((key, (hex(colour)?, mould)))
             })
             .collect()
     })
 }
 
-type Shells = HashMap<(usize, &'static str, &'static str), ()>;
+/// A listed cart's colour, and whether it glitters.
+type Shells = HashMap<(usize, &'static str, &'static str), ([u8; 3], bool)>;
 
 fn shells() -> &'static Shells {
     static TABLE: OnceLock<Shells> = OnceLock::new();
@@ -87,20 +96,83 @@ fn shells() -> &'static Shells {
                 let mut cols = line.split('\t');
                 let (_system, shape, key, region) =
                     (cols.next()?, cols.next()?, cols.next()?, cols.next()?);
+                let (colour, finish) = (cols.next()?, cols.next()?);
                 let mould = match shape {
+                    "nes" => Mould::Nes,
+                    "snes-us" => Mould::Snes,
+                    "snes" => Mould::Sfc,
+                    "megadrive" => Mould::Md,
                     "megadrive-ea" => Mould::MdEa,
                     "megadrive-accolade" => Mould::MdAccolade,
                     "megadrive-codemasters" => Mould::MdCodemasters,
                     "megadrive-vr" => Mould::MdVr,
                     "megadrive-sk" => Mould::MdSk,
                     "mastersystem-jp" => Mould::SmsJp,
+                    "gamegear" => Mould::Gg,
                     "gamegear-codemasters" => Mould::GgCodemasters,
                     _ => return None,
                 };
-                Some(((mould.index(), key, region), ()))
+                Some((
+                    (mould.index(), key, region),
+                    (hex(colour)?, finish.trim() == "glitter"),
+                ))
             })
             .collect()
     })
+}
+
+fn listed_shell(mould: Mould, key: &str, usa: bool) -> Option<([u8; 3], bool)> {
+    let region = if usa { "us" } else { "eu" };
+    let table = shells();
+    table
+        .get(&(mould.index(), key, region))
+        .or_else(|| table.get(&(mould.index(), key, "any")))
+        .copied()
+}
+
+/// The colour a game's cart was in `mould`'s shape, where the lists know it, and whether it
+/// glitters: a Famicom cassette's (they came in dozens), a black or sky-blue unlicensed NES
+/// cart's, the red of Maximum Carnage and Doom.
+///
+/// The Sega systems' carts were black whoever made them, so a black one there says nothing
+/// the system's own black doesn't, and is left to it.
+pub fn own_colour(mould: Mould, stem: &str) -> Option<([u8; 3], bool)> {
+    static SEEN: OnceLock<Mutex<HashMap<(usize, String), Option<([u8; 3], bool)>>>> =
+        OnceLock::new();
+    let sega = match mould {
+        Mould::Fc | Mould::FcNamco | Mould::FcKonami | Mould::Nes | Mould::Snes | Mould::Sfc => {
+            false
+        }
+        Mould::Md
+        | Mould::MdEa
+        | Mould::MdAccolade
+        | Mould::MdCodemasters
+        | Mould::MdVr
+        | Mould::MdSk
+        | Mould::SmsJp
+        | Mould::Gg
+        | Mould::GgCodemasters => true,
+        _ => return None,
+    };
+    let seen = SEEN.get_or_init(Default::default);
+    let at = (mould.index(), stem.to_string());
+    if let Some(found) = seen.lock().ok().and_then(|s| s.get(&at).copied()) {
+        return found;
+    }
+    let key = title_key(stem);
+    let found = match mould {
+        Mould::Fc | Mould::FcNamco | Mould::FcKonami => famicom()
+            .get(key.as_str())
+            .map(|&(colour, _)| (colour, false)),
+        // Killer Instinct's black cart, which the lists leave to the code.
+        Mould::Snes if key == "killerinstinct" => Some(([0x11, 0x10, 0x11], false)),
+        _ => listed_shell(mould, &key, usa(stem)),
+    }
+    .filter(|(colour, _)| !sega || colour.iter().any(|&c| c >= 0x30));
+    if let Ok(mut s) = seen.lock() {
+        s.insert(at, found);
+    }
+    found
 }
 
 fn listed(moulds: &[Mould], key: &str, usa: bool) -> Option<Mould> {
@@ -135,7 +207,7 @@ pub fn own_shape(
     }
     let key = title_key(stem);
     let found = match platform {
-        Platform::Nes if famicom_game => famicom().get(key.as_str()).copied(),
+        Platform::Nes if famicom_game => famicom().get(key.as_str()).and_then(|&(_, mould)| mould),
         Platform::Md if !japanese => listed(
             &[
                 Mould::MdEa,

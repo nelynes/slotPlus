@@ -141,22 +141,25 @@ pub fn default_shell(cart: &Cart) -> Shell {
         Platform::Gba | Platform::Gbav | Platform::PdGba => gba_shell_for(&gba_code(cart)),
         Platform::Ws => ws_shell_for(&cart.rom),
         Platform::Lynx => LYNX_SHELL,
-        Platform::Gg => GG_SHELL,
+        Platform::Gg => listed_shell(cart, crate::cart::mould_of(cart)).unwrap_or(GG_SHELL),
         Platform::Ngp => NGP_SHELL,
         Platform::Tg16 => TG16_SHELL,
-        Platform::Nes => nes_shell_for(&cart.rom, crate::cart::mould_of(cart)),
+        Platform::Nes => nes_shell_for(cart, crate::cart::mould_of(cart)),
         Platform::Snes => match crate::cart::mould_of(cart) {
-            crate::bitmaps::Mould::Snes => SNES_SHELL,
             crate::bitmaps::Mould::Pack => PACK_SHELL,
-            _ => SFC_SHELL,
+            mould => listed_shell(cart, mould).unwrap_or(match mould {
+                crate::bitmaps::Mould::Snes => SNES_SHELL,
+                _ => SFC_SHELL,
+            }),
         },
         Platform::N64 => n64_shell_for(&cart.rom),
         // slotPlus (GKD): black plastic, as most Sega carts were; stand-ins until they're drawn.
         Platform::Sms if crate::cart::mould_of(cart) == crate::bitmaps::Mould::SmsCard => {
             SMSCARD_SHELL
         }
-        Platform::Sms => SMS_SHELL,
-        Platform::Md | Platform::Sega32x => MD_SHELL,
+        Platform::Sms => listed_shell(cart, crate::cart::mould_of(cart)).unwrap_or(SMS_SHELL),
+        Platform::Md => listed_shell(cart, crate::cart::mould_of(cart)).unwrap_or(MD_SHELL),
+        Platform::Sega32x => MD_SHELL,
         Platform::Nds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
         Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,
@@ -207,22 +210,24 @@ pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
 pub const FAMICOM_SHELL: Shell = shell([0xf2, 0xa9, 0x1c], Finish::Solid);
 pub const DISK_SHELL: Shell = shell([0xf0, 0xb4, 0x1e], Finish::Solid);
 
-/// Famicom cassettes came in many colours, a game at a time. The ones known so far, by the
-/// start of the game's name (from the user's photographs, 2026-12-12); the rest take
-/// `FAMICOM_SHELL`.
+/// Famicom cassettes came in many colours, a game at a time. These, by the start of the
+/// game's name, are from the user's photographs (2026-12-12) and come first; then the lists
+/// of `crate::shapes`; the rest take `FAMICOM_SHELL`.
 const FAMICOM_SHELLS: &[(&str, [u8; 3])] = &[
     ("super mario bros. (", [0xf0, 0xc2, 0x2e]),
     ("zelda no densetsu", [0x1f, 0x9a, 0x5e]),
     ("air fortress", [0x1f, 0x6f, 0xd0]),
+    // The yellow itself, which the lists have a darker orange.
+    ("super mario bros. 3", [0xf2, 0xa9, 0x1c]),
 ];
 
-fn famicom_shell_for(rom: &Path) -> Shell {
+fn famicom_shell_for(rom: &Path) -> Option<Shell> {
     let stem = rom.file_stem().and_then(|s| s.to_str()).unwrap_or("");
     let name = stem.to_ascii_lowercase();
     FAMICOM_SHELLS
         .iter()
         .find(|(start, _)| name.starts_with(start))
-        .map_or(FAMICOM_SHELL, |&(_, colour)| shell(colour, Finish::Solid))
+        .map(|&(_, colour)| shell(colour, Finish::Solid))
 }
 
 /// Nearly every disk card was yellow. Five games came on blue ones (the user, 2026-12-12):
@@ -246,14 +251,32 @@ fn disk_shell_for(rom: &Path) -> Shell {
     }
 }
 
-fn nes_shell_for(rom: &Path, mould: crate::bitmaps::Mould) -> Shell {
+fn nes_shell_for(cart: &Cart, mould: crate::bitmaps::Mould) -> Shell {
     use crate::bitmaps::Mould;
+    let rom = cart.rom.as_path();
     match mould {
         Mould::Nes if slot_store::nes::gold_pak(rom) => NES_GOLD_SHELL,
-        Mould::Nes => NES_SHELL,
+        Mould::Nes => listed_shell(cart, mould).unwrap_or(NES_SHELL),
         Mould::Disk => disk_shell_for(rom),
-        _ => famicom_shell_for(rom),
+        // The cassettes photographed first, then the lists', then the yellow.
+        _ => famicom_shell_for(rom)
+            .or_else(|| listed_shell(cart, mould))
+            .unwrap_or(FAMICOM_SHELL),
     }
+}
+
+/// slotPlus (GKD): the colour this game's cart was in `mould`'s shape, where the lists of
+/// `crate::shapes` know it.
+fn listed_shell(cart: &Cart, mould: crate::bitmaps::Mould) -> Option<Shell> {
+    let (colour, glitter) = crate::shapes::own_colour(mould, &cart.stem)?;
+    Some(shell(
+        colour,
+        if glitter {
+            Finish::Glitter
+        } else {
+            Finish::Solid
+        },
+    ))
 }
 
 fn ws_shell_for(rom: &Path) -> Shell {

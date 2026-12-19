@@ -143,8 +143,13 @@ fn a_famicom_game_wears_the_smaller_cassette_with_a_wide_label() {
 fn famicom_cassettes_known_by_name_come_in_their_own_colour() {
     let colour = |name: &str| shell_for(&pak(name)).colour;
     // With no colour of its own a cassette is Super Mario Bros. 3's yellow (the user's pick).
-    let usual = colour("Rockman 2 - Dr. Wily no Nazo (Japan).nes");
+    let usual = colour("Some Unlisted Game (Japan).nes");
     assert_eq!(usual, [0xf2, 0xa9, 0x1c]);
+    // One the lists know is its own: Rockman 2's dark red.
+    assert_eq!(
+        colour("Rockman 2 - Dr. Wily no Nazo (Japan).nes"),
+        [0x89, 0x22, 0x22]
+    );
     assert_eq!(colour("Super Mario Bros. 3 (Japan).nes"), usual);
     let mario = colour("Super Mario Bros. (Japan).nes");
     let zelda = colour("Zelda no Densetsu 1 - The Hyrule Fantasy (Japan).nes");
