@@ -62,6 +62,9 @@ fn main() {
     slot_store::set_home_modifier(slot::baseos::is_gkd());
     if slot::baseos::is_gkd() {
         slot_ui::set_shelf_zoom(slot::baseos::GKD_SHELF_ZOOM);
+        // Cart faces at three times their box: a shelf cart covers about three of this
+        // panel's pixels for each of its own.
+        slot_ui::set_face_scale(3);
     }
     // GKD: PokeDaisy draws for its 800x720 canvas, so its frames need a buffer that size.
     if slot::baseos::is_gkd() {

@@ -2,6 +2,7 @@ mod art;
 pub use art::{cover, cover_bytes, decode_png_bytes};
 mod bitmaps;
 mod help;
+pub use bitmaps::{face_scale, set_face_scale};
 pub use bitmaps::{
     bsx_adapter, x32_adapter, BSX_H, BSX_W, X32A_HEAD_FOOT, X32A_H, X32A_W,
     bespoke_slot, disk_drive_slot, bespoke_slot_light, link_port, link_port_light, slot_back, slot_back_light,

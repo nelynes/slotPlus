@@ -646,18 +646,154 @@ fn crop_centre(src: &[u8], sw: u32, sh: u32, w: u32) -> Vec<u8> {
     out
 }
 
-fn scale(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Vec<u8> {
+/// Resize an RGBA picture: an average of the pixels each new one covers when it gets smaller
+/// (art drawn at three times a cart's size, shown at its size), a blend of the four nearest
+/// when it gets larger. Colour is weighted by alpha, so transparent pixels' stray colour never
+/// bleeds in.
+pub(crate) fn scale(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Vec<u8> {
     let mut out = vec![0u8; (w * h * 4) as usize];
+    if w == 0 || h == 0 || sw == 0 || sh == 0 {
+        return out;
+    }
+    let px = |x: u32, y: u32| {
+        let i = ((y.min(sh - 1) * sw + x.min(sw - 1)) * 4) as usize;
+        [src[i], src[i + 1], src[i + 2], src[i + 3]]
+    };
+    if w <= sw && h <= sh {
+        for y in 0..h {
+            let (y0, y1) = (y * sh / h, ((y + 1) * sh).div_ceil(h).max(y * sh / h + 1));
+            for x in 0..w {
+                let (x0, x1) = (x * sw / w, ((x + 1) * sw).div_ceil(w).max(x * sw / w + 1));
+                let (mut c, mut a, mut n) = ([0u64; 3], 0u64, 0u64);
+                for sy in y0..y1.min(sh) {
+                    for sx in x0..x1.min(sw) {
+                        let p = px(sx, sy);
+                        for k in 0..3 {
+                            c[k] += u64::from(p[k]) * u64::from(p[3]);
+                        }
+                        a += u64::from(p[3]);
+                        n += 1;
+                    }
+                }
+                let to = ((y * w + x) * 4) as usize;
+                if a > 0 {
+                    for k in 0..3 {
+                        out[to + k] = ((c[k] + a / 2) / a) as u8;
+                    }
+                }
+                out[to + 3] = ((a + n / 2) / n.max(1)) as u8;
+            }
+        }
+        return out;
+    }
     for y in 0..h {
-        let sy = y * sh / h;
+        let fy = ((y as f32 + 0.5) * sh as f32 / h as f32 - 0.5).max(0.0);
+        let (y0, ty) = (fy as u32, fy.fract());
         for x in 0..w {
-            let sx = x * sw / w;
-            let from = ((sy * sw + sx) * 4) as usize;
+            let fx = ((x as f32 + 0.5) * sw as f32 / w as f32 - 0.5).max(0.0);
+            let (x0, tx) = (fx as u32, fx.fract());
+            let quad = [
+                (px(x0, y0), (1.0 - tx) * (1.0 - ty)),
+                (px(x0 + 1, y0), tx * (1.0 - ty)),
+                (px(x0, y0 + 1), (1.0 - tx) * ty),
+                (px(x0 + 1, y0 + 1), tx * ty),
+            ];
+            let a: f32 = quad.iter().map(|(p, k)| f32::from(p[3]) * k).sum();
             let to = ((y * w + x) * 4) as usize;
-            out[to..to + 4].copy_from_slice(&src[from..from + 4]);
+            if a > 0.0 {
+                for c in 0..3 {
+                    let v: f32 = quad
+                        .iter()
+                        .map(|(p, k)| f32::from(p[c]) * f32::from(p[3]) * k)
+                        .sum();
+                    out[to + c] = (v / a).round().min(255.0) as u8;
+                }
+            }
+            out[to + 3] = a.round().min(255.0) as u8;
         }
     }
     out
+}
+
+/// One channel resized as `scale` does a picture's alpha.
+pub(crate) fn scale_mask(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Vec<u8> {
+    let rgba: Vec<u8> = src.iter().flat_map(|&v| [0, 0, 0, v]).collect();
+    scale(&rgba, sw, sh, w, h)
+        .chunks_exact(4)
+        .map(|p| p[3])
+        .collect()
+}
+
+/// slotPlus (GKD): how many pixels a cart's face is drawn with for each of its box's: 1 as
+/// Slot draws them; 3 where the panel shows the difference (the GKD's 1600x1440, where a
+/// shelf cart covers about three panel pixels per box pixel). The fronts from slot. for
+/// Android are drawn at 3; the others, and labels, are resized to it.
+static FACE_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+pub fn set_face_scale(k: u32) {
+    FACE_SCALE.store(k.clamp(1, 4), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn face_scale() -> u32 {
+    FACE_SCALE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+type Kept = (usize, bool, u32, std::sync::Arc<Vec<u8>>);
+
+/// The last few pictures made at a face scale above 1, most recent first: a shelf uses one or
+/// two at a time, and each is several megabytes.
+fn kept(
+    store: &'static std::sync::Mutex<Vec<Kept>>,
+    key: (usize, bool, u32),
+    make: impl FnOnce() -> Vec<u8>,
+) -> std::sync::Arc<Vec<u8>> {
+    const KEEP: usize = 8;
+    let mut all = store.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(at) = all.iter().position(|k| (k.0, k.1, k.2) == key) {
+        let hit = all.remove(at);
+        all.insert(0, hit);
+        return all[0].3.clone();
+    }
+    let made = std::sync::Arc::new(make());
+    all.insert(0, (key.0, key.1, key.2, made.clone()));
+    all.truncate(KEEP);
+    made
+}
+
+/// A mould's shell at `k` times its size: from its own art where that is drawn larger than
+/// the box, else its box-sized art enlarged.
+pub fn shell_asset_at(mould: Mould, clear: bool, k: u32) -> std::sync::Arc<Vec<u8>> {
+    static KEPT: std::sync::Mutex<Vec<Kept>> = std::sync::Mutex::new(Vec::new());
+    kept(&KEPT, (mould.index(), clear, k), || {
+        let Some((bytes, w, h, _)) = shell_source(mould, clear) else {
+            return shell_asset(mould, clear).to_vec();
+        };
+        let (rgba, sw, sh) = decode_png_bytes(bytes).expect("a template png decodes");
+        let (w, h) = (w * k, h * k);
+        let mut rgba = match (sw, sh) == (w, h) {
+            true => rgba,
+            false => scale(&rgba, sw, sh, w, h),
+        };
+        bleed(&mut rgba, w, h);
+        rgba
+    })
+}
+
+/// A mould's `w` by `h` RGBA picture (a decal) at `k` times its size.
+pub fn enlarged(
+    mould: Mould,
+    which: u8,
+    src: &[u8],
+    w: u32,
+    h: u32,
+    k: u32,
+) -> std::sync::Arc<Vec<u8>> {
+    static KEPT: std::sync::Mutex<Vec<Kept>> = std::sync::Mutex::new(Vec::new());
+    kept(
+        &KEPT,
+        (mould.index() * 4 + usize::from(which), false, k),
+        || scale(src, w, h, w * k, h * k),
+    )
 }
 
 pub fn gba_cart() -> &'static [u8] {
@@ -1126,6 +1262,19 @@ pub fn ds_cart() -> &'static [u8] {
 }
 
 pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
+    match shell_source(mould, clear) {
+        Some((bytes, w, h, slot)) => load(bytes, w, h, slot),
+        #[cfg(feature = "nds")]
+        None => ds_cart(),
+        #[cfg(not(feature = "nds"))]
+        None => unreachable!("every mould has shell art"),
+    }
+}
+
+type ShellSource = (&'static [u8], u32, u32, &'static OnceLock<Vec<u8>>);
+
+/// A mould's shell art as stored, the box it fills, and where its decoded pixels are kept.
+fn shell_source(mould: Mould, clear: bool) -> Option<ShellSource> {
     static GBA: OnceLock<Vec<u8>> = OnceLock::new();
     static GB: OnceLock<Vec<u8>> = OnceLock::new();
     static GBC: OnceLock<Vec<u8>> = OnceLock::new();
@@ -1172,7 +1321,7 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
     static PM_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static PICO8: OnceLock<Vec<u8>> = OnceLock::new();
     static PICO8_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
-    let (bytes, w, h, slot) = match (mould, clear) {
+    let source: ShellSource = match (mould, clear) {
         (Mould::Pico8, false) => (PICO8_SHELL_PNG, PICO8_CART_W, PICO8_CART_H, &PICO8),
         (Mould::Pico8, true) => (PICO8_CLEAR_PNG, PICO8_CART_W, PICO8_CART_H, &PICO8_CLEAR),
         (Mould::Pm, false) => (PM_SHELL_PNG, PM_CART_W, PM_CART_H, &PM),
@@ -1220,9 +1369,9 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Notched, true) => (GB_CLEAR_PNG, GB_CART_W, GB_CART_H, &GB_CLEAR),
         (Mould::Rounded, true) => (GBC_CLEAR_PNG, GB_CART_W, GB_CART_H, &GBC_CLEAR),
         #[cfg(feature = "nds")]
-        (Mould::Ds, _) => return ds_cart(),
+        (Mould::Ds, _) => return None,
     };
-    load(bytes, w, h, slot)
+    Some(source)
 }
 
 /// Footer buttons. Each file is already the footer height.

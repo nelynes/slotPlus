@@ -1,0 +1,11 @@
+Cart fronts from slot. for Android
+==================================
+
+These cartridge fronts are from slot. for Android by Baggio94
+(https://github.com/Baggio94/slot-for-android, commit a8835a1, 2026-12-14),
+which is licensed under the GNU General Public License, version 3, as slotPlus
+is. They are drawn at three times a cart's size. slotPlus resizes and places
+them with assets/src/android_fronts.py.
+
+  assets/gb_neutral.png, gbc_neutral.png, gbc_clear.png,
+  assets/gba_neutral.png, gba_clear.png

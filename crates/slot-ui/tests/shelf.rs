@@ -1468,3 +1468,31 @@ fn restocking_keeps_the_faces_of_carts_that_stay() {
     assert_eq!(s.face(1), Some(TexId::from_raw(102)));
     assert_eq!(s.face(2), Some(TexId::from_raw(103)));
 }
+
+/// slotPlus (GKD): at a face scale of 3 a cart's face has three pixels for each of its box's,
+/// its label art is wanted at that size, and a label made at the box's size still fits.
+#[test]
+fn a_face_is_drawn_at_the_face_scale() {
+    let cart = &shelf_with(1).carts[0].clone();
+    let (w, h) = (slot_ui::CART_W, slot_ui::CART_H);
+    let (lw, lh) = slot_ui::label_size(cart);
+    slot_ui::set_face_scale(3);
+    let big = slot_ui::cart_face_with(cart, Some([200, 200, 200, 255].repeat((lw * lh) as usize)));
+    let size = slot_ui::label_size(cart);
+    let own = slot_ui::cart_face_with(
+        cart,
+        Some([200, 200, 200, 255].repeat((lw * 3 * lh * 3) as usize)),
+    );
+    slot_ui::set_face_scale(1);
+    assert_eq!((big.w, big.h), (w * 3, h * 3));
+    assert_eq!(big.rgba.len(), (w * 3 * h * 3 * 4) as usize);
+    assert_eq!(size, (lw * 3, lh * 3));
+    assert_eq!((own.w, own.h), (w * 3, h * 3));
+    // The label's middle is the label's grey either way.
+    let mid = |f: &slot_ui::CartFace| {
+        let (x, y) = (f.w / 2, (slot_ui::LABEL_Y + slot_ui::LABEL_H / 2) * 3);
+        f.rgba[((y * f.w + x) * 4) as usize]
+    };
+    assert_eq!(mid(&big), 200);
+    assert_eq!(mid(&own), 200);
+}

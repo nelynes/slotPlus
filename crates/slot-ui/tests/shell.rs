@@ -232,10 +232,10 @@ fn a_shell_without_a_label_image_is_one_plastic() {
         [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2]]
     };
     let flat = px(32, 40);
-    assert_eq!(
+    assert_near(
         flat,
         [0xa9, 0x51, 0x3b],
-        "Drill Dozer is not its red plastic"
+        "Drill Dozer is not its red plastic",
     );
     assert_eq!(
         px(LABEL_X, LABEL_Y),
@@ -442,7 +442,11 @@ fn each_table_plastic_is_the_neutral_shell_blended_with_its_colour() {
     for colour in gba_plastics() {
         let hex = format!("{:02x}{:02x}{:02x}", colour[0], colour[1], colour[2]);
         let (_d, cart) = chosen("GBA", 0, "BPEE", Some(&format!("auto {hex} solid")));
-        assert_eq!(sample(&cart), colour, "gba {hex} was tinted or substituted");
+        assert_near(
+            sample(&cart),
+            colour,
+            &format!("gba {hex} was tinted or substituted"),
+        );
     }
     for colour in gb_plastics() {
         let hex = format!("{:02x}{:02x}{:02x}", colour[0], colour[1], colour[2]);
@@ -466,10 +470,10 @@ fn any_colour_is_blended_onto_the_one_neutral_shell() {
         let i = ((y * f.w + x) * 4) as usize;
         [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2]]
     };
-    assert_eq!(
+    assert_near(
         at(32, 40),
         [0x12, 0x34, 0x56],
-        "flat plastic is not the colour"
+        "flat plastic is not the colour",
     );
     assert_eq!(
         at(LABEL_X, LABEL_Y),
@@ -633,4 +637,12 @@ fn sheet(cart: &slot_store::Cart, rgb: [u8; 3]) -> Vec<u8> {
     (0..w * h)
         .flat_map(|_| [rgb[0], rgb[1], rgb[2], 255])
         .collect()
+}
+
+/// The shell's flat plastic is its colour, to within the grain of the art: the cart fronts
+/// drawn at three times their size (from slot. for Android) average to a grey or two off 128.
+#[track_caller]
+fn assert_near(got: [u8; 3], want: [u8; 3], why: &str) {
+    let near = got.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= 3);
+    assert!(near, "{why}: {got:?}, not {want:?}");
 }

@@ -852,9 +852,12 @@ pub fn gb_backing(board: &[u8], shell: GbShell) -> CartFace {
     }
 }
 
+/// The size a cart's label art is wanted at: its label box at the face's scale
+/// (`bitmaps::face_scale`), so a scan keeps its detail where the screen can show it.
 pub fn label_size(cart: &Cart) -> (u32, u32) {
     let (_, _, lw, lh) = spec(shape_of(cart)).label;
-    (lw, lh)
+    let k = bitmaps::face_scale();
+    (lw * k, lh * k)
 }
 
 pub fn bare_face(cart: &Cart) -> CartFace {
@@ -890,14 +893,18 @@ fn handwritten(s: &Spec, cart: &Cart) -> Option<CartFace> {
     if cart.platform == Platform::Nds {
         return None;
     }
-    let (mut face, written) = hand_parts(s, cart)?;
-    paste_ink(s, &mut face, written.colour, &written.ink);
+    let (face, written) = hand_parts(s, cart)?;
+    // The shell at the face's scale; the writing is made at the box's size and enlarged.
+    let k = bitmaps::face_scale();
+    let mut face = match k {
+        1 => face,
+        _ => shell_face_at(s, &shell_for(cart), true, k),
+    };
+    paste_ink_at(s, &mut face, written.colour, &written.ink, k);
     // slotPlus: a mould's decal (the WonderSwan's and Lynx's contacts) goes on as on
     // any other face.
-    if let Some(decal) = bitmaps::extra_decal(s.mould) {
-        paste_decal(&mut face, decal);
-    }
-    clip_to_silhouette(s, &mut face);
+    decal_at(s, &mut face, k);
+    clip_at(s, &mut face, k);
     Some(face)
 }
 
@@ -957,7 +964,8 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
             return face;
         }
     }
-    let mut face = shell_face(&s, &shell_for(cart));
+    let k = bitmaps::face_scale();
+    let mut face = shell_face_at(&s, &shell_for(cart), false, k);
     let label = match art {
         Some(rgba) => rgba,
         #[cfg(feature = "nds")]
@@ -967,11 +975,9 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
             generated_label(&s, &title, label_colour(&title))
         }
     };
-    paste_label(&s, &mut face, &label);
-    if let Some(decal) = bitmaps::extra_decal(s.mould) {
-        paste_decal(&mut face, decal);
-    }
-    clip_to_silhouette(&s, &mut face);
+    paste_label_at(&s, &mut face, &label, k);
+    decal_at(&s, &mut face, k);
+    clip_at(&s, &mut face, k);
     face
 }
 
@@ -1021,6 +1027,31 @@ pub fn cart_back_shell(cart: &Cart) -> CartFace {
 fn clip_to_silhouette(s: &Spec, face: &mut CartFace) {
     for (px, cover) in face.rgba.chunks_exact_mut(4).zip(s.mask) {
         px[3] = ((px[3] as u32 * *cover as u32 + 127) / 255) as u8;
+    }
+}
+
+/// `clip_to_silhouette` for a face at `k` times its box. The outline, drawn at the box's size,
+/// is enlarged and counted double, so it only cuts away what is well outside it (a
+/// WonderSwan's open contacts) and the larger art keeps its own sharper edge.
+fn clip_at(s: &Spec, face: &mut CartFace, k: u32) {
+    if k == 1 {
+        return clip_to_silhouette(s, face);
+    }
+    let mask = bitmaps::scale_mask(s.mask, s.w, s.h, s.w * k, s.h * k);
+    for (px, cover) in face.rgba.chunks_exact_mut(4).zip(&mask) {
+        let cover = (u32::from(*cover) * 2).min(255);
+        px[3] = ((px[3] as u32 * cover + 127) / 255) as u8;
+    }
+}
+
+/// A mould's decal over a face at `k` times its box.
+fn decal_at(s: &Spec, face: &mut CartFace, k: u32) {
+    let Some(decal) = bitmaps::extra_decal(s.mould) else {
+        return;
+    };
+    match k {
+        1 => paste_decal(face, decal),
+        _ => paste_decal(face, &bitmaps::enlarged(s.mould, 0, decal, s.w, s.h, k)),
     }
 }
 
@@ -1339,21 +1370,43 @@ fn shell_face(s: &Spec, shell: &Shell) -> CartFace {
 }
 
 fn shell_face_of(s: &Spec, shell: &Shell, bare: bool) -> CartFace {
+    shell_face_at(s, shell, bare, 1)
+}
+
+/// A spec with its box and label at `k` times their size, for a face drawn at that scale.
+fn enlarged(s: &Spec, k: u32) -> Spec {
+    let (lx, ly, lw, lh) = s.label;
+    Spec {
+        w: s.w * k,
+        h: s.h * k,
+        label: (lx * k, ly * k, lw * k, lh * k),
+        ..*s
+    }
+}
+
+/// The shell at `k` times its box (`bitmaps::face_scale`), `s` being the mould's own spec.
+fn shell_face_at(s: &Spec, shell: &Shell, bare: bool, k: u32) -> CartFace {
     let clear = shell.finish != Finish::Solid;
-    let src = bitmaps::shell_asset(s.mould, clear);
+    let big;
+    let (s, mut rgba) = match k {
+        1 => (s, bitmaps::shell_asset(s.mould, clear).to_vec()),
+        _ => {
+            big = enlarged(s, k);
+            (&big, bitmaps::shell_asset_at(s.mould, clear, k).to_vec())
+        }
+    };
     assert_eq!(
-        src.len(),
+        rgba.len(),
         (s.w * s.h * 4) as usize,
         "shell bitmap is not {}x{}",
         s.w,
         s.h
     );
-    let mut rgba = src.to_vec();
     // The neutral asset is blended with the game's colour everywhere but the label box, which
     // stays the grey of the asset. A clear shell is its own asset with real transparency: what the
     // compositor drew underneath (the board) shows through and stays put while the shell moves.
     let (lx, ly, lw, lh) = s.label;
-    let r = label_corner(s.mould);
+    let r = label_corner(s.mould) * k as f32;
     let boxed = !label_on_card(s.mould);
     for y in 0..s.h {
         for x in 0..s.w {
@@ -1362,7 +1415,7 @@ fn shell_face_of(s: &Spec, shell: &Shell, bare: bool) -> CartFace {
                 && (lx..lx + lw).contains(&x)
                 && (ly..ly + lh).contains(&y)
                 && corner_cover(x - lx, y - ly, lw, lh, r) >= 128
-                && on_label_at(s.mould, x - lx, y - ly, lw, lh);
+                && on_label_at(s.mould, (x - lx) / k, (y - ly) / k, lw / k, lh / k);
             let i = ((y * s.w + x) * 4) as usize;
             if !on_label {
                 for c in 0..3 {
@@ -1384,7 +1437,8 @@ fn shell_face_of(s: &Spec, shell: &Shell, bare: bool) -> CartFace {
     if shell.finish == Finish::Glitter {
         for y in 0..s.h {
             for x in 0..s.w {
-                if !fleck(x, y) {
+                // A fleck keeps its size on the cart: `k` pixels across at `k` times.
+                if !fleck(x / k, y / k) {
                     continue;
                 }
                 let i = ((y * s.w + x) * 4) as usize;
@@ -1556,8 +1610,20 @@ fn corner_cover(x: u32, y: u32, w: u32, h: u32, r: f32) -> u32 {
     ((0.5 - out).clamp(0.0, 1.0) * 255.0).round() as u32
 }
 
-fn paste_ink(s: &Spec, face: &mut CartFace, colour: [u8; 3], coverage: &[u8]) {
-    paste_label(s, face, &ink_rgba(colour, coverage));
+/// `paste_ink` onto a face at `k` times its box, the writing (made at 1) enlarged to it.
+fn paste_ink_at(s: &Spec, face: &mut CartFace, colour: [u8; 3], coverage: &[u8], k: u32) {
+    let (_, _, w1, h1) = s.label;
+    let grown;
+    let coverage = match k {
+        1 => coverage,
+        _ => {
+            grown = bitmaps::scale_mask(coverage, w1, h1, w1 * k, h1 * k);
+            &grown[..]
+        }
+    };
+    paste_label_at(s, face, &ink_rgba(colour, coverage), k);
+    let big = enlarged(s, k);
+    let s = &big;
     let (lx, ly, lw, lh) = s.label;
     for y in 0..lh {
         for x in 0..lw {
@@ -1569,14 +1635,27 @@ fn paste_ink(s: &Spec, face: &mut CartFace, colour: [u8; 3], coverage: &[u8]) {
     }
 }
 
-fn paste_label(s: &Spec, face: &mut CartFace, label: &[u8]) {
+/// Paste a label onto a face drawn at `k` times its box. The label is at that scale too, or
+/// at the box's own, when it is enlarged first (written and drawn labels are made at 1).
+fn paste_label_at(s: &Spec, face: &mut CartFace, label: &[u8], k: u32) {
+    let (_, _, w1, h1) = s.label;
+    let big = enlarged(s, k);
+    let s = &big;
     let (lx, ly, lw, lh) = s.label;
-    let r = label_corner(s.mould);
+    let grown;
+    let label = match k > 1 && label.len() == (w1 * h1 * 4) as usize {
+        true => {
+            grown = bitmaps::scale(label, w1, h1, lw, lh);
+            &grown[..]
+        }
+        false => label,
+    };
+    let r = label_corner(s.mould) * k as f32;
     for y in 0..lh {
         for x in 0..lw {
             let src = ((y * lw + x) * 4) as usize;
             let a = (label[src + 3] as u32 * corner_cover(x, y, lw, lh, r) + 127) / 255;
-            if a == 0 || !on_label_at(s.mould, x, y, lw, lh) {
+            if a == 0 || !on_label_at(s.mould, x / k, y / k, w1, h1) {
                 continue;
             }
             let d = (((y + ly) * s.w + x + lx) * 4) as usize;
