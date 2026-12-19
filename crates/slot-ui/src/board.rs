@@ -327,26 +327,34 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::X32
         ) {
             let mut inside = bitmaps::extra_interior(mould).to_vec();
-            // A Master System or Genesis shell is black inside as well as out (the user's
-            // photographs): its back half takes the cart's colour, as the front does.
-            if matches!(
-                mould,
+            // The back half takes the cart's colour, as the front does. A Master System or
+            // Genesis inside is drawn in neutral grey for it (black inside as well as out, the
+            // user's photographs).
+            let colour = crate::shell::shell_for(cart).colour;
+            // slotPlus (GKD): the others are drawn in their system's own plastic, so each
+            // pixel is first read as light or dark against that plastic (the user,
+            // 2026-12-19: a red cart is red inside too).
+            let plastic = match mould {
                 bitmaps::Mould::Sms
-                    | bitmaps::Mould::SmsJp
-                    | bitmaps::Mould::Md
-                    | bitmaps::Mould::Mdj
-                    | bitmaps::Mould::MdEa
-                    | bitmaps::Mould::MdAccolade
-                    | bitmaps::Mould::MdCodemasters
-                    | bitmaps::Mould::MdVr
-                    | bitmaps::Mould::MdSk
-                    | bitmaps::Mould::X32
-            ) {
-                let colour = crate::shell::shell_for(cart).colour;
-                for px in inside.chunks_exact_mut(4) {
-                    for c in 0..3 {
-                        px[c] = crate::cart::overlay(px[c], colour[c]);
-                    }
+                | bitmaps::Mould::SmsJp
+                | bitmaps::Mould::Md
+                | bitmaps::Mould::Mdj
+                | bitmaps::Mould::MdEa
+                | bitmaps::Mould::MdAccolade
+                | bitmaps::Mould::MdCodemasters
+                | bitmaps::Mould::MdVr
+                | bitmaps::Mould::MdSk
+                | bitmaps::Mould::X32 => None,
+                _ => Some(usual_light(&inside)),
+            };
+            for px in inside.chunks_exact_mut(4) {
+                if let Some(plastic) = plastic {
+                    let light = u32::from(px[0]) + u32::from(px[1]) + u32::from(px[2]);
+                    let grey = (light * 128 / plastic.max(1)).min(255) as u8;
+                    px[..3].fill(grey);
+                }
+                for c in 0..3 {
+                    px[c] = crate::cart::overlay(px[c], colour[c]);
                 }
             }
             let board = std::mem::replace(&mut face.rgba, inside);
@@ -1124,6 +1132,25 @@ pub fn named_socket_face(name: &str) -> CartFace {
         ink_band(&mut face, 4, 37, &layout, SOCKET_INK, 0.5);
     }
     face
+}
+
+/// How light an inside's plastic usually is: the middle of its solid pixels, as the sum of
+/// the three channels.
+fn usual_light(rgba: &[u8]) -> u32 {
+    let mut seen = [0u32; 766];
+    let mut solid = 0u32;
+    for px in rgba.chunks_exact(4).filter(|px| px[3] == 255) {
+        seen[usize::from(px[0]) + usize::from(px[1]) + usize::from(px[2])] += 1;
+        solid += 1;
+    }
+    let mut below = 0u32;
+    for (light, n) in seen.iter().enumerate() {
+        below += n;
+        if below * 2 >= solid.max(1) {
+            return light as u32;
+        }
+    }
+    384
 }
 
 /// The back of a Lynx cart: flat plastic in the shell's colour, with the lip
