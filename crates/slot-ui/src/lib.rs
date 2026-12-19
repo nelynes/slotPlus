@@ -2,7 +2,7 @@ mod art;
 pub use art::{cover, cover_bytes, decode_png_bytes};
 mod bitmaps;
 mod help;
-pub use bitmaps::{face_scale, set_face_scale};
+pub use bitmaps::{bsx_adapter_scaled, face_scale, set_face_scale, x32_adapter_scaled};
 pub use bitmaps::{
     bsx_adapter, x32_adapter, BSX_H, BSX_W, X32A_HEAD_FOOT, X32A_H, X32A_W,
     bespoke_slot, disk_drive_slot, bespoke_slot_light, link_port, link_port_light, slot_back, slot_back_light,
@@ -41,6 +41,7 @@ mod receipt;
 pub mod printout;
 mod refusal;
 mod shelf;
+pub mod shapes;
 mod shell;
 mod shot_viewer;
 mod silhouette;
@@ -97,7 +98,7 @@ pub use cart::{pico8_label, PICO8_LABEL_H, PICO8_LABEL_W, PICO8_LABEL_X, PICO8_L
 pub use board::{FC_ROM_H, FC_ROM_W, FC_ROM_X, FC_ROM_Y, NES_ROM_H, NES_ROM_W, NES_ROM_X, NES_ROM_Y};
 pub use art::png_size;
 pub use cart::{label_fits, shape_choices};
-pub use cart::{mould_filled, mould_top, seated_lift, DISK_CARD_H, FC_CASSETTE_H, DISK_LABEL_H, DISK_LABEL_W, DISK_LABEL_X, DISK_LABEL_Y};
+pub use cart::{is_cassette, mould_filled, mould_top, seated_lift, DISK_CARD_H, FC_CASSETTE_H, DISK_LABEL_H, DISK_LABEL_W, DISK_LABEL_X, DISK_LABEL_Y};
 pub use cart::{FC_LABEL_H, FC_LABEL_W, FC_LABEL_X, FC_LABEL_Y};
 pub use cart::{NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y};
 pub use cart::{SNES_LABEL_H, SNES_LABEL_W, SNES_LABEL_X, SNES_LABEL_Y};

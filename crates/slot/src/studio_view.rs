@@ -208,27 +208,42 @@ fn row_name(row: Row) -> &'static str {
     }
 }
 
-fn row_choice(s: &Studio, row: Row) -> Option<(&'static str, usize)> {
+fn row_choice(s: &Studio, row: Row) -> Option<(&'static str, usize, usize)> {
     let shell = s.current_shell();
     match row {
         Row::Finish => Some(match shell.finish {
-            ShellFinish::Solid => ("Solid", 0),
-            ShellFinish::Clear => ("Clear", 1),
-            ShellFinish::Glitter => ("Glitter", 2),
+            ShellFinish::Solid => ("Solid", 0, 3),
+            ShellFinish::Clear => ("Clear", 1, 3),
+            ShellFinish::Glitter => ("Glitter", 2, 3),
         }),
-        Row::Shape => Some(match shell.outline {
-            Outline::Auto => ("Automatic", 0),
-            Outline::Notched => ("Notched", 1),
-            Outline::Rounded => ("Rounded", 2),
-            Outline::Nes => ("NES", 1),
-            Outline::Famicom => ("Famicom", 2),
-            Outline::Snes => ("SNES", 1),
-            Outline::SuperFamicom => ("Super Famicom", 2),
-            Outline::Genesis => ("Genesis", 1),
-            Outline::MegaDrive => ("Mega Drive", 2),
-            Outline::MasterSystem => ("Cartridge", 1),
-            Outline::SegaCard => ("Sega Card", 2),
-        }),
+        Row::Shape => {
+            let name = match shell.outline {
+                Outline::Auto => "Automatic",
+                Outline::Notched => "Notched",
+                Outline::Rounded => "Rounded",
+                Outline::Nes => "NES",
+                Outline::Famicom => "Famicom",
+                Outline::FamicomNamco => "Famicom (Namco)",
+                Outline::FamicomKonami => "Famicom (Konami)",
+                Outline::Snes => "SNES",
+                Outline::SuperFamicom => "Super Famicom",
+                Outline::Genesis => "Genesis",
+                Outline::MegaDrive => "Mega Drive",
+                Outline::GenesisEa => "EA",
+                Outline::GenesisAccolade => "Accolade",
+                Outline::GenesisCodemasters => "Codemasters",
+                Outline::GenesisVr => "Virtua Racing",
+                Outline::GenesisSk => "Sonic & Knuckles",
+                Outline::MasterSystem => "Cartridge",
+                Outline::MasterSystemJapan => "Japan",
+                Outline::SegaCard => "Sega Card",
+                Outline::GameGear => "Game Gear",
+                Outline::GameGearCodemasters => "Codemasters",
+            };
+            let order = s.shape_order();
+            let at = order.iter().position(|o| *o == shell.outline).unwrap_or(0);
+            Some((name, at, order.len()))
+        }
         Row::Label | Row::LabelColor | Row::Color => None,
     }
 }
@@ -263,7 +278,7 @@ fn list(s: &Studio, row: usize, left: f32, right: f32, out: &mut Vec<Item>) {
             alpha,
             scale: name_scale,
         });
-        if let Some((value, at)) = row_choice(s, *r) {
+        if let Some((value, at, count)) = row_choice(s, *r) {
             out.push(text(
                 value,
                 Style::Detail,
@@ -273,7 +288,7 @@ fn list(s: &Studio, row: usize, left: f32, right: f32, out: &mut Vec<Item>) {
                 alpha * 0.8,
             ));
             let left = mid - DOT / 2.0 - DOT_STEP;
-            for dot in 0..3 {
+            for dot in 0..count {
                 out.push(Item::Dot {
                     x: left + dot as f32 * DOT_STEP,
                     y: y + 78.0,

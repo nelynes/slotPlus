@@ -55,6 +55,11 @@ OUTLINES = {"ws": "ws_silhouette"}
 KEPT = {"nes": ["disk"], "snes": ["pack"], "md": ["x32"], "sms": ["smscard"]}
 # Our insides, drawn to the new outline: (function's module, name).
 INSIDES = {"nes": "nes", "fc": "fc", "snes": "snes", "sfc": "sfc", "sms": "sms", "md": "md", "mdj": "mdj"}
+# The other shapes keep their system's board, in an inside drawn to their own outline.
+INSIDES.update({"fc_namco": "fc", "fc_konami": "fc", "md_ea": "md", "md_accolade": "md", "md_codemasters": "md",
+                "md_vr": "md", "md_sk": "md", "sms_jp": "sms"})
+VARIANTS = {"fc_namco": "fc", "fc_konami": "fc", "md_ea": "md", "md_accolade": "md", "md_codemasters": "md",
+            "md_vr": "md", "md_sk": "md", "sms_jp": "sms", "gg_codemasters": "gg"}
 # The handhelds' plainer insides: seed and screw bosses as carts.py draws them (w, h the old box).
 PLAIN = {
     "ws": (13, lambda w, h: [(w * 0.5, h * 0.42, 9), (w * 0.12, h * 0.55, 6), (w * 0.88, h * 0.55, 6)]),
@@ -131,7 +136,7 @@ def main():
 
         if ours in INSIDES:
             orig = I.moulded
-            old_full = before(f"{ours}_cart")
+            old_full = before(f"{VARIANTS.get(ours, ours)}_cart")
 
             def patched(c, body, seed, **kw):
                 # Where this drawing's canvas sits on the old box and on the new.
@@ -159,7 +164,8 @@ def main():
                     kw2["code"] = [((cx, cy + d), words, px) for ((cx, cy), words, px) in kw["code"]]
                 if kw.get("board") is not None:
                     kw2["board"] = moved(kw["board"])
-                return orig(c2, new if both > 0.9 else moved(body), seed, **kw2)
+                return orig(c2, new if both > 0.9 or ours in VARIANTS else moved(body), seed, **kw2)
+
 
             I.moulded = patched
             try:
@@ -167,15 +173,16 @@ def main():
             finally:
                 I.moulded = orig
             lowered(inside, box).save(os.path.join(ASSETS, f"{ours}_interior.png"))
-            lowered(board, box).save(os.path.join(ASSETS, f"{ours}_board.png"))
-        elif ours in PLAIN:
-            seed, bosses = PLAIN[ours]
+            if ours not in VARIANTS:
+                lowered(board, box).save(os.path.join(ASSETS, f"{ours}_board.png"))
+        elif VARIANTS.get(ours, ours) in PLAIN:
+            seed, bosses = PLAIN[VARIANTS.get(ours, ours)]
             c = C.Canvas(bw, bh)
             d = bh - old
             C.interior(c, body_s, seed, [(x, y + d, r) for (x, y, r) in bosses(bw, old)]).save(
                 os.path.join(ASSETS, f"{ours}_interior.png"))
             b = before(f"{ours}_board")
-            if b is not None:
+            if b is not None and ours not in VARIANTS:
                 lowered(b, box).save(os.path.join(ASSETS, f"{ours}_board.png"))
         print("placed", ours, (x0, y0, aw, ah))
     print("\n".join(consts))

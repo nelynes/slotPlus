@@ -896,12 +896,14 @@ impl Frontend {
         }
         // slotPlus (GKD): the Satellaview adapter cart, where the SNES shelf is offered.
         if slot_store::Platform::Snes.offered() {
-            let tex = compositor.create_texture(slot_ui::BSX_W, slot_ui::BSX_H, slot_ui::bsx_adapter());
+            let (rgba, w, h) = slot_ui::bsx_adapter_scaled();
+            let tex = compositor.create_texture(w, h, &rgba);
             self.session.app_mut().set_bsx_adapter(tex);
         }
         // slotPlus (GKD): the 32X, where the Genesis shelf is offered.
         if slot_store::Platform::Md.offered() {
-            let tex = compositor.create_texture(slot_ui::X32A_W, slot_ui::X32A_H, slot_ui::x32_adapter());
+            let (rgba, w, h) = slot_ui::x32_adapter_scaled();
+            let tex = compositor.create_texture(w, h, &rgba);
             self.session.app_mut().set_x32_adapter(tex);
         }
         // slotPlus (GKD): the Disk System drive, where the NES shelf is offered.

@@ -108,6 +108,11 @@ pub fn label_art(root: &Path, cart: &Cart) -> Option<Vec<u8>> {
     // (slot_ui::label_fits).
     let (cw, ch) = (w, h);
     let body = art.as_deref().map(|rgba| {
+        // slotPlus (GKD): a label with clear parts keeps them (it was read back opaque, with
+        // black where the card or the well should show).
+        if rgba.chunks_exact(4).any(|p| p[3] != 255) {
+            return lz4_flex::block::compress(rgba);
+        }
         let rgb: Vec<u8> = rgba
             .chunks_exact(4)
             .flat_map(|p| [p[0], p[1], p[2]])
@@ -168,7 +173,12 @@ pub fn stale<'a>(root: &Path, carts: impl Iterator<Item = &'a Cart>) -> Vec<Cart
 /// their own and are made again rather than read back the old way.
 fn cache_dir(platform: slot_store::Platform) -> String {
     match platform {
-        slot_store::Platform::Tg16 => "TG16-fit".into(),
+        slot_store::Platform::Tg16 => "TG16-clear".into(),
+        // slotPlus (GKD): a Sega Card's strip label was cached opaque, black below it.
+        slot_store::Platform::Sms => "SMS-clear".into(),
+        // slotPlus (GKD): so did Famicom cassettes' (whole, in the middle of the well), which
+        // share the NES folder.
+        slot_store::Platform::Nes => "NES-fit".into(),
         other => other.dir_name().into(),
     }
 }
@@ -293,12 +303,17 @@ fn parse(bytes: &[u8], stamp: Stamp, w: u32, h: u32) -> Option<Option<Vec<u8>>> 
     if (cw, ch) == (0, 0) || len == 0 {
         return Some(None);
     }
-    let rgb = lz4_flex::block::decompress(body, (w * h * 3) as usize).ok()?;
-    if rgb.len() != (w * h * 3) as usize {
+    // Three bytes a pixel for a label that fills its box; four for one that leaves part of
+    // it clear (a Sega Card's strip, a cassette's label in the middle of its well).
+    let px = lz4_flex::block::decompress(body, (w * h * 4) as usize).ok()?;
+    if px.len() == (w * h * 4) as usize {
+        return Some(Some(px));
+    }
+    if px.len() != (w * h * 3) as usize {
         return None;
     }
     Some(Some(
-        rgb.chunks_exact(3)
+        px.chunks_exact(3)
             .flat_map(|p| [p[0], p[1], p[2], 255])
             .collect(),
     ))

@@ -23,6 +23,19 @@ pub enum Outline {
     /// slotPlus (GKD): a Master System game on a cartridge or a Sega Card.
     MasterSystem,
     SegaCard,
+    /// slotPlus (GKD): the makers' own shapes (from slot. for Android): Namco's and Konami's
+    /// Famicom cassettes; EA's, Accolade's and Codemasters' Genesis carts, Virtua Racing's and
+    /// Sonic & Knuckles'; Japan's Master System cart; the Game Gear cart or Codemasters'.
+    FamicomNamco,
+    FamicomKonami,
+    GenesisEa,
+    GenesisAccolade,
+    GenesisCodemasters,
+    GenesisVr,
+    GenesisSk,
+    MasterSystemJapan,
+    GameGear,
+    GameGearCodemasters,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -64,6 +77,16 @@ impl ShellChoice {
             "megadrive" => Outline::MegaDrive,
             "mastersystem" => Outline::MasterSystem,
             "segacard" => Outline::SegaCard,
+            "famicomnamco" => Outline::FamicomNamco,
+            "famicomkonami" => Outline::FamicomKonami,
+            "genesisea" => Outline::GenesisEa,
+            "genesisaccolade" => Outline::GenesisAccolade,
+            "genesiscodemasters" => Outline::GenesisCodemasters,
+            "genesisvr" => Outline::GenesisVr,
+            "genesissk" => Outline::GenesisSk,
+            "mastersystemjapan" => Outline::MasterSystemJapan,
+            "gamegear" => Outline::GameGear,
+            "gamegearcodemasters" => Outline::GameGearCodemasters,
             _ => return None,
         };
         let colour = hex_colour(words.next()?)?;
@@ -98,6 +121,16 @@ impl ShellChoice {
             Outline::MegaDrive => "megadrive",
             Outline::MasterSystem => "mastersystem",
             Outline::SegaCard => "segacard",
+            Outline::FamicomNamco => "famicomnamco",
+            Outline::FamicomKonami => "famicomkonami",
+            Outline::GenesisEa => "genesisea",
+            Outline::GenesisAccolade => "genesisaccolade",
+            Outline::GenesisCodemasters => "genesiscodemasters",
+            Outline::GenesisVr => "genesisvr",
+            Outline::GenesisSk => "genesissk",
+            Outline::MasterSystemJapan => "mastersystemjapan",
+            Outline::GameGear => "gamegear",
+            Outline::GameGearCodemasters => "gamegearcodemasters",
         };
         let finish = match self.finish {
             ShellFinish::Solid => "solid",

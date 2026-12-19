@@ -1518,7 +1518,7 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         // slotPlus (GKD): on the pak's back plastic, above the NES board.
         // A Famicom cassette's board fills it: low on the left, under the program ROM, over
         // the traces running down to the contacts.
-        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => {
+        Platform::Nes if crate::cart::is_cassette(crate::cart::mould_of(cart)) => {
             (46, 273 + crate::bitmaps::NES_TOP)
         }
         // Along the foot of a disk card's back, under its name.
@@ -1579,7 +1579,7 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Gb | Platform::Gbc if gb_shell_of(cart).is_some() => (28, 46),
         Platform::Tg16 => (124, 173),
         // slotPlus (GKD): beside the play-time sticker on each of the NES shelf's three.
-        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Fc => {
+        Platform::Nes if crate::cart::is_cassette(crate::cart::mould_of(cart)) => {
             (182, 273 + crate::bitmaps::NES_TOP)
         }
         Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => {

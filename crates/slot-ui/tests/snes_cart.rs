@@ -181,7 +181,7 @@ fn a_shape_chosen_in_cart_studio_wins_and_leaves_off_a_label_made_for_the_other_
     image_png(&us, 600, 257);
     let mut c = cart("Super Mario World (USA).sfc");
     c.label = Some(us.clone());
-    assert_eq!(slot_ui::shape_choices(&c), Some([Outline::Snes, Outline::SuperFamicom]));
+    assert_eq!(slot_ui::shape_choices(&c), Some(&[Outline::Snes, Outline::SuperFamicom][..]));
     // Automatic: the US cart, wearing its US label.
     assert!(slot_ui::label_art(&c, &us).is_some());
     let shaped = |outline| ShellChoice {

@@ -60,6 +60,11 @@ fn nes_and_snes_games_choose_their_cart_shape_but_disks_and_packs_do_not() {
     n.rom = "Games/NES/Probe (Japan).nes".into();
     let mut s = Studio::new(n.clone(), false);
     to_row(&mut s, Row::Shape);
+    // Back from Automatic to the last of the NES's four: Konami's cassette, Namco's, then
+    // the Famicom's own.
+    s.press(Btn::Left);
+    assert_eq!(s.current_shell().outline, Outline::FamicomKonami);
+    s.press(Btn::Left);
     s.press(Btn::Left);
     assert_eq!(s.current_shell().outline, Outline::Famicom);
     n.rom = "Games/NES/Probe (Japan).fds".into();

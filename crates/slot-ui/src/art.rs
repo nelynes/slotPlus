@@ -61,7 +61,20 @@ pub fn fit_top(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
     fit_edge_rgba(&src, sw, sh, w, h, true)
 }
 
+/// slotPlus (GKD): the whole picture in the middle of the box, for a Famicom cassette: its
+/// label well (slot. for Android's) is taller than most of the scans, which lost their sides
+/// when made to fill it; the well's plastic shows above and below instead.
+pub fn fit_mid(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
+    let (src, sw, sh) = decode(path)?;
+    fit_at_rgba(&src, sw, sh, w, h, 0.5)
+}
+
 fn fit_edge_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32, top: bool) -> Option<Vec<u8>> {
+    fit_at_rgba(src, sw, sh, w, h, if top { 0.0 } else { 1.0 })
+}
+
+/// The whole picture in the box, `at` of the way down the room left over.
+fn fit_at_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32, at: f32) -> Option<Vec<u8>> {
     if sw == 0 || sh == 0 {
         return None;
     }
@@ -69,7 +82,7 @@ fn fit_edge_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32, top: bool) -> Opt
     let aw = ((sw as f32 * scale).round() as u32).clamp(1, w);
     let ah = ((sh as f32 * scale).round() as u32).clamp(1, h);
     let art = cover_rgba(src, sw, sh, aw, ah)?;
-    let (ox, oy) = ((w - aw) / 2, if top { 0 } else { h - ah });
+    let (ox, oy) = ((w - aw) / 2, ((h - ah) as f32 * at).round() as u32);
     let mut out = vec![0u8; (w * h * 4) as usize];
     for y in 0..ah {
         let from = (y * aw * 4) as usize;

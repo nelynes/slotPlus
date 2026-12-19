@@ -113,7 +113,17 @@ fn cart_studio_offers_both_shapes_and_the_choice_wins() {
     let mut c = cart(Platform::Md, "Neon Courier (Japan).md");
     assert_eq!(
         slot_ui::shape_choices(&c),
-        Some([Outline::Genesis, Outline::MegaDrive])
+        Some(
+            &[
+                Outline::Genesis,
+                Outline::MegaDrive,
+                Outline::GenesisEa,
+                Outline::GenesisAccolade,
+                Outline::GenesisCodemasters,
+                Outline::GenesisVr,
+                Outline::GenesisSk,
+            ][..]
+        )
     );
     let auto = ShellChoice::parse("auto 242427 solid").expect("a shell");
     c.shell = Some(ShellChoice {

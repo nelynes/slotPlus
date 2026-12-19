@@ -559,7 +559,18 @@ impl Shelf {
     /// The outline drawn for a small cart in a big box while its picture is made.
     fn outline_stands_in(&self, i: usize) -> Option<TexId> {
         match self.mould(i) {
-            mould @ (Mould::Fc | Mould::Disk | Mould::Pack) => self.shadows[mould.index()],
+            mould @ (Mould::Fc
+            | Mould::Disk
+            | Mould::Pack
+            | Mould::FcNamco
+            | Mould::FcKonami
+            | Mould::MdEa
+            | Mould::MdAccolade
+            | Mould::MdCodemasters
+            | Mould::MdVr
+            | Mould::MdSk
+            | Mould::SmsJp
+            | Mould::GgCodemasters) => self.shadows[mould.index()],
             _ => None,
         }
     }

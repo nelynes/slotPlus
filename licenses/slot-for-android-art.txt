@@ -13,7 +13,19 @@ them with assets/src/android_fronts.py.
   Game Gear, Neo Geo Pocket, WonderSwan (the front and its outline):
     assets/{nes,fc,snes,sfc,md,mdj,sms,gg,ngp,ws}_neutral.png and _cart.png,
     assets/ws_decal.png
+  The carts some games came in (Namco's and Konami's Famicom cassettes; EA's,
+  Accolade's, Codemasters', Virtua Racing's and Sonic & Knuckles' Genesis
+  carts; the Japanese Master System cart; Codemasters' Game Gear cart):
+    assets/{fc_namco,fc_konami,md_ea,md_accolade,md_codemasters,md_vr,md_sk,
+    sms_jp,gg_codemasters}_neutral.png and _cart.png, assets/md_ea_decal.png
+
+Which games came in which cart is from their lists too:
+    crates/slot-ui/assets/famicom_shapes.tsv, crates/slot-ui/assets/home_shells.tsv
 
 The label wells are theirs too (crates/slot-ui/src/home_art.rs there). The
 insides, boards and backs of these carts are slotPlus's own, redrawn to the new
 outlines.
+
+The Nintendo 64, Satellaview, 32X and Nintendo DS fronts are slotPlus's own,
+drawn again at three times a cart's size to sit beside these
+(assets/src/hi_fronts.py).

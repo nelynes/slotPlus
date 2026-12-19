@@ -46,12 +46,25 @@ pub enum Mould {
     /// slotPlus (GKD): the Sega Card (Japan's Sega My Card), standing in the Master System
     /// cartridge's canvas at its size beside it.
     SmsCard,
+    /// slotPlus (GKD): the other shapes some makers' games came in, from slot. for Android:
+    /// Namco's and Konami's Famicom cassettes; EA's, Accolade's and Codemasters' Genesis
+    /// carts, Virtua Racing's and Sonic & Knuckles'; Japan's Master System cart; Codemasters'
+    /// Game Gear cart. Each stands in its system's box and keeps that system's board.
+    FcNamco,
+    FcKonami,
+    MdEa,
+    MdAccolade,
+    MdCodemasters,
+    MdVr,
+    MdSk,
+    SmsJp,
+    GgCodemasters,
     #[cfg(feature = "nds")]
     Ds,
 }
 
 impl Mould {
-    pub const ALL: [Mould; 23] = [
+    pub const ALL: [Mould; 32] = [
         Mould::Gba,
         Mould::Notched,
         Mould::Rounded,
@@ -75,10 +88,19 @@ impl Mould {
         Mould::Mdj,
         Mould::X32,
         Mould::SmsCard,
+        Mould::FcNamco,
+        Mould::FcKonami,
+        Mould::MdEa,
+        Mould::MdAccolade,
+        Mould::MdCodemasters,
+        Mould::MdVr,
+        Mould::MdSk,
+        Mould::SmsJp,
+        Mould::GgCodemasters,
     ];
 
     /// The shapes slotPlus adds to Slot's three, each its own set of art.
-    pub const EXTRA: [Mould; 20] = [
+    pub const EXTRA: [Mould; 29] = [
         Mould::Ws,
         Mould::Lynx,
         Mould::Gg,
@@ -99,6 +121,15 @@ impl Mould {
         Mould::Mdj,
         Mould::X32,
         Mould::SmsCard,
+        Mould::FcNamco,
+        Mould::FcKonami,
+        Mould::MdEa,
+        Mould::MdAccolade,
+        Mould::MdCodemasters,
+        Mould::MdVr,
+        Mould::MdSk,
+        Mould::SmsJp,
+        Mould::GgCodemasters,
     ];
 
     pub fn index(self) -> usize {
@@ -112,17 +143,26 @@ impl Mould {
             Mould::Notched | Mould::Rounded => (GB_CART_W, GB_CART_H),
             Mould::Ws => (WS_CART_W, WS_CART_H),
             Mould::Lynx => (LYNX_CART_W, LYNX_CART_H),
-            Mould::Gg => (GG_CART_W, GG_CART_H),
+            Mould::Gg | Mould::GgCodemasters => (GG_CART_W, GG_CART_H),
             Mould::Ngp => (NGP_CART_W, NGP_CART_H),
             Mould::Tg16 => (TG16_CART_W, TG16_CART_H),
             Mould::Nds => (NDS_CART_W, NDS_CART_H),
             Mould::Pm => (PM_CART_W, PM_CART_H),
             Mould::Pico8 => (PICO8_CART_W, PICO8_CART_H),
-            Mould::Nes | Mould::Fc | Mould::Disk => (NES_CART_W, NES_CART_H),
+            Mould::Nes | Mould::Fc | Mould::Disk | Mould::FcNamco | Mould::FcKonami => {
+                (NES_CART_W, NES_CART_H)
+            }
             Mould::Snes | Mould::Sfc | Mould::Pack => (SNES_CART_W, SNES_CART_H),
             Mould::N64 => (N64_CART_W, N64_CART_H),
-            Mould::Sms | Mould::SmsCard => (SMS_CART_W, SMS_CART_H),
-            Mould::Md | Mould::Mdj | Mould::X32 => (MD_CART_W, MD_CART_H),
+            Mould::Sms | Mould::SmsCard | Mould::SmsJp => (SMS_CART_W, SMS_CART_H),
+            Mould::Md
+            | Mould::Mdj
+            | Mould::X32
+            | Mould::MdEa
+            | Mould::MdAccolade
+            | Mould::MdCodemasters
+            | Mould::MdVr
+            | Mould::MdSk => (MD_CART_W, MD_CART_H),
         }
     }
 }
@@ -313,20 +353,55 @@ const N64_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/n64_clear.png");
 const N64_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/n64_interior.png");
 const N64_BOARD_PNG: &[u8] = include_bytes!("../../../assets/n64_board.png");
 const SMS_CART_PNG: &[u8] = include_bytes!("../../../assets/sms_cart.png");
+const SMS_JP_CART_PNG: &[u8] = include_bytes!("../../../assets/sms_jp_cart.png");
 const SMS_SHELL_PNG: &[u8] = include_bytes!("../../../assets/sms_neutral.png");
+const SMS_JP_SHELL_PNG: &[u8] = include_bytes!("../../../assets/sms_jp_neutral.png");
 const SMS_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/sms_neutral.png");
+const SMS_JP_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/sms_jp_neutral.png");
 const SMS_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/sms_interior.png");
+const SMS_JP_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/sms_jp_interior.png");
 const SMS_BOARD_PNG: &[u8] = include_bytes!("../../../assets/sms_board.png");
+const SMS_JP_BOARD_PNG: &[u8] = include_bytes!("../../../assets/sms_board.png");
 const MD_CART_PNG: &[u8] = include_bytes!("../../../assets/md_cart.png");
 const MD_SHELL_PNG: &[u8] = include_bytes!("../../../assets/md_neutral.png");
 const MD_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/md_neutral.png");
 const MD_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/md_interior.png");
 const MD_BOARD_PNG: &[u8] = include_bytes!("../../../assets/md_board.png");
 const MDJ_CART_PNG: &[u8] = include_bytes!("../../../assets/mdj_cart.png");
+/// The yellow tab on the side of EA's cart, in its own colour.
+const MD_EA_DECAL_PNG: &[u8] = include_bytes!("../../../assets/md_ea_decal.png");
+const MD_EA_CART_PNG: &[u8] = include_bytes!("../../../assets/md_ea_cart.png");
+const MD_ACCOLADE_CART_PNG: &[u8] = include_bytes!("../../../assets/md_accolade_cart.png");
+const MD_CODEMASTERS_CART_PNG: &[u8] = include_bytes!("../../../assets/md_codemasters_cart.png");
+const MD_VR_CART_PNG: &[u8] = include_bytes!("../../../assets/md_vr_cart.png");
+const MD_SK_CART_PNG: &[u8] = include_bytes!("../../../assets/md_sk_cart.png");
 const MDJ_SHELL_PNG: &[u8] = include_bytes!("../../../assets/mdj_neutral.png");
+const MD_EA_SHELL_PNG: &[u8] = include_bytes!("../../../assets/md_ea_neutral.png");
+const MD_ACCOLADE_SHELL_PNG: &[u8] = include_bytes!("../../../assets/md_accolade_neutral.png");
+const MD_CODEMASTERS_SHELL_PNG: &[u8] =
+    include_bytes!("../../../assets/md_codemasters_neutral.png");
+const MD_VR_SHELL_PNG: &[u8] = include_bytes!("../../../assets/md_vr_neutral.png");
+const MD_SK_SHELL_PNG: &[u8] = include_bytes!("../../../assets/md_sk_neutral.png");
 const MDJ_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/mdj_neutral.png");
+const MD_EA_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/md_ea_neutral.png");
+const MD_ACCOLADE_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/md_accolade_neutral.png");
+const MD_CODEMASTERS_CLEAR_PNG: &[u8] =
+    include_bytes!("../../../assets/md_codemasters_neutral.png");
+const MD_VR_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/md_vr_neutral.png");
+const MD_SK_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/md_sk_neutral.png");
 const MDJ_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/mdj_interior.png");
+const MD_EA_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/md_ea_interior.png");
+const MD_ACCOLADE_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/md_accolade_interior.png");
+const MD_CODEMASTERS_INTERIOR_PNG: &[u8] =
+    include_bytes!("../../../assets/md_codemasters_interior.png");
+const MD_VR_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/md_vr_interior.png");
+const MD_SK_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/md_sk_interior.png");
 const MDJ_BOARD_PNG: &[u8] = include_bytes!("../../../assets/mdj_board.png");
+const MD_EA_BOARD_PNG: &[u8] = include_bytes!("../../../assets/md_board.png");
+const MD_ACCOLADE_BOARD_PNG: &[u8] = include_bytes!("../../../assets/md_board.png");
+const MD_CODEMASTERS_BOARD_PNG: &[u8] = include_bytes!("../../../assets/md_board.png");
+const MD_VR_BOARD_PNG: &[u8] = include_bytes!("../../../assets/md_board.png");
+const MD_SK_BOARD_PNG: &[u8] = include_bytes!("../../../assets/md_board.png");
 const X32_CART_PNG: &[u8] = include_bytes!("../../../assets/x32_cart.png");
 const X32_SHELL_PNG: &[u8] = include_bytes!("../../../assets/x32_neutral.png");
 const X32_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/x32_clear.png");
@@ -343,20 +418,38 @@ const DISK_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/disk_interior.p
 const DISK_BOARD_PNG: &[u8] = include_bytes!("../../../assets/disk_board.png");
 const DISK_DECAL_PNG: &[u8] = include_bytes!("../../../assets/disk_decal.png");
 const FC_CART_PNG: &[u8] = include_bytes!("../../../assets/fc_cart.png");
+const FC_NAMCO_CART_PNG: &[u8] = include_bytes!("../../../assets/fc_namco_cart.png");
+const FC_KONAMI_CART_PNG: &[u8] = include_bytes!("../../../assets/fc_konami_cart.png");
 const FC_SHELL_PNG: &[u8] = include_bytes!("../../../assets/fc_neutral.png");
+const FC_NAMCO_SHELL_PNG: &[u8] = include_bytes!("../../../assets/fc_namco_neutral.png");
+const FC_KONAMI_SHELL_PNG: &[u8] = include_bytes!("../../../assets/fc_konami_neutral.png");
 const FC_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/fc_neutral.png");
+const FC_NAMCO_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/fc_namco_neutral.png");
+const FC_KONAMI_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/fc_konami_neutral.png");
 const FC_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/fc_interior.png");
+const FC_NAMCO_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/fc_namco_interior.png");
+const FC_KONAMI_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/fc_konami_interior.png");
 const FC_BOARD_PNG: &[u8] = include_bytes!("../../../assets/fc_board.png");
+const FC_NAMCO_BOARD_PNG: &[u8] = include_bytes!("../../../assets/fc_board.png");
+const FC_KONAMI_BOARD_PNG: &[u8] = include_bytes!("../../../assets/fc_board.png");
 const NES_CART_PNG: &[u8] = include_bytes!("../../../assets/nes_cart.png");
 const NES_SHELL_PNG: &[u8] = include_bytes!("../../../assets/nes_neutral.png");
 const NES_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/nes_neutral.png");
 const NES_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/nes_interior.png");
 const NES_BOARD_PNG: &[u8] = include_bytes!("../../../assets/nes_board.png");
 const GG_CART_PNG: &[u8] = include_bytes!("../../../assets/gg_cart.png");
+const GG_CODEMASTERS_CART_PNG: &[u8] = include_bytes!("../../../assets/gg_codemasters_cart.png");
 const GG_SHELL_PNG: &[u8] = include_bytes!("../../../assets/gg_neutral.png");
+const GG_CODEMASTERS_SHELL_PNG: &[u8] =
+    include_bytes!("../../../assets/gg_codemasters_neutral.png");
 const GG_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gg_neutral.png");
+const GG_CODEMASTERS_CLEAR_PNG: &[u8] =
+    include_bytes!("../../../assets/gg_codemasters_neutral.png");
 const GG_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gg_interior.png");
+const GG_CODEMASTERS_INTERIOR_PNG: &[u8] =
+    include_bytes!("../../../assets/gg_codemasters_interior.png");
 const GG_BOARD_PNG: &[u8] = include_bytes!("../../../assets/gg_board.png");
+const GG_CODEMASTERS_BOARD_PNG: &[u8] = include_bytes!("../../../assets/gg_board.png");
 const NGP_CART_PNG: &[u8] = include_bytes!("../../../assets/ngp_cart.png");
 const NGP_SHELL_PNG: &[u8] = include_bytes!("../../../assets/ngp_neutral.png");
 const NGP_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/ngp_neutral.png");
@@ -448,23 +541,69 @@ pub fn hucard_back_print() -> &'static [u8] {
 /// WonderSwan the bare board below the shoulder. A Game Gear or NeoGeo Pocket shows nothing; a
 /// TurboChip shows its contact strip.
 pub fn extra_decal(mould: Mould) -> Option<&'static [u8]> {
+    let (bytes, slot) = decal_source(mould)?;
+    let (w, h) = mould.size();
+    Some(load(bytes, w, h, slot))
+}
+
+/// A mould's decal at `k` times its box, from its own art where that is drawn larger.
+pub fn extra_decal_at(mould: Mould, k: u32) -> Option<std::sync::Arc<Vec<u8>>> {
+    static KEPT: std::sync::Mutex<Vec<Kept>> = std::sync::Mutex::new(Vec::new());
+    let (bytes, _) = decal_source(mould)?;
+    let (w, h) = mould.size();
+    Some(kept(&KEPT, (mould.index(), false, k), || {
+        picture_at(bytes, w * k, h * k)
+    }))
+}
+
+/// A stored picture decoded and resized to `w` by `h`.
+fn picture_at(bytes: &[u8], w: u32, h: u32) -> Vec<u8> {
+    let (rgba, sw, sh) = decode_png_bytes(bytes).expect("a template png decodes");
+    match (sw, sh) == (w, h) {
+        true => rgba,
+        false => scale(&rgba, sw, sh, w, h),
+    }
+}
+
+/// The adapter cart and the 32X unit at the face's scale, with their size in pixels: they are
+/// drawn beside a cart's face, so want its detail.
+pub fn bsx_adapter_scaled() -> (Vec<u8>, u32, u32) {
+    let k = face_scale();
+    (
+        picture_at(BSX_ADAPTER_PNG, BSX_W * k, BSX_H * k),
+        BSX_W * k,
+        BSX_H * k,
+    )
+}
+
+pub fn x32_adapter_scaled() -> (Vec<u8>, u32, u32) {
+    let k = face_scale();
+    (
+        picture_at(X32_ADAPTER_PNG, X32A_W * k, X32A_H * k),
+        X32A_W * k,
+        X32A_H * k,
+    )
+}
+
+fn decal_source(mould: Mould) -> Option<(&'static [u8], &'static OnceLock<Vec<u8>>)> {
     static WS: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static TG16: OnceLock<Vec<u8>> = OnceLock::new();
     static SMSCARD: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_EA: OnceLock<Vec<u8>> = OnceLock::new();
     let (bytes, slot) = match mould {
         Mould::Ws => (WS_DECAL_PNG, &WS),
         Mould::Lynx => (LYNX_DECAL_PNG, &LYNX),
         Mould::Tg16 => (TG16_DECAL_PNG, &TG16),
         Mould::SmsCard => (SMSCARD_DECAL_PNG, &SMSCARD),
+        Mould::MdEa => (MD_EA_DECAL_PNG, &MD_EA),
         Mould::Pm => (PM_DECAL_PNG, &PM),
         Mould::Disk => (DISK_DECAL_PNG, &DISK),
         _ => return None,
     };
-    let (w, h) = mould.size();
-    Some(load(bytes, w, h, slot))
+    Some((bytes, slot))
 }
 
 /// A slotPlus mould's silhouette (its alpha is the cart's outline).
@@ -472,15 +611,24 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
     static WS: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
+    static GG_CODEMASTERS: OnceLock<Vec<u8>> = OnceLock::new();
     static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_NAMCO: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_KONAMI: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC: OnceLock<Vec<u8>> = OnceLock::new();
     static N64: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMS_JP: OnceLock<Vec<u8>> = OnceLock::new();
     static MD: OnceLock<Vec<u8>> = OnceLock::new();
     static MDJ: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_EA: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_ACCOLADE: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_CODEMASTERS: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_VR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_SK: OnceLock<Vec<u8>> = OnceLock::new();
     static X32: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
@@ -493,15 +641,24 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
         Mould::Ws => (WS_CART_PNG, &WS),
         Mould::Lynx => (LYNX_CART_PNG, &LYNX),
         Mould::Gg => (GG_CART_PNG, &GG),
+        Mould::GgCodemasters => (GG_CODEMASTERS_CART_PNG, &GG_CODEMASTERS),
         Mould::Nes => (NES_CART_PNG, &NES),
         Mould::Fc => (FC_CART_PNG, &FC),
+        Mould::FcNamco => (FC_NAMCO_CART_PNG, &FC_NAMCO),
+        Mould::FcKonami => (FC_KONAMI_CART_PNG, &FC_KONAMI),
         Mould::Disk => (DISK_CART_PNG, &DISK),
         Mould::Snes => (SNES_CART_PNG, &SNES),
         Mould::Sfc => (SFC_CART_PNG, &SFC),
         Mould::N64 => (N64_CART_PNG, &N64),
         Mould::Sms => (SMS_CART_PNG, &SMS),
+        Mould::SmsJp => (SMS_JP_CART_PNG, &SMS_JP),
         Mould::Md => (MD_CART_PNG, &MD),
         Mould::Mdj => (MDJ_CART_PNG, &MDJ),
+        Mould::MdEa => (MD_EA_CART_PNG, &MD_EA),
+        Mould::MdAccolade => (MD_ACCOLADE_CART_PNG, &MD_ACCOLADE),
+        Mould::MdCodemasters => (MD_CODEMASTERS_CART_PNG, &MD_CODEMASTERS),
+        Mould::MdVr => (MD_VR_CART_PNG, &MD_VR),
+        Mould::MdSk => (MD_SK_CART_PNG, &MD_SK),
         Mould::X32 => (X32_CART_PNG, &X32),
         Mould::Pack => (PACK_CART_PNG, &PACK),
         Mould::Ngp => (NGP_CART_PNG, &NGP),
@@ -521,15 +678,24 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
     static WS: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
+    static GG_CODEMASTERS: OnceLock<Vec<u8>> = OnceLock::new();
     static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_NAMCO: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_KONAMI: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC: OnceLock<Vec<u8>> = OnceLock::new();
     static N64: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMS_JP: OnceLock<Vec<u8>> = OnceLock::new();
     static MD: OnceLock<Vec<u8>> = OnceLock::new();
     static MDJ: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_EA: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_ACCOLADE: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_CODEMASTERS: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_VR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_SK: OnceLock<Vec<u8>> = OnceLock::new();
     static X32: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
@@ -542,15 +708,24 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
         Mould::Ws => (WS_INTERIOR_PNG, &WS),
         Mould::Lynx => (LYNX_INTERIOR_PNG, &LYNX),
         Mould::Gg => (GG_INTERIOR_PNG, &GG),
+        Mould::GgCodemasters => (GG_CODEMASTERS_INTERIOR_PNG, &GG_CODEMASTERS),
         Mould::Nes => (NES_INTERIOR_PNG, &NES),
         Mould::Fc => (FC_INTERIOR_PNG, &FC),
+        Mould::FcNamco => (FC_NAMCO_INTERIOR_PNG, &FC_NAMCO),
+        Mould::FcKonami => (FC_KONAMI_INTERIOR_PNG, &FC_KONAMI),
         Mould::Disk => (DISK_INTERIOR_PNG, &DISK),
         Mould::Snes => (SNES_INTERIOR_PNG, &SNES),
         Mould::Sfc => (SFC_INTERIOR_PNG, &SFC),
         Mould::N64 => (N64_INTERIOR_PNG, &N64),
         Mould::Sms => (SMS_INTERIOR_PNG, &SMS),
+        Mould::SmsJp => (SMS_JP_INTERIOR_PNG, &SMS_JP),
         Mould::Md => (MD_INTERIOR_PNG, &MD),
         Mould::Mdj => (MDJ_INTERIOR_PNG, &MDJ),
+        Mould::MdEa => (MD_EA_INTERIOR_PNG, &MD_EA),
+        Mould::MdAccolade => (MD_ACCOLADE_INTERIOR_PNG, &MD_ACCOLADE),
+        Mould::MdCodemasters => (MD_CODEMASTERS_INTERIOR_PNG, &MD_CODEMASTERS),
+        Mould::MdVr => (MD_VR_INTERIOR_PNG, &MD_VR),
+        Mould::MdSk => (MD_SK_INTERIOR_PNG, &MD_SK),
         Mould::X32 => (X32_INTERIOR_PNG, &X32),
         Mould::Pack => (PACK_INTERIOR_PNG, &PACK),
         Mould::Ngp => (NGP_INTERIOR_PNG, &NGP),
@@ -570,15 +745,24 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
     static WS: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
+    static GG_CODEMASTERS: OnceLock<Vec<u8>> = OnceLock::new();
     static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_NAMCO: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_KONAMI: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC: OnceLock<Vec<u8>> = OnceLock::new();
     static N64: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMS_JP: OnceLock<Vec<u8>> = OnceLock::new();
     static MD: OnceLock<Vec<u8>> = OnceLock::new();
     static MDJ: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_EA: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_ACCOLADE: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_CODEMASTERS: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_VR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_SK: OnceLock<Vec<u8>> = OnceLock::new();
     static X32: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static NGP: OnceLock<Vec<u8>> = OnceLock::new();
@@ -591,15 +775,24 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
         Mould::Ws => (WS_BOARD_PNG, &WS),
         Mould::Lynx => (LYNX_BOARD_PNG, &LYNX),
         Mould::Gg => (GG_BOARD_PNG, &GG),
+        Mould::GgCodemasters => (GG_CODEMASTERS_BOARD_PNG, &GG_CODEMASTERS),
         Mould::Nes => (NES_BOARD_PNG, &NES),
         Mould::Fc => (FC_BOARD_PNG, &FC),
+        Mould::FcNamco => (FC_NAMCO_BOARD_PNG, &FC_NAMCO),
+        Mould::FcKonami => (FC_KONAMI_BOARD_PNG, &FC_KONAMI),
         Mould::Disk => (DISK_BOARD_PNG, &DISK),
         Mould::Snes => (SNES_BOARD_PNG, &SNES),
         Mould::Sfc => (SFC_BOARD_PNG, &SFC),
         Mould::N64 => (N64_BOARD_PNG, &N64),
         Mould::Sms => (SMS_BOARD_PNG, &SMS),
+        Mould::SmsJp => (SMS_JP_BOARD_PNG, &SMS_JP),
         Mould::Md => (MD_BOARD_PNG, &MD),
         Mould::Mdj => (MDJ_BOARD_PNG, &MDJ),
+        Mould::MdEa => (MD_EA_BOARD_PNG, &MD_EA),
+        Mould::MdAccolade => (MD_ACCOLADE_BOARD_PNG, &MD_ACCOLADE),
+        Mould::MdCodemasters => (MD_CODEMASTERS_BOARD_PNG, &MD_CODEMASTERS),
+        Mould::MdVr => (MD_VR_BOARD_PNG, &MD_VR),
+        Mould::MdSk => (MD_SK_BOARD_PNG, &MD_SK),
         Mould::X32 => (X32_BOARD_PNG, &X32),
         Mould::Pack => (PACK_BOARD_PNG, &PACK),
         Mould::Ngp => (NGP_BOARD_PNG, &NGP),
@@ -795,23 +988,6 @@ pub fn shell_asset_at(mould: Mould, clear: bool, k: u32) -> std::sync::Arc<Vec<u
         bleed(&mut rgba, w, h);
         rgba
     })
-}
-
-/// A mould's `w` by `h` RGBA picture (a decal) at `k` times its size.
-pub fn enlarged(
-    mould: Mould,
-    which: u8,
-    src: &[u8],
-    w: u32,
-    h: u32,
-    k: u32,
-) -> std::sync::Arc<Vec<u8>> {
-    static KEPT: std::sync::Mutex<Vec<Kept>> = std::sync::Mutex::new(Vec::new());
-    kept(
-        &KEPT,
-        (mould.index() * 4 + usize::from(which), false, k),
-        || scale(src, w, h, w * k, h * k),
-    )
 }
 
 pub fn gba_cart() -> &'static [u8] {
@@ -1304,26 +1480,44 @@ fn shell_source(mould: Mould, clear: bool) -> Option<ShellSource> {
     static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     static LYNX_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static GG: OnceLock<Vec<u8>> = OnceLock::new();
+    static GG_CODEMASTERS: OnceLock<Vec<u8>> = OnceLock::new();
     static NES: OnceLock<Vec<u8>> = OnceLock::new();
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_NAMCO: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_KONAMI: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static GG_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static GG_CODEMASTERS_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static NES_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_NAMCO_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static FC_KONAMI_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC: OnceLock<Vec<u8>> = OnceLock::new();
     static N64: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMS_JP: OnceLock<Vec<u8>> = OnceLock::new();
     static MD: OnceLock<Vec<u8>> = OnceLock::new();
     static MDJ: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_EA: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_ACCOLADE: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_CODEMASTERS: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_VR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_SK: OnceLock<Vec<u8>> = OnceLock::new();
     static X32: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static N64_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static SMS_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static SMS_JP_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static MD_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static MDJ_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_EA_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_ACCOLADE_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_CODEMASTERS_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_VR_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static MD_SK_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static X32_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static PACK_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
@@ -1349,11 +1543,32 @@ fn shell_source(mould: Mould, clear: bool) -> Option<ShellSource> {
         (Mould::Lynx, false) => (LYNX_SHELL_PNG, LYNX_CART_W, LYNX_CART_H, &LYNX),
         (Mould::Lynx, true) => (LYNX_CLEAR_PNG, LYNX_CART_W, LYNX_CART_H, &LYNX_CLEAR),
         (Mould::Gg, false) => (GG_SHELL_PNG, GG_CART_W, GG_CART_H, &GG),
+        (Mould::GgCodemasters, false) => (
+            GG_CODEMASTERS_SHELL_PNG,
+            GG_CART_W,
+            GG_CART_H,
+            &GG_CODEMASTERS,
+        ),
         (Mould::Gg, true) => (GG_CLEAR_PNG, GG_CART_W, GG_CART_H, &GG_CLEAR),
+        (Mould::GgCodemasters, true) => (
+            GG_CODEMASTERS_CLEAR_PNG,
+            GG_CART_W,
+            GG_CART_H,
+            &GG_CODEMASTERS_CLEAR,
+        ),
         (Mould::Nes, false) => (NES_SHELL_PNG, NES_CART_W, NES_CART_H, &NES),
         (Mould::Nes, true) => (NES_CLEAR_PNG, NES_CART_W, NES_CART_H, &NES_CLEAR),
         (Mould::Fc, false) => (FC_SHELL_PNG, NES_CART_W, NES_CART_H, &FC),
+        (Mould::FcNamco, false) => (FC_NAMCO_SHELL_PNG, NES_CART_W, NES_CART_H, &FC_NAMCO),
+        (Mould::FcKonami, false) => (FC_KONAMI_SHELL_PNG, NES_CART_W, NES_CART_H, &FC_KONAMI),
         (Mould::Fc, true) => (FC_CLEAR_PNG, NES_CART_W, NES_CART_H, &FC_CLEAR),
+        (Mould::FcNamco, true) => (FC_NAMCO_CLEAR_PNG, NES_CART_W, NES_CART_H, &FC_NAMCO_CLEAR),
+        (Mould::FcKonami, true) => (
+            FC_KONAMI_CLEAR_PNG,
+            NES_CART_W,
+            NES_CART_H,
+            &FC_KONAMI_CLEAR,
+        ),
         (Mould::Disk, false) => (DISK_SHELL_PNG, NES_CART_W, NES_CART_H, &DISK),
         (Mould::Disk, true) => (DISK_CLEAR_PNG, NES_CART_W, NES_CART_H, &DISK_CLEAR),
         (Mould::Snes, false) => (SNES_SHELL_PNG, SNES_CART_W, SNES_CART_H, &SNES),
@@ -1363,11 +1578,38 @@ fn shell_source(mould: Mould, clear: bool) -> Option<ShellSource> {
         (Mould::N64, false) => (N64_SHELL_PNG, N64_CART_W, N64_CART_H, &N64),
         (Mould::N64, true) => (N64_CLEAR_PNG, N64_CART_W, N64_CART_H, &N64_CLEAR),
         (Mould::Sms, false) => (SMS_SHELL_PNG, SMS_CART_W, SMS_CART_H, &SMS),
+        (Mould::SmsJp, false) => (SMS_JP_SHELL_PNG, SMS_CART_W, SMS_CART_H, &SMS_JP),
         (Mould::Sms, true) => (SMS_CLEAR_PNG, SMS_CART_W, SMS_CART_H, &SMS_CLEAR),
+        (Mould::SmsJp, true) => (SMS_JP_CLEAR_PNG, SMS_CART_W, SMS_CART_H, &SMS_JP_CLEAR),
         (Mould::Md, false) => (MD_SHELL_PNG, MD_CART_W, MD_CART_H, &MD),
         (Mould::Md, true) => (MD_CLEAR_PNG, MD_CART_W, MD_CART_H, &MD_CLEAR),
         (Mould::Mdj, false) => (MDJ_SHELL_PNG, MD_CART_W, MD_CART_H, &MDJ),
+        (Mould::MdEa, false) => (MD_EA_SHELL_PNG, MD_CART_W, MD_CART_H, &MD_EA),
+        (Mould::MdAccolade, false) => (MD_ACCOLADE_SHELL_PNG, MD_CART_W, MD_CART_H, &MD_ACCOLADE),
+        (Mould::MdCodemasters, false) => (
+            MD_CODEMASTERS_SHELL_PNG,
+            MD_CART_W,
+            MD_CART_H,
+            &MD_CODEMASTERS,
+        ),
+        (Mould::MdVr, false) => (MD_VR_SHELL_PNG, MD_CART_W, MD_CART_H, &MD_VR),
+        (Mould::MdSk, false) => (MD_SK_SHELL_PNG, MD_CART_W, MD_CART_H, &MD_SK),
         (Mould::Mdj, true) => (MDJ_CLEAR_PNG, MD_CART_W, MD_CART_H, &MDJ_CLEAR),
+        (Mould::MdEa, true) => (MD_EA_CLEAR_PNG, MD_CART_W, MD_CART_H, &MD_EA_CLEAR),
+        (Mould::MdAccolade, true) => (
+            MD_ACCOLADE_CLEAR_PNG,
+            MD_CART_W,
+            MD_CART_H,
+            &MD_ACCOLADE_CLEAR,
+        ),
+        (Mould::MdCodemasters, true) => (
+            MD_CODEMASTERS_CLEAR_PNG,
+            MD_CART_W,
+            MD_CART_H,
+            &MD_CODEMASTERS_CLEAR,
+        ),
+        (Mould::MdVr, true) => (MD_VR_CLEAR_PNG, MD_CART_W, MD_CART_H, &MD_VR_CLEAR),
+        (Mould::MdSk, true) => (MD_SK_CLEAR_PNG, MD_CART_W, MD_CART_H, &MD_SK_CLEAR),
         (Mould::X32, false) => (X32_SHELL_PNG, MD_CART_W, MD_CART_H, &X32),
         (Mould::X32, true) => (X32_CLEAR_PNG, MD_CART_W, MD_CART_H, &X32_CLEAR),
         (Mould::Pack, false) => (PACK_SHELL_PNG, SNES_CART_W, SNES_CART_H, &PACK),

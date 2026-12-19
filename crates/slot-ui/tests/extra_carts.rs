@@ -113,7 +113,16 @@ fn each_cart_has_its_own_mould() {
             Mould::Md,
             Mould::Mdj,
             Mould::X32,
-            Mould::SmsCard
+            Mould::SmsCard,
+            Mould::FcNamco,
+            Mould::FcKonami,
+            Mould::MdEa,
+            Mould::MdAccolade,
+            Mould::MdCodemasters,
+            Mould::MdVr,
+            Mould::MdSk,
+            Mould::SmsJp,
+            Mould::GgCodemasters
         ]
     );
     assert_eq!(mould_for(Platform::Snes), Mould::Snes);

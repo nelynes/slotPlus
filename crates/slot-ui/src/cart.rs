@@ -97,6 +97,44 @@ pub const SMS_LABEL_X: u32 = 7;
 pub const SMS_LABEL_Y: u32 = 143;
 pub const SMS_LABEL_W: u32 = 258;
 pub const SMS_LABEL_H: u32 = 37;
+/// slotPlus (GKD): the label wells of the makers' own shapes, from slot. for Android's
+/// (assets/src/android_fronts.py prints them).
+pub const FC_NAMCO_LABEL_X: u32 = 27;
+pub const FC_NAMCO_LABEL_Y: u32 = 193;
+pub const FC_NAMCO_LABEL_W: u32 = 246;
+pub const FC_NAMCO_LABEL_H: u32 = 121;
+pub const FC_KONAMI_LABEL_X: u32 = 39;
+pub const FC_KONAMI_LABEL_Y: u32 = 107;
+pub const FC_KONAMI_LABEL_W: u32 = 188;
+pub const FC_KONAMI_LABEL_H: u32 = 140;
+pub const MD_EA_LABEL_X: u32 = 68;
+pub const MD_EA_LABEL_Y: u32 = 14;
+pub const MD_EA_LABEL_W: u32 = 191;
+pub const MD_EA_LABEL_H: u32 = 211;
+pub const MD_ACCOLADE_LABEL_X: u32 = 52;
+pub const MD_ACCOLADE_LABEL_Y: u32 = 19;
+pub const MD_ACCOLADE_LABEL_W: u32 = 201;
+pub const MD_ACCOLADE_LABEL_H: u32 = 194;
+pub const MD_CODEMASTERS_LABEL_X: u32 = 60;
+pub const MD_CODEMASTERS_LABEL_Y: u32 = 53;
+pub const MD_CODEMASTERS_LABEL_W: u32 = 188;
+pub const MD_CODEMASTERS_LABEL_H: u32 = 185;
+pub const MD_VR_LABEL_X: u32 = 44;
+pub const MD_VR_LABEL_Y: u32 = 42;
+pub const MD_VR_LABEL_W: u32 = 218;
+pub const MD_VR_LABEL_H: u32 = 104;
+pub const MD_SK_LABEL_X: u32 = 29;
+pub const MD_SK_LABEL_Y: u32 = 125;
+pub const MD_SK_LABEL_W: u32 = 242;
+pub const MD_SK_LABEL_H: u32 = 25;
+pub const SMS_JP_LABEL_X: u32 = 25;
+pub const SMS_JP_LABEL_Y: u32 = 2;
+pub const SMS_JP_LABEL_W: u32 = 221;
+pub const SMS_JP_LABEL_H: u32 = 182;
+pub const GG_CODEMASTERS_LABEL_X: u32 = 46;
+pub const GG_CODEMASTERS_LABEL_Y: u32 = 19;
+pub const GG_CODEMASTERS_LABEL_W: u32 = 261;
+pub const GG_CODEMASTERS_LABEL_H: u32 = 333;
 /// slotPlus (GKD): the Sega Card's label, from the top of the card down to its dark panel
 /// (`SMSCARD_LABEL` in assets/src/carts.py, from the card's corner at `SMSCARD_AT`). 100 by 82,
 /// the shape of Japan's label scans.
@@ -322,13 +360,31 @@ fn outline_of(cart: &Cart) -> Option<Outline> {
 /// (after Automatic): an NES game's Game Pak and Famicom cassette, a SNES game's US cart and
 /// Super Famicom cart. None for a disk card or a memory pack, which are their own things,
 /// nor for systems with one shape (the Game Boy's two paks are offered on their own).
-pub fn shape_choices(cart: &Cart) -> Option<[Outline; 2]> {
+pub fn shape_choices(cart: &Cart) -> Option<&'static [Outline]> {
     match (cart.platform, cart_media_fixed(cart)) {
         (_, true) => None,
-        (Platform::Nes, false) => Some([Outline::Nes, Outline::Famicom]),
-        (Platform::Snes, false) => Some([Outline::Snes, Outline::SuperFamicom]),
-        (Platform::Md, false) => Some([Outline::Genesis, Outline::MegaDrive]),
-        (Platform::Sms, false) => Some([Outline::MasterSystem, Outline::SegaCard]),
+        (Platform::Nes, false) => Some(&[
+            Outline::Nes,
+            Outline::Famicom,
+            Outline::FamicomNamco,
+            Outline::FamicomKonami,
+        ]),
+        (Platform::Snes, false) => Some(&[Outline::Snes, Outline::SuperFamicom]),
+        (Platform::Md, false) => Some(&[
+            Outline::Genesis,
+            Outline::MegaDrive,
+            Outline::GenesisEa,
+            Outline::GenesisAccolade,
+            Outline::GenesisCodemasters,
+            Outline::GenesisVr,
+            Outline::GenesisSk,
+        ]),
+        (Platform::Sms, false) => Some(&[
+            Outline::MasterSystem,
+            Outline::MasterSystemJapan,
+            Outline::SegaCard,
+        ]),
+        (Platform::Gg, false) => Some(&[Outline::GameGear, Outline::GameGearCodemasters]),
         _ => None,
     }
 }
@@ -365,11 +421,30 @@ pub fn label_fits(cart: &Cart, sw: u32, sh: u32) -> bool {
     off < room
 }
 
+/// Whether a mould is a Famicom cassette: Nintendo's, Namco's or Konami's.
+pub fn is_cassette(mould: Mould) -> bool {
+    matches!(mould, Mould::Fc | Mould::FcNamco | Mould::FcKonami)
+}
+
+/// The maker's own shape a game came in (`crate::shapes`), if it did.
+fn own_shape(cart: &Cart) -> Option<Mould> {
+    let famicom = cart.platform == Platform::Nes
+        && slot_store::nes::media_of(&cart.rom) == slot_store::nes::Media::Famicom;
+    let japanese = cart.platform == Platform::Md && slot_store::md::is_japanese(&cart.rom);
+    crate::shapes::own_shape(cart.platform, &cart.stem, famicom, japanese)
+}
+
 pub fn mould_of(cart: &Cart) -> Mould {
     match cart.platform {
         Platform::Ws => Mould::Ws,
         Platform::Lynx => Mould::Lynx,
-        Platform::Gg => Mould::Gg,
+        // slotPlus (GKD): the Game Gear cart, or Codemasters' taller one: the shape chosen in
+        // Cart Studio, else by the game.
+        Platform::Gg => match outline_of(cart) {
+            Some(Outline::GameGear) => Mould::Gg,
+            Some(Outline::GameGearCodemasters) => Mould::GgCodemasters,
+            _ => own_shape(cart).unwrap_or(Mould::Gg),
+        },
         Platform::Ngp => Mould::Ngp,
         Platform::Tg16 => Mould::Tg16,
         // slotPlus (GKD): the Game Pak, the Famicom cassette or the disk card.
@@ -378,8 +453,11 @@ pub fn mould_of(cart: &Cart) -> Mould {
             (slot_store::nes::Media::Disk, _) => Mould::Disk,
             (_, Some(Outline::Nes)) => Mould::Nes,
             (_, Some(Outline::Famicom)) => Mould::Fc,
+            (_, Some(Outline::FamicomNamco)) => Mould::FcNamco,
+            (_, Some(Outline::FamicomKonami)) => Mould::FcKonami,
             (slot_store::nes::Media::Nes, _) => Mould::Nes,
-            (slot_store::nes::Media::Famicom, _) => Mould::Fc,
+            // Namco's and Konami's own cassettes, by the game.
+            (slot_store::nes::Media::Famicom, _) => own_shape(cart).unwrap_or(Mould::Fc),
         },
         Platform::Nds => Mould::Nds,
         Platform::Pm => Mould::Pm,
@@ -401,16 +479,24 @@ pub fn mould_of(cart: &Cart) -> Mould {
         Platform::Sms => match outline_of(cart) {
             Some(Outline::MasterSystem) => Mould::Sms,
             Some(Outline::SegaCard) => Mould::SmsCard,
+            Some(Outline::MasterSystemJapan) => Mould::SmsJp,
             _ if slot_store::sms::is_card(&cart.rom) => Mould::SmsCard,
-            _ => Mould::Sms,
+            // Japan's taller cart, by the game's region.
+            _ => own_shape(cart).unwrap_or(Mould::Sms),
         },
         // slotPlus (GKD): the Genesis cartridge, or Japan's Mega Drive one: the shape chosen
         // in Cart Studio, else the game's region.
         Platform::Md => match (outline_of(cart), slot_store::md::is_japanese(&cart.rom)) {
             (Some(Outline::Genesis), _) => Mould::Md,
             (Some(Outline::MegaDrive), _) => Mould::Mdj,
+            (Some(Outline::GenesisEa), _) => Mould::MdEa,
+            (Some(Outline::GenesisAccolade), _) => Mould::MdAccolade,
+            (Some(Outline::GenesisCodemasters), _) => Mould::MdCodemasters,
+            (Some(Outline::GenesisVr), _) => Mould::MdVr,
+            (Some(Outline::GenesisSk), _) => Mould::MdSk,
             (_, true) => Mould::Mdj,
-            (_, false) => Mould::Md,
+            // EA's, Accolade's and Codemasters' own carts and the two one-offs, by the game.
+            (_, false) => own_shape(cart).unwrap_or(Mould::Md),
         },
         // slotPlus (GKD): the 32X cartridge.
         Platform::Sega32x => Mould::X32,
@@ -463,6 +549,12 @@ pub fn mould_top(mould: Mould) -> u32 {
         Mould::Sms => 140,
         Mould::SmsCard => bitmaps::SMS_TOP,
         Mould::Gg => 57,
+        Mould::FcNamco => 164,
+        Mould::FcKonami => 85,
+        Mould::MdEa => 14,
+        Mould::MdAccolade => 19,
+        Mould::MdCodemasters => 53,
+        Mould::MdSk => 79,
         _ => 0,
     }
 }
@@ -672,6 +764,45 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Sms => (SMS_LABEL_X, SMS_LABEL_Y, SMS_LABEL_W, SMS_LABEL_H),
                     Mould::Md => (MD_LABEL_X, MD_LABEL_Y, MD_LABEL_W, MD_LABEL_H),
                     Mould::Mdj => (MDJ_LABEL_X, MDJ_LABEL_Y, MDJ_LABEL_W, MDJ_LABEL_H),
+                    Mould::FcNamco => (
+                        FC_NAMCO_LABEL_X,
+                        FC_NAMCO_LABEL_Y,
+                        FC_NAMCO_LABEL_W,
+                        FC_NAMCO_LABEL_H,
+                    ),
+                    Mould::FcKonami => (
+                        FC_KONAMI_LABEL_X,
+                        FC_KONAMI_LABEL_Y,
+                        FC_KONAMI_LABEL_W,
+                        FC_KONAMI_LABEL_H,
+                    ),
+                    Mould::MdEa => (MD_EA_LABEL_X, MD_EA_LABEL_Y, MD_EA_LABEL_W, MD_EA_LABEL_H),
+                    Mould::MdAccolade => (
+                        MD_ACCOLADE_LABEL_X,
+                        MD_ACCOLADE_LABEL_Y,
+                        MD_ACCOLADE_LABEL_W,
+                        MD_ACCOLADE_LABEL_H,
+                    ),
+                    Mould::MdCodemasters => (
+                        MD_CODEMASTERS_LABEL_X,
+                        MD_CODEMASTERS_LABEL_Y,
+                        MD_CODEMASTERS_LABEL_W,
+                        MD_CODEMASTERS_LABEL_H,
+                    ),
+                    Mould::MdVr => (MD_VR_LABEL_X, MD_VR_LABEL_Y, MD_VR_LABEL_W, MD_VR_LABEL_H),
+                    Mould::MdSk => (MD_SK_LABEL_X, MD_SK_LABEL_Y, MD_SK_LABEL_W, MD_SK_LABEL_H),
+                    Mould::SmsJp => (
+                        SMS_JP_LABEL_X,
+                        SMS_JP_LABEL_Y,
+                        SMS_JP_LABEL_W,
+                        SMS_JP_LABEL_H,
+                    ),
+                    Mould::GgCodemasters => (
+                        GG_CODEMASTERS_LABEL_X,
+                        GG_CODEMASTERS_LABEL_Y,
+                        GG_CODEMASTERS_LABEL_W,
+                        GG_CODEMASTERS_LABEL_H,
+                    ),
                     Mould::X32 => (X32_LABEL_X, X32_LABEL_Y, X32_LABEL_W, X32_LABEL_H),
                     Mould::SmsCard => (
                         SMSCARD_LABEL_X,
@@ -795,6 +926,8 @@ pub fn label_art(cart: &Cart, path: &std::path::Path) -> Option<Vec<u8>> {
         // slotPlus (GKD): a Sega Card's label is printed from the card's top down: Japan's
         // fill the box, and the West's title strips leave the card showing below them.
         Mould::SmsCard => art::fit_top(path, lw, lh),
+        // A Famicom cassette's label shows whole, in the middle of its well.
+        Mould::Fc | Mould::FcNamco | Mould::FcKonami => art::fit_mid(path, lw, lh),
         m if label_on_card(m) => art::fit_bottom(path, lw, lh),
         _ => art::cover(path, lw, lh),
     }
@@ -1072,12 +1205,17 @@ fn clip_at(s: &Spec, face: &mut CartFace, k: u32) {
 
 /// A mould's decal over a face at `k` times its box.
 fn decal_at(s: &Spec, face: &mut CartFace, k: u32) {
-    let Some(decal) = bitmaps::extra_decal(s.mould) else {
-        return;
-    };
     match k {
-        1 => paste_decal(face, decal),
-        _ => paste_decal(face, &bitmaps::enlarged(s.mould, 0, decal, s.w, s.h, k)),
+        1 => {
+            if let Some(decal) = bitmaps::extra_decal(s.mould) {
+                paste_decal(face, decal);
+            }
+        }
+        _ => {
+            if let Some(decal) = bitmaps::extra_decal_at(s.mould, k) {
+                paste_decal(face, &decal);
+            }
+        }
     }
 }
 
@@ -1296,6 +1434,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         Mould::Ws
         | Mould::Lynx
         | Mould::Gg
+        | Mould::GgCodemasters
         | Mould::Ngp
         | Mould::Tg16
         | Mould::SmsCard
@@ -1304,14 +1443,22 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::Pico8
         | Mould::Nes
         | Mould::Fc
+        | Mould::FcNamco
+        | Mould::FcKonami
         | Mould::Disk
         | Mould::Snes
         | Mould::Sfc
         | Mould::Pack
         | Mould::N64
         | Mould::Sms
+        | Mould::SmsJp
         | Mould::Md
         | Mould::Mdj
+        | Mould::MdEa
+        | Mould::MdAccolade
+        | Mould::MdCodemasters
+        | Mould::MdVr
+        | Mould::MdSk
         | Mould::X32 => return,
         #[cfg(feature = "nds")]
         Mould::Ds => "NINTENDO DS",
@@ -1434,6 +1581,9 @@ fn shell_face_at(s: &Spec, shell: &Shell, bare: bool, k: u32) -> CartFace {
     let (lx, ly, lw, lh) = s.label;
     let r = label_corner(s.mould) * k as f32;
     let boxed = !label_on_card(s.mould);
+    // A cassette's label may not fill its well (`art::fit_mid`): the well is the shell's own
+    // plastic, a shade down, to show above and below it.
+    let cassette = is_cassette(s.mould);
     for y in 0..s.h {
         for x in 0..s.w {
             let on_label = !bare
@@ -1446,6 +1596,10 @@ fn shell_face_at(s: &Spec, shell: &Shell, bare: bool, k: u32) -> CartFace {
             if !on_label {
                 for c in 0..3 {
                     rgba[i + c] = overlay(rgba[i + c], shell.colour[c]);
+                }
+            } else if cassette {
+                for c in 0..3 {
+                    rgba[i + c] = overlay(112, shell.colour[c]);
                 }
             }
             // The asset's own alpha is kept: its transparent corners and sides hold stray RGB
@@ -1513,6 +1667,7 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Ws
             | Mould::Lynx
             | Mould::Gg
+            | Mould::GgCodemasters
             | Mould::Ngp
             | Mould::Tg16
             | Mould::SmsCard
@@ -1521,6 +1676,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Pico8
             | Mould::Nes
             | Mould::Fc
+            | Mould::FcNamco
+            | Mould::FcKonami
             | Mould::Disk
             | Mould::Snes
             | Mould::Sfc
@@ -1528,9 +1685,14 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::N64
             | Mould::Md
             | Mould::Mdj
+            | Mould::MdEa
+            | Mould::MdAccolade
+            | Mould::MdCodemasters
+            | Mould::MdVr
+            | Mould::SmsJp
             | Mould::X32 => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
             // A strip one line tall: the title fills most of its height.
-            Mould::Sms => (lh as f32 * 0.62, f32::INFINITY),
+            Mould::Sms | Mould::MdSk => (lh as f32 * 0.62, f32::INFINITY),
             Mould::Notched | Mould::Rounded => {
                 let room = (lh - 2 * PAD) as f32;
                 (room / MAX_LINES as f32, room)
@@ -1610,7 +1772,7 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Ngp => 6.0,
         Mould::Nds => 4.0,
         Mould::Pico8 => 6.0,
-        Mould::Nes | Mould::Fc => 4.0,
+        Mould::Nes | Mould::Fc | Mould::FcNamco | Mould::FcKonami => 4.0,
         Mould::Disk => 3.0,
         Mould::Snes => 4.0,
         Mould::Sfc => 5.0,
@@ -1618,7 +1780,13 @@ fn label_corner(mould: Mould) -> f32 {
         // A scan's own corners are rounded, about 7 on this label, with the cart's grey
         // outside them: rounder still, so none of that grey shows.
         Mould::N64 => 9.0,
-        Mould::Md | Mould::Mdj => 5.0,
+        Mould::Md
+        | Mould::Mdj
+        | Mould::MdEa
+        | Mould::MdAccolade
+        | Mould::MdCodemasters
+        | Mould::MdVr
+        | Mould::MdSk => 5.0,
         Mould::X32 => 9.0,
         _ => 0.0,
     }

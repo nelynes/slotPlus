@@ -34,6 +34,11 @@ ASSETS = os.path.dirname(HERE)
 FONT = os.path.join(ASSETS, "..", "crates", "slot-ui", "assets", "label.ttf")
 
 S = 4  # supersampling
+# slotPlus (GKD): how many pixels are saved for each of a cart's. hi_fronts.py draws the fronts
+# we kept at 3 (with S = 6), with a finer and fainter stipple, to sit beside the fronts from
+# slot. for Android.
+OUT = 1
+STIPPLE = 1.0
 NEUTRAL = 128.0
 WELL = 119
 LIGHT = np.array([-0.62, -0.78])  # from the top left
@@ -97,8 +102,9 @@ def soft(mask, px):
 
 def down(a):
     """Box-filter a supersampled array back to 1x."""
-    h, w = a.shape[0] // S, a.shape[1] // S
-    return a.reshape(h, S, w, S, *a.shape[2:]).mean(axis=(1, 3))
+    k = S // OUT
+    h, w = a.shape[0] // k, a.shape[1] // k
+    return a.reshape(h, k, w, k, *a.shape[2:]).mean(axis=(1, 3))
 
 
 def bevel(mask, width):
@@ -115,10 +121,12 @@ def light(height, gain):
 
 def grain(shape, seed, std=5.0):
     rng = np.random.default_rng(seed)
-    n = rng.normal(0.0, std, (shape[0] // S, shape[1] // S)).astype(np.float32)
-    n = ndimage.gaussian_filter(n, 0.42)
+    k = S // OUT
+    std *= STIPPLE
+    n = rng.normal(0.0, std, (shape[0] // k, shape[1] // k)).astype(np.float32)
+    n = ndimage.gaussian_filter(n, 0.42 if OUT == 1 else 0.8)
     n *= std / max(n.std(), 1e-6)
-    return np.kron(n, np.ones((S, S), dtype=np.float32))
+    return np.kron(n, np.ones((k, k), dtype=np.float32))
 
 
 def rim(body):
@@ -1711,8 +1719,10 @@ FC_AT = ((NES_W - FC_W) // 2, NES_H - FC_H)
 
 
 def fc_save(img, name):
-    canvas = Image.new("RGBA", (NES_W, NES_H), (0, 0, 0, 0))
-    canvas.paste(img, FC_AT)
+    k = img.width // (img.width // OUT) if OUT > 1 and name.endswith(("_neutral.png", "_clear.png", "_decal.png")) else 1
+    wh = (NES_W, NES_H)
+    canvas = Image.new("RGBA", (wh[0] * k, wh[1] * k), (0, 0, 0, 0))
+    canvas.paste(img, (FC_AT[0] * k, FC_AT[1] * k))
     canvas.save(os.path.join(ASSETS, name))
 
 
@@ -1862,8 +1872,10 @@ DISK_NAME = (30, 142, 164, 182)
 
 
 def disk_save(img, name):
-    canvas = Image.new("RGBA", (NES_W, NES_H), (0, 0, 0, 0))
-    canvas.paste(img, DISK_AT)
+    k = img.width // (img.width // OUT) if OUT > 1 and name.endswith(("_neutral.png", "_clear.png", "_decal.png")) else 1
+    wh = (NES_W, NES_H)
+    canvas = Image.new("RGBA", (wh[0] * k, wh[1] * k), (0, 0, 0, 0))
+    canvas.paste(img, (DISK_AT[0] * k, DISK_AT[1] * k))
     canvas.save(os.path.join(ASSETS, name))
 
 
@@ -2249,8 +2261,9 @@ PACK_SOCKETS = ((86, 112), (154, 112))
 
 
 def pack_save(img, name):
-    canvas = Image.new("RGBA", (SNES_W, SNES_H), (0, 0, 0, 0))
-    canvas.paste(img.resize(PACK_SIZE, Image.LANCZOS), PACK_AT)
+    k = OUT if name.endswith(("_neutral.png", "_clear.png")) else 1
+    canvas = Image.new("RGBA", (SNES_W * k, SNES_H * k), (0, 0, 0, 0))
+    canvas.paste(img.resize((PACK_SIZE[0] * k, PACK_SIZE[1] * k), Image.LANCZOS), (PACK_AT[0] * k, PACK_AT[1] * k))
     canvas.save(os.path.join(ASSETS, name))
 
 
@@ -3041,8 +3054,10 @@ SMSCARD_ROWS = ((150, 157.5), (160.5, 168))  # the two rows of contacts, as insi
 
 
 def smscard_save(img, name):
-    canvas = Image.new("RGBA", (SMS_W, SMS_H), (0, 0, 0, 0))
-    canvas.paste(img, SMSCARD_AT)
+    k = img.width // (img.width // OUT) if OUT > 1 and name.endswith(("_neutral.png", "_clear.png", "_decal.png")) else 1
+    wh = (SMS_W, SMS_H)
+    canvas = Image.new("RGBA", (wh[0] * k, wh[1] * k), (0, 0, 0, 0))
+    canvas.paste(img, (SMSCARD_AT[0] * k, SMSCARD_AT[1] * k))
     canvas.save(os.path.join(ASSETS, name))
 
 

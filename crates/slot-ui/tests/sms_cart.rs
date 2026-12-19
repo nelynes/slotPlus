@@ -114,9 +114,10 @@ fn a_small_licensed_game_comes_on_a_white_sega_card() {
     // The contacts are at its foot, so it goes in without turning over, as a cartridge.
     assert!(!slot_ui::inserts_turned(&c));
     // Korea's small games and homebrew came on cartridges.
+    // (Super Arkanoid's was the taller cart Japan's games came in.)
     assert_eq!(
         mould_of(&card(d.path(), "Super Arkanoid (Korea) (En).sms")),
-        Mould::Sms
+        Mould::SmsJp
     );
     assert_eq!(
         mould_of(&card(d.path(), "Pong (World) (v1.3).sms")),
@@ -131,7 +132,13 @@ fn the_shape_can_be_chosen_in_cart_studio() {
     let mut c = card(d.path(), "Hang On (Japan) (En).sms");
     assert_eq!(
         slot_ui::shape_choices(&c),
-        Some([Outline::MasterSystem, Outline::SegaCard])
+        Some(
+            &[
+                Outline::MasterSystem,
+                Outline::MasterSystemJapan,
+                Outline::SegaCard
+            ][..]
+        )
     );
     c.shell = ShellChoice::parse("mastersystem 26262a solid");
     assert_eq!(mould_of(&c), Mould::Sms);

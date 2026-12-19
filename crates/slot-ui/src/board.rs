@@ -229,15 +229,24 @@ pub fn board_face(cart: &Cart) -> CartFace {
             bitmaps::Mould::Pico8,
             (PICO8_ROM_X, PICO8_ROM_Y, PICO8_ROM_W, PICO8_ROM_H),
         )),
-        slot_store::Platform::Gg => {
-            Some((bitmaps::Mould::Gg, (GG_ROM_X, GG_ROM_Y, GG_ROM_W, GG_ROM_H)))
-        }
+        slot_store::Platform::Gg => Some((
+            crate::cart::mould_of(cart),
+            (GG_ROM_X, GG_ROM_Y, GG_ROM_W, GG_ROM_H),
+        )),
         slot_store::Platform::Nes if crate::cart::mould_of(cart) == bitmaps::Mould::Disk => Some((
             bitmaps::Mould::Disk,
             (DISK_NAME_X, DISK_NAME_Y, DISK_NAME_W, DISK_NAME_H),
         )),
-        slot_store::Platform::Nes if crate::cart::mould_of(cart) == bitmaps::Mould::Fc => {
-            Some((bitmaps::Mould::Fc, (FC_ROM_X, FC_ROM_Y, FC_ROM_W, FC_ROM_H)))
+        slot_store::Platform::Nes
+            if matches!(
+                crate::cart::mould_of(cart),
+                bitmaps::Mould::Fc | bitmaps::Mould::FcNamco | bitmaps::Mould::FcKonami
+            ) =>
+        {
+            Some((
+                crate::cart::mould_of(cart),
+                (FC_ROM_X, FC_ROM_Y, FC_ROM_W, FC_ROM_H),
+            ))
         }
         slot_store::Platform::Nes => Some((
             bitmaps::Mould::Nes,
@@ -264,7 +273,7 @@ pub fn board_face(cart: &Cart) -> CartFace {
             ))
         }
         slot_store::Platform::Sms => Some((
-            bitmaps::Mould::Sms,
+            crate::cart::mould_of(cart),
             (SMS_ROM_X, SMS_ROM_Y, SMS_ROM_W, SMS_ROM_H),
         )),
         slot_store::Platform::Sega32x => Some((
@@ -299,14 +308,22 @@ pub fn board_face(cart: &Cart) -> CartFace {
             mould,
             bitmaps::Mould::Nes
                 | bitmaps::Mould::Fc
+                | bitmaps::Mould::FcNamco
+                | bitmaps::Mould::FcKonami
                 | bitmaps::Mould::Disk
                 | bitmaps::Mould::Snes
                 | bitmaps::Mould::Sfc
                 | bitmaps::Mould::Pack
                 | bitmaps::Mould::N64
                 | bitmaps::Mould::Sms
+                | bitmaps::Mould::SmsJp
                 | bitmaps::Mould::Md
                 | bitmaps::Mould::Mdj
+                | bitmaps::Mould::MdEa
+                | bitmaps::Mould::MdAccolade
+                | bitmaps::Mould::MdCodemasters
+                | bitmaps::Mould::MdVr
+                | bitmaps::Mould::MdSk
                 | bitmaps::Mould::X32
         ) {
             let mut inside = bitmaps::extra_interior(mould).to_vec();
@@ -315,8 +332,14 @@ pub fn board_face(cart: &Cart) -> CartFace {
             if matches!(
                 mould,
                 bitmaps::Mould::Sms
+                    | bitmaps::Mould::SmsJp
                     | bitmaps::Mould::Md
                     | bitmaps::Mould::Mdj
+                    | bitmaps::Mould::MdEa
+                    | bitmaps::Mould::MdAccolade
+                    | bitmaps::Mould::MdCodemasters
+                    | bitmaps::Mould::MdVr
+                    | bitmaps::Mould::MdSk
                     | bitmaps::Mould::X32
             ) {
                 let colour = crate::shell::shell_for(cart).colour;

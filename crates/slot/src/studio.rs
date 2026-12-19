@@ -435,17 +435,25 @@ impl Studio {
         });
     }
 
+    /// The Shape row's choices in order: Automatic, then the cart's own shapes.
+    pub fn shape_order(&self) -> Vec<Outline> {
+        let mut order = vec![Outline::Auto];
+        match slot_ui::shape_choices(&self.cart) {
+            Some(shapes) => order.extend_from_slice(shapes),
+            None => order.extend([Outline::Notched, Outline::Rounded]),
+        }
+        order
+    }
+
     fn step_shape(&mut self, forward: bool) {
-        let order = match slot_ui::shape_choices(&self.cart) {
-            Some([a, b]) => [Outline::Auto, a, b],
-            None => [Outline::Auto, Outline::Notched, Outline::Rounded],
-        };
+        let order = self.shape_order();
         let current = self.current_shell();
         let at = order
             .iter()
             .position(|o| *o == current.outline)
             .unwrap_or(0);
-        let next = if forward { at + 1 } else { at + 2 } % 3;
+        let n = order.len();
+        let next = if forward { at + 1 } else { at + n - 1 } % n;
         let outline = order[next];
         // slotPlus (GKD): an NES or SNES cart still in its own colours takes the new shape's
         // (a Famicom cassette's, the US cart's grey), and Automatic puts it back as it was.
