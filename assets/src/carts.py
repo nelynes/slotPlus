@@ -2473,8 +2473,6 @@ N64_PLATE = (70, 234)  # the raised middle's left and right, the seams
 # rounded corners is cut away.
 N64_LABEL = (82, 18, 222, 179)
 N64_LABEL_R = 9
-# The indent the label sits in: wider than the label, its top arched as the cart's is.
-N64_INDENT = (79, 225, 8, 182)  # left, right, how far under the cart's arch, bottom
 N64_FOOT = 152  # where each wing's foot recess begins
 
 
@@ -2499,9 +2497,20 @@ def n64_body(c):
 
 
 def n64_indent(c):
-    ix0, ix1, drop, bottom = N64_INDENT
-    raw = n64_outline(c, ix0, ix1, drop=drop, bottom=bottom)
-    return (ndimage.gaussian_filter(raw, 2.4 * S) > 0.5).astype(np.float32) * raw
+    """The recess the label lies in: the label's own outline (slot-ui's `label_arch` and
+    `label_corner`: a top that falls 7 from its middle to its sides, corners of 10), a pixel
+    and a half larger all round (the user, 2026-12-19)."""
+    lx0, ly0, lx1, ly1 = N64_LABEL
+    grow, arch, r = 1.5, 7.0, 10.0
+    mid, half = (lx0 + lx1) / 2, (lx1 - lx0) / 2
+    pts = [(x, ly0 - grow + arch * ((x - mid) / half) ** 2)
+           for x in np.linspace(lx0 - grow, lx1 + grow, 80)]
+    pts += [(lx1 + grow, ly1 + grow), (lx0 - grow, ly1 + grow)]
+    raw = f(c.poly(c.layer(), pts))
+    # Round the corners: where a disc of the corner's radius fits inside.
+    inside = ndimage.distance_transform_edt(raw > 0.5) / S
+    core = ndimage.distance_transform_edt(inside < r + grow) / S
+    return ((core <= r + grow) & (raw > 0.5)).astype(np.float32)
 
 
 def n64_cart():
