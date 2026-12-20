@@ -1580,6 +1580,7 @@ fn shell_face_at(s: &Spec, shell: &Shell, bare: bool, k: u32) -> CartFace {
     // compositor drew underneath (the board) shows through and stays put while the shell moves.
     let (lx, ly, lw, lh) = s.label;
     let r = label_corner(s.mould) * k as f32;
+    let arch = label_arch(s.mould) * k as f32;
     let boxed = !label_on_card(s.mould);
     // A cassette's label may not fill its well (`art::fit_mid`): the well is the shell's own
     // plastic, a shade down, to show above and below it.
@@ -1590,7 +1591,7 @@ fn shell_face_at(s: &Spec, shell: &Shell, bare: bool, k: u32) -> CartFace {
                 && boxed
                 && (lx..lx + lw).contains(&x)
                 && (ly..ly + lh).contains(&y)
-                && corner_cover(x - lx, y - ly, lw, lh, r) >= 128
+                && label_cover(x - lx, y - ly, lw, lh, r, arch) >= 128
                 && on_label_at(s.mould, (x - lx) / k, (y - ly) / k, lw / k, lh / k);
             let i = ((y * s.w + x) * 4) as usize;
             if !on_label {
@@ -1779,7 +1780,7 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Pack => 3.0,
         // A scan's own corners are rounded, about 7 on this label, with the cart's grey
         // outside them: rounder still, so none of that grey shows.
-        Mould::N64 => 9.0,
+        Mould::N64 => 10.0,
         Mould::Md
         | Mould::Mdj
         | Mould::MdEa
@@ -1792,14 +1793,46 @@ fn label_corner(mould: Mould) -> f32 {
     }
 }
 
-/// How much of the label pixel at (x, y) a rounded corner of radius `r` keeps.
-fn corner_cover(x: u32, y: u32, w: u32, h: u32, r: f32) -> u32 {
+/// slotPlus (GKD): how far a label's top edge falls from its middle to its sides, in the
+/// cart's own pixels. An N64 label's top is arched like the pak's, and a scan of one has the
+/// backing paper in the corners above the arch (the user's screenshot, 2026-12-19; measured
+/// on the scans: 36 of 986 rows, and a little over).
+fn label_arch(mould: Mould) -> f32 {
+    match mould {
+        Mould::N64 => 7.0,
+        _ => 0.0,
+    }
+}
+
+/// How much of the label pixel at (x, y) the label's outline keeps: rounded corners of radius
+/// `r` under a top edge that falls `arch` from the middle to the sides.
+fn label_cover(x: u32, y: u32, w: u32, h: u32, r: f32, arch: f32) -> u32 {
+    if arch <= 0.0 {
+        return corner_cover(x as f32 + 0.5, y as f32 + 0.5, w as f32, h as f32, r);
+    }
+    let t = (x as f32 + 0.5) / (w as f32 / 2.0) - 1.0;
+    let top = arch * t * t;
+    let py = y as f32 + 0.5 - top;
+    if py < -0.5 {
+        return 0;
+    }
+    let edge = ((py + 0.5).clamp(0.0, 1.0) * 255.0).round() as u32;
+    edge.min(corner_cover(
+        x as f32 + 0.5,
+        py.max(0.0),
+        w as f32,
+        h as f32 - top,
+        r,
+    ))
+}
+
+/// How much of the point (px, py) a rounded corner of radius `r` keeps.
+fn corner_cover(px: f32, py: f32, w: f32, h: f32, r: f32) -> u32 {
     if r <= 0.0 {
         return 255;
     }
-    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-    let cx = px.clamp(r, w as f32 - r);
-    let cy = py.clamp(r, h as f32 - r);
+    let cx = px.clamp(r, w - r);
+    let cy = py.clamp(r, h - r);
     let out = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt() - r;
     ((0.5 - out).clamp(0.0, 1.0) * 255.0).round() as u32
 }
@@ -1845,10 +1878,11 @@ fn paste_label_at(s: &Spec, face: &mut CartFace, label: &[u8], k: u32) {
         false => label,
     };
     let r = label_corner(s.mould) * k as f32;
+    let arch = label_arch(s.mould) * k as f32;
     for y in 0..lh {
         for x in 0..lw {
             let src = ((y * lw + x) * 4) as usize;
-            let a = (label[src + 3] as u32 * corner_cover(x, y, lw, lh, r) + 127) / 255;
+            let a = (label[src + 3] as u32 * label_cover(x, y, lw, lh, r, arch) + 127) / 255;
             if a == 0 || !on_label_at(s.mould, x / k, y / k, w1, h1) {
                 continue;
             }
