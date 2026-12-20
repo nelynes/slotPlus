@@ -44,6 +44,7 @@ Check for Updates doesn't offer a pre-release: to try it, replace the `System` f
 - **Update notice:** a blue dot and a note when an update is out (checked once a day, only when Wi-Fi is already on).
 - **Update safety net:** if a new version won't start three times, the last one comes back.
 - **Smoother DS sound.**
+- **MENU + R2** takes a picture of the whole screen, menus included, into `Screenshots/Slot/`.
 
 ## [1.16.0-plus3.3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.4)
 

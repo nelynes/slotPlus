@@ -1245,6 +1245,8 @@ pub struct App {
     state_writer: crate::state_writer::StateWriter,
     shot_writer: crate::shot_writer::ShotWriter,
     shot_wanted: bool,
+    /// slotPlus 3.4: MENU + R2 asked for a picture of the whole screen (`Screenshots/Slot/`).
+    whole_shot_wanted: bool,
     last_shot: Option<i64>,
     shot_listing: Option<std::sync::mpsc::Receiver<Vec<ShotEntry>>>,
     has_states: bool,
@@ -1685,6 +1687,7 @@ impl App {
             state_writer,
             shot_writer: crate::shot_writer::ShotWriter::spawn(card_writes.clone()),
             shot_wanted: false,
+            whole_shot_wanted: false,
             last_shot: None,
             shot_listing: None,
             has_states: false,
@@ -12130,6 +12133,10 @@ impl App {
         if !self.two_panels {
             if screen == Screen::Top {
                 single(out);
+                // slotPlus 3.4: MENU + R2's picture of everything drawn, menus and all.
+                if self.whole_shot_wanted {
+                    out.push(Draw::Capture);
+                }
             }
             return;
         }
@@ -21632,7 +21639,30 @@ impl App {
         self.shot_wanted
     }
 
+    /// slotPlus 3.4: MENU + R2 takes a picture of the whole screen as drawn, menus and
+    /// toasts included, into `Screenshots/Slot/`, wherever the player is: for the release
+    /// pictures. Not one of a game's screenshots, so the in-game Screenshots row doesn't list it.
+    pub fn want_whole_screen_shot(&mut self) {
+        self.whole_shot_wanted = true;
+    }
+
     pub fn shot_taken(&mut self, w: u32, h: u32, rgba: Vec<u8>) {
+        if std::mem::take(&mut self.whole_shot_wanted) {
+            let Some(root) = &self.root else {
+                return;
+            };
+            let ms = self.wall_secs() * 1000 + i64::from(system_subsec_ms());
+            let path = root
+                .join("Screenshots")
+                .join("Slot")
+                .join(format!("{}.png", slot_store::shot_stamp(ms)));
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            self.shot_writer.write(crate::shot_writer::Shot { path, w, h, rgba });
+            self.hud.toast(Toast::ShotCaptured, self.now());
+            return;
+        }
         self.shot_wanted = false;
         let Some(shots) = self.shot_dir() else {
             return;

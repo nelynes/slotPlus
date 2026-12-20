@@ -355,6 +355,16 @@ impl Session {
                 });
             }
         }
+        // slotPlus 3.4: MENU + R2 takes a picture of the whole screen, anywhere. A shortcut the
+        // player gave MENU + R2 comes first.
+        entries.push(Entry {
+            chord: Chord {
+                modifier: Some(Mod::Menu),
+                button: Btn::R2,
+            },
+            action: Action::WholeScreenShot,
+            contexts: Contexts::ALL,
+        });
         // slotPlus 3.4: SELECT + Y spins the shelf to a cart picked at random.
         entries.push(Entry {
             chord: Chord {
@@ -658,6 +668,10 @@ impl Session {
             && !self.overlaid()
         {
             self.flip_lynx_layout();
+        }
+        if action == Action::WholeScreenShot {
+            self.app.want_whole_screen_shot();
+            return;
         }
         match action {
             Action::RewindStart if !menu_open => self.rewinding = true,
