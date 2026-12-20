@@ -144,6 +144,8 @@ pub struct GuardWatch {
     pub on_tv: bool,
     pub level: u8,
     pub muted: bool,
+    /// slotPlus 3.4: Kid Mode's volume limit, the most `level` goes to.
+    pub cap: u8,
     /// How long a doze may last, as `doze_expired` reads it.
     pub doze_ms: slot_input::Millis,
 }
@@ -156,6 +158,7 @@ impl GuardWatch {
             on_tv: false,
             level,
             muted,
+            cap: slot_store::VOLUME_MAX,
             doze_ms,
         }
     }
@@ -165,7 +168,7 @@ impl GuardWatch {
         if self.muted {
             0
         } else {
-            self.level
+            self.level.min(self.cap)
         }
     }
 
@@ -192,7 +195,7 @@ impl GuardWatch {
             }
             A::VolumeUp => {
                 self.muted = false;
-                self.level = self.level.saturating_add(STEP).min(slot_store::VOLUME_MAX);
+                self.level = self.level.saturating_add(STEP).min(self.cap);
                 Some(GuardDo::Volume(self.output()))
             }
             A::VolumeDown => {
@@ -270,6 +273,7 @@ pub fn guard(pid: i32, root: &Path) {
     };
     let mut watch = GuardWatch::new(level, muted, doze_ms);
     watch.on_tv = std::env::var_os(crate::audio::HDMI_ENV).is_some();
+    watch.cap = slot_store::volume_cap(&state);
     let mut gestures = Gestures::new();
     let started = Instant::now();
     let now = || started.elapsed().as_millis() as slot_input::Millis;

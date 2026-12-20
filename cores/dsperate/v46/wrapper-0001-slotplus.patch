@@ -1,0 +1,121 @@
+slotPlus, onto the v4.6 wrapper (aaa9490): the console nickname and clock (wrapper-0002),
+DS_GPU3D=1 (wrapper-0003; its worker latch is now the wrapper's own, in apply_layout) and
+the load timing log (wrapper-0004), ported to its thread layout.
+
+diff --git a/src/libretro.cpp b/src/libretro.cpp
+index 17b2146..63a3a99 100644
+--- a/src/libretro.cpp
++++ b/src/libretro.cpp
+@@ -9,6 +9,7 @@
+ // thread that loads and runs the game becomes DSperate's emulation thread and
+ // its workers each get a core, as in DSperate's own frontend; the frontend
+ // thread's affinity is given back at unload. Threads run at normal priority.
++#include <chrono>
+ #include "libretro.h"
+ 
+ #include "core/nds.h"
+@@ -51,6 +52,13 @@ retro_log_printf_t         log_cb;
+ std::unique_ptr<ds::NDS> nds;
+ std::string rom_path;
+ bool jit_on = true;
++// slotPlus: the console's nickname for a generated firmware (dsperate_nickname;
++// a dumped firmware.bin keeps its own), and the frontend's UTC offset in
++// minutes (dsperate_utc_offset), so the DS clock shows the frontend's local
++// time on a handheld whose system clock is UTC with no time zone.
++std::string nickname;
++bool utc_offset_set = false;
++int utc_offset_min = 0;
+ uint32_t frame[W * H * 2];
+ ds::s16 audio[4096 * 2];
+ size_t state_size;   // fixed for the session: libretro states are a fixed size
+@@ -94,6 +102,11 @@ std::string dir(unsigned cmd) {
+ void read_options() {
+   retro_variable v{"dsperate_jit", nullptr};
+   jit_on = !(env_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &v) && v.value && !std::strcmp(v.value, "disabled"));
++  retro_variable n{"dsperate_nickname", nullptr};
++  nickname = env_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &n) && n.value ? n.value : "";
++  retro_variable o{"dsperate_utc_offset", nullptr};
++  utc_offset_set = env_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &o) && o.value && *o.value;
++  utc_offset_min = utc_offset_set ? std::atoi(o.value) : 0;
+ }
+ 
+ // DSperate's thread layout (dsperate_threads), read before the game boots: its
+@@ -152,10 +165,15 @@ bool boot() {
+     return p;
+   };
+   std::string err;
+-  if (!nds->load_bios(in_sys("bios9.bin"), in_sys("bios7.bin"), in_sys("firmware.bin"), {}, &err)) {
++  ds::bios::UserSettings user;
++  if (!nickname.empty()) user.nickname = nickname;
++  if (!nds->load_bios(in_sys("bios9.bin"), in_sys("bios7.bin"), in_sys("firmware.bin"), user, &err)) {
+     log(RETRO_LOG_ERROR, "dsperate: bios: %s\n", err.c_str());
+     return false;
+   }
++  // The DS clock runs from real time, and reset() reseeds it from then on.
++  if (utc_offset_set) nds->io.set_rtc_utc_offset(utc_offset_min);
++  nds->io.start_rtc_clock();
+   nds->reset();
+   if (!nds->load_rom(rom_path)) {
+     log(RETRO_LOG_ERROR, "dsperate: %s: %s\n", rom_path.c_str(), nds->rom_error.c_str());
+@@ -557,7 +575,12 @@ RETRO_API bool retro_unserialize(const void* data, size_t size) {
+   if (4 + size_t(n) > size) return false;
+   ds::state::Reader r(static_cast<const ds::u8*>(data) + 4, n);
+   std::string err;
+-  if (nds->load_state(r, err)) return true;
++  if (nds->load_state(r, err)) {
++    // A state holds the clock as it was then: set it to now again, as the SDL
++    // frontend does on resume.
++    nds->io.resync_rtc_clock();
++    return true;
++  }
+   // A failed load leaves the machine unusable: start the game over.
+   log(RETRO_LOG_ERROR, "dsperate: state refused: %s\n", err.c_str());
+   retro_reset();
+@@ -594,6 +617,11 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
+   retro_pixel_format fmt = RETRO_PIXEL_FORMAT_XRGB8888;   // DSperate's 0xAARRGGBB, alpha ignored
+   if (!env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt)) return false;
+   rom_path = game->path;
++  // slotPlus: where a slow start goes (Pokémon Black 2 takes ~20 s), in slot's log.
++  const auto load_t0 = std::chrono::steady_clock::now();
++  auto load_ms = [&] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - load_t0).count(); };
++  // The workers take the loading thread's scheduling policy (SCHED_RR on slotPlus while a DS
++  // game plays) through apply_layout's latch_worker_sched.
+   apply_layout();
+   nds = std::make_unique<ds::NDS>();
+   // The options are read after the GBA games this DS game reads are known and
+@@ -601,7 +629,19 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
+   rumble_if = {};
+   have_rumble = env_cb(RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE, &rumble_if) && rumble_if.set_rumble_state;
+   if (!boot()) { nds.reset(); undo_layout(); return false; }
++  std::fprintf(stderr, "dsperate: load: booted at %.0f ms\n", load_ms());
++  // slotPlus: DS_GPU3D=1 draws the 3D layer on the GPU (OpenGL ES 3.1 here)
++  // as DSperate's own frontend does with video.gpu3d; off, or refused, the
++  // CPU draws it as before.
++  if (const char* g = std::getenv("DS_GPU3D"); g && std::atoi(g) != 0) {
++    std::string why;
++    if (nds->gpu3d.renderer().set_gpu(true, &why))
++      log(RETRO_LOG_INFO, "dsperate: 3D on the GPU\n");
++    else
++      log(RETRO_LOG_WARN, "dsperate: 3D on the GPU unavailable (%s), drawing on the CPU\n", why.c_str());
++  }
+   scan_gba();
++  std::fprintf(stderr, "dsperate: load: GBA games looked at by %.0f ms\n", load_ms());
+   scan_analog();
+   declare_options();
+   read_options();
+@@ -614,6 +654,7 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
+   rumble_off_in = 0;
+   gba_writes_seen = 0;
+   load_unlisted_save();
++  std::fprintf(stderr, "dsperate: load: save looked for by %.0f ms\n", load_ms());
+   register_memory_map();
+ #if DSPERATE_JIT
+   if (jit_on && !ds::jit::attach(*nds, true, true)) {
+@@ -621,6 +662,7 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
+     jit_on = false;
+   }
+ #endif
++  std::fprintf(stderr, "dsperate: load: recompiler attached by %.0f ms\n", load_ms());
+   state_size = 0;
+   fs_behind = fs_in_skip = false;
+   fs_left = fs_blocks = 0;

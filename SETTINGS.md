@@ -21,6 +21,7 @@ Both editions play every system slotPlus has: Game Boy Advance, Game Boy and Gam
 | **Setup** | Each system comes set up for you. Most rows are a plain On or Off. | Every option, set the way Slot sets it. |
 | **RetroAchievements** | No | Yes |
 | **RomM and Gamebit** | No | Yes |
+| **RetroShelf** | No | Yes |
 | **Save states, screenshots, guides in a game** | The save, load and screenshot shortcuts only | The full in-game menu, with undo |
 | **Picture** | One Shader row per system: Clean or Retro | Shaders, overlays, frame blending, bezels, scale, stretch, blue light, saturation and contrast |
 | **Download** | `slot-core.zip` | `slot-plusultra.zip` |
@@ -79,6 +80,7 @@ How the shelf looks.
 How games are arranged on the shelf, and how they and their art reach the card.
 
 - **Shelf Mode** and **Recents**
+- **Rename & Delete** (off until you turn it on): on a system's own shelf, tap X to rename the cart in front, or hold X for three seconds to delete it (a reminder fades in at the top right when you rest on a cart). A new name changes only what the cart is called on the shelf and where it sorts; the game's file and its save keep their names. Clear the name to give the cart its own back. Deleting asks first (A to delete, B to keep), then takes the game and its save states off the card; its save stays. Not in Kid Mode, or on Recents, Favorites or a collection.
 - **Fetch Missing Art** (labels), and **Fetch Box Art** for the DS
 - **Gamebit:** manage the card from a browser
 - **RomM:** pair with a RomM server
@@ -91,28 +93,28 @@ How games play.
 
 - **Fast Forward:** Off, 1.5×, 2×, 3×, 4× or 6×, each with or without sound
 - **Rewind**
-- **Rumble**
+- **Rumble:** On or Off; from 3.4, on BaseOS 1.6 or later, Off, Low, Medium or High, as strong as the game asks within that
 - **Left Stick as D-Pad**
-- **Resume:** when a game picks up where you left it: Off, when a cart goes in (Insert), when the handheld starts (Power On), or Both
+- **Resume:** when a game picks up where you left it: Off, when a cart goes in (Insert), when the handheld starts (Power On), or Both; holding A on a cart for half a second starts it from the beginning anyway (its in-game save is kept), except in a locked Kid Mode
 - **Default Cores** (Ultra, on the shelf): one row for each system with games and more than one core, to play every cart of that system on one core, those on the card and those added later. It asks before it changes them; a single cart can still be changed on its own board
 
 ### Screen
 
-- **General:** Brightness, Blue Light, Saturation and Contrast
+- **General:** Brightness, Blue Light, Saturation and Contrast; from 3.4, on BaseOS 1.6 or later, **Match Refresh Rate** (on to start with; Core keeps it on): while a game plays, the screen runs at that game's own refresh rate (59.73 Hz for the Game Boy family, for example) rather than its usual one, so every frame is shown once and the game runs at its true speed. The Lynx, WonderSwan and Pokémon mini are faster than the screen can safely go and keep its usual rate, as does a TV over HDMI
 - A page for each system with games on the card:
   - **Game Boy Advance:** Shader, Overlay, Color Correction, Frame Blending, Bezel, Scale
   - **Game Boy Color:** the same, plus Stretch
   - **Game Boy:** the same as Game Boy Color, plus Palette (Auto, Super Game Boy for games made for it, then the palettes)
   - **WonderSwan, Atari Lynx, Game Gear, NeoGeo Pocket, TurboGrafx-16, Nintendo DS:** Shader and Bezel
   - **Pokémon mini:** Shader, Bezel and Full Screen
-  - **PICO-8:** Shader (Off or Shimmerless)
+  - **PICO-8:** Shader (Off, LCD or Shimmerless) and Fill (from 3.4: a game not yet sized with L1 or R1 starts filling the screen's height, still square; in a game, the Stretch row is Fill for that game, the same as L1 and R1)
 
 In a game, SELECT + B / A steps through that system's shaders. The [systems guide](SYSTEMS.md) has what each system's page offers.
 
 ### Controls
 
 - **Shelf** and **Collections:** the buttons on the shelf
-- **Shortcuts:** the in-game shortcuts (save and load a state, reset, rewind, fast forward, screenshot, guide, brightness, blue light, colour correction, palette, shader and the sunlight sensor). The palette shortcuts show only with Game Boy games on the card, sunlight only with Game Boy Advance games, and colour correction only with games from the Game Boy family
+- **Shortcuts:** Double-Tap MENU (Cart Switcher or States; new in 3.4, Ultra), and the in-game shortcuts (save and load a state, reset, rewind, fast forward, screenshot, guide, brightness, blue light, colour correction, palette, shader and the sunlight sensor). The palette shortcuts show only with Game Boy games on the card, sunlight only with Game Boy Advance games, and colour correction only with games from the Game Boy family
 - **In-Game:** where each of the game's buttons sits, for every system, including Turbo A and Turbo B
 - **Swap A/B and X/Y:** shown only while a wired controller is plugged in. Turns the controller's face buttons round, for one with A at the bottom; the built-in buttons are never swapped. See [A wired controller](SYSTEMS.md#a-wired-controller)
 
@@ -122,26 +124,33 @@ Everything that needs the network.
 
 - **Wi-Fi:** on or off, and the network to join
 - **RetroAchievements:** Username, Password, Cheevo Mode, Encore, and Download Achievement Sets (X there refreshes them all). See [the RetroAchievements notes](crates/slot-achievements/README.md).
-- **Check for Updates:** updates to the newest slotPlus, and offers the other edition
+- **RetroShelf:** Link Account shows a code and a QR code; approve it on [RetroShelf](https://www.retroshelf.org) from your phone or computer. Once linked, each game you play (from going in to coming out, counting only the time it's running, a minute or more) is kept on the card and sent from the shelf whenever Wi-Fi is on. Send Play turns sending off and on, Status shows what's waiting, and Unlink signs the handheld out.
+- **Check for Updates:** updates to the newest slotPlus, and offers the other edition. The version it replaces stays on the card in `System.previous`; if the new one doesn't get as far as the shelf in three starts, slotPlus puts the previous version back and says so. From 3.4 the shelf also looks for a newer version by itself, once a day, when Wi-Fi is already on: if one is out, Online and Check for Updates get a blue dot until you open Check for Updates, and a toast says "Update available" (once a day at most, three times for each version). It never turns Wi-Fi on or downloads anything by itself.
 
 ### System
 
 The handheld itself.
 
-- **Kid Mode:** Mode, Kid Shelf (which shelf Kid Mode shows) and Play Time (a daily limit, from 15 minutes to 2 hours)
+- **Kid Mode:** Mode, Kid Shelf (which shelf Kid Mode shows), Play Time (a daily limit, from 15 minutes to 2 hours), Volume Limit (the loudest the volume goes: 80, 70, 60 or 50%), Bedtime (no play from 6:00 pm to 11:00 pm, in 15-minute steps) and Wake-Up (when play can start again, 5:00 to 10:00 am). At bedtime a game saves and its cart comes out, with a warning five minutes before, as when Play Time runs out. Bedtime needs the clock set. New in 3.4
 - **Date & Time**
 - **Nickname:** your name for link play, the back of a HuCard and the DS
+- **Language** (3.4): the language of slotPlus's menus, once the card has one besides English (Spanish comes with slotPlus). Left/Right picks one and A confirms it; slotPlus then starts again in it. To translate slotPlus yourself, see `Languages/README.txt` on the card
 - **Lid Power Off**
+- **Mono Sound:** both ears hear the same sound, for one earbud or one good ear. New in 3.4
 - **Battery Display**
 - **About**
 
 ### In a game (MENU)
 
-Resume, Undo Save, Undo Load, Undo Reset, States, Screenshots, Guide, Achievements (Ultra, for a game with a set: the set's printout), Settings (Screen, Gameplay and Controls for the game you're playing) and Exit Game.
+Resume, Undo Save, Undo Load, Undo Reset, States, Swap Cart (3.4, Ultra), Screenshots, Guide, Achievements (Ultra, for a game with a set: the set's printout), Settings (Screen, Gameplay and Controls for the game you're playing) and Exit Game.
+
+On the in-game Screen page (Ultra), hold SELECT for three seconds to change this game's screen alone: its shader, scale, aspect, bezel, overlay, frame blending, palette and colour correction. A note along the top says whether changes reach the whole shelf or only this game. Hold SELECT again to put the game back on its shelf's settings. Brightness, blue light, saturation and contrast stay the handheld's.
+
+**Swap Cart** (3.4, Ultra), or a double tap of MENU, opens the cart switcher over the paused game: the Recents shelf (even when Recents isn't shown on the shelf), starting on the far left with your most recent other game, as far as the sixth. Left and right choose and B goes back. Rest on a cart for a moment and a picture of where it would pick up fades in behind the shelf: the game as you left it when its cart last came out (shown only when a cart going in resumes, and only for a cart ejected on 3.4 or later). A swaps: the game you're playing saves and its cart ejects, the shelf slides along to the one you chose, and it goes in. With Bespoke cart slots, the old system's slot slides down out of sight as the new one's slides up. Afterwards the game sits on its own system's shelf, as if you'd put it in from there. It isn't offered during a link, or in a locked Kid Mode, where MENU takes the cart out. A double tap inside the in-game menu, or with no other game to swap to, still opens States, and Controls → Shortcuts → **Double-Tap MENU** gives the double tap back to States everywhere.
 
 ### The blue dots
 
-A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.3 they mark Default Cores (Play), the PICO-8 page's Shader (Screen, with PICO-8 games on the card), the Game Boy's Palette (Screen, and in a game) for its Super Game Boy, and Achievements in the in-game menu.
+A small blue dot marks every row that's new in this version, and every row on the way to one. A dot goes for good once you press its row, or rest the pointer on it for five seconds. In 3.4 they mark Kid Mode's Volume Limit, Bedtime and Wake-Up, Mono Sound (System), Swap Cart in the in-game menu, and Double-Tap MENU (Controls → Shortcuts).
 
 ---
 
@@ -153,7 +162,7 @@ Core is Ultra with the setting-up done for you. Its menus follow the same Look, 
 
 - Dark theme, game titles shown, and the Bespoke cart slot on every shelf, with Core's own wallpaper on each shelf
 - Fast forward at 4×, without sound
-- Resume on both a cart going in and the handheld starting up
+- Resume on both a cart going in and the handheld starting up. To start a game from the beginning instead (its in-game save is kept), hold A on its cart for half a second.
 - Game Boy and Game Boy Color filling the screen; Pokémon mini at Full Screen
 - Bezels off
 - Battery shown as an icon, and the handheld switching off a minute after the lid is shut
@@ -167,8 +176,8 @@ Core is Ultra with the setting-up done for you. Its menus follow the same Look, 
 - **Kid Mode** is Off or One Shelf.
 - **Screen** has one Shader row for each system with games on the card: **Clean** (sharp pixels) or **Retro** (the look of the handheld's own screen, with Game Boy and Game Boy Color pixels you can see through), starting on Retro. Color Correction stays an On/Off row for the Game Boy Advance and Game Boy Color, and Palette stays on the Game Boy page.
 
-**Kept as in Ultra:** Rewind, Brightness, Kid Shelf and Play Time, Fetch Missing Art, the In-Game button mapping, the shortcuts to save and load a state, rewind, fast forward, take a screenshot, change the brightness and change a Game Boy's palette, Wi-Fi, Check for Updates, Date & Time, Nickname and About.
+**Kept as in Ultra:** Rewind, Brightness, Kid Shelf, Play Time, Volume Limit and Bedtime, Mono Sound, Fetch Missing Art, the In-Game button mapping, the shortcuts to save and load a state, rewind, fast forward, take a screenshot, change the brightness and change a Game Boy's palette, Wi-Fi, Check for Updates, Date & Time, Nickname, Language and About.
 
 **Moving to Core** starts every row Core shows where Core starts it. The clock, Wi-Fi, brightness, volume, Nickname, favorites and the game in the slot carry over, and your games, saves, save states and labels are never touched. Moving back to Ultra keeps the settings you had in Core.
 
-**Left out:** RetroAchievements (and with it the Beaten and Mastered stamps), RomM, Gamebit, Recents and Collections, the in-game States, Screenshots, Guide and Undo rows, Wallpaper Tint, Clean All Carts, Blue Light, Saturation, Contrast, Overlays, Frame Blending, Bezels, the GBA's Scale, and the shortcuts for reset, fast-forward toggle, guide, blue light, colour correction, shader and sunlight.
+**Left out:** RetroAchievements (and with it the Beaten and Mastered stamps), RomM, Gamebit, Recents and Collections, the in-game States, Screenshots, Guide and Undo rows, a game's own screen settings, Wallpaper Tint, Clean All Carts, Blue Light, Saturation, Contrast, Overlays, Frame Blending, Bezels, the GBA's Scale, and the shortcuts for reset, fast-forward toggle, guide, blue light, colour correction, shader and sunlight.

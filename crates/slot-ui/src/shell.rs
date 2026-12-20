@@ -160,7 +160,7 @@ pub fn default_shell(cart: &Cart) -> Shell {
         Platform::Sms => listed_shell(cart, crate::cart::mould_of(cart)).unwrap_or(SMS_SHELL),
         Platform::Md => listed_shell(cart, crate::cart::mould_of(cart)).unwrap_or(MD_SHELL),
         Platform::Sega32x => MD_SHELL,
-        Platform::Nds => NDS_SHELL,
+        Platform::Nds | Platform::PdNds => NDS_SHELL,
         Platform::Pm => PM_SHELL,
         Platform::Pico8 if slot_store::pico8::is_splore(cart) => SPLORE_SHELL,
         Platform::Pico8 => PICO8_SHELL,

@@ -123,6 +123,16 @@ pub fn run() {
     let target = slot::baseos::var("BASEOS_TARGET").unwrap_or_default();
     let keymap = slot::input::evdev::Keymap::of_system();
     frontend.set_left_stick(keymap.has_stick(&target));
+    // slotPlus 3.4: BaseOS 1.6 sets the panel's refresh rate; a TV keeps its own. BaseOS loads
+    // the driver beside slot's start, so it may not be there yet: looked for again every two
+    // seconds for the first minute.
+    let mut panel_rate = match on_tv {
+        true => None,
+        false => slot_power::PanelRate::open(),
+    };
+    let mut panel_rate_looked = Instant::now();
+    let mut panel_rate_looks = 0;
+    frontend.set_panel_rate(panel_rate.is_some());
     frontend.upload_boot_faces(&mut compositor);
     slot::boot_time::mark("faces");
     frontend.upload_bezel(&mut compositor, window);
@@ -182,6 +192,22 @@ pub fn run() {
             frontend.relaunch();
             return;
         }
+        if panel_rate.is_none()
+            && !on_tv
+            && panel_rate_looks < 30
+            && began.duration_since(panel_rate_looked) >= Duration::from_secs(2)
+        {
+            panel_rate_looked = began;
+            panel_rate_looks += 1;
+            panel_rate = slot_power::PanelRate::open();
+            if panel_rate.is_some() {
+                eprintln!("slot: panel rate: BaseOS's driver is there");
+                frontend.set_panel_rate(true);
+            }
+        }
+        if let Some(rate) = panel_rate.as_mut() {
+            rate.follow(frontend.matched_fps(), began);
+        }
         input.steer_with_stick(frontend.app().left_stick_dpad());
         input.set_pad_swap(frontend.app().pad_swap());
         frontend.advance(&mut input);
@@ -206,6 +232,11 @@ pub fn run() {
             loading_shown += 1;
         } else if let Some(to) = frontend.take_hand_off() {
             frontend.relaunch();
+            // slot becomes PICO-8's script, so BaseOS doesn't see it exit: the panel's own
+            // rate back first.
+            if let Some(rate) = panel_rate.as_mut() {
+                rate.follow(None, Instant::now());
+            }
             let e = slot::pico8_native::hand_off(&root, to.clone());
             eprintln!("slot: could not hand off to {to:?}: {e}");
             return;
@@ -304,6 +335,8 @@ pub fn run() {
             drawn = true;
             slot::boot_time::mark("first frame");
             trace_first_frame();
+            // slotPlus 3.4: so the launcher keeps an update that got this far.
+            slot::update::proven(&root);
         }
         if let Some(left) = MIN_FRAME.checked_sub(began.elapsed()) {
             std::thread::sleep(left);

@@ -8,6 +8,7 @@
 //! Play is counted by month in the play log from slotPlus 3.2 on, so the first summary
 //! covers the first month played after updating.
 
+use slot_ui::lang::{t, to_translate};
 use std::path::{Path, PathBuf};
 
 use slot_store::{Cart, PlayLog, Zone};
@@ -17,25 +18,25 @@ use slot_ui::printout::{MonthGame, PrintBadge, PrintMonth, Printout};
 pub const MOST_PLAYED: usize = 5;
 
 const MONTH_NAMES: [&str; 12] = [
-    "JANUARY",
-    "FEBRUARY",
-    "MARCH",
-    "APRIL",
-    "MAY",
-    "JUNE",
-    "JULY",
-    "AUGUST",
-    "SEPTEMBER",
-    "OCTOBER",
-    "NOVEMBER",
-    "DECEMBER",
+    to_translate("JANUARY"),
+    to_translate("FEBRUARY"),
+    to_translate("MARCH"),
+    to_translate("APRIL"),
+    to_translate("MAY"),
+    to_translate("JUNE"),
+    to_translate("JULY"),
+    to_translate("AUGUST"),
+    to_translate("SEPTEMBER"),
+    to_translate("OCTOBER"),
+    to_translate("NOVEMBER"),
+    to_translate("DECEMBER"),
 ];
 
 /// "NOVEMBER 2026" for "2026-11".
 pub fn month_title(month: &str) -> String {
     let (y, m) = month.split_once('-').unwrap_or((month, "1"));
     let m = m.parse::<usize>().unwrap_or(1).clamp(1, 12);
-    format!("{} {y}", MONTH_NAMES[m - 1])
+    format!("{} {y}", t(MONTH_NAMES[m - 1]))
 }
 
 /// Where a month's print is kept.

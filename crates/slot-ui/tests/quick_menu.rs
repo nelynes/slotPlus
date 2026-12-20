@@ -102,18 +102,32 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Kid Mode",
             "Date & Time",
             "Nickname",
+            "Language",
             "Lid Power Off",
+            "Mono Sound",
             "Battery Display",
             "About"
         ]
     );
     assert_eq!(
         QuickRow::ONLINE.map(QuickRow::label),
-        ["Wi-Fi", "RetroAchievements", "Check for Updates"]
+        [
+            "Wi-Fi",
+            "RetroAchievements",
+            "RetroShelf",
+            "Check for Updates"
+        ]
     );
     assert_eq!(
         QuickRow::KID.map(QuickRow::label),
-        ["Mode", "Kid Shelf", "Play Time"]
+        [
+            "Mode",
+            "Kid Shelf",
+            "Play Time",
+            "Volume Limit",
+            "Bedtime",
+            "Wake-Up"
+        ]
     );
     assert_eq!(
         QuickRow::NETWORK.map(QuickRow::label).to_vec(),
@@ -156,7 +170,10 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "32X"
         ]
     );
-    assert_eq!(QuickRow::SCREEN_PICO8.map(QuickRow::label), ["Shader"]);
+    assert_eq!(
+        QuickRow::SCREEN_PICO8.map(QuickRow::label),
+        ["Shader", "Fill"]
+    );
     assert_eq!(
         QuickRow::SCREEN_NES.map(QuickRow::label),
         ["Shader", "Scale", "Aspect"]
@@ -197,7 +214,13 @@ fn the_rows_run_in_the_order_the_user_chose() {
     assert_eq!(QuickRow::ScreenNds.label(), "Nintendo DS");
     assert_eq!(
         QuickRow::SCREEN_GENERAL.map(QuickRow::label),
-        ["Brightness", "Blue Light", "Saturation", "Contrast"]
+        [
+            "Brightness",
+            "Blue Light",
+            "Saturation",
+            "Contrast",
+            "Match Refresh Rate"
+        ]
     );
     assert_eq!(
         QuickRow::SCREEN_GBA.map(QuickRow::label),
@@ -351,6 +374,9 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::PlaySysPdGb,
             QuickRow::PlaySysPdGbc,
             QuickRow::PlaySysPico8,
+            QuickRow::RetroShelf,
+            QuickRow::ShelfLink,
+            QuickRow::ShelfUnlink,
         ]
     );
     for page in [
@@ -403,6 +429,9 @@ fn the_values_read_as_the_menu_prints_them() {
     assert_eq!(
         QuickValue::ALL.map(QuickValue::text),
         [
+            "Low",
+            "Medium",
+            "High",
             "1.5×",
             "2×",
             "3×",
@@ -496,7 +525,97 @@ fn the_values_read_as_the_menu_prints_them() {
             "arqSNES",
             "PicoDrive",
             "Gearsystem",
-            "Auto"
+            "Auto",
+            "80%",
+            "70%",
+            "60%",
+            "50%",
+            "Cart Switcher",
+            "States",
+            "6:00 PM",
+            "18:00",
+            "6:15 PM",
+            "18:15",
+            "6:30 PM",
+            "18:30",
+            "6:45 PM",
+            "18:45",
+            "7:00 PM",
+            "19:00",
+            "7:15 PM",
+            "19:15",
+            "7:30 PM",
+            "19:30",
+            "7:45 PM",
+            "19:45",
+            "8:00 PM",
+            "20:00",
+            "8:15 PM",
+            "20:15",
+            "8:30 PM",
+            "20:30",
+            "8:45 PM",
+            "20:45",
+            "9:00 PM",
+            "21:00",
+            "9:15 PM",
+            "21:15",
+            "9:30 PM",
+            "21:30",
+            "9:45 PM",
+            "21:45",
+            "10:00 PM",
+            "22:00",
+            "10:15 PM",
+            "22:15",
+            "10:30 PM",
+            "22:30",
+            "10:45 PM",
+            "22:45",
+            "11:00 PM",
+            "23:00",
+            "5:00 AM",
+            "05:00",
+            "5:15 AM",
+            "05:15",
+            "5:30 AM",
+            "05:30",
+            "5:45 AM",
+            "05:45",
+            "6:00 AM",
+            "06:00",
+            "6:15 AM",
+            "06:15",
+            "6:30 AM",
+            "06:30",
+            "6:45 AM",
+            "06:45",
+            "7:00 AM",
+            "07:00",
+            "7:15 AM",
+            "07:15",
+            "7:30 AM",
+            "07:30",
+            "7:45 AM",
+            "07:45",
+            "8:00 AM",
+            "08:00",
+            "8:15 AM",
+            "08:15",
+            "8:30 AM",
+            "08:30",
+            "8:45 AM",
+            "08:45",
+            "9:00 AM",
+            "09:00",
+            "9:15 AM",
+            "09:15",
+            "9:30 AM",
+            "09:30",
+            "9:45 AM",
+            "09:45",
+            "10:00 AM",
+            "10:00",
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);
@@ -580,6 +699,7 @@ fn the_in_game_pages_hold_their_rows_in_order() {
             QuickRow::UndoLoad,
             QuickRow::UndoReset,
             QuickRow::States,
+            QuickRow::SwapCart,
             QuickRow::Screenshots,
             QuickRow::Guide,
             QuickRow::AchievementList,
@@ -934,7 +1054,9 @@ fn fetch_legends_are_built_like_the_other_prompts() {
 #[test]
 fn fetch_art_sits_below_recents_on_the_library_page() {
     assert!(!slot_ui::QuickRow::NETWORK.contains(&slot_ui::QuickRow::CheckUpdates));
-    assert_eq!(slot_ui::QuickRow::NETWORK[2], slot_ui::QuickRow::FetchArt);
+    // slotPlus 3.4: Rename & Delete between them, with the other ways games are arranged.
+    assert_eq!(slot_ui::QuickRow::NETWORK[2], slot_ui::QuickRow::EditCarts);
+    assert_eq!(slot_ui::QuickRow::NETWORK[3], slot_ui::QuickRow::FetchArt);
     assert_eq!(slot_ui::QuickRow::FetchArt.label(), "Fetch Missing Art");
     assert!(slot_ui::QuickRow::FetchArt.opens());
 }
@@ -959,7 +1081,7 @@ fn skip_keeps_its_button_on_the_outer_edge() {
 
 #[test]
 fn server_sits_on_the_library_page() {
-    assert_eq!(QuickRow::NETWORK[3], QuickRow::Server);
+    assert_eq!(QuickRow::NETWORK[4], QuickRow::Server);
     assert_eq!(QuickRow::Network.child(), Some(QuickRow::ShelfMode));
     assert!(!QuickRow::MAIN.contains(&QuickRow::Server));
     assert_eq!(QuickRow::Server.parent(), Some(QuickRow::Network));
@@ -1051,6 +1173,7 @@ fn tools_labels() -> Vec<&'static str> {
     let mut labels = vec![
         "Shelf Mode",
         "Recents",
+        "Rename & Delete",
         "Fetch Missing Art",
         "Gamebit",
         "RomM",
@@ -1094,5 +1217,21 @@ fn shelf_life_is_a_page_at_the_foot_of_the_look_page() {
         assert_eq!(row.parent(), Some(QuickRow::ShelfLife), "{row:?}");
         // Clean All Carts asks before it does anything; the rest are settings.
         assert_eq!(row.opens(), row == QuickRow::CleanAllCarts, "{row:?}");
+    }
+}
+
+/// Every row on a page says that page is its own, or the menu loses its place on it (a new
+/// row left out of `page()` sent Down back to the top level).
+#[test]
+fn every_row_belongs_to_the_page_that_lists_it() {
+    for row in QuickRow::ALL {
+        let page = row.page();
+        for other in page {
+            assert_eq!(
+                other.page(),
+                page,
+                "{other:?} is listed with {row:?} but names another page"
+            );
+        }
     }
 }

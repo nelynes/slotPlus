@@ -88,6 +88,8 @@ fn each_cart_has_its_own_mould() {
     assert_eq!(mould_for(Platform::Tg16), Mould::Tg16);
     assert_eq!(mould_of(&nds()), Mould::Nds);
     assert_eq!(mould_for(Platform::Nds), Mould::Nds);
+    // slotPlus 3.4: a PokeDaisy DS game is a DS card on its shelf too.
+    assert_eq!(mould_of(&cart(Platform::PdNds, "Platinum")), Mould::Nds);
     assert_eq!(mould_for(Platform::Ws), Mould::Ws);
     assert_eq!(mould_for(Platform::Lynx), Mould::Lynx);
     assert_eq!(mould_for(Platform::Gba), Mould::Gba);

@@ -58,6 +58,9 @@ struct Status {
     cached: AtomicU64,
     // Shared only by the evaluator and HTTP workers, never gameplay/UI.
     presence: Mutex<Option<(u64, String)>>,
+    // slotPlus 3.4: the game being played and its runtime, for a console checked on the
+    // emulator's thread (the DS), where its memory lies, instead of in copied frames.
+    live: Mutex<Option<(u64, Live)>>,
     // slotPlus: a pausable game's pause: 0 none or not known yet, 1 running, 2 paused.
     paused: AtomicU8,
     // slotPlus: Download Achievement Sets: asked for, asked to stop, and how it's going.
@@ -83,6 +86,10 @@ struct Status {
     // shelf, and whether the list changed since the worker last wrote it to the card.
     arrivals: Mutex<Vec<PathBuf>>,
     arrivals_changed: AtomicBool,
+    /// slotPlus 3.4: the game in play, while some of its badges aren't on the card: the
+    /// network worker fetches them as it plays, and the app keeps Wi-Fi up till they're in.
+    badges_for: Mutex<Option<storage::Game>>,
+    badges_missing: AtomicBool,
 }
 
 /// slotPlus: where a Download Achievement Sets run is up to.
@@ -232,6 +239,9 @@ struct Frame {
     present: Option<slot_retro::AchievementBlocks>,
     blocks: Option<Arc<core::Blocks>>,
     recycle: mpsc::SyncSender<Vec<u8>>,
+    /// slotPlus 3.4: for a console checked live, what the emulator's thread found earned;
+    /// such a frame carries no RAM.
+    earned: Option<Vec<u32>>,
 }
 
 /// Outlives games, so pending unlocks sync while the player is on the shelf, too.
@@ -441,6 +451,11 @@ impl Service {
         }
     }
 
+    /// slotPlus 3.4: the game in play has badges still to fetch (so Wi-Fi is wanted).
+    pub fn badges_wanted(&self) -> bool {
+        self.enabled.load(Ordering::Acquire) && self.status.badges_missing.load(Ordering::Acquire)
+    }
+
     /// slotPlus 3.3: how many arrived games still wait for their sets.
     pub fn arrivals_waiting(&self) -> usize {
         self.status
@@ -508,10 +523,14 @@ impl Service {
     }
 }
 
+/// slotPlus 3.4: a game's runtime, shared with the emulator's thread for a console checked
+/// live; anything else only ever uses it on the achievements worker.
+pub(crate) type Live = Arc<Mutex<runtime::Runtime>>;
+
 struct Playing {
     generation: u64,
     hash: String,
-    runtime: runtime::Runtime,
+    runtime: Live,
     achievements: BTreeMap<u32, storage::Achievement>,
     /// Encore: active again though already unlocked, so earning one is shown, not recorded.
     encore: std::collections::BTreeSet<u32>,
@@ -612,7 +631,10 @@ fn run(
                 Ok(Control::Load(load)) => {
                     generation = load.generation;
                     status.set_ready.store(false, Ordering::Release);
+                    status.badges_missing.store(false, Ordering::Release);
+                    *status.badges_for.lock().unwrap() = None;
                     playing = None;
+                    *status.live.lock().unwrap() = None;
                     tracking.store(0, Ordering::Release);
                     *status.presence.lock().unwrap() = None;
                     // A game earns from the set Download Achievement Sets saved; nothing is
@@ -661,6 +683,16 @@ fn run(
                                     },
                                 );
                             }
+                            // slotPlus 3.4: badges it hasn't yet are fetched while it plays.
+                            let mut missing = badges::Queue::empty(&dir);
+                            if scan::has_set(&game) && game.supported_console() {
+                                missing.enqueue(&game);
+                            }
+                            if missing.pending() {
+                                eprintln!("slot: achievements: {name} has badges to fetch");
+                                *status.badges_for.lock().unwrap() = Some(game.clone());
+                                status.badges_missing.store(true, Ordering::Release);
+                            }
                             if game.supported_console() {
                                 let _ = prepared_tx.send(network::Prepared {
                                     generation,
@@ -680,9 +712,12 @@ fn run(
                     generation = 0;
                     status.set_ready.store(false, Ordering::Release);
                     playing = None;
+                    *status.live.lock().unwrap() = None;
                     tracking.store(0, Ordering::Release);
                     *status.presence.lock().unwrap() = None;
                     status.in_game.store(false, Ordering::Release);
+                    status.badges_missing.store(false, Ordering::Release);
+                    *status.badges_for.lock().unwrap() = None;
                     let _ = loads.send(false);
                 }
                 Ok(_) => {}
@@ -697,7 +732,7 @@ fn run(
             if let Some(game) = playing.as_mut() {
                 // Preserve hits for unchanged definitions. Retire removed/unlocked entries
                 // and activate new or revised definitions when online data arrives.
-                game.runtime.activate_presence(&prepared.game.presence);
+                game.runtime.lock().unwrap().activate_presence(&prepared.game.presence);
                 let store = store.lock().unwrap();
                 let mut updated = BTreeMap::new();
                 let mut again = std::collections::BTreeSet::new();
@@ -722,6 +757,8 @@ fn run(
                     if unchanged
                         || game
                             .runtime
+                            .lock()
+                            .unwrap()
                             .activate(achievement.id, &achievement.definition)
                     {
                         updated.insert(achievement.id, achievement);
@@ -732,7 +769,7 @@ fn run(
                     .keys()
                     .filter(|id| !updated.contains_key(id))
                 {
-                    game.runtime.deactivate(*id);
+                    game.runtime.lock().unwrap().deactivate(*id);
                 }
                 game.achievements = updated;
                 game.encore = again;
@@ -800,6 +837,8 @@ fn run(
                 detail,
                 kind: NoticeKind::Status,
             });
+            let runtime = Arc::new(Mutex::new(runtime));
+            *status.live.lock().unwrap() = Some((generation, runtime.clone()));
             playing = Some(Playing {
                 generation,
                 hash: prepared.hash,
@@ -824,7 +863,7 @@ fn run(
         if presence_updated.elapsed() >= Duration::from_secs(1) {
             *status.presence.lock().unwrap() = playing
                 .as_ref()
-                .map(|game| (game.generation, game.runtime.presence()));
+                .map(|game| (game.generation, game.runtime.lock().unwrap().presence()));
             presence_updated = Instant::now();
         }
         status.unsaved.store(!unsaved.is_empty(), Ordering::Release);
@@ -842,9 +881,11 @@ fn evaluate(
         .as_mut()
         .filter(|g| g.generation == frame.generation)
     {
-        if let Some((sequence, timeline)) = game.previous {
+        // A live console's frames come only when something is earned, so their gaps mean
+        // nothing; its resets are the emulator thread's own (`Tracked`).
+        if let Some((sequence, timeline)) = game.previous.filter(|_| frame.earned.is_none()) {
             if timeline != frame.timeline || sequence + 1 != frame.sequence {
-                game.runtime.reset();
+                game.runtime.lock().unwrap().reset();
                 if timeline == frame.timeline && !game.warned_gap {
                     let _ = notices.send(Notice::status(
                         game.generation,
@@ -855,7 +896,10 @@ fn evaluate(
             }
         }
         game.previous = Some((frame.sequence, frame.timeline));
-        if frame.valid.regions().is_empty() {
+        // slotPlus 3.4: a console checked live sends only what it found earned.
+        let earned = if let Some(earned) = frame.earned {
+            earned
+        } else if frame.valid.regions().is_empty() {
             if !game.warned_gap {
                 let _ = notices.send(Notice::status(
                     game.generation,
@@ -863,15 +907,22 @@ fn evaluate(
                 ));
                 game.warned_gap = true;
             }
+            Vec::new()
         } else {
+            // slotPlus (GKD): the blocks a frame read are marked, to be copied from then on.
             let mut read = [0u64; 2];
             let earned = game
                 .runtime
+                .lock()
+                .unwrap()
                 .frame_in(&frame.ram, &frame.valid, frame.present.as_ref(), &mut read)
                 .to_vec();
             if let Some(blocks) = &frame.blocks {
                 blocks.mark(&read);
             }
+            earned
+        };
+        {
             for id in earned {
                 let unlock = Unlock {
                     id,
@@ -898,7 +949,7 @@ fn evaluate(
                     if game.encore.remove(&id) {
                         // Encore: already on the account, so shown and nothing more.
                         let _ = notices.send(notice);
-                        game.runtime.deactivate(id);
+                        game.runtime.lock().unwrap().deactivate(id);
                         continue;
                     }
                     match store.lock().unwrap().record(unlock.clone()) {
@@ -912,7 +963,7 @@ fn evaluate(
                         }
                     }
                 }
-                game.runtime.deactivate(id);
+                game.runtime.lock().unwrap().deactivate(id);
             }
         }
     }
@@ -1144,4 +1195,21 @@ pub fn set_list(root: &std::path::Path, rom: &std::path::Path) -> Option<SetList
         game: game.title.clone(),
         entries,
     })
+}
+
+/// slotPlus 3.4: the MD5 of a whole file, as hex, for services that name a game by it
+/// (RetroShelf). Unlike RetroAchievements' hash, nothing is left out.
+pub fn file_md5(path: &std::path::Path) -> std::io::Result<String> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let mut buffer = vec![0u8; 64 * 1024];
+    let mut md5 = md5::Context::new();
+    loop {
+        let n = file.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        md5.consume(&buffer[..n]);
+    }
+    Ok(format!("{:x}", md5.compute()))
 }

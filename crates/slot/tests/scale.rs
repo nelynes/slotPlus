@@ -349,3 +349,37 @@ fn a_suffixed_bezel_follows_the_scale_to_its_matching_file() {
     );
     assert_eq!(pick, BezelPick::None);
 }
+
+/// slotPlus 3.4: a Super Game Boy game on a TV draws its border round the Game Boy's picture:
+/// the whole 256x224 frame, at a whole scale, with no LCD shader.
+#[test]
+fn a_super_game_boy_border_on_a_tv_is_the_whole_frame_at_a_whole_scale() {
+    let (_d, mut a) = playing(
+        Platform::Gb,
+        (1280, 720),
+        SlotState {
+            shader_gb: slot_store::Shader::Grid,
+            ..SlotState::default()
+        },
+    );
+    a.set_external_display(true);
+    assert!(!a.sgb_bordered(), "a plain Game Boy frame");
+    a.set_frame_shape(slot::core::SGB_FRAME);
+    assert!(a.sgb_bordered());
+    assert_eq!(a.source_rect(), WHOLE_TEXTURE);
+    assert_eq!(a.drawn_shader(), slot_store::Shader::Off);
+    // The layout is in the 720x480 frame the canvas is mapped onto: back to the TV's pixels.
+    let [_, _, w, h] = a.game_layout().rect;
+    let (cw, ch) = slot_gfx::panel_pixels((1280, 720));
+    let (w, h) = (
+        w * cw as f32 / slot_gfx::OUT_W as f32,
+        h * ch as f32 / slot_gfx::OUT_H as f32,
+    );
+    assert!(
+        (w / h - 256.0 / 224.0).abs() < 0.01,
+        "its own shape: {w}x{h}"
+    );
+    a.set_frame_shape((160, 144));
+    assert!(!a.sgb_bordered());
+    assert_eq!(a.drawn_shader(), slot_store::Shader::Grid);
+}

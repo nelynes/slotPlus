@@ -269,7 +269,7 @@ pub fn receipt_face(modules: &[Vec<bool>], text: &ReceiptText) -> UndoFace {
     let mut ink = vec![0.0; PW * PH];
     let side = stamp_code(&mut ink, modules);
     let mut lines = vec![Line {
-        text: "SCAN OR GO TO".into(),
+        text: crate::lang::t("SCAN OR GO TO").into(),
         px: 18.0,
         gap: 24,
     }];
@@ -286,7 +286,7 @@ pub fn receipt_face(modules: &[Vec<bool>], text: &ReceiptText) -> UndoFace {
         gap: 28,
     });
     lines.push(Line {
-        text: format!("PIN  {}", text.pin),
+        text: crate::lang::tf("PIN  {pin}", &[("pin", &text.pin)]),
         px: 24.0,
         gap: 0,
     });

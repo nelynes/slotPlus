@@ -21,11 +21,12 @@ New shelves, a new core, new ways to play. Full notes are in the [3.3 release](h
 
 <img src=".github/resources/new-in-3.3/03-pokemon-link.jpg" width="100%" alt="Pokémon Red linked to Pokémon Blue, and Pokémon Ruby linked to Pokémon Sapphire">
 
-- **Trade between versions** (experimental). Any two Pokémon games of a generation link over Wi-Fi: Red with Blue, Gold with Crystal, Ruby with Sapphire, FireRed with Emerald. Each handheld plays its own game and save.
+- **Trade between versions** (experimental). Any two Pokémon games of a generation link over Wi-Fi: Red with Blue, Gold with Crystal, Ruby with Sapphire, FireRed with Emerald. Each handheld plays its own game and save. [How to link](LINKING.md)
 
 <img src=".github/resources/new-in-3.3/04-get-around.jpg" width="100%" alt="The Default Cores page and the shelf picker">
 
 - **Default Cores and the shelf picker** (Ultra). Settings → Play → Default Cores sets the core for a whole system. SELECT + L1 or R1 lists every shelf with games, and A goes straight there.
+- **Pick for Me:** can't decide? SELECT + Y spins the shelf like a slot machine's reel and lands on a game picked at random, one you've never played first.
 - **Super Game Boy colours.** Pick Super Game Boy in the Game Boy's Palette row, and games made for it play in the colours they chose, screen by screen. (Only available on mgba core)
 - **The DS at full speed.** DSperate 4.4.2, tuned for the RG SP: Mario Kart DS and Pokémon Black 2 run at full speed, and games start in about a second.
 - **And more:** your achievements from inside a game and sets fetched for games that arrive (Ultra), colour correction and shaders on the PokeDaisy shelf, Play-On's shoulder buttons with the lid shut and songs listed by title, and pages that scroll.
@@ -78,10 +79,13 @@ Switch between them any time from Settings → Online → Check for Updates, or 
 
 - **Folders:** each system's folders under `Games`, `Labels`, `Saves`, `States` and `Bezels` are created for you on first boot.
 - **Carts:** each system has its own cart, drawn in Slot's look. WonderSwan games get a black cart, WonderSwan Color games a frosted clear one, and a HuCard turns over to go into the slot contacts first.
-- **RetroAchievements** (Ultra): Game Boy, Game Boy Color, Game Boy Advance, WonderSwan, Atari Lynx, Game Gear, NeoGeo Pocket and TurboGrafx-16 games, the PokeDaisy shelf's too, earn softcore achievements, with a banner in Slot's style. Enter your account in Settings → Online → RetroAchievements and download the sets for your games from there. Achievements earned with Wi-Fi off are sent from the shelf. [More](crates/slot-achievements/README.md).
+- **RetroAchievements** (Ultra): Game Boy, Game Boy Color, Game Boy Advance, WonderSwan, Atari Lynx, Game Gear, NeoGeo Pocket, TurboGrafx-16 and DS games, the PokeDaisy shelf's too, earn softcore achievements, with a banner in Slot's style. Enter your account in Settings → Online → RetroAchievements and download the sets for your games from there. Achievements earned with Wi-Fi off are sent from the shelf. [More](crates/slot-achievements/README.md).
+- **RetroShelf** (Ultra): link your [RetroShelf](https://www.retroshelf.org) account in Settings → Online → RetroShelf, and the games you play, and for how long, are sent to it from the shelf.
 - **Cart Slot:** set Settings → Look → Cart Slot to Bespoke (Core starts there) and the slot on each shelf becomes the back of that system's handheld: a pearl WonderSwan, a Lynx II, a blue Pokémon mini, a Game Gear, a carbon NeoGeo Pocket Color, a TurboExpress, a silver DS Lite, a meadow of daisies on the PokeDaisy shelf, and a made-up console in pixel art for PICO-8. The Game Boy shelves keep Slot's own.
 
 **Where everything is in Settings is in the [settings guide](SETTINGS.md). Controls, label art sizes, bezels, saves, the DS's screen layouts and stylus, and how Lynx and WonderSwan games that turn sideways work are all in the [systems guide](SYSTEMS.md).**
+
+**Linking two handhelds, to trade Pokémon between versions or race in Mario Kart, is in the [link play guide](LINKING.md).**
 
 ## Label Art
 

@@ -101,7 +101,7 @@ fn holding_select_again_drops_the_games_own_settings() {
 
 #[test]
 fn brightness_is_never_a_games_own() {
-    for p in [Platform::Gba, Platform::Gb, Platform::Nes, Platform::Nds] {
+    for p in [Platform::Gba, Platform::Gb, Platform::Gbc, Platform::Nes, Platform::Nds] {
         let keys = slot_store::screen_keys(p);
         assert!(!keys.is_empty());
         for k in ["brightness", "blue_light", "saturation", "contrast"] {
@@ -120,4 +120,17 @@ fn select_held_outside_the_screen_page_does_nothing() {
     a.apply(Action::QuickMenu);
     hold_select(&mut a, 3.5);
     assert!(!a.game_screen_on());
+}
+
+#[test]
+fn a_renamed_game_keeps_its_own_screen_settings_and_a_deleted_one_drops_them() {
+    use slot_store::game_screen::{carry, read, write};
+    let d = tempfile::tempdir().unwrap();
+    let lines = vec![("gba_shader".to_string(), "clean".to_string())];
+    write(d.path(), Platform::Gba, "Emerald", &lines).unwrap();
+    carry(d.path(), Platform::Gba, "Emerald", Some("Pokemon Emerald"));
+    assert_eq!(read(d.path(), Platform::Gba, "Emerald"), None);
+    assert_eq!(read(d.path(), Platform::Gba, "Pokemon Emerald"), Some(lines));
+    carry(d.path(), Platform::Gba, "Pokemon Emerald", None);
+    assert_eq!(read(d.path(), Platform::Gba, "Pokemon Emerald"), None);
 }

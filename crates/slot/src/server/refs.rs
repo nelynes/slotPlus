@@ -19,6 +19,7 @@ pub fn carry(
 ) {
     lists(root, platform, stem, Some(new_stem));
     shells(root, stem, Some(new_stem));
+    slot_store::game_screen::carry(root, platform, stem, Some(new_stem));
     if let Some(g) = guide {
         guide_spot(root, platform, g.from, Some(g.to));
     }
@@ -27,6 +28,7 @@ pub fn carry(
 pub fn drop_all(root: &Path, platform: Platform, stem: &str, guide: Option<&str>) {
     lists(root, platform, stem, None);
     shells(root, stem, None);
+    slot_store::game_screen::carry(root, platform, stem, None);
     if let Some(g) = guide {
         guide_spot(root, platform, g, None);
     }

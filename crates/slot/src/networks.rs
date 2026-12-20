@@ -1,14 +1,16 @@
+use slot_ui::lang::{t, to_translate};
+
 use crate::update::signal_bars;
 use crate::wifi::{Failure, Phase, Saved, Scanned, Snapshot, State};
 
-pub const OTHER_NETWORK: &str = "Other Network";
-pub const ENTER_PASSWORD: &str = "Enter Password";
-pub const SCAN_NETWORKS: &str = "Scan for Networks";
-pub const WIFI_OFF_MESSAGE: &str = "Turn on Wi-Fi to see networks";
-pub const SCANNING_MESSAGE: &str = "Scanning for networks";
-pub const PASSWORD_TITLE: &str = "Password";
-pub const NAME_TITLE: &str = "Network Name";
-pub const OPEN_HINT: &str = "Leave it empty for an open network";
+pub const OTHER_NETWORK: &str = to_translate("Other Network");
+pub const ENTER_PASSWORD: &str = to_translate("Enter Password");
+pub const SCAN_NETWORKS: &str = to_translate("Scan for Networks");
+pub const WIFI_OFF_MESSAGE: &str = to_translate("Turn on Wi-Fi to see networks");
+pub const SCANNING_MESSAGE: &str = to_translate("Scanning for networks");
+pub const PASSWORD_TITLE: &str = to_translate("Password");
+pub const NAME_TITLE: &str = to_translate("Network Name");
+pub const OPEN_HINT: &str = to_translate("Leave it empty for an open network");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NetRow {
@@ -77,7 +79,7 @@ pub fn list_rows(snap: &Snapshot, off: bool) -> Vec<NetRow> {
 }
 
 pub fn list_message(off: bool) -> Option<&'static str> {
-    off.then_some(WIFI_OFF_MESSAGE)
+    off.then_some(t(WIFI_OFF_MESSAGE))
 }
 
 pub fn scan_rows(snap: &Snapshot) -> Vec<NetRow> {
@@ -90,7 +92,7 @@ pub fn scan_rows(snap: &Snapshot) -> Vec<NetRow> {
 }
 
 pub fn scan_message(snap: &Snapshot) -> Option<&'static str> {
-    snap.scan.is_none().then_some(SCANNING_MESSAGE)
+    snap.scan.is_none().then_some(t(SCANNING_MESSAGE))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,9 +153,9 @@ pub fn list_line(row: &NetRow, snap: &Snapshot) -> Line {
     match row {
         NetRow::Saved(s) => {
             let value = if connected(snap, &s.ssid) {
-                Some("Connected")
+                Some(t("Connected"))
             } else if active(snap, &s.ssid) {
-                Some("Connecting")
+                Some(t("Connecting"))
             } else {
                 None
             };
@@ -165,8 +167,8 @@ pub fn list_line(row: &NetRow, snap: &Snapshot) -> Line {
             lock: n.secured,
             bars: Some(signal_bars(n.signal)),
         },
-        NetRow::Other => Line::plain(OTHER_NETWORK, None),
-        NetRow::Scan => Line::plain(SCAN_NETWORKS, None),
+        NetRow::Other => Line::plain(t(OTHER_NETWORK), None),
+        NetRow::Scan => Line::plain(t(SCAN_NETWORKS), None),
     }
 }
 
@@ -191,13 +193,13 @@ pub enum PageRow {
 impl PageRow {
     pub fn label(self) -> &'static str {
         match self {
-            PageRow::Status => "Status",
-            PageRow::Ip => "IP Address",
-            PageRow::Connect => "Connect",
-            PageRow::Disconnect => "Disconnect",
-            PageRow::Password => ENTER_PASSWORD,
-            PageRow::AutoJoin => "Auto-Join",
-            PageRow::Forget => "Forget",
+            PageRow::Status => t("Status"),
+            PageRow::Ip => t("IP Address"),
+            PageRow::Connect => t("Connect"),
+            PageRow::Disconnect => t("Disconnect"),
+            PageRow::Password => t(ENTER_PASSWORD),
+            PageRow::AutoJoin => t("Auto-Join"),
+            PageRow::Forget => t("Forget"),
         }
     }
 }
@@ -223,7 +225,7 @@ pub fn page_rows(snap: &Snapshot, ssid: &str, off: bool) -> Vec<PageRow> {
 
 pub fn status_text(snap: &Snapshot, ssid: &str, off: bool) -> String {
     if off {
-        return "Wi-Fi Off".into();
+        return t("Wi-Fi Off").into();
     }
     if let Some((s, f)) = &snap.failure {
         if s == ssid {
@@ -234,14 +236,14 @@ pub fn status_text(snap: &Snapshot, ssid: &str, off: bool) -> String {
         return p.label().into();
     }
     if !ours(snap, ssid) {
-        return "Not Connected".into();
+        return t("Not Connected").into();
     }
     match snap.status.state {
         State::Completed if snap.status.ip.is_some() => Phase::Connected.label(),
         State::Completed => Phase::GettingIp.label(),
         State::Handshake => Phase::Authenticating.label(),
         State::Associating => Phase::Connecting.label(),
-        _ => "Not Connected",
+        _ => t("Not Connected"),
     }
     .into()
 }
@@ -254,13 +256,13 @@ pub fn page_line(row: PageRow, snap: &Snapshot, ssid: &str, off: bool) -> Line {
                 .ip
                 .clone()
                 .filter(|_| !off && ours(snap, ssid))
-                .unwrap_or_else(|| "None".into()),
+                .unwrap_or_else(|| t("None").into()),
         ),
         PageRow::AutoJoin => snap
             .saved
             .iter()
             .find(|s| s.ssid == ssid)
-            .map(|s| if s.auto_join { "On" } else { "Off" }.to_string()),
+            .map(|s| t(if s.auto_join { "On" } else { "Off" }).to_string()),
         _ => None,
     };
     Line::plain(row.label(), value)

@@ -78,6 +78,7 @@ fn library_lists_romm_after_gamebit() {
         [
             "Shelf Mode",
             "Recents",
+            "Rename & Delete",
             "Fetch Missing Art",
             "Gamebit",
             "RomM",

@@ -100,7 +100,6 @@ impl Queue {
         }
     }
 
-    #[cfg(test)]
     pub fn pending(&self) -> bool {
         !self.pending.is_empty()
     }

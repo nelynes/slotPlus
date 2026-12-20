@@ -5,7 +5,21 @@ use std::time::{Duration, Instant};
 use crate::drc::drc_target;
 
 pub fn ring_capacity(sample_rate: u32) -> usize {
-    sample_rate as usize * 8 / 60
+    let sixtieths = match DEEP.load(Ordering::Relaxed) {
+        true => 12,
+        false => 8,
+    };
+    sample_rate as usize * sixtieths / 60
+}
+
+/// slotPlus 3.4: a DS game keeps half as much sound again in reserve (100 ms, not 67): its
+/// slowest scenes take 20-30 ms a frame for a few seconds, which emptied the usual reserve
+/// (Platinum's overworld on PokeDaisy, 2026-12-17).
+static DEEP: AtomicBool = AtomicBool::new(false);
+
+/// slotPlus 3.4: whether the next game keeps the deeper reserve; see `Ring::fit`.
+pub fn set_deep(deep: bool) {
+    DEEP.store(deep, Ordering::Relaxed);
 }
 
 const MAX_WAIT: Duration = Duration::from_millis(50);
@@ -27,6 +41,8 @@ pub struct Ring {
     capacity: AtomicUsize,
     rate: AtomicU32,
     muted: AtomicBool,
+    /// slotPlus 3.4: both channels play their average (System → Mono Sound).
+    mono: AtomicBool,
     idle: AtomicBool,
     overruns: AtomicU64,
     underruns: AtomicU64,
@@ -54,6 +70,7 @@ impl Ring {
             capacity: AtomicUsize::new(capacity_frames),
             rate: AtomicU32::new(0),
             muted: AtomicBool::new(false),
+            mono: AtomicBool::new(false),
             overruns: AtomicU64::new(0),
             underruns: AtomicU64::new(0),
             xruns: AtomicU64::new(0),
@@ -81,6 +98,15 @@ impl Ring {
         self.xruns.store(0, Ordering::Relaxed);
         self.consuming.store(true, Ordering::Relaxed);
         self.priming.store(false, Ordering::Relaxed);
+    }
+
+    /// slotPlus 3.4: the reserve sized for the game now opening, if the output stayed open
+    /// from the last one with another.
+    pub fn fit(&self) {
+        let rate = self.sample_rate();
+        if rate > 0 && self.capacity_frames() != ring_capacity(rate) {
+            self.reopen(rate);
+        }
     }
 
     pub fn push(&self, samples: &[i16]) {
@@ -184,7 +210,13 @@ impl Ring {
         }
         if self.muted() {
             out.fill(0);
+        } else if self.mono.load(Ordering::Relaxed) {
+            downmix(out);
         }
+    }
+
+    pub fn set_mono(&self, mono: bool) {
+        self.mono.store(mono, Ordering::Relaxed);
     }
 
     pub fn queued_frames(&self) -> usize {
@@ -244,6 +276,15 @@ impl Ring {
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// slotPlus 3.4: each frame's left and right, both made their average.
+pub fn downmix(samples: &mut [i16]) {
+    for frame in samples.chunks_exact_mut(2) {
+        let mid = ((i32::from(frame[0]) + i32::from(frame[1])) / 2) as i16;
+        frame[0] = mid;
+        frame[1] = mid;
     }
 }
 

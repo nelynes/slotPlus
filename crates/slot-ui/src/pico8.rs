@@ -100,7 +100,7 @@ pub fn splore() -> Pico8Cart {
     Pico8Cart {
         label,
         title: Some(slot_store::pico8::SPLORE_STEM.to_string()),
-        author: Some("Find new carts".to_string()),
+        author: Some(crate::lang::t("Find new carts").to_string()),
     }
 }
 

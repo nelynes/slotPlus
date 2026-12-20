@@ -98,7 +98,9 @@ struct Host {
 
 /// slotPlus 3.3: PokeDaisy's private call (its `linux/pd_env.h`, added by slotPlus's
 /// `cores/pokedaisy` patch): where the game is in the core's canvas, with every frame it draws.
-const PD_ENV_SET_GAME_RECT: c_uint = 0x20004;
+/// slotPlus 3.4: 0x2F001, well past PokeDaisy's own numbers: 1.7.1 gave 0x20004 to its
+/// companion window.
+const PD_ENV_SET_GAME_RECT: c_uint = 0x2F001;
 
 #[repr(C)]
 struct PdGameRect {
@@ -855,7 +857,8 @@ impl LibretroCore {
 
     /// Whether the core is DSperate, asking for the game's path alone (need_fullpath). Other
     /// cores asking for it (gpSP, fake-08, the Beetle cores) still get the file read too, as
-    /// they always have: some take the bytes when they're there.
+    /// they always have: some take the bytes when they're there. slotPlus 3.4: PokeDaisy's DS
+    /// core is DSperate underneath, and a DS game can be 512 MB, so it gets the path alone too.
     fn maps_the_file(&self) -> bool {
         let Some(get) = self.api.get_system_info else {
             return false;
@@ -866,7 +869,9 @@ impl LibretroCore {
             true => return false,
             false => unsafe { std::ffi::CStr::from_ptr(info.library_name) },
         };
-        info.need_fullpath && name.to_bytes() == b"DSperate"
+        let name = name.to_bytes();
+        let pokedaisy_ds = name.starts_with(b"PokeDaisy") && name.ends_with(b"DS");
+        info.need_fullpath && (name == b"DSperate" || pokedaisy_ds)
     }
 
     fn unload(&mut self) {
@@ -942,6 +947,37 @@ impl RetroCore for LibretroCore {
         copy_blocks(system, ram, n, blocks);
         valid.push(0..n);
         valid
+    }
+
+    /// slotPlus 3.4: the DS as rcheevos lays it out (consoleinfo.c): main RAM (4 MB, from
+    /// 0x02000000) at 0, and the ARM9's DTCM (16 KB, which DSperate maps at the pseudo-address
+    /// 0x0E000000) at 0x1000000. Main RAM mirrors across its 16 MB window, so its descriptor
+    /// carries a `disconnect`; only the first 4 MB are read.
+    fn achievement_spans(&self, console: u32) -> Vec<crate::LiveSpan> {
+        if !self.loaded || console != crate::DS_CONSOLE {
+            return Vec::new();
+        }
+        let regions = [
+            (0x0200_0000, 0, 0x40_0000),
+            (0x0E00_0000, 0x100_0000, 0x4000),
+        ];
+        regions
+            .into_iter()
+            .filter_map(|(physical, start, size)| {
+                let d = self
+                    .host
+                    .memory
+                    .iter()
+                    .find(|d| d.start == physical && !d.ptr.is_null() && d.len > 0)?;
+                // The core owns the descriptor's memory until unload.
+                let ptr = unsafe { (d.ptr as *const u8).add(d.offset) };
+                Some(crate::LiveSpan {
+                    start,
+                    len: d.len.min(size),
+                    ptr,
+                })
+            })
+            .collect()
     }
 
     fn achievement_memory(&self, console: u32, ram: &mut [u8]) -> AchievementMemory {

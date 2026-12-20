@@ -1,6 +1,7 @@
 use crate::bitmaps::{button_legend, ButtonLegend};
 use crate::draw::{Canvas, Draw, TexId, OUT_H, OUT_W};
 use crate::icon::{Icon, WARNING_INK};
+use crate::lang::{t, to_translate};
 use crate::plate::{blit, word_face, word_ink, UndoFace, CAP_GAP, HINT_EDGE};
 use crate::power_menu::{MENU_H, MENU_INK, MENU_PAD, MENU_PX};
 use crate::slot_chrome::{opening, MOUTH_H};
@@ -13,6 +14,8 @@ pub enum QuickRow {
     FastForwardSound,
     Screen,
     Rumble,
+    /// slotPlus 3.4: run the panel at the game's own refresh rate (BaseOS 1.6).
+    MatchRefresh,
     DateTime,
     About,
     GbaShader,
@@ -91,6 +94,8 @@ pub enum QuickRow {
     SmsShader,
     MdShader,
     Sega32xShader,
+    /// slotPlus 3.4: PICO-8's Fill: the screen's height, square, as L1 (R1 for 3x).
+    Pico8Fill,
     General,
     ShelfPrev,
     ShelfNext,
@@ -206,6 +211,8 @@ pub enum QuickRow {
     RaSetsBadges,
     Romm,
     Nickname,
+    /// slotPlus 3.4: the language slot speaks (`crate::lang`).
+    Language,
     RommProtocol,
     RommServer,
     RommPort,
@@ -282,14 +289,33 @@ pub enum QuickRow {
     SysLeftStick,
     SysResume,
     SysDefaultCore,
+    /// slotPlus 3.4: Kid Mode's volume limit, bedtime and wake-up.
+    KidVolumeCap,
+    KidBedtime,
+    KidWake,
+    /// slotPlus 3.4: System → Mono Sound.
+    Mono,
+    /// slotPlus 3.4: Online → RetroShelf, and its page.
+    RetroShelf,
+    ShelfLink,
+    ShelfSend,
+    ShelfStatus,
+    ShelfUnlink,
+    /// slotPlus 3.4: Library → Rename & Delete.
+    EditCarts,
+    /// slotPlus 3.4: the in-game menu's Swap Cart (the cart switcher), and what a double tap
+    /// of MENU opens in a game (Controls → Shortcuts).
+    SwapCart,
+    ScDoubleTap,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 247 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 262 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
         QuickRow::Rumble,
+        QuickRow::MatchRefresh,
         QuickRow::DateTime,
         QuickRow::About,
         QuickRow::GbaShader,
@@ -365,6 +391,7 @@ impl QuickRow {
         QuickRow::SmsShader,
         QuickRow::MdShader,
         QuickRow::Sega32xShader,
+        QuickRow::Pico8Fill,
         QuickRow::General,
         QuickRow::ShelfPrev,
         QuickRow::ShelfNext,
@@ -474,6 +501,7 @@ impl QuickRow {
         QuickRow::RaSetsBadges,
         QuickRow::Romm,
         QuickRow::Nickname,
+        QuickRow::Language,
         QuickRow::RommProtocol,
         QuickRow::RommServer,
         QuickRow::RommPort,
@@ -535,6 +563,18 @@ impl QuickRow {
         QuickRow::SysLeftStick,
         QuickRow::SysResume,
         QuickRow::SysDefaultCore,
+        QuickRow::KidVolumeCap,
+        QuickRow::KidBedtime,
+        QuickRow::KidWake,
+        QuickRow::Mono,
+        QuickRow::RetroShelf,
+        QuickRow::ShelfLink,
+        QuickRow::ShelfSend,
+        QuickRow::ShelfStatus,
+        QuickRow::ShelfUnlink,
+        QuickRow::EditCarts,
+        QuickRow::SwapCart,
+        QuickRow::ScDoubleTap,
     ];
 
     /// slotPlus 3.1: grouped by what someone is trying to do. Look is how the shelf looks
@@ -550,16 +590,28 @@ impl QuickRow {
         QuickRow::System,
     ];
 
-    pub const ONLINE: [QuickRow; 3] = [
+    pub const ONLINE: [QuickRow; 4] = [
         QuickRow::Wifi,
         QuickRow::Achievements,
+        QuickRow::RetroShelf,
         QuickRow::CheckUpdates,
     ];
 
-    pub const KID: [QuickRow; 3] = [
+    /// slotPlus 3.4: the RetroShelf page. Not linked: Link Account; linked, the rest.
+    pub const RETROSHELF: [QuickRow; 4] = [
+        QuickRow::ShelfLink,
+        QuickRow::ShelfSend,
+        QuickRow::ShelfStatus,
+        QuickRow::ShelfUnlink,
+    ];
+
+    pub const KID: [QuickRow; 6] = [
         QuickRow::KidMode,
         QuickRow::KidShelf,
         QuickRow::KidAllowance,
+        QuickRow::KidVolumeCap,
+        QuickRow::KidBedtime,
+        QuickRow::KidWake,
     ];
 
     /// slotPlus: the RetroAchievements page. Hardcore needs a live connection and no save
@@ -605,11 +657,13 @@ impl QuickRow {
         QuickRow::ShelfLife,
     ];
 
-    pub const SYSTEM: [QuickRow; 6] = [
+    pub const SYSTEM: [QuickRow; 8] = [
         QuickRow::Kid,
         QuickRow::DateTime,
         QuickRow::Nickname,
+        QuickRow::Language,
         QuickRow::LidOff,
+        QuickRow::Mono,
         QuickRow::BatteryDisplay,
         QuickRow::About,
     ];
@@ -617,9 +671,10 @@ impl QuickRow {
     pub const WIFI: [QuickRow; 2] = [QuickRow::WifiPower, QuickRow::Networks];
 
     /// Library: how games are arranged, and how they and their art reach the card.
-    pub const NETWORK: [QuickRow; 5 + cfg!(feature = "nds") as usize] = [
+    pub const NETWORK: [QuickRow; 6 + cfg!(feature = "nds") as usize] = [
         QuickRow::ShelfMode,
         QuickRow::Recents,
+        QuickRow::EditCarts,
         QuickRow::FetchArt,
         QuickRow::Server,
         QuickRow::Romm,
@@ -684,7 +739,8 @@ impl QuickRow {
         QuickRow::GameTurboB,
     ];
 
-    pub const SHORTCUTS: [QuickRow; 20] = [
+    pub const SHORTCUTS: [QuickRow; 21] = [
+        QuickRow::ScDoubleTap,
         QuickRow::ScSave,
         QuickRow::ScLoad,
         QuickRow::ScReset,
@@ -728,11 +784,12 @@ impl QuickRow {
         QuickRow::ScreenSega32x,
     ];
 
-    pub const SCREEN_GENERAL: [QuickRow; 4] = [
+    pub const SCREEN_GENERAL: [QuickRow; 5] = [
         QuickRow::Brightness,
         QuickRow::BlueLight,
         QuickRow::Saturation,
         QuickRow::Contrast,
+        QuickRow::MatchRefresh,
     ];
 
     /// The WonderSwan, Lynx, Game Gear, NeoGeo Pocket and TurboGrafx-16 cores
@@ -766,7 +823,7 @@ impl QuickRow {
 
     /// slotPlus 3.3: PICO-8 has no LCD to imitate and no bezel: only Shimmerless, for the
     /// screen-high Fill.
-    pub const SCREEN_PICO8: [QuickRow; 1] = [QuickRow::Pico8Shader];
+    pub const SCREEN_PICO8: [QuickRow; 2] = [QuickRow::Pico8Shader, QuickRow::Pico8Fill];
     /// slotPlus (GKD): the NES shelf's page.
     pub const SCREEN_NES: [QuickRow; 3] =
         [QuickRow::NesShader, QuickRow::NesScale, QuickRow::NesAspect];
@@ -918,12 +975,13 @@ impl QuickRow {
         })
     }
 
-    pub const PLAY: [QuickRow; 10] = [
+    pub const PLAY: [QuickRow; 11] = [
         QuickRow::Resume,
         QuickRow::UndoSave,
         QuickRow::UndoLoad,
         QuickRow::UndoReset,
         QuickRow::States,
+        QuickRow::SwapCart,
         QuickRow::Screenshots,
         QuickRow::Guide,
         QuickRow::AchievementList,
@@ -980,7 +1038,8 @@ impl QuickRow {
             QuickRow::Brightness
             | QuickRow::BlueLight
             | QuickRow::Saturation
-            | QuickRow::Contrast => &QuickRow::SCREEN_GENERAL,
+            | QuickRow::Contrast
+            | QuickRow::MatchRefresh => &QuickRow::SCREEN_GENERAL,
             QuickRow::PlayBrightness
             | QuickRow::PlayBlueLight
             | QuickRow::PlaySaturation
@@ -996,7 +1055,7 @@ impl QuickRow {
             }
             QuickRow::NdsShader | QuickRow::NdsBezel => &QuickRow::SCREEN_NDS,
             QuickRow::PmShader | QuickRow::PmBezel | QuickRow::PmFullScreen => &QuickRow::SCREEN_PM,
-            QuickRow::Pico8Shader => &QuickRow::SCREEN_PICO8,
+            QuickRow::Pico8Shader | QuickRow::Pico8Fill => &QuickRow::SCREEN_PICO8,
             QuickRow::NesShader | QuickRow::NesScale | QuickRow::NesAspect => &QuickRow::SCREEN_NES,
             QuickRow::SnesShader | QuickRow::SnesScale | QuickRow::SnesAspect => {
                 &QuickRow::SCREEN_SNES
@@ -1075,7 +1134,12 @@ impl QuickRow {
             | QuickRow::CartSlot
             | QuickRow::ShelfLife
             | QuickRow::ShelfLifeSwitch => &QuickRow::GENERAL,
-            QuickRow::KidMode | QuickRow::KidShelf | QuickRow::KidAllowance => &QuickRow::KID,
+            QuickRow::KidMode
+            | QuickRow::KidShelf
+            | QuickRow::KidAllowance
+            | QuickRow::KidVolumeCap
+            | QuickRow::KidBedtime
+            | QuickRow::KidWake => &QuickRow::KID,
             QuickRow::ShrinkWrap
             | QuickRow::Dust
             | QuickRow::Wear
@@ -1089,11 +1153,21 @@ impl QuickRow {
             | QuickRow::LidOff
             | QuickRow::BatteryDisplay
             | QuickRow::About
-            | QuickRow::Nickname => &QuickRow::SYSTEM,
-            QuickRow::Wifi | QuickRow::Achievements | QuickRow::CheckUpdates => &QuickRow::ONLINE,
+            | QuickRow::Mono
+            | QuickRow::Nickname
+            | QuickRow::Language => &QuickRow::SYSTEM,
+            QuickRow::Wifi
+            | QuickRow::Achievements
+            | QuickRow::RetroShelf
+            | QuickRow::CheckUpdates => &QuickRow::ONLINE,
+            QuickRow::ShelfLink
+            | QuickRow::ShelfSend
+            | QuickRow::ShelfStatus
+            | QuickRow::ShelfUnlink => &QuickRow::RETROSHELF,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
             QuickRow::ShelfMode
             | QuickRow::Recents
+            | QuickRow::EditCarts
             | QuickRow::FetchArt
             | QuickRow::Romm
             | QuickRow::Server => &QuickRow::NETWORK,
@@ -1131,7 +1205,9 @@ impl QuickRow {
             | QuickRow::Guide
             | QuickRow::AchievementList
             | QuickRow::Settings
+            | QuickRow::SwapCart
             | QuickRow::ExitGame => &QuickRow::PLAY,
+            QuickRow::ScDoubleTap => &QuickRow::SHORTCUTS,
             QuickRow::PlayScreen | QuickRow::PlayGameplay | QuickRow::PlayControls => {
                 &QuickRow::SETTINGS
             }
@@ -1166,7 +1242,7 @@ impl QuickRow {
             QuickRow::Tg16Shader => Some(QuickRow::ScreenTg16),
             QuickRow::NdsShader => Some(QuickRow::ScreenNds),
             QuickRow::PmShader => Some(QuickRow::ScreenPm),
-            QuickRow::Pico8Shader => Some(QuickRow::ScreenPico8),
+            QuickRow::Pico8Shader | QuickRow::Pico8Fill => Some(QuickRow::ScreenPico8),
             QuickRow::NesShader => Some(QuickRow::ScreenNes),
             QuickRow::SnesShader => Some(QuickRow::ScreenSnes),
             QuickRow::N64Shader => Some(QuickRow::ScreenN64),
@@ -1179,7 +1255,7 @@ impl QuickRow {
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
             QuickRow::GameUp => Some(QuickRow::ControlsInGame),
-            QuickRow::ScSave => Some(QuickRow::Shortcuts),
+            QuickRow::ScDoubleTap => Some(QuickRow::Shortcuts),
             QuickRow::Theme => Some(QuickRow::General),
             QuickRow::Kid => Some(QuickRow::System),
             QuickRow::KidMode => Some(QuickRow::Kid),
@@ -1188,6 +1264,7 @@ impl QuickRow {
             QuickRow::RommProtocol => Some(QuickRow::Romm),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
             QuickRow::RaUsername => Some(QuickRow::Achievements),
+            QuickRow::ShelfLink => Some(QuickRow::RetroShelf),
             QuickRow::ShrinkWrap => Some(QuickRow::ShelfLife),
             QuickRow::DefaultCoreGba => Some(QuickRow::DefaultCores),
             QuickRow::RaSetsStatus => Some(QuickRow::RaDownload),
@@ -1259,6 +1336,7 @@ impl QuickRow {
             QuickRow::Achievements => Some(QuickRow::ACHIEVEMENTS[0]),
             QuickRow::RaDownload => Some(QuickRow::ACHIEVEMENT_SETS[0]),
             QuickRow::Romm => Some(QuickRow::ROMM[0]),
+            QuickRow::RetroShelf => Some(QuickRow::RETROSHELF[0]),
             QuickRow::Wifi => Some(QuickRow::WIFI[0]),
             QuickRow::Controls => Some(QuickRow::CONTROL_PAGES[0]),
             QuickRow::ControlsShelf => Some(QuickRow::SHELF_KEYS[0]),
@@ -1290,22 +1368,31 @@ impl QuickRow {
     /// every row on the way to one, so someone who has just updated can find what's new.
     /// Start the list again for each new version, and change `NEW_FOR` with it so the dots
     /// already cleared come back for the new list.
-    pub const NEW: [QuickRow; 8] = [
-        // 3.3: Default Cores (Ultra), the in-game Achievements list (Ultra), the PICO-8
-        // page's Shader (with PICO-8 games), and the Palette rows' Super Game Boy.
-        QuickRow::DefaultCores,
-        QuickRow::AchievementList,
-        QuickRow::Pico8Shader,
+    pub const NEW: [QuickRow; 14] = [
+        QuickRow::EditCarts,
+        // 3.4: Kid Mode's volume limit and bedtime, mono sound, the cart switcher (in a
+        // game, and its double tap of MENU), RetroShelf and Language.
+        QuickRow::RetroShelf,
+        QuickRow::Language,
+        QuickRow::KidVolumeCap,
+        QuickRow::KidBedtime,
+        QuickRow::KidWake,
+        QuickRow::Mono,
+        QuickRow::SwapCart,
+        QuickRow::ScDoubleTap,
+        // 3.4: PICO-8's Fill, on its Screen page and in game.
+        QuickRow::Pico8Fill,
+        // 3.4: Match Refresh Rate (BaseOS 1.6).
+        QuickRow::MatchRefresh,
+        // slotPlus (GKD): the NES and SNES pages' Shader, and the Turbo shortcut.
         QuickRow::NesShader,
         QuickRow::SnesShader,
         QuickRow::ScTurbo,
-        QuickRow::GbPalette,
-        QuickRow::Palette,
     ];
 
     /// slotPlus: which version `NEW` is the list for. The rows whose dots have been cleared
     /// are kept on the card against it.
-    pub const NEW_FOR: &'static str = "3.3";
+    pub const NEW_FOR: &'static str = "3.4";
 
     /// slotPlus: whether this row wears the blue dot: it's new, or it opens a page with a new
     /// row on it, and it isn't hidden or `seen` (pressed, or pointed at for a while).
@@ -1317,6 +1404,17 @@ impl QuickRow {
             || self
                 .child()
                 .is_some_and(|c| c.page().iter().any(|r| r.marked_new(hidden, seen)))
+    }
+
+    /// slotPlus 3.4: whether this row is one of `alert`, or opens a page with one on it.
+    pub fn alerted(self, hidden: &[QuickRow], alert: &[QuickRow]) -> bool {
+        if hidden.contains(&self) {
+            return false;
+        }
+        alert.contains(&self)
+            || self
+                .child()
+                .is_some_and(|c| c.page().iter().any(|r| r.alerted(hidden, alert)))
     }
 
     pub fn shown(self, hidden: &[QuickRow]) -> Vec<QuickRow> {
@@ -1334,7 +1432,13 @@ impl QuickRow {
             .unwrap_or(0)
     }
 
+    /// The row's name, in the chosen language (`crate::lang`).
     pub fn label(self) -> &'static str {
+        crate::lang::t(self.english())
+    }
+
+    /// The row's name in English.
+    pub fn english(self) -> &'static str {
         match self {
             QuickRow::FastForward | QuickRow::SysFastForward => "Fast Forward",
             QuickRow::PlaySysGba => "Game Boy Advance",
@@ -1366,6 +1470,7 @@ impl QuickRow {
             QuickRow::FastForwardSound => "Fast Forward Sound",
             QuickRow::Screen => "Screen",
             QuickRow::Rumble => "Rumble",
+            QuickRow::MatchRefresh => "Match Refresh Rate",
             QuickRow::LeftStick => "Left Stick as D-Pad",
             QuickRow::ScreenGeneral => "General",
             QuickRow::Brightness | QuickRow::PlayBrightness => "Brightness",
@@ -1388,6 +1493,7 @@ impl QuickRow {
             QuickRow::Theme => "Theme",
             QuickRow::Wallpaper => "Wallpaper",
             QuickRow::Recents => "Recents",
+            QuickRow::EditCarts => "Rename & Delete",
             QuickRow::ShelfMode => "Shelf Mode",
             QuickRow::ShowTitles => "Game Titles",
             QuickRow::CartSlot => "Cart Slot",
@@ -1409,6 +1515,17 @@ impl QuickRow {
             QuickRow::KidMode => "Mode",
             QuickRow::KidShelf => "Kid Shelf",
             QuickRow::KidAllowance => "Play Time",
+            QuickRow::KidVolumeCap => "Volume Limit",
+            QuickRow::KidBedtime => "Bedtime",
+            QuickRow::KidWake => "Wake-Up",
+            QuickRow::Mono => "Mono Sound",
+            QuickRow::RetroShelf => "RetroShelf",
+            QuickRow::ShelfLink => "Link Account",
+            QuickRow::ShelfSend => "Send Play",
+            QuickRow::ShelfStatus => "Status",
+            QuickRow::ShelfUnlink => "Unlink",
+            QuickRow::SwapCart => "Swap Cart",
+            QuickRow::ScDoubleTap => "Double-Tap MENU",
             QuickRow::Kid => "Kid Mode",
             QuickRow::Online => "Online",
             QuickRow::ShelfLife | QuickRow::ShelfLifeSwitch => "Shelf Life",
@@ -1446,6 +1563,7 @@ impl QuickRow {
             QuickRow::CheckUpdates => "Check for Updates",
             QuickRow::Server => "Gamebit",
             QuickRow::Nickname => "Nickname",
+            QuickRow::Language => "Language",
             QuickRow::Romm => "RomM",
             QuickRow::RommProtocol => "Protocol",
             QuickRow::RommServer | QuickRow::RommPairedServer => "Server",
@@ -1569,6 +1687,7 @@ impl QuickRow {
             | QuickRow::SmsShader
             | QuickRow::MdShader
             | QuickRow::Sega32xShader => "Shader",
+            QuickRow::Pico8Fill => "Fill",
             QuickRow::GbaOverlay
             | QuickRow::GbOverlay
             | QuickRow::GbcOverlay
@@ -1667,6 +1786,9 @@ impl QuickRow {
                 | QuickRow::RommPort
                 | QuickRow::RommPair
                 | QuickRow::RommDisconnect
+                | QuickRow::RetroShelf
+                | QuickRow::ShelfLink
+                | QuickRow::ShelfUnlink
         )
     }
 
@@ -1745,6 +1867,10 @@ impl QuickRow {
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum QuickValue {
+    /// slotPlus 3.4: Rumble's strengths (BaseOS 1.6's pulsed motor).
+    RumbleLow,
+    RumbleMedium,
+    RumbleHigh,
     Speed1_5,
     Speed2,
     Speed3,
@@ -1850,10 +1976,107 @@ pub enum QuickValue {
     CoreGearsystem,
     /// slotPlus (GKD): N64 Frame Skip's Auto.
     Auto,
+    /// slotPlus 3.4: the loudest a locked Kid Mode lets the volume go.
+    Cap80,
+    Cap70,
+    Cap60,
+    Cap50,
+    /// slotPlus 3.4: what a double tap of MENU opens in a game.
+    TapSwitcher,
+    TapStates,
+    /// slotPlus 3.4: Kid Mode's bedtime and wake-up, in 15-minute steps, on a 12- and a
+    /// 24-hour clock (`QuickValue::clock`).
+    Clock12At1800,
+    Clock24At1800,
+    Clock12At1815,
+    Clock24At1815,
+    Clock12At1830,
+    Clock24At1830,
+    Clock12At1845,
+    Clock24At1845,
+    Clock12At1900,
+    Clock24At1900,
+    Clock12At1915,
+    Clock24At1915,
+    Clock12At1930,
+    Clock24At1930,
+    Clock12At1945,
+    Clock24At1945,
+    Clock12At2000,
+    Clock24At2000,
+    Clock12At2015,
+    Clock24At2015,
+    Clock12At2030,
+    Clock24At2030,
+    Clock12At2045,
+    Clock24At2045,
+    Clock12At2100,
+    Clock24At2100,
+    Clock12At2115,
+    Clock24At2115,
+    Clock12At2130,
+    Clock24At2130,
+    Clock12At2145,
+    Clock24At2145,
+    Clock12At2200,
+    Clock24At2200,
+    Clock12At2215,
+    Clock24At2215,
+    Clock12At2230,
+    Clock24At2230,
+    Clock12At2245,
+    Clock24At2245,
+    Clock12At2300,
+    Clock24At2300,
+    Clock12At0500,
+    Clock24At0500,
+    Clock12At0515,
+    Clock24At0515,
+    Clock12At0530,
+    Clock24At0530,
+    Clock12At0545,
+    Clock24At0545,
+    Clock12At0600,
+    Clock24At0600,
+    Clock12At0615,
+    Clock24At0615,
+    Clock12At0630,
+    Clock24At0630,
+    Clock12At0645,
+    Clock24At0645,
+    Clock12At0700,
+    Clock24At0700,
+    Clock12At0715,
+    Clock24At0715,
+    Clock12At0730,
+    Clock24At0730,
+    Clock12At0745,
+    Clock24At0745,
+    Clock12At0800,
+    Clock24At0800,
+    Clock12At0815,
+    Clock24At0815,
+    Clock12At0830,
+    Clock24At0830,
+    Clock12At0845,
+    Clock24At0845,
+    Clock12At0900,
+    Clock24At0900,
+    Clock12At0915,
+    Clock24At0915,
+    Clock12At0930,
+    Clock24At0930,
+    Clock12At0945,
+    Clock24At0945,
+    Clock12At1000,
+    Clock24At1000,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 94] = [
+    pub const ALL: [QuickValue; 187] = [
+        QuickValue::RumbleLow,
+        QuickValue::RumbleMedium,
+        QuickValue::RumbleHigh,
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1948,7 +2171,219 @@ impl QuickValue {
         QuickValue::CorePicoDrive,
         QuickValue::CoreGearsystem,
         QuickValue::Auto,
+        QuickValue::Cap80,
+        QuickValue::Cap70,
+        QuickValue::Cap60,
+        QuickValue::Cap50,
+        QuickValue::TapSwitcher,
+        QuickValue::TapStates,
+        QuickValue::Clock12At1800,
+        QuickValue::Clock24At1800,
+        QuickValue::Clock12At1815,
+        QuickValue::Clock24At1815,
+        QuickValue::Clock12At1830,
+        QuickValue::Clock24At1830,
+        QuickValue::Clock12At1845,
+        QuickValue::Clock24At1845,
+        QuickValue::Clock12At1900,
+        QuickValue::Clock24At1900,
+        QuickValue::Clock12At1915,
+        QuickValue::Clock24At1915,
+        QuickValue::Clock12At1930,
+        QuickValue::Clock24At1930,
+        QuickValue::Clock12At1945,
+        QuickValue::Clock24At1945,
+        QuickValue::Clock12At2000,
+        QuickValue::Clock24At2000,
+        QuickValue::Clock12At2015,
+        QuickValue::Clock24At2015,
+        QuickValue::Clock12At2030,
+        QuickValue::Clock24At2030,
+        QuickValue::Clock12At2045,
+        QuickValue::Clock24At2045,
+        QuickValue::Clock12At2100,
+        QuickValue::Clock24At2100,
+        QuickValue::Clock12At2115,
+        QuickValue::Clock24At2115,
+        QuickValue::Clock12At2130,
+        QuickValue::Clock24At2130,
+        QuickValue::Clock12At2145,
+        QuickValue::Clock24At2145,
+        QuickValue::Clock12At2200,
+        QuickValue::Clock24At2200,
+        QuickValue::Clock12At2215,
+        QuickValue::Clock24At2215,
+        QuickValue::Clock12At2230,
+        QuickValue::Clock24At2230,
+        QuickValue::Clock12At2245,
+        QuickValue::Clock24At2245,
+        QuickValue::Clock12At2300,
+        QuickValue::Clock24At2300,
+        QuickValue::Clock12At0500,
+        QuickValue::Clock24At0500,
+        QuickValue::Clock12At0515,
+        QuickValue::Clock24At0515,
+        QuickValue::Clock12At0530,
+        QuickValue::Clock24At0530,
+        QuickValue::Clock12At0545,
+        QuickValue::Clock24At0545,
+        QuickValue::Clock12At0600,
+        QuickValue::Clock24At0600,
+        QuickValue::Clock12At0615,
+        QuickValue::Clock24At0615,
+        QuickValue::Clock12At0630,
+        QuickValue::Clock24At0630,
+        QuickValue::Clock12At0645,
+        QuickValue::Clock24At0645,
+        QuickValue::Clock12At0700,
+        QuickValue::Clock24At0700,
+        QuickValue::Clock12At0715,
+        QuickValue::Clock24At0715,
+        QuickValue::Clock12At0730,
+        QuickValue::Clock24At0730,
+        QuickValue::Clock12At0745,
+        QuickValue::Clock24At0745,
+        QuickValue::Clock12At0800,
+        QuickValue::Clock24At0800,
+        QuickValue::Clock12At0815,
+        QuickValue::Clock24At0815,
+        QuickValue::Clock12At0830,
+        QuickValue::Clock24At0830,
+        QuickValue::Clock12At0845,
+        QuickValue::Clock24At0845,
+        QuickValue::Clock12At0900,
+        QuickValue::Clock24At0900,
+        QuickValue::Clock12At0915,
+        QuickValue::Clock24At0915,
+        QuickValue::Clock12At0930,
+        QuickValue::Clock24At0930,
+        QuickValue::Clock12At0945,
+        QuickValue::Clock24At0945,
+        QuickValue::Clock12At1000,
+        QuickValue::Clock24At1000,
     ];
+
+    /// slotPlus 3.4: Kid Mode's volume limit.
+    pub const VOLUME_CAP: [QuickValue; 5] = [
+        QuickValue::Off,
+        QuickValue::Cap80,
+        QuickValue::Cap70,
+        QuickValue::Cap60,
+        QuickValue::Cap50,
+    ];
+
+    /// slotPlus 3.4: the bedtimes Kid Mode offers (after Off), and the wake-up times, in
+    /// minutes after midnight.
+    pub const BEDTIMES: [u16; 21] = [
+        1080, 1095, 1110, 1125, 1140, 1155, 1170, 1185, 1200, 1215, 1230, 1245, 1260, 1275, 1290,
+        1305, 1320, 1335, 1350, 1365, 1380,
+    ];
+    pub const WAKE_TIMES: [u16; 21] = [
+        300, 315, 330, 345, 360, 375, 390, 405, 420, 435, 450, 465, 480, 495, 510, 525, 540, 555,
+        570, 585, 600,
+    ];
+
+    /// slotPlus 3.4: a time of day as a value, on the clock the handheld shows.
+    pub fn clock(minutes: u16, h24: bool) -> Option<QuickValue> {
+        Some(match (minutes, h24) {
+            (1080, false) => QuickValue::Clock12At1800,
+            (1080, true) => QuickValue::Clock24At1800,
+            (1095, false) => QuickValue::Clock12At1815,
+            (1095, true) => QuickValue::Clock24At1815,
+            (1110, false) => QuickValue::Clock12At1830,
+            (1110, true) => QuickValue::Clock24At1830,
+            (1125, false) => QuickValue::Clock12At1845,
+            (1125, true) => QuickValue::Clock24At1845,
+            (1140, false) => QuickValue::Clock12At1900,
+            (1140, true) => QuickValue::Clock24At1900,
+            (1155, false) => QuickValue::Clock12At1915,
+            (1155, true) => QuickValue::Clock24At1915,
+            (1170, false) => QuickValue::Clock12At1930,
+            (1170, true) => QuickValue::Clock24At1930,
+            (1185, false) => QuickValue::Clock12At1945,
+            (1185, true) => QuickValue::Clock24At1945,
+            (1200, false) => QuickValue::Clock12At2000,
+            (1200, true) => QuickValue::Clock24At2000,
+            (1215, false) => QuickValue::Clock12At2015,
+            (1215, true) => QuickValue::Clock24At2015,
+            (1230, false) => QuickValue::Clock12At2030,
+            (1230, true) => QuickValue::Clock24At2030,
+            (1245, false) => QuickValue::Clock12At2045,
+            (1245, true) => QuickValue::Clock24At2045,
+            (1260, false) => QuickValue::Clock12At2100,
+            (1260, true) => QuickValue::Clock24At2100,
+            (1275, false) => QuickValue::Clock12At2115,
+            (1275, true) => QuickValue::Clock24At2115,
+            (1290, false) => QuickValue::Clock12At2130,
+            (1290, true) => QuickValue::Clock24At2130,
+            (1305, false) => QuickValue::Clock12At2145,
+            (1305, true) => QuickValue::Clock24At2145,
+            (1320, false) => QuickValue::Clock12At2200,
+            (1320, true) => QuickValue::Clock24At2200,
+            (1335, false) => QuickValue::Clock12At2215,
+            (1335, true) => QuickValue::Clock24At2215,
+            (1350, false) => QuickValue::Clock12At2230,
+            (1350, true) => QuickValue::Clock24At2230,
+            (1365, false) => QuickValue::Clock12At2245,
+            (1365, true) => QuickValue::Clock24At2245,
+            (1380, false) => QuickValue::Clock12At2300,
+            (1380, true) => QuickValue::Clock24At2300,
+            (300, false) => QuickValue::Clock12At0500,
+            (300, true) => QuickValue::Clock24At0500,
+            (315, false) => QuickValue::Clock12At0515,
+            (315, true) => QuickValue::Clock24At0515,
+            (330, false) => QuickValue::Clock12At0530,
+            (330, true) => QuickValue::Clock24At0530,
+            (345, false) => QuickValue::Clock12At0545,
+            (345, true) => QuickValue::Clock24At0545,
+            (360, false) => QuickValue::Clock12At0600,
+            (360, true) => QuickValue::Clock24At0600,
+            (375, false) => QuickValue::Clock12At0615,
+            (375, true) => QuickValue::Clock24At0615,
+            (390, false) => QuickValue::Clock12At0630,
+            (390, true) => QuickValue::Clock24At0630,
+            (405, false) => QuickValue::Clock12At0645,
+            (405, true) => QuickValue::Clock24At0645,
+            (420, false) => QuickValue::Clock12At0700,
+            (420, true) => QuickValue::Clock24At0700,
+            (435, false) => QuickValue::Clock12At0715,
+            (435, true) => QuickValue::Clock24At0715,
+            (450, false) => QuickValue::Clock12At0730,
+            (450, true) => QuickValue::Clock24At0730,
+            (465, false) => QuickValue::Clock12At0745,
+            (465, true) => QuickValue::Clock24At0745,
+            (480, false) => QuickValue::Clock12At0800,
+            (480, true) => QuickValue::Clock24At0800,
+            (495, false) => QuickValue::Clock12At0815,
+            (495, true) => QuickValue::Clock24At0815,
+            (510, false) => QuickValue::Clock12At0830,
+            (510, true) => QuickValue::Clock24At0830,
+            (525, false) => QuickValue::Clock12At0845,
+            (525, true) => QuickValue::Clock24At0845,
+            (540, false) => QuickValue::Clock12At0900,
+            (540, true) => QuickValue::Clock24At0900,
+            (555, false) => QuickValue::Clock12At0915,
+            (555, true) => QuickValue::Clock24At0915,
+            (570, false) => QuickValue::Clock12At0930,
+            (570, true) => QuickValue::Clock24At0930,
+            (585, false) => QuickValue::Clock12At0945,
+            (585, true) => QuickValue::Clock24At0945,
+            (600, false) => QuickValue::Clock12At1000,
+            (600, true) => QuickValue::Clock24At1000,
+            _ => return None,
+        })
+    }
+
+    /// slotPlus 3.4: a volume limit's percent.
+    pub fn cap(self) -> Option<u8> {
+        Some(match self {
+            QuickValue::Cap80 => 80,
+            QuickValue::Cap70 => 70,
+            QuickValue::Cap60 => 60,
+            QuickValue::Cap50 => 50,
+            _ => return None,
+        })
+    }
 
     /// slotPlus: a day's play in a locked Kid Mode.
     pub const ALLOWANCE: [QuickValue; 7] = [
@@ -2012,7 +2447,13 @@ impl QuickValue {
         })
     }
 
+    /// The value, in the chosen language (`crate::lang`).
     pub fn text(self) -> &'static str {
+        crate::lang::t(self.english())
+    }
+
+    /// The value in English.
+    pub fn english(self) -> &'static str {
         match self {
             QuickValue::Speed1_5 => "1.5×",
             QuickValue::Speed2 => "2×",
@@ -2021,6 +2462,9 @@ impl QuickValue {
             QuickValue::Speed6 => "6×",
             QuickValue::On => "On",
             QuickValue::Auto => "Auto",
+            QuickValue::RumbleLow => "Low",
+            QuickValue::RumbleMedium => "Medium",
+            QuickValue::RumbleHigh => "High",
             QuickValue::Off => "Off",
             QuickValue::Speed1_5Sound => "1.5× Sound",
             QuickValue::Speed2Sound => "2× Sound",
@@ -2042,6 +2486,96 @@ impl QuickValue {
             QuickValue::CoreArqSnes => "arqSNES",
             QuickValue::CorePicoDrive => "PicoDrive",
             QuickValue::CoreGearsystem => "Gearsystem",
+            QuickValue::Cap80 => "80%",
+            QuickValue::Cap70 => "70%",
+            QuickValue::Cap60 => "60%",
+            QuickValue::Cap50 => "50%",
+            QuickValue::TapSwitcher => "Cart Switcher",
+            QuickValue::TapStates => "States",
+            QuickValue::Clock12At1800 => "6:00 PM",
+            QuickValue::Clock24At1800 => "18:00",
+            QuickValue::Clock12At1815 => "6:15 PM",
+            QuickValue::Clock24At1815 => "18:15",
+            QuickValue::Clock12At1830 => "6:30 PM",
+            QuickValue::Clock24At1830 => "18:30",
+            QuickValue::Clock12At1845 => "6:45 PM",
+            QuickValue::Clock24At1845 => "18:45",
+            QuickValue::Clock12At1900 => "7:00 PM",
+            QuickValue::Clock24At1900 => "19:00",
+            QuickValue::Clock12At1915 => "7:15 PM",
+            QuickValue::Clock24At1915 => "19:15",
+            QuickValue::Clock12At1930 => "7:30 PM",
+            QuickValue::Clock24At1930 => "19:30",
+            QuickValue::Clock12At1945 => "7:45 PM",
+            QuickValue::Clock24At1945 => "19:45",
+            QuickValue::Clock12At2000 => "8:00 PM",
+            QuickValue::Clock24At2000 => "20:00",
+            QuickValue::Clock12At2015 => "8:15 PM",
+            QuickValue::Clock24At2015 => "20:15",
+            QuickValue::Clock12At2030 => "8:30 PM",
+            QuickValue::Clock24At2030 => "20:30",
+            QuickValue::Clock12At2045 => "8:45 PM",
+            QuickValue::Clock24At2045 => "20:45",
+            QuickValue::Clock12At2100 => "9:00 PM",
+            QuickValue::Clock24At2100 => "21:00",
+            QuickValue::Clock12At2115 => "9:15 PM",
+            QuickValue::Clock24At2115 => "21:15",
+            QuickValue::Clock12At2130 => "9:30 PM",
+            QuickValue::Clock24At2130 => "21:30",
+            QuickValue::Clock12At2145 => "9:45 PM",
+            QuickValue::Clock24At2145 => "21:45",
+            QuickValue::Clock12At2200 => "10:00 PM",
+            QuickValue::Clock24At2200 => "22:00",
+            QuickValue::Clock12At2215 => "10:15 PM",
+            QuickValue::Clock24At2215 => "22:15",
+            QuickValue::Clock12At2230 => "10:30 PM",
+            QuickValue::Clock24At2230 => "22:30",
+            QuickValue::Clock12At2245 => "10:45 PM",
+            QuickValue::Clock24At2245 => "22:45",
+            QuickValue::Clock12At2300 => "11:00 PM",
+            QuickValue::Clock24At2300 => "23:00",
+            QuickValue::Clock12At0500 => "5:00 AM",
+            QuickValue::Clock24At0500 => "05:00",
+            QuickValue::Clock12At0515 => "5:15 AM",
+            QuickValue::Clock24At0515 => "05:15",
+            QuickValue::Clock12At0530 => "5:30 AM",
+            QuickValue::Clock24At0530 => "05:30",
+            QuickValue::Clock12At0545 => "5:45 AM",
+            QuickValue::Clock24At0545 => "05:45",
+            QuickValue::Clock12At0600 => "6:00 AM",
+            QuickValue::Clock24At0600 => "06:00",
+            QuickValue::Clock12At0615 => "6:15 AM",
+            QuickValue::Clock24At0615 => "06:15",
+            QuickValue::Clock12At0630 => "6:30 AM",
+            QuickValue::Clock24At0630 => "06:30",
+            QuickValue::Clock12At0645 => "6:45 AM",
+            QuickValue::Clock24At0645 => "06:45",
+            QuickValue::Clock12At0700 => "7:00 AM",
+            QuickValue::Clock24At0700 => "07:00",
+            QuickValue::Clock12At0715 => "7:15 AM",
+            QuickValue::Clock24At0715 => "07:15",
+            QuickValue::Clock12At0730 => "7:30 AM",
+            QuickValue::Clock24At0730 => "07:30",
+            QuickValue::Clock12At0745 => "7:45 AM",
+            QuickValue::Clock24At0745 => "07:45",
+            QuickValue::Clock12At0800 => "8:00 AM",
+            QuickValue::Clock24At0800 => "08:00",
+            QuickValue::Clock12At0815 => "8:15 AM",
+            QuickValue::Clock24At0815 => "08:15",
+            QuickValue::Clock12At0830 => "8:30 AM",
+            QuickValue::Clock24At0830 => "08:30",
+            QuickValue::Clock12At0845 => "8:45 AM",
+            QuickValue::Clock24At0845 => "08:45",
+            QuickValue::Clock12At0900 => "9:00 AM",
+            QuickValue::Clock24At0900 => "09:00",
+            QuickValue::Clock12At0915 => "9:15 AM",
+            QuickValue::Clock24At0915 => "09:15",
+            QuickValue::Clock12At0930 => "9:30 AM",
+            QuickValue::Clock24At0930 => "09:30",
+            QuickValue::Clock12At0945 => "9:45 AM",
+            QuickValue::Clock24At0945 => "09:45",
+            QuickValue::Clock12At1000 => "10:00 AM",
+            QuickValue::Clock24At1000 => "10:00",
             QuickValue::Lcd3x => "LCD",
             QuickValue::Grid => "Grid",
             QuickValue::Dot => "Dot",
@@ -2206,17 +2740,21 @@ pub fn quick_label_face(row: QuickRow, lit: bool) -> UndoFace {
 /// What the Turbo A and Turbo B rows are called while a WonderSwan game is
 /// playing. Its X and Y are also the Y pad with R1 held and the X pad in
 /// vertical games, so they are named as buttons, not as turbo.
-pub const WS_TURBO_LABELS: [&str; 2] = ["X Button", "Y Button"];
+pub const WS_TURBO_LABELS: [&str; 2] = [to_translate("X Button"), to_translate("Y Button")];
 
 pub fn ws_turbo_label_faces() -> [[UndoFace; 2]; 2] {
-    WS_TURBO_LABELS.map(|t| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t, ink)))
+    WS_TURBO_LABELS.map(|l| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t(l), ink)))
 }
 
 /// The Pokémon mini's own names for the L, R and Select rows on the In-Game controls page.
-pub const PM_BUTTON_LABELS: [&str; 3] = ["Shake", "C Button", "Power"];
+pub const PM_BUTTON_LABELS: [&str; 3] = [
+    to_translate("Shake"),
+    to_translate("C Button"),
+    to_translate("Power"),
+];
 
 pub fn pm_button_label_faces() -> [[UndoFace; 2]; 3] {
-    PM_BUTTON_LABELS.map(|t| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t, ink)))
+    PM_BUTTON_LABELS.map(|l| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t(l), ink)))
 }
 
 fn cap_centre(label: &fontdue::Font, h: u32) -> f32 {
@@ -2405,40 +2943,69 @@ pub(crate) fn quick_text_face(label: &str, colour: [u8; 3]) -> UndoFace {
 pub fn quick_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Change",
+            t("Change"),
             hint,
             false,
         ),
-        with_hint(button_face(ButtonLegend::A), "Open", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Resume", hint, true),
-        with_hint(button_face(ButtonLegend::X), "Restart", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Set", hint, false),
-        with_hint(button_face(ButtonLegend::X), "Clear", hint, false),
-        with_hint(button_face(ButtonLegend::Y), "Reset All", hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Open"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Resume"), hint, true),
+        with_hint(button_face(ButtonLegend::X), t("Restart"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Set"), hint, false),
+        with_hint(button_face(ButtonLegend::X), t("Clear"), hint, false),
+        with_hint(button_face(ButtonLegend::Y), t("Reset All"), hint, true),
     ]
 }
 
 pub fn picking_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
-        with_hint(button_face(ButtonLegend::A), "Select", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Unselect", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
-        with_hint(button_face(ButtonLegend::A), "Add", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Keep", hint, true),
-        with_hint(button_face(ButtonLegend::A), "Remove", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Drop", hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Select"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Unselect"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Add"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Keep"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Remove"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Drop"), hint, false),
     ]
+}
+
+/// slotPlus 3.4: B Back and A Swap, under the cart switcher.
+pub fn swap_legend_faces(ink: [u8; 3]) -> [UndoFace; 2] {
+    pick_legend_faces(ink, t("Back"), t("Swap"))
+}
+
+/// slotPlus 3.4: B and A, each with its word, for a choice made at the foot of the screen.
+pub fn pick_legend_faces(ink: [u8; 3], back: &str, go: &str) -> [UndoFace; 2] {
+    [
+        with_hint(button_face(ButtonLegend::B), back, Some(ink), true),
+        with_hint(button_face(ButtonLegend::A), go, Some(ink), false),
+    ]
+}
+
+/// slotPlus 3.4: Add Game to PokeDaisy's legends: B Back and A Add on its reel, then B
+/// Cancel, X Copy and A Move under its question.
+pub fn daisy_legend_faces(ink: [u8; 3]) -> [UndoFace; 5] {
+    [
+        with_hint(button_face(ButtonLegend::B), t("Back"), Some(ink), true),
+        with_hint(button_face(ButtonLegend::A), t("Add"), Some(ink), false),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), Some(ink), true),
+        with_hint(button_face(ButtonLegend::X), t("Copy"), Some(ink), false),
+        with_hint(button_face(ButtonLegend::A), t("Move"), Some(ink), false),
+    ]
+}
+
+fn t_add(n: usize) -> String {
+    crate::lang::tf("Add {n}", &[("n", &n.to_string())])
 }
 
 pub fn add_legend(ink: [u8; 3], n: usize) -> UndoFace {
     with_hint(
         button_face(ButtonLegend::Start),
-        &format!("Add {n}"),
+        &t_add(n),
         Some(ink),
         false,
     )
@@ -2486,18 +3053,18 @@ pub fn quick_description_face(lines: &[&str]) -> UndoFace {
 pub fn core_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
     let hint = Some(ink);
     vec![
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Swap",
+            t("Swap"),
             hint,
             true,
         ),
-        with_hint(button_face(ButtonLegend::A), "Choose", hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Choose"), hint, false),
         // The Lynx rotation picker's chip goes any of four ways.
-        with_hint(four_way(), "Swap", hint, true),
+        with_hint(four_way(), t("Swap"), hint, true),
         // slotPlus: SELECT prints the game's achievement set.
-        with_hint(button_face(ButtonLegend::Select), "Print", hint, false),
+        with_hint(button_face(ButtonLegend::Select), t("Print"), hint, false),
     ]
 }
 
@@ -2505,66 +3072,66 @@ pub fn core_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
 pub fn link_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
     let hint = Some(ink);
     vec![
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
-        with_hint(button_face(ButtonLegend::Select), "Mode", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
+        with_hint(button_face(ButtonLegend::Select), t("Mode"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Swap",
+            t("Swap"),
             hint,
             false,
         ),
-        with_hint(button_face(ButtonLegend::A), "Link", hint, false),
-        with_hint(button_face(ButtonLegend::A), "OK", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
-        with_hint(button_face(ButtonLegend::A), "End Link", hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Link"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("OK"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("End Link"), hint, false),
     ]
 }
 
 pub fn clock_legend_faces(ink: [u8; 3]) -> [UndoFace; 6] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::A), "Done", hint, false),
-        with_hint(up_down_pair(), "Change", hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Done"), hint, false),
+        with_hint(up_down_pair(), t("Change"), hint, false),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Page",
+            t("Page"),
             hint,
             false,
         ),
-        with_hint(button_face(ButtonLegend::A), "Change", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Select", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Done", hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Change"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Select"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Done"), hint, true),
     ]
 }
 
 pub fn repair_legends(ink: [u8; 3]) -> [UndoFace; 2] {
-    prompt_legends(ink, "Not now", "Repair")
+    prompt_legends(ink, t("Not now"), t("Repair"))
 }
 
 pub fn update_legends(ink: [u8; 3]) -> [UndoFace; 3] {
-    let [cancel, install] = prompt_legends(ink, "Cancel", "Install");
+    let [cancel, install] = prompt_legends(ink, t("Cancel"), t("Install"));
     [
         cancel,
         install,
-        with_hint(button_face(ButtonLegend::B), "Back", Some(ink), true),
+        with_hint(button_face(ButtonLegend::B), t("Back"), Some(ink), true),
     ]
 }
 
 pub fn delete_legends(ink: [u8; 3]) -> [UndoFace; 2] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Keep", hint, true),
-        with_hint(button_face(ButtonLegend::X), "Delete", hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Keep"), hint, true),
+        with_hint(button_face(ButtonLegend::X), t("Delete"), hint, false),
     ]
 }
 
 pub fn fetch_choice_legends(ink: [u8; 3]) -> [UndoFace; 2] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Pick",
+            t("Pick"),
             hint,
             false,
         ),
@@ -2572,7 +3139,7 @@ pub fn fetch_choice_legends(ink: [u8; 3]) -> [UndoFace; 2] {
 }
 
 pub fn fetch_legends(ink: [u8; 3]) -> UndoFace {
-    with_hint(button_face(ButtonLegend::B), "Stop", Some(ink), true)
+    with_hint(button_face(ButtonLegend::B), t("Stop"), Some(ink), true)
 }
 
 fn small_button(which: ButtonLegend) -> UndoFace {
@@ -2587,7 +3154,7 @@ fn small_button(which: ButtonLegend) -> UndoFace {
 }
 
 pub fn print_stop_legend(ink: [u8; 3]) -> UndoFace {
-    with_hint(small_button(ButtonLegend::B), "Stop", Some(ink), true)
+    with_hint(small_button(ButtonLegend::B), t("Stop"), Some(ink), true)
 }
 
 /// slotPlus: the achievement printout's own legends, printed on the paper: Up/Down to
@@ -2599,8 +3166,28 @@ pub fn print_list_legends(ink: [u8; 3]) -> [UndoFace; 2] {
     let rgba = crate::art::cover_rgba(&pair.rgba, pair.w, pair.h, w, h).unwrap_or_default();
     let small = UndoFace { rgba, w, h };
     [
-        with_hint(small, "Scroll", Some(ink), true),
-        with_hint(small_button(ButtonLegend::B), "Done", Some(ink), true),
+        with_hint(small, t("Scroll"), Some(ink), true),
+        with_hint(small_button(ButtonLegend::B), t("Done"), Some(ink), true),
+    ]
+}
+
+/// slotPlus 3.4: Y Easy Read, on an achievement list's sheet.
+pub fn print_easy_legend(ink: [u8; 3]) -> UndoFace {
+    with_hint(
+        small_button(ButtonLegend::Y),
+        t("Easy Read"),
+        Some(ink),
+        true,
+    )
+}
+
+/// slotPlus 3.4: the readable list's legends: Scroll, Y Paper, B Done.
+pub fn print_easy_back_legends(ink: [u8; 3]) -> Vec<UndoFace> {
+    let [scroll, done] = print_list_legends(ink);
+    vec![
+        scroll,
+        with_hint(small_button(ButtonLegend::Y), t("Paper"), Some(ink), true),
+        done,
     ]
 }
 
@@ -2612,14 +3199,14 @@ pub fn small_prompt_legends(ink: [u8; 3], no: &str, yes: &str) -> [UndoFace; 2] 
 }
 
 pub fn fetch_skip_legend(ink: [u8; 3]) -> UndoFace {
-    with_hint(button_face(ButtonLegend::X), "Skip", Some(ink), false)
+    with_hint(button_face(ButtonLegend::X), t("Skip"), Some(ink), false)
 }
 
 /// slotPlus: Download Achievement Sets' X, which downloads every set again.
 pub fn ra_refresh_legend(ink: [u8; 3]) -> UndoFace {
     with_hint(
         button_face(ButtonLegend::X),
-        "Refresh All",
+        t("Refresh All"),
         Some(ink),
         false,
     )
@@ -2888,6 +3475,9 @@ pub struct QuickMenu<'a> {
     pub hidden: &'a [QuickRow],
     /// slotPlus: rows whose new-in-this-version dot has been cleared.
     pub seen: &'a [QuickRow],
+    /// slotPlus 3.4: rows that wear the blue dot for something waiting (Check for Updates, when
+    /// a newer version is out), with every row on the way to them.
+    pub alert: &'a [QuickRow],
     /// slotPlus: rows shown greyed out, which can be reached but not opened.
     pub disabled: &'a [QuickRow],
     /// A WonderSwan game is playing, so the turbo rows are named X and Y.
@@ -2901,9 +3491,12 @@ pub struct QuickMenu<'a> {
     /// slotPlus: the RetroAchievements page's Username, Password and Cheevo Mode values, then
     /// Download Achievement Sets' five.
     pub achievements: [Option<[(TexId, u32, u32); 2]>; 8],
-    pub romm: [Option<[(TexId, u32, u32); 2]>; 4],
+    /// RomM's four values, then (slotPlus 3.4) RetroShelf's own row and its Status.
+    pub romm: [Option<[(TexId, u32, u32); 2]>; 6],
     pub kid_shelf: Option<[(TexId, u32, u32); 2]>,
     pub nickname: Option<[(TexId, u32, u32); 2]>,
+    /// slotPlus 3.4: the Language row's value, the language's own name.
+    pub language: Option<[(TexId, u32, u32); 2]>,
     pub faces: Option<&'a QuickMenuFaces>,
     pub ground: Option<MenuGround>,
     pub palette: Option<[(TexId, u32, u32); 2]>,
@@ -2991,7 +3584,7 @@ impl QuickMenu<'_> {
                     alpha: if greyed { GREYED_ALPHA } else { 1.0 },
                 });
                 // slotPlus: new in this version: a blue dot between the pointer and the label.
-                if row.marked_new(self.hidden, self.seen) {
+                if row.marked_new(self.hidden, self.seen) || row.alerted(self.hidden, self.alert) {
                     let (tex, dw, dh) = faces.new_dot;
                     let dx = x + pad - NEW_DOT_GAP - dw as f32;
                     out.push(Draw::Tex {
@@ -3019,6 +3612,8 @@ impl QuickMenu<'_> {
                 }
                 QuickRow::RommPort => self.romm[2].map(|c| c[lit as usize]),
                 QuickRow::RommStatus => self.romm[3].map(|c| c[lit as usize]),
+                QuickRow::RetroShelf => self.romm[4].map(|c| c[lit as usize]),
+                QuickRow::ShelfStatus => self.romm[5].map(|c| c[lit as usize]),
                 QuickRow::RaUsername => self.achievements[0].map(|c| c[lit as usize]),
                 QuickRow::RaPassword => self.achievements[1].map(|c| c[lit as usize]),
                 // Casual is the only mode, so its value stays dim even when lit.
@@ -3030,6 +3625,7 @@ impl QuickMenu<'_> {
                 QuickRow::RaSetsBadges => self.achievements[7].map(|c| c[1]),
                 QuickRow::KidShelf => self.kid_shelf.map(|c| c[lit as usize]),
                 QuickRow::Nickname => self.nickname.map(|c| c[lit as usize]),
+                QuickRow::Language => self.language.map(|c| c[lit as usize]),
                 QuickRow::Palette | QuickRow::GbPalette => self.palette.map(|c| c[lit as usize]),
                 QuickRow::GbaBezel => self.gba_bezel.map(|c| c[lit as usize]),
                 QuickRow::GbBezel => self.gb_bezel.map(|c| c[lit as usize]),

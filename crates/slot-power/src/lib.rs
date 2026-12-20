@@ -7,16 +7,18 @@ macro_rules! eprintln {
 
 mod device;
 mod motor;
+mod panel_rate;
 mod power;
 mod sim;
 
 pub use device::{
     card_kernel_lines, card_mount_in, has_bit, headphones_in, module_listed, motor_change,
-    mounted_path, read_only, read_only_in, record_first_frame, rumble_node, stage_repair,
-    take_repair_result, trace_first_frame, uptime_seconds, usb_card, CardMount, DevicePlatform,
-    SOUND_CARDS,
+    mounted_path, read_only, read_only_in, record_first_frame, rumble_duty, rumble_magnitude,
+    rumble_node, stage_repair, take_repair_result, trace_first_frame, uptime_seconds, usb_card,
+    CardMount, DevicePlatform, SOUND_CARDS,
 };
 pub use motor::Motor;
+pub use panel_rate::{PanelRate, PANEL_RATE_DIR};
 pub use power::Power;
 pub use sim::SimPlatform;
 
@@ -70,6 +72,14 @@ pub trait Platform: Send {
     fn set_network_time(&mut self, _on: bool) {}
 
     fn set_rumble(&mut self, strength: u16);
+
+    /// slotPlus 3.4: whether the motor's strength can be set (BaseOS 1.6's pulsed motor).
+    fn rumble_levels(&self) -> bool {
+        false
+    }
+
+    /// slotPlus 3.4: the motor's strength: 0 Low, 1 Medium, 2 High.
+    fn set_rumble_level(&mut self, _level: u8) {}
 
     fn relink_adb(&mut self) -> bool {
         false

@@ -42,3 +42,15 @@ pub fn write(
 pub fn forget(root: &Path, platform: Platform, stem: &str) {
     let _ = std::fs::remove_file(path(root, platform, stem));
 }
+
+/// slotPlus 3.4: a game renamed takes its own screen settings with it (`to`), and a game
+/// deleted takes them away (None).
+pub fn carry(root: &Path, platform: Platform, stem: &str, to: Option<&str>) {
+    let from = path(root, platform, stem);
+    match to {
+        Some(new) if from.exists() => {
+            let _ = std::fs::rename(&from, path(root, platform, new));
+        }
+        _ => forget(root, platform, stem),
+    }
+}

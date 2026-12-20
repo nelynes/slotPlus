@@ -113,10 +113,10 @@ fn splore_board_picks_integer_or_fill() {
     );
 }
 
-/// PICO-8's shader is Off or Shimmerless, Shimmerless to start with; anything else on the card
-/// falls back to it.
+/// PICO-8's shader is Off, LCD (slotPlus 3.4) or Shimmerless, Shimmerless to start with;
+/// anything else on the card falls back to it.
 #[test]
-fn pico8_shader_is_off_or_shimmerless() {
+fn pico8_shader_is_off_lcd_or_shimmerless() {
     use slot_store::{read_slot_state, write_slot_state, Shader, SlotState};
     let d = card_with_pico8();
     assert_eq!(SlotState::default().shader_pico8, Shader::Shimmerless);
@@ -129,6 +129,8 @@ fn pico8_shader_is_off_or_shimmerless() {
     let file = d.path().join("Config/slot.state");
     let text = std::fs::read_to_string(&file).unwrap();
     std::fs::write(&file, text.replace("shader_pico8=off", "shader_pico8=lcd3x")).unwrap();
+    assert_eq!(read_slot_state(d.path()).shader_pico8, Shader::Lcd3x);
+    std::fs::write(&file, text.replace("shader_pico8=off", "shader_pico8=grid")).unwrap();
     assert_eq!(read_slot_state(d.path()).shader_pico8, Shader::Shimmerless);
 }
 
@@ -267,4 +269,71 @@ fn holding_x_on_a_pico8_cart_deletes_it() {
     assert!(!stems.contains(&"Aardvark"), "{stems:?}");
     assert!(stems.contains(&"Bandicoot"), "{stems:?}");
     assert!(d.path().join("Games/PICO8/Bandicoot.p8").exists());
+}
+
+/// slotPlus 3.4: a fake-08 game's L1 fills the screen's height, square (480x480 on the RG SP),
+/// as PICO-8's own Fill does, and R1 puts it back to 3x.
+#[test]
+fn l1_fills_a_fake08_games_height_and_r1_puts_it_back() {
+    use slot_input::Action;
+    use slot_store::{write_slot_state, Platform, SlotState};
+    let d = common::tmp_root_with_carts(&[]);
+    std::fs::create_dir_all(d.path().join("Games/PICO8")).unwrap();
+    std::fs::write(d.path().join("Games/PICO8/Aardvark.p8"), b"__lua__\n").unwrap();
+    write_slot_state(
+        d.path(),
+        &SlotState {
+            cart: Some("Aardvark".into()),
+            cart_platform: Some(Platform::Pico8),
+            clock_set: true,
+            ..SlotState::default()
+        },
+    )
+    .unwrap();
+    let mut a = slot::app::App::boot(d.path());
+    a.set_panel((720, 480));
+    a.set_platform(Platform::Pico8);
+    a.set_snapshot(common::StubSnapshot::boxed());
+    a.on_core_ready();
+    for _ in 0..120 {
+        a.update(1.0 / 60.0);
+    }
+    assert!(matches!(a.phase(), Phase::Playing { .. }), "{:?}", a.phase());
+    assert_eq!(a.game_layout().rect, [168.0, 48.0, 384.0, 384.0], "3x to start");
+    assert!(a.takes_from_the_game(Action::GbaDown(Btn::L1)));
+    a.apply(Action::GbaDown(Btn::L1));
+    a.apply(Action::GbaUp(Btn::L1));
+    a.update(1.0 / 60.0);
+    assert_eq!(a.game_layout().rect, [120.0, 0.0, 480.0, 480.0], "L1 fills the height");
+    a.apply(Action::GbaDown(Btn::R1));
+    a.apply(Action::GbaUp(Btn::R1));
+    a.update(1.0 / 60.0);
+    assert_eq!(a.game_layout().rect, [168.0, 48.0, 384.0, 384.0], "R1, 3x again");
+    // The in-game Screen page's Stretch row is PICO-8's Fill, the same as L1 and R1, and the
+    // game keeps it.
+    use slot_ui::{QuickRow, QuickValue};
+    assert_eq!(a.quick_value(QuickRow::Stretch), Some(QuickValue::Off));
+    assert!(!a.in_game_hidden().contains(&QuickRow::Stretch));
+    a.apply(Action::QuickMenu);
+    for step in [QuickRow::Settings, QuickRow::PlayScreen, QuickRow::Stretch] {
+        for _ in 0..12 {
+            if a.in_game_menu() == Some(step) {
+                break;
+            }
+            a.apply(Action::GbaDown(Btn::Down));
+            a.apply(Action::GbaUp(Btn::Down));
+        }
+        assert_eq!(a.in_game_menu(), Some(step), "never reached {step:?}");
+        if step != QuickRow::Stretch {
+            a.apply(Action::GbaDown(Btn::A));
+            a.apply(Action::GbaUp(Btn::A));
+        }
+    }
+    a.apply(Action::GbaDown(Btn::Right));
+    a.apply(Action::GbaUp(Btn::Right));
+    assert_eq!(a.quick_value(QuickRow::Stretch), Some(QuickValue::On));
+    assert_eq!(
+        slot::video_mode::chosen_video_mode(d.path(), "Aardvark"),
+        Some(slot::video_mode::VideoMode::Stretch)
+    );
 }

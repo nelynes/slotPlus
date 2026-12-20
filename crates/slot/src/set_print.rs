@@ -7,6 +7,7 @@
 //! A screenshot prints the same way, from the screenshot viewer, and is kept beside the
 //! screenshot it came from.
 
+use slot_ui::lang::{t, to_translate};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
@@ -14,6 +15,7 @@ use std::thread;
 use slot_input::Millis;
 use slot_store::{Cart, Zone};
 use slot_ui::printout::{PrintBadge, PrintList, PrintRow, PrintShot, Printout};
+use slot_ui::readable::Readable;
 use slot_ui::UndoFace;
 
 use crate::print_scene::{Cue, PrintFrame, PrintScene, PrintTextures};
@@ -27,6 +29,18 @@ const HOLD_MS: Millis = 280;
 const VIEW_PACE: Millis = 3;
 /// How quickly the shown list catches up with where it's going.
 const EASE_MS: f32 = 70.0;
+/// slotPlus 3.4: how long the readable list takes to come up over the paper, or go.
+const EASY_FADE_MS: Millis = 160;
+
+/// slotPlus 3.4: the readable list, shown over the paper, and where it was left.
+struct Easy {
+    /// When it came up, or when it began to go.
+    at: Millis,
+    on: bool,
+    shown: Option<usize>,
+    /// The paper's place in its list, kept while the readable list is up.
+    paper: (f32, f32),
+}
 
 pub struct SetPrint {
     built: Option<Receiver<Option<Printout>>>,
@@ -47,10 +61,22 @@ pub struct SetPrint {
     owed: Vec<Cue>,
     /// For tests: run the scene without the printer's textures.
     bare: bool,
+    easy: Option<Easy>,
 }
 
 const MONTHS: [&str; 12] = [
-    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    to_translate("JAN"),
+    to_translate("FEB"),
+    to_translate("MAR"),
+    to_translate("APR"),
+    to_translate("MAY"),
+    to_translate("JUN"),
+    to_translate("JUL"),
+    to_translate("AUG"),
+    to_translate("SEP"),
+    to_translate("OCT"),
+    to_translate("NOV"),
+    to_translate("DEC"),
 ];
 
 /// "16 NOV 2026", in the card's own time zone.
@@ -60,7 +86,7 @@ pub fn day_text(utc: u64, zone: Zone) -> String {
 
 fn local_day_text(local: i64) -> String {
     let (y, m, d) = slot_store::civil_from_days(local.div_euclid(86_400));
-    format!("{d} {} {y}", MONTHS[(m - 1).clamp(0, 11) as usize])
+    format!("{d} {} {y}", t(MONTHS[(m - 1).clamp(0, 11) as usize]))
 }
 
 /// "20 NOV 2026 · 10:45 PM": when a screenshot was taken, from its name, which is
@@ -121,7 +147,7 @@ pub fn build(root: &Path, cart: &Cart, zone: Zone, now: u64) -> Option<Printout>
         rows,
         printed: day_text(now, zone),
     };
-    Some(Printout::new(&list))
+    Some(Printout::new(&list).larger(Readable::new(&list)))
 }
 
 /// Where a printout is kept: beside the game's screenshots, named by when it was printed.
@@ -250,6 +276,7 @@ impl SetPrint {
             stop_asked: false,
             owed: Vec::new(),
             bare: false,
+            easy: None,
         }
     }
 
@@ -285,6 +312,10 @@ impl SetPrint {
             self.began = now;
             self.scene = Some(PrintScene::new(now));
         }
+        let large = self.printout.as_ref().is_some_and(Printout::is_larger);
+        if let Some(scene) = &mut self.scene {
+            scene.set_large(large);
+        }
         let t = self.clock(now);
         let up = self.shown.is_some();
         if let Some(scene) = self.scene.as_mut().filter(|_| !up) {
@@ -299,7 +330,10 @@ impl SetPrint {
     fn glide(&mut self, now: Millis) {
         let dt = now.saturating_sub(self.last) as f32;
         self.last = now;
-        let max = self.printout.as_ref().map_or(0, Printout::max_scroll) as f32;
+        let max = match self.easy_on() {
+            true => self.readable().map_or(0, Readable::max_scroll),
+            false => self.printout.as_ref().map_or(0, Printout::max_scroll),
+        } as f32;
         if let Some((dir, since)) = self.held {
             if now.saturating_sub(since) >= HOLD_MS {
                 self.target += dir * SPEED * dt / 1000.0;
@@ -315,6 +349,9 @@ impl SetPrint {
 
     /// The sheet to put on the paper, when the list has moved since it was last drawn.
     pub fn take_sheet(&mut self) -> Option<UndoFace> {
+        if self.easy_on() {
+            return None;
+        }
         let at = self.scroll.round() as usize;
         let p = self.printout.as_ref()?;
         if self.shown == Some(at) {
@@ -326,6 +363,84 @@ impl SetPrint {
 
     pub fn scroll(&self) -> f32 {
         self.scroll
+    }
+
+    fn readable(&self) -> Option<&Readable> {
+        self.printout.as_ref()?.readable()
+    }
+
+    /// slotPlus 3.4: whether the readable list is up (or coming up).
+    pub fn easy_on(&self) -> bool {
+        self.easy.as_ref().is_some_and(|e| e.on)
+    }
+
+    /// slotPlus 3.4: Y, once the sheet is down, swaps the paper for the readable list and
+    /// back. Only an achievement list has one.
+    pub fn toggle_easy(&mut self, now: Millis) {
+        if self.stop_asked || !self.resting(now) {
+            return;
+        }
+        let Some(easy_max) = self.readable().map(Readable::max_scroll) else {
+            return;
+        };
+        let paper_max = self.printout.as_ref().map_or(0, Printout::max_scroll);
+        self.held = None;
+        match self.easy.take() {
+            Some(e) if e.on => {
+                (self.scroll, self.target) = e.paper;
+                self.shown = None;
+                self.easy = Some(Easy {
+                    at: now,
+                    on: false,
+                    shown: None,
+                    paper: e.paper,
+                });
+            }
+            _ => {
+                // Open the readable list about where the paper was in its list.
+                let along = match paper_max {
+                    0 => 0.0,
+                    m => self.target / m as f32,
+                };
+                let paper = (self.scroll, self.target);
+                self.target = (along * easy_max as f32).round();
+                self.scroll = self.target;
+                self.easy = Some(Easy {
+                    at: now,
+                    on: true,
+                    shown: None,
+                    paper,
+                });
+            }
+        }
+    }
+
+    /// slotPlus 3.4: the readable list to show, when it has moved since it was last drawn.
+    pub fn take_easy(&mut self) -> Option<UndoFace> {
+        let at = self.scroll.round() as usize;
+        let face = {
+            let e = self.easy.as_ref().filter(|e| e.on)?;
+            if e.shown == Some(at) {
+                return None;
+            }
+            self.readable()?.window(at)
+        };
+        if let Some(e) = &mut self.easy {
+            e.shown = Some(at);
+        }
+        Some(face)
+    }
+
+    /// slotPlus 3.4: how much of the readable list shows over the paper, 0 to 1.
+    pub fn easy_alpha(&self, now: Millis) -> f32 {
+        let Some(e) = &self.easy else {
+            return 0.0;
+        };
+        let k = (now.saturating_sub(e.at) as f32 / EASY_FADE_MS as f32).min(1.0);
+        match e.on {
+            true => k,
+            false => 1.0 - k,
+        }
     }
 
     fn resting(&self, now: Millis) -> bool {
@@ -355,6 +470,9 @@ impl SetPrint {
 
     /// B puts it away.
     pub fn stop(&mut self, now: Millis) {
+        if self.easy_on() {
+            self.toggle_easy(now);
+        }
         self.stop_asked = true;
         self.held = None;
         let t = self.clock(now);
@@ -484,6 +602,82 @@ mod tests {
         p.hold(None, 60_010);
         run(&mut p, 60_000, 60_500);
         assert_eq!(p.scroll(), max - STEP);
+    }
+
+    fn larger() -> Printout {
+        let list = PrintList {
+            game: "Test".into(),
+            printed: "16 NOV 2026".into(),
+            rows: (0..30)
+                .map(|i| PrintRow {
+                    title: format!("Number {i}"),
+                    description: "Words".into(),
+                    points: 5,
+                    badge: None,
+                    earned: i % 2 == 0,
+                    date: None,
+                })
+                .collect(),
+        };
+        Printout::new(&list).larger(Readable::new(&list))
+    }
+
+    /// slotPlus 3.4: Y, once the sheet is down, swaps the paper for the readable list, which
+    /// scrolls on its own; Y again brings the paper back where it was.
+    #[test]
+    fn y_swaps_the_paper_for_the_readable_list_and_back() {
+        let mut p = SetPrint::with(larger(), 0);
+        run(&mut p, 0, 600);
+        p.toggle_easy(600);
+        assert!(!p.easy_on(), "not while it's still printing");
+
+        run(&mut p, 600, 8_000);
+        p.hold(Some(1.0), 8_000);
+        p.hold(None, 8_010);
+        run(&mut p, 8_000, 8_500);
+        assert_eq!(p.scroll(), STEP);
+
+        p.toggle_easy(8_500);
+        assert!(p.easy_on());
+        assert!(p.take_easy().is_some(), "the readable list is drawn");
+        assert!(p.take_sheet().is_none(), "and the paper isn't");
+        assert_eq!(p.easy_alpha(8_500), 0.0);
+        assert_eq!(p.easy_alpha(8_500 + EASY_FADE_MS), 1.0, "it fades up");
+
+        p.hold(Some(1.0), 8_600);
+        run(&mut p, 8_500, 60_000);
+        let max = p.readable().unwrap().max_scroll() as f32;
+        assert_eq!(p.scroll(), max, "held, it runs to the readable list's end");
+        p.hold(None, 60_000);
+
+        p.toggle_easy(60_000);
+        assert!(!p.easy_on());
+        assert_eq!(p.scroll(), STEP, "the paper is where it was left");
+        assert!(p.take_sheet().is_some(), "and is drawn again");
+        assert_eq!(
+            p.easy_alpha(60_000 + EASY_FADE_MS),
+            0.0,
+            "the list fades out"
+        );
+    }
+
+    #[test]
+    fn only_an_achievement_list_has_the_readable_list() {
+        let mut p = SetPrint::with(long(), 0);
+        run(&mut p, 0, 8_000);
+        p.toggle_easy(8_000);
+        assert!(!p.easy_on());
+    }
+
+    #[test]
+    fn b_on_the_readable_list_puts_it_all_away() {
+        let mut p = SetPrint::with(larger(), 0);
+        run(&mut p, 0, 8_000);
+        p.toggle_easy(8_000);
+        p.stop(8_100);
+        assert!(!p.easy_on());
+        run(&mut p, 8_100, 12_000);
+        assert!(p.finished(12_000));
     }
 
     #[test]

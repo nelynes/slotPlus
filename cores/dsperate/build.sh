@@ -27,7 +27,7 @@ device_tune="-mcpu=cortex-a53"
 
 # Our patches onto DSperate itself: these beside the script for the pinned
 # DSperate, next/ for the newer one built beside it (DSPERATE_PATCHES=next).
-# The wrapper-* patches go onto either wrapper.
+# The wrapper-* patches go onto either wrapper, unless the patch set has its own (v46/).
 ds_patches="$here${DSPERATE_PATCHES:+/$DSPERATE_PATCHES}"
 
 # Every patch of ours this build applies: DSperate's, then the wrapper's.
@@ -37,7 +37,13 @@ our_patches() {
 		case "$(basename "$p")" in wrapper-*) continue ;; esac
 		echo "$p"
 	done
-	for p in "$here"/wrapper-*.patch; do
+	# A patch set with wrapper patches of its own (v46/, for the 4.6 wrapper, whose thread layout
+	# moved our wrapper patches' context) uses those; the others take the ones beside this script.
+	wrappers="$here"
+	for p in "$ds_patches"/wrapper-*.patch; do
+		[ -e "$p" ] && wrappers="$ds_patches"
+	done
+	for p in "$wrappers"/wrapper-*.patch; do
 		[ -e "$p" ] && echo "$p"
 	done
 }

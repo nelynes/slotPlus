@@ -470,7 +470,8 @@ pub fn mould_of(cart: &Cart) -> Mould {
             // Namco's and Konami's own cassettes, by the game.
             (slot_store::nes::Media::Famicom, _) => own_shape(cart).unwrap_or(Mould::Fc),
         },
-        Platform::Nds => Mould::Nds,
+        // slotPlus 3.4: PokeDaisy's DS games are DS cards too.
+        Platform::Nds | Platform::PdNds => Mould::Nds,
         Platform::Pm => Mould::Pm,
         Platform::Pico8 => Mould::Pico8,
         // slotPlus (GKD): the US SNES cart, the rounded Super Famicom cart, or a
@@ -598,6 +599,7 @@ pub fn mould_for(platform: Platform) -> Mould {
         // slotPlus: a PokeDaisy cart is its own system's cart.
         Platform::PdGba => Mould::Gba,
         Platform::PdGb | Platform::PdGbc => Mould::Notched,
+        Platform::PdNds => Mould::Nds,
     }
 }
 
@@ -673,7 +675,8 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
         | Platform::Nds
         | Platform::Pm
         | Platform::Pico8
-        | Platform::PdGba => None,
+        | Platform::PdGba
+        | Platform::PdNds => None,
         Platform::Gb | Platform::Gbc | Platform::PdGb | Platform::PdGbc => {
             Some(match cart.shell.map(|c| c.outline) {
                 Some(Outline::Notched) => GbShell::Notched,
@@ -1060,7 +1063,7 @@ fn ink_rgba(colour: [u8; 3], coverage: &[u8]) -> Vec<u8> {
 
 fn handwritten(s: &Spec, cart: &Cart) -> Option<CartFace> {
     #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
+    if cart.platform.hardware() == Platform::Nds {
         return None;
     }
     let (face, written) = hand_parts(s, cart)?;
@@ -1080,7 +1083,7 @@ fn handwritten(s: &Spec, cart: &Cart) -> Option<CartFace> {
 
 pub fn writes_by_hand(cart: &Cart) -> bool {
     #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
+    if cart.platform.hardware() == Platform::Nds {
         return false;
     }
     cart.label.is_none() && crate::hand::hand_font().is_some()
@@ -1097,7 +1100,7 @@ pub struct HandReveal {
 pub fn hand_reveal(cart: &Cart, frames: u32) -> Option<HandReveal> {
     let s = spec(shape_of(cart));
     #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
+    if cart.platform.hardware() == Platform::Nds {
         return None;
     }
     let (mut blank, written) = hand_parts(&s, cart)?;
@@ -1120,6 +1123,10 @@ pub fn hand_reveal(cart: &Cart, frames: u32) -> Option<HandReveal> {
 
 pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     let s = spec(shape_of(cart));
+    // slotPlus 3.4: the PokeDaisy shelf's "Add Game to PokeDaisy": only a cart's outline.
+    if slot_store::pokedaisy_add::is_add_cart(cart) {
+        return outline_face(&s, cart);
+    }
     // slotPlus 3.3: a PICO-8 cart's label is its own picture, name and author, read from the
     // cart; never written by hand.
     let art = match cart.platform {
@@ -1139,7 +1146,7 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     let label = match art {
         Some(rgba) => rgba,
         #[cfg(feature = "nds")]
-        None if cart.platform == Platform::Nds => banner_label(&s, cart),
+        None if cart.platform.hardware() == Platform::Nds => banner_label(&s, cart),
         None => {
             let title = label_text(cart);
             generated_label(&s, &title, label_colour(&title))
@@ -1148,6 +1155,51 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     paste_label_at(&s, &mut face, &label, k);
     decal_at(&s, &mut face, k);
     clip_at(&s, &mut face, k);
+    face
+}
+
+/// slotPlus 3.4: a cart drawn as its dashed outline only, with its words written inside it
+/// in chalk: the shelf's "Add Game to PokeDaisy".
+fn outline_face(s: &Spec, cart: &Cart) -> CartFace {
+    const INK: [u8; 3] = [0xee, 0xec, 0xe6];
+    let (w, h) = (s.w as usize, s.h as usize);
+    let inside = |x: i64, y: i64| {
+        x >= 0
+            && y >= 0
+            && (x as usize) < w
+            && (y as usize) < h
+            && s.mask[y as usize * w + x as usize] > 127
+    };
+    let mut rgba = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            if !inside(x as i64, y as i64) {
+                continue;
+            }
+            // Within three pixels of the edge, and along a dash: 14 on, 8 off around it.
+            let edge = (1..=3).any(|d| {
+                [(-d, 0), (d, 0), (0, -d), (0, d)]
+                    .iter()
+                    .any(|(dx, dy)| !inside(x as i64 + dx, y as i64 + dy))
+            });
+            if edge && (x + y) % 22 < 14 {
+                let o = (y * w + x) * 4;
+                rgba[o..o + 3].copy_from_slice(&INK);
+                rgba[o + 3] = 200;
+            }
+        }
+    }
+    let mut face = CartFace {
+        rgba,
+        w: s.w,
+        h: s.h,
+    };
+    if let Some(font) = crate::hand::hand_font() {
+        let (_, _, lw, lh) = s.label;
+        let words = crate::lang::t("Add Game to PokeDaisy");
+        let written = font.write(words, &[], &cart.stem, lw, lh, [0x30, 0x30, 0x30]);
+        paste_ink_at(s, &mut face, INK, &written.ink, 1);
+    }
     face
 }
 
@@ -1242,12 +1294,16 @@ pub fn label_colour(title: &str) -> [u8; 3] {
 pub fn label_text(cart: &Cart) -> String {
     // slotPlus: the music cart's name is its own, not its stem's.
     if slot_store::music::is_music(cart) {
-        return slot_store::music::MUSIC_CAPTION.to_string();
+        return slot_store::music::caption(cart).to_string();
     }
     // slotPlus 3.3: a PICO-8 cart's name is the one its code gives.
     // A picture cart's stem keeps the `.p8` of `<name>.p8.png`, which isn't shown.
     if slot_store::pico8::is_splore(cart) {
         return slot_store::pico8::SPLORE_STEM.to_string();
+    }
+    // slotPlus 3.4: the name the player gave it on the handheld.
+    if let Some(name) = slot_store::names::name_of(&cart.rom) {
+        return name;
     }
     if cart.platform == Platform::Pico8 {
         if let Some(title) = crate::pico8::cached(&cart.rom).title.clone() {

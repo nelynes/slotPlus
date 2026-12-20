@@ -83,7 +83,21 @@ impl StateRing {
 
     pub fn write_resume(&self, state: &[u8]) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
+        // slotPlus 3.4: a picture of an earlier resume state is no picture of this one.
+        let _ = std::fs::remove_file(self.path(RESUME, THUMB_EXT));
         atomic_write(&self.path(RESUME, STATE_EXT), state)
+    }
+
+    /// slotPlus 3.4: the picture of the game as the resume state left it, taken as the cart
+    /// came out; the cart switcher shows it.
+    pub fn write_resume_thumb(&self, png: &[u8]) -> std::io::Result<()> {
+        atomic_write(&self.path(RESUME, THUMB_EXT), png)
+    }
+
+    /// slotPlus 3.4: that picture, while there is a resume state it belongs to.
+    pub fn resume_thumb(&self) -> Option<PathBuf> {
+        let thumb = self.path(RESUME, THUMB_EXT);
+        (self.has_resume() && thumb.is_file()).then_some(thumb)
     }
 
     pub fn read_resume(&self) -> std::io::Result<Option<Vec<u8>>> {
@@ -112,6 +126,7 @@ impl StateRing {
         }
         let to = self.free_refused(stamp);
         std::fs::rename(&from, &to)?;
+        let _ = std::fs::remove_file(self.path(RESUME, THUMB_EXT));
         sync_dir(&to);
         Ok(Some(to))
     }

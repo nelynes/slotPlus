@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use slot_ui::lang::t;
 use slot_gfx::{Compositor, Draw, TexId, OUT_H, OUT_W};
 
 const PAPER: &[u8] = include_bytes!("../assets/paper.png");
@@ -82,8 +83,9 @@ pub struct Frontend {
     quick_clock: QuickClock,
     quick_network: QuickClock,
     quick_achievements: [QuickClock; 8],
-    quick_romm: [QuickClock; 4],
+    quick_romm: [QuickClock; 6],
     quick_kid_shelf: QuickClock,
+    quick_language: QuickClock,
     quick_nickname: QuickClock,
     invite: InviteSync,
     networks: crate::network_faces::NetworkSync,
@@ -222,15 +224,15 @@ fn sync_studio(app: &mut App, compositor: &mut Compositor, st: &mut StudioSync) 
     if !st.setup {
         st.setup = true;
         for (legend, glyph, word) in [
-            (Legend::Back, G::B, "Back"),
-            (Legend::Open, G::A, "Open"),
-            (Legend::Apply, G::A, "Apply"),
-            (Legend::Write, G::A, "Write"),
-            (Legend::Change, G::LeftRight, "Change"),
-            (Legend::ChangeVertical, G::UpDown, "Change"),
-            (Legend::Move, G::LeftRight, "Move"),
-            (Legend::Reset, G::X, "Reset"),
-            (Legend::Hex, G::Y, "Hex"),
+            (Legend::Back, G::B, t("Back")),
+            (Legend::Open, G::A, t("Open")),
+            (Legend::Apply, G::A, t("Apply")),
+            (Legend::Write, G::A, t("Write")),
+            (Legend::Change, G::LeftRight, t("Change")),
+            (Legend::ChangeVertical, G::UpDown, t("Change")),
+            (Legend::Move, G::LeftRight, t("Move")),
+            (Legend::Reset, G::X, t("Reset")),
+            (Legend::Hex, G::Y, t("Hex")),
         ] {
             for (left, light) in [(true, false), (false, false), (true, true), (false, true)] {
                 let face = slot_ui::studio_legend(glyph, word, footer_ink(light), left);
@@ -397,6 +399,9 @@ fn sync_set_print(
     if let Some(sheet) = print.take_sheet() {
         have.set_paper_face(compositor, &sheet);
     }
+    if let Some(easy) = print.take_easy() {
+        have.set_easy_face(compositor, &easy);
+    }
 }
 
 fn sync_fetch_art(app: &mut App, compositor: &mut Compositor, st: &mut FetchSync) {
@@ -408,7 +413,7 @@ fn sync_fetch_art(app: &mut App, compositor: &mut Compositor, st: &mut FetchSync
         let mut set = |ink: [u8; 3]| {
             let [cancel, pick] = slot_ui::fetch_choice_legends(ink);
             let stop = slot_ui::fetch_legends(ink);
-            let [done, _] = prompt_legends(ink, "Done", "");
+            let [done, _] = prompt_legends(ink, t("Done"), "");
             let skip = slot_ui::fetch_skip_legend(ink);
             [up(cancel), up(pick), up(stop), up(done), up(skip)]
         };
@@ -567,6 +572,14 @@ struct Clocks {
     platform_tex: Option<TexId>,
     title: String,
     title_tex: Option<TexId>,
+    /// slotPlus 3.4: the cart switcher's title, the chosen game's name.
+    swap_title: String,
+    delete_ask: String,
+    delete_ask_tex: Option<TexId>,
+    swap_title_tex: Option<TexId>,
+    /// slotPlus 3.4: the picture behind the cart switcher, and the file it came from.
+    swap_peek: Option<std::path::PathBuf>,
+    swap_peek_tex: Option<TexId>,
     ink: [u8; 3],
 }
 
@@ -642,6 +655,16 @@ impl Frontend {
             platform.root().to_path_buf(),
             crate::romm::http_api,
         ));
+        // slotPlus 3.4: RetroShelf, which sends what's played to the player's account.
+        session
+            .app_mut()
+            .set_shelf_jobs(crate::retroshelf::shelf_jobs(
+                Box::new(crate::retroshelf::api::http_api),
+                crate::retroshelf::fingerprint(std::path::Path::new(
+                    crate::retroshelf::WIFI_ADDRESS,
+                )),
+                crate::retroshelf::device_hint(),
+            ));
         session.app_mut().set_wifi(wifi_worker(platform.root()));
         #[cfg(feature = "device")]
         session
@@ -704,6 +727,7 @@ impl Frontend {
             quick_achievements: Default::default(),
             quick_romm: Default::default(),
             quick_kid_shelf: Default::default(),
+            quick_language: Default::default(),
             quick_nickname: Default::default(),
             invite: Default::default(),
             networks: Default::default(),
@@ -802,7 +826,7 @@ impl Frontend {
             help.w,
             help.h,
         );
-        let title = title_face(slot_ui::GUIDE_HELP_TITLE);
+        let title = title_face(t(slot_ui::GUIDE_HELP_TITLE));
         let title = compositor.create_texture(title.w, title.h, &title.rgba);
         self.session.app_mut().set_guide_help_face(help, title);
         let tick = slot_ui::tick_cap_face();
@@ -817,7 +841,7 @@ impl Frontend {
                 .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
         });
         self.session.app_mut().set_clock_legend_faces(clock_legends);
-        let title = menu_face("Set the clock");
+        let title = menu_face(t("Set the clock"));
         let tex = compositor.create_texture(title.w, title.h, &title.rgba);
         self.session
             .app_mut()
@@ -829,12 +853,30 @@ impl Frontend {
         self.session.app_mut().set_picking_faces(picking);
         // slotPlus 3.3: X Delete / X Deleting... beside the clock on the PICO-8 shelf.
         let delete = [false, true].map(|light| {
-            ["Delete", "Deleting..."].map(|label| {
+            [t("Delete"), t("Deleting..."), t("Rename")].map(|label| {
                 let f = slot_ui::hint_coloured("X", label, footer_ink(light));
                 (compositor.create_texture(f.w, f.h, &f.rgba), f.w)
             })
         });
         self.session.app_mut().set_delete_hint_faces(delete);
+        // slotPlus 3.4: B Keep / A Delete under "Delete <name>?".
+        let ask = [false, true].map(|light| {
+            slot_ui::pick_legend_faces(footer_ink(light), t("Keep"), t("Delete"))
+                .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
+        });
+        self.session.app_mut().set_delete_ask_legend_faces(ask);
+        // slotPlus 3.4: Add Game to PokeDaisy's B Back / A Add and B Cancel / X Copy / A Move.
+        let daisy = [false, true].map(|light| {
+            slot_ui::daisy_legend_faces(footer_ink(light))
+                .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
+        });
+        self.session.app_mut().set_daisy_legend_faces(daisy);
+        // slotPlus 3.4: B Back / A Swap under the cart switcher.
+        let swap = [false, true].map(|light| {
+            slot_ui::swap_legend_faces(footer_ink(light))
+                .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
+        });
+        self.session.app_mut().set_switcher_legend_faces(swap);
         let heart = slot_ui::heart_face(slot_ui::HEART_SCALE, slot_ui::HEART_INK);
         let id = compositor.create_texture_nearest(heart.w, heart.h, &heart.rgba);
         self.session.app_mut().set_heart_face(id, heart.w, heart.h);
@@ -1141,12 +1183,12 @@ impl Frontend {
         // slotPlus: the in-game Screen page's note, for the whole shelf and for this game only.
         let scope = [
             slot_ui::quick_description_face(&[
-                "Changes affect all games on this shelf.",
-                "Hold SELECT to change this game only.",
+                slot_ui::lang::t("Changes affect all games on this shelf."),
+                slot_ui::lang::t("Hold SELECT to change this game only."),
             ]),
             slot_ui::quick_description_face(&[
-                "Changes affect only this game.",
-                "Hold SELECT to change the whole shelf.",
+                slot_ui::lang::t("Changes affect only this game."),
+                slot_ui::lang::t("Hold SELECT to change the whole shelf."),
             ]),
         ]
         .map(&mut up);
@@ -1468,6 +1510,7 @@ impl Frontend {
             &mut self.quick_kid_shelf,
         );
         sync_quick_nickname(self.session.app_mut(), compositor, &mut self.quick_nickname);
+        sync_quick_language(self.session.app_mut(), compositor, &mut self.quick_language);
         sync_invite(self.session.app_mut(), compositor, &mut self.invite);
         self.networks.sync(self.session.app_mut(), compositor);
         sync_quick_palette(self.session.app_mut(), compositor, &mut self.quick_palette);
@@ -1624,7 +1667,7 @@ impl Frontend {
         }
         let faces = &mut self.rebuild_faces;
         let title = *faces.title.get_or_insert_with(|| {
-            let f = rebuild_title_face("Caching New Labels");
+            let f = rebuild_title_face(t("Caching New Labels"));
             (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h)
         });
         let done = rebuild.done();
@@ -1671,6 +1714,11 @@ impl Frontend {
         self.session.app()
     }
 
+    /// slotPlus 3.4: see `Session::matched_fps`.
+    pub fn matched_fps(&self) -> Option<f64> {
+        self.session.matched_fps()
+    }
+
     pub fn ds_overlay(&self) -> Option<&crate::overlay::DecodedOverlay> {
         self.overlay.ds.as_ref()
     }
@@ -1713,6 +1761,11 @@ impl Frontend {
 
     pub fn set_romm_jobs(&mut self, jobs: Box<dyn crate::romm::RommJobs>) {
         self.session.app_mut().set_romm_jobs(jobs);
+    }
+
+    /// slotPlus 3.4: see `App::set_panel_rate`.
+    pub fn set_panel_rate(&mut self, present: bool) {
+        self.session.app_mut().set_panel_rate(present);
     }
 
     pub fn set_left_stick(&mut self, present: bool) {
@@ -1872,9 +1925,9 @@ impl UiFaces {
                 .iter()
                 .map(|c| {
                     menu_face(match c {
-                        PowerChoice::Restart => "Restarting",
-                        PowerChoice::PowerOff => "Powering Down",
-                        PowerChoice::Repair => "Repairing SD Card",
+                        PowerChoice::Restart => t("Restarting"),
+                        PowerChoice::PowerOff => t("Powering Down"),
+                        PowerChoice::Repair => t("Repairing SD Card"),
                     })
                 })
                 .collect(),
@@ -1893,8 +1946,12 @@ impl UiFaces {
             quick_legend: quick_legend_faces(footer_ink(false)),
             quick_legend_light: quick_legend_faces(footer_ink(true)),
             descriptions: [
-                quick_description_face(&["Supports single button and MENU+button."]),
-                quick_description_face(&["Supports single button and two button chords."]),
+                quick_description_face(&[slot_ui::lang::t(
+                    "Supports single button and MENU+button.",
+                )]),
+                quick_description_face(&[slot_ui::lang::t(
+                    "Supports single button and two button chords.",
+                )]),
             ],
             help: QuickRow::ALL
                 .iter()
@@ -1953,7 +2010,7 @@ impl UiFaces {
             core_legend: core_button_legends(footer_ink(false)),
             core_legend_light: core_button_legends(footer_ink(true)),
             link_roles: LinkRow::ALL.iter().map(|r| menu_face(r.text())).collect(),
-            linked: menu_face("Linked"),
+            linked: menu_face(t("Linked")),
             link_legend: link_legend_faces(footer_ink(false)),
             link_legend_light: link_legend_faces(footer_ink(true)),
             link_steps: LinkStep::ALL.iter().map(|s| menu_face(s.line())).collect(),
@@ -1977,8 +2034,8 @@ impl UiFaces {
             repair: {
                 let [not_now, repair] = repair_legends(footer_ink(false));
                 vec![
-                    menu_face("Repair the SD card?"),
-                    menu_detail_face("slot restarts when it is done."),
+                    menu_face(t("Repair the SD card?")),
+                    menu_detail_face(t("slot restarts when it is done.")),
                     not_now,
                     repair,
                 ]
@@ -1986,34 +2043,34 @@ impl UiFaces {
             delete: {
                 let [keep, delete] = delete_legends(footer_ink(false));
                 vec![
-                    menu_face("Delete this save state?"),
-                    menu_detail_face("It cannot be brought back."),
+                    menu_face(t("Delete this save state?")),
+                    menu_detail_face(t("It cannot be brought back.")),
                     keep,
                     delete,
                 ]
             },
             clean_all: {
                 let [hold, cancel] =
-                    prompt_legends(footer_ink(false), "Hold to Clean All", "Cancel");
+                    prompt_legends(footer_ink(false), t("Hold to Clean All"), t("Cancel"));
                 let mut faces = vec![
-                    menu_face("Clean all carts?"),
-                    menu_detail_face("Every cart loses its dust and wear,"),
-                    menu_detail_face("and every sealed cart is opened."),
-                    menu_detail_face("Hold B for 5 seconds to clean them all."),
+                    menu_face(t("Clean all carts?")),
+                    menu_detail_face(t("Every cart loses its dust and wear,")),
+                    menu_detail_face(t("and every sealed cart is opened.")),
+                    menu_detail_face(t("Hold B for 5 seconds to clean them all.")),
                     hold,
                     cancel,
-                    menu_detail_face("Keep holding B"),
+                    menu_detail_face(t("Keep holding B")),
                 ];
                 faces.extend((1..=5).rev().map(|n| menu_face(&n.to_string())));
                 faces
             },
             kid: {
-                let [cancel, on] = prompt_legends(footer_ink(false), "Cancel", "Turn On");
+                let [cancel, on] = prompt_legends(footer_ink(false), t("Cancel"), t("Turn On"));
                 vec![
-                    menu_face("Turn on Kid Mode?"),
-                    menu_detail_face("Settings and editing lock."),
-                    menu_detail_face("To unlock, hold START, SELECT, L2 and R2"),
-                    menu_detail_face("while turning on."),
+                    menu_face(t("Turn on Kid Mode?")),
+                    menu_detail_face(t("Settings and editing lock.")),
+                    menu_detail_face(t("To unlock, hold START, SELECT, L2 and R2")),
+                    menu_detail_face(t("while turning on.")),
                     cancel,
                     on,
                 ]
@@ -2021,21 +2078,21 @@ impl UiFaces {
             delete_shot: {
                 let [keep, delete] = delete_legends(footer_ink(false));
                 vec![
-                    menu_face("Delete this screenshot?"),
-                    menu_detail_face("It cannot be brought back."),
+                    menu_face(t("Delete this screenshot?")),
+                    menu_detail_face(t("It cannot be brought back.")),
                     keep,
                     delete,
                 ]
             },
             reset: {
-                let [cancel, reset] = prompt_legends(footer_ink(false), "Cancel", "Reset");
+                let [cancel, reset] = prompt_legends(footer_ink(false), t("Cancel"), t("Reset"));
                 vec![
-                    menu_face("Reset all controls?"),
-                    menu_detail_face("Every button goes back to its default."),
-                    menu_face("Reset all shortcuts?"),
-                    menu_detail_face("Every shortcut goes back to its default."),
-                    menu_face("Reset all shelf keys?"),
-                    menu_detail_face("Every shelf key goes back to its default."),
+                    menu_face(t("Reset all controls?")),
+                    menu_detail_face(t("Every button goes back to its default.")),
+                    menu_face(t("Reset all shortcuts?")),
+                    menu_detail_face(t("Every shortcut goes back to its default.")),
+                    menu_face(t("Reset all shelf keys?")),
+                    menu_detail_face(t("Every shelf key goes back to its default.")),
                     cancel,
                     reset,
                 ]
@@ -2342,6 +2399,36 @@ fn sync_clock(app: &mut App, compositor: &mut Compositor, clocks: &mut Clocks) {
             let id = upload(compositor, &mut clocks.title_tex, face);
             app.set_shelf_title_face(id, w);
         }
+    }
+    // slotPlus 3.4: "Delete <name>?", printed under the cart.
+    let ask_shown = app.delete_ask_text().unwrap_or_default();
+    if ask_shown != clocks.delete_ask {
+        clocks.delete_ask = ask_shown.clone();
+        let face = (!ask_shown.is_empty()).then(|| {
+            let face = slot_ui::title_line_face(&ask_shown);
+            let (w, h) = (face.w, face.h);
+            (upload(compositor, &mut clocks.delete_ask_tex, face), w, h)
+        });
+        app.set_delete_ask_face(face);
+    }
+    // slotPlus 3.4: the cart switcher's chosen game, printed under its carts.
+    let swap_shown = app.switcher_title().unwrap_or_default();
+    if swap_shown != clocks.swap_title {
+        clocks.swap_title = swap_shown.clone();
+        let face = (!swap_shown.is_empty()).then(|| {
+            let face = slot_ui::title_line_face(&swap_shown);
+            let (w, h) = (face.w, face.h);
+            (upload(compositor, &mut clocks.swap_title_tex, face), w, h)
+        });
+        app.set_switcher_title_face(face);
+    }
+    let peek = app.switcher_peek_path();
+    if peek != clocks.swap_peek {
+        let face = peek.as_deref().and_then(crate::overlay::decode_rgba).map(|(w, h, rgba)| {
+            (upload_rgba(compositor, &mut clocks.swap_peek_tex, w, h, &rgba), w, h)
+        });
+        clocks.swap_peek = peek;
+        app.set_switcher_peek_face(face);
     }
     let battery_shown = app
         .battery()
@@ -2818,6 +2905,26 @@ fn sync_quick_kid_shelf(app: &mut App, compositor: &mut Compositor, state: &mut 
     state.shown = text;
 }
 
+/// slotPlus 3.4: the Language row's value: the language's own name.
+fn sync_quick_language(app: &mut App, compositor: &mut Compositor, state: &mut QuickClock) {
+    if app.quick_menu().is_none() {
+        return;
+    }
+    let text = app.language_shown();
+    if text == state.shown {
+        return;
+    }
+    let (dim, lit) = (
+        quick_value_face(&text, false),
+        quick_value_face(&text, true),
+    );
+    let (dim_size, lit_size) = ((dim.w, dim.h), (lit.w, lit.h));
+    let dim = upload(compositor, &mut state.dim, dim);
+    let lit = upload(compositor, &mut state.lit, lit);
+    app.set_quick_language_faces((dim, dim_size.0, dim_size.1), (lit, lit_size.0, lit_size.1));
+    state.shown = text;
+}
+
 fn sync_quick_nickname(app: &mut App, compositor: &mut Compositor, state: &mut QuickClock) {
     if app.quick_menu().is_none() {
         return;
@@ -2893,7 +3000,7 @@ fn sync_invite(app: &mut App, compositor: &mut Compositor, state: &mut InviteSyn
     state.shown = Some(key);
 }
 
-fn sync_quick_romm(app: &mut App, compositor: &mut Compositor, state: &mut [QuickClock; 4]) {
+fn sync_quick_romm(app: &mut App, compositor: &mut Compositor, state: &mut [QuickClock; 6]) {
     if app.quick_menu().is_none() {
         return;
     }
@@ -2901,7 +3008,7 @@ fn sync_quick_romm(app: &mut App, compositor: &mut Compositor, state: &mut [Quic
     if texts.iter().zip(state.iter()).all(|(t, s)| *t == s.shown) {
         return;
     }
-    let mut faces = [None; 4];
+    let mut faces = [None; 6];
     for ((text, slot), face) in texts
         .into_iter()
         .zip(state.iter_mut())
@@ -3044,7 +3151,7 @@ struct DefaultCoreSync {
 fn sync_default_core(app: &mut App, compositor: &mut Compositor, state: &mut DefaultCoreSync) {
     if !state.legends {
         let ink = slot_ui::footer_ink(false);
-        let legends = prompt_legends(ink, "Cancel", "Change")
+        let legends = prompt_legends(ink, t("Cancel"), t("Change"))
             .into_iter()
             .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h))
             .collect();

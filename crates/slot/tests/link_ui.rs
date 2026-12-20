@@ -1561,6 +1561,15 @@ fn session_on_a_real_core() -> Option<(Session, TempDir, Millis)> {
             .join(slot::core::dylib_name(Core::Gpsp)),
     )
     .expect("plant a core under gpSP's name");
+    // slotPlus 3.3: a Pokémon game's link reloads it on armGBA. With no armGBA here slot
+    // would fall back to its mock core, which loads with no rom at all.
+    std::fs::copy(
+        &core,
+        d.path()
+            .join("System")
+            .join(slot::core::dylib_name(Core::Armgba)),
+    )
+    .expect("plant a core under armGBA's name");
     write_slot_state(
         d.path(),
         &SlotState {

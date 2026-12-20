@@ -60,10 +60,12 @@ pub enum Platform {
     Md,
     /// slotPlus (GKD): the 32X shelf, `Games/32X/`: 32X carts (`.32x`), run by PicoDrive.
     Sega32x,
+    /// slotPlus 3.4: a DS game on the PokeDaisy shelf, played on PokeDaisy's DS core.
+    PdNds,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 21] = [
+    pub const ALL: [Platform; 22] = [
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
@@ -84,6 +86,7 @@ impl Platform {
         Platform::PdGba,
         Platform::PdGb,
         Platform::PdGbc,
+        Platform::PdNds,
         Platform::Pico8,
     ];
     #[cfg(feature = "nds")]
@@ -131,7 +134,7 @@ impl Platform {
             Platform::Gbav => "Game Boy Advance Video",
             Platform::Pm => "Pokémon mini",
             Platform::Pico8 => "PICO-8",
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => "PokeDaisy",
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => "PokeDaisy",
             #[cfg(feature = "nds")]
             Platform::Nds => "Nintendo DS",
         }
@@ -157,7 +160,7 @@ impl Platform {
             Platform::Gbav => "GBAV",
             Platform::Pm => "PokeMini",
             Platform::Pico8 => "PICO8",
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc => "PokeDaisy",
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => "PokeDaisy",
             #[cfg(feature = "nds")]
             Platform::Nds => "NDS",
         }
@@ -168,6 +171,7 @@ impl Platform {
             Platform::Gbav | Platform::PdGba => Platform::Gba,
             Platform::PdGb => Platform::Gb,
             Platform::PdGbc => Platform::Gbc,
+            Platform::PdNds => Platform::Nds,
             p => p,
         }
     }
@@ -179,13 +183,17 @@ impl Platform {
         match self {
             Platform::PdGb => "pokedaisy-gb".into(),
             Platform::PdGbc => "pokedaisy-gbc".into(),
+            Platform::PdNds => "pokedaisy-nds".into(),
             p => p.dir_name().to_ascii_lowercase(),
         }
     }
 
     /// slotPlus: a PokeDaisy cart (`Games/PokeDaisy/`), of any of its three systems.
     pub fn is_pokedaisy(self) -> bool {
-        matches!(self, Platform::PdGba | Platform::PdGb | Platform::PdGbc)
+        matches!(
+            self,
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds
+        )
     }
 
     /// slotPlus: the platform whose shelf a cart sits on. The PokeDaisy shelf gathers its three
@@ -219,6 +227,7 @@ impl Platform {
             // One folder: the extension says which system a PokeDaisy game is.
             Platform::PdGb => &["gb"],
             Platform::PdGbc => &["gbc"],
+            Platform::PdNds => &["nds"],
             Platform::Ws => &["ws", "wsc"],
             Platform::Lynx => &["lnx", "lyx"],
             Platform::Gg => &["gg"],
@@ -270,6 +279,8 @@ impl Platform {
             Platform::Lynx => (160, 102),
             Platform::Pm => (96, 64),
             Platform::Pico8 => (128, 128),
+            // slotPlus 3.4: PokeDaisy's DS stage, both screens laid out as it chooses.
+            Platform::PdNds => (512, 384),
         }
     }
 
@@ -338,6 +349,9 @@ impl Platform {
             // The canvas at 1x: the two screens, 256x384 stacked, sit in the
             // middle, and each view of them is a window onto this buffer.
             Platform::Nds => (720, 480),
+            // slotPlus 3.4: PokeDaisy's DS frames, its 512x384 stage and its companion's canvas,
+            // centred in the canvas at 1x.
+            Platform::PdNds => (720, 480),
         }
     }
 

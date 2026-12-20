@@ -5,8 +5,13 @@
 use crate::QuickRow;
 
 impl QuickRow {
-    /// What the row does, in a sentence.
+    /// What the row does, in a sentence, in the chosen language (`crate::lang`).
     pub fn help(self) -> &'static str {
+        crate::lang::t(self.help_english())
+    }
+
+    /// What the row does, in a sentence, in English.
+    pub fn help_english(self) -> &'static str {
         match self {
             // Settings, the top level.
             QuickRow::General => "Theme, wallpaper, cart slot and shelf life.",
@@ -74,6 +79,7 @@ impl QuickRow {
             // Library.
             QuickRow::ShelfMode => "Arrange games by system or by collections.",
             QuickRow::Recents => "Adds a shelf of the games you played last.",
+            QuickRow::EditCarts => "Tap X on a cart to rename it; hold X to delete it.",
             QuickRow::FetchArt => "Downloads label art for games that don't have any yet.",
             QuickRow::Server => "Manage the card from a browser on the same Wi-Fi.",
             QuickRow::Romm => "Pair with your RomM server to get games from it.",
@@ -93,6 +99,7 @@ impl QuickRow {
             QuickRow::FastForwardSound => "Plays sound while fast forwarding.",
             QuickRow::Rewind => "Lets you rewind the last few seconds of play.",
             QuickRow::Rumble => "Rumble for games that support it.",
+            QuickRow::MatchRefresh => "Runs the screen at the game's own speed.",
             QuickRow::LeftStick => "Lets the left stick work as the D-pad.",
             QuickRow::ResumeInsert => "Picks up where you left off: on insert, power on, or both.",
             QuickRow::ResumePowerOn => "Puts the last game back in when the handheld starts.",
@@ -132,6 +139,7 @@ impl QuickRow {
             | QuickRow::Sega32xShader => {
                 "Shimmerless keeps pixels even; the others look like a TV."
             }
+            QuickRow::Pico8Fill => "Fills the screen's height, still square. L1 and R1 too.",
             QuickRow::Shader
             | QuickRow::GbaShader
             | QuickRow::GbcShader
@@ -254,14 +262,26 @@ impl QuickRow {
             QuickRow::RaSetsFound => "Sets found for your games, new and already on the card.",
             QuickRow::RaSetsNone => "Games that RetroAchievements has no set for.",
             QuickRow::RaSetsBadges => "New achievement badges downloaded.",
+            QuickRow::RetroShelf => "Sends what you play to your RetroShelf account.",
+            QuickRow::ShelfLink => "Links the handheld to your RetroShelf account.",
+            QuickRow::ShelfSend => "Sends each game you play, and for how long.",
+            QuickRow::ShelfStatus => "What's waiting to be sent to RetroShelf.",
+            QuickRow::ShelfUnlink => "Stops sending, and signs the handheld out.",
 
             // System.
             QuickRow::Kid => "Locks the handheld to chosen shelves, with a play limit.",
             QuickRow::KidMode => "Locks the handheld to one shelf, or to a few shelves.",
             QuickRow::KidShelf => "Which shelf or collection Kid Mode keeps.",
             QuickRow::KidAllowance => "How long kids can play each day before the cart ejects.",
+            QuickRow::KidVolumeCap => "The loudest kids can turn the volume up.",
+            QuickRow::KidBedtime => "No play from this time. A game going saves and ejects.",
+            QuickRow::KidWake => "When play can start again after bedtime.",
+            QuickRow::Mono => "Both ears hear the same sound, for one earbud.",
+            QuickRow::SwapCart => "Swap to another recent game, without the shelf.",
+            QuickRow::ScDoubleTap => "What a double tap of MENU opens in a game.",
             QuickRow::DateTime => "Sets the clock and time zone.",
             QuickRow::Nickname => "Your name, used for link play and the DS.",
+            QuickRow::Language => "The menus' language: pick it, then A to start again in it.",
             QuickRow::LidOff => "How long the lid can stay shut before power off.",
             QuickRow::BatteryDisplay => "Shows the battery as an icon, a percentage or both.",
             QuickRow::About => "Version, credits and licenses.",
@@ -284,8 +304,13 @@ impl QuickRow {
 
     /// What the row does in this edition: slotPlus Core has fewer rows, so some say less.
     pub fn help_for(self, core: bool) -> &'static str {
+        crate::lang::t(self.help_for_english(core))
+    }
+
+    /// `help_for`, in English.
+    pub fn help_for_english(self, core: bool) -> &'static str {
         if !core {
-            return self.help();
+            return self.help_english();
         }
         match self {
             QuickRow::General => "How your carts age on the shelf.",
@@ -316,7 +341,7 @@ impl QuickRow {
             | QuickRow::Sega32xShader
             | QuickRow::Shader => "Clean for sharp pixels, Retro for the old screen's look.",
             QuickRow::CheckUpdates => "Looks for a newer slotPlus, or switches to Ultra.",
-            row => row.help(),
+            row => row.help_english(),
         }
     }
 }

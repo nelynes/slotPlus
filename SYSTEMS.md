@@ -17,6 +17,7 @@ For the Game Boy systems, and everything else Slot does, see the [Slot user guid
 - [PokeDaisy](#pokedaisy)
 - [PICO-8](#pico-8)
 - [Play-On, the music cart](#play-on-the-music-cart)
+- [Book-On, the audiobook cart](#book-on-the-audiobook-cart)
 - [A wired controller](#a-wired-controller)
 
 ## Things every added system shares
@@ -52,8 +53,8 @@ A Game Boy or Game Boy Color cart's board holds three too, side by side along it
 | **BIOS** | With Nintendo's `gba_bios.bin` in `BIOS/`, games start through its intro, as on gpSP; without it, armGBA's own BIOS starts them straight in. Game Boy games start through Nintendo's boot ROM when `gb_bios.bin` or `gbc_bios.bin` is in `BIOS/`, and armGBA's own otherwise. |
 | **Screen** | Color Correction, Frame Blending and the shaders and bezels, as on the other cores. The solar sensor (Boktai) follows the time of day. An original Game Boy game has five looks on armGBA, through the Palette row: Auto plays it on a Game Boy Color, which colours it, and Grayscale, DMG Green, GB Pocket and GB Light play it on an original Game Boy or Pocket with that screen's shades. The other palettes (Game Boy Color and Super Game Boy) are mGBA's and Gambatte's; on armGBA they show as Auto. Changing between Auto and one of the four shows the next time the game starts; changing among the four shows at once. |
 | **RetroAchievements** (Ultra) | As on mGBA: armGBA describes the game's memory the same way. |
-| **Super Game Boy** | From 3.3, the Palette row (in a game, or Settings → Screen → Game Boy) has **Super Game Boy** right after Auto. A Game Boy game made for the Super Game Boy (Pokémon Red and Blue, Donkey Kong '94, Kirby's Dream Land 2 and others) then plays on mGBA's Super Game Boy, in the colours the game itself picks for each screen and each part of it. The picture stays the Game Boy's size, without the Super Game Boy's border. It takes effect when the game next starts, and a resumed game picks up its colours at its next new screen. A game not made for it, a Game Boy Color game, or a game on Gambatte or armGBA (neither has a Super Game Boy) shows Auto, and in such a game the row steps past it. With `sgb_bios.bin` in `BIOS/`, mGBA starts through it. |
-| **Link play** | Pokémon links run on armGBA, whatever core the game plays on: Host or Join reloads the game on armGBA for the link and moves it back after. Each handheld plays its own game and save, so any two games of a generation can trade and battle: Ruby, Sapphire, FireRed, LeafGreen and Emerald with each other, and Red, Blue, Green, Yellow, Gold, Silver and Crystal with each other (Gold, Silver and Crystal reach Red, Blue and Yellow through their Time Capsule). FireRed, LeafGreen and Emerald link by the Wireless Adapter or by cable, picked with SELECT; Ruby and Sapphire by cable. A Pokémon invite reaches every handheld with a game of that generation, in play or on the shelf. A link from a handheld on slotPlus 3.2 or older still runs on gpSP or mGBA, and needs the same game on both. Other games link as before: a Game Boy Advance game on gpSP, and a Game Boy game on mGBA. |
+| **Super Game Boy** | From 3.3, the Palette row (in a game, or Settings → Screen → Game Boy) has **Super Game Boy** right after Auto. A Game Boy game made for the Super Game Boy (Pokémon Red and Blue, Donkey Kong '94, Kirby's Dream Land 2 and others) then plays on mGBA's Super Game Boy, in the colours the game itself picks for each screen and each part of it. On the handheld the picture stays the Game Boy's size, without the Super Game Boy's border. From 3.4, with the picture on a TV over HDMI, the game wears its own border, as it did on a Super Game Boy plugged into a TV: the whole 256x224 picture at a whole scale, without an LCD shader (Shimmerless stays). A game resumed from a state made without the Super Game Boy shows a black border until it next starts from its title screen. It takes effect when the game next starts, and a resumed game picks up its colours at its next new screen. A game not made for it, a Game Boy Color game, or a game on Gambatte or armGBA (neither has a Super Game Boy) shows Auto, and in such a game the row steps past it. With `sgb_bios.bin` in `BIOS/`, mGBA starts through it. |
+| **Link play** | Pokémon links run on armGBA, whatever core the game plays on: Host or Join reloads the game on armGBA for the link and moves it back after. Each handheld plays its own game and save, so any two games of a generation can trade and battle: Ruby, Sapphire, FireRed, LeafGreen and Emerald with each other, and Red, Blue, Green, Yellow, Gold, Silver and Crystal with each other (Gold, Silver and Crystal reach Red, Blue and Yellow through their Time Capsule). FireRed, LeafGreen and Emerald link by the Wireless Adapter or by cable, picked with SELECT; Ruby and Sapphire by cable. In Kid Mode, a Pokémon invite reaches the kid's handheld with any game of that generation, in play or on the shelf. A link from a handheld on slotPlus 3.2 or older still runs on gpSP or mGBA, and needs the same game on both. Other games link as before: a Game Boy Advance game on gpSP, and a Game Boy game on mGBA. Step by step: the [link play guide](LINKING.md). |
 
 ---
 
@@ -71,7 +72,7 @@ A Game Boy or Game Boy Color cart's board holds three too, side by side along it
 | **Cart** | The DS game card: a small dark card with one bottom corner cut off, the label in a shallow recess and an arrow at the foot. It goes into the slot narrower than the other carts. With Cart Slot set to Bespoke, the slot is the back of a silver DS Lite. START opens it to its board, drawn after the real ones: the big flat chip with the game's name on it, a small eight-leg chip beside it, the capacitors along the top, and seventeen contacts on a bare strip at the foot. The play-time and gold achievements stickers sit side by side below the big chip. A clear shell shows the same board through it. |
 | **Saves** | `Saves/NDS/<game name>.sav`. Save states and the resume state work as usual. There is no rewind for DS games, since their states are about 6 MB each. |
 | **Speed** | Full speed on the RG SP. In the heaviest 3D scenes, such as Mario Kart DS's races, it skips drawing the odd frame so the game itself keeps full speed, and the CPU is held at full clock while a DS game plays. Each of DSperate's threads gets a core of its own, as in DSperate's own frontend: the emulation on one, the 2D and 3D drawing on two more, and the rest of slotPlus on the fourth. |
-| **Tuning** | For trying other settings without a new build: `Config/ds_tune.txt`, read as each DS game starts, one `key = value` a line. DS games play on DSperate 4.4.2; `version = 3.4.1` plays them on 3.4.1, kept beside it. `timing` picks 4.4.2's CPU timing: `classic` (its default: 3.x's CPU costs), `fast`, `exact` or `turbo`. `pin = off` lets the threads move freely; `realtime = off` runs them as ordinary tasks (they run round-robin, priority 5, by default; `rt_priority` changes it). A line starting `DS_` is handed to DSperate as it is: `DS_GPU3D=1` draws the 3D on the GPU, `DS_IDLE_SKIP=all` skips the time games spend waiting, `DS_PIN=...` lays the threads out another way. The log (`Logs/`) shows what was used and the game's speed every 5 seconds. |
+| **Tuning** | For trying other settings without a new build: `Config/ds_tune.txt`, read as each DS game starts, one `key = value` a line. DS games play on DSperate 4.4.2; `version = 4.6` plays them on DSperate 4.6.0 (from 3.4, in place of 3.4.1), kept beside it to try: plorpOS measured it faster on the same chip. `timing` picks 4.4.2's CPU timing: `classic` (its default: 3.x's CPU costs), `fast`, `exact` or `turbo`. `pin = off` lets the threads move freely; `realtime = off` runs them as ordinary tasks (they run round-robin, priority 5, by default; `rt_priority` changes it). A line starting `DS_` is handed to DSperate as it is: `DS_GPU3D=1` draws the 3D on the GPU, `DS_IDLE_SKIP=all` skips the time games spend waiting, `DS_PIN=...` lays the threads out another way. The log (`Logs/`) shows what was used and the game's speed every 5 seconds. |
 | **Console name** | Settings → System → Nickname, its first 10 characters. Games that greet you by your DS's name use it from the next game you start. With no Nickname set, the console is called DSperate, and a `firmware.bin` of your own in `BIOS/` keeps the name it already holds. |
 | **Clock** | The DS clock follows slotPlus's date, time and time zone (Settings → System), from the moment a game starts and again after loading a save state. Games that care about the day and time, such as Animal Crossing: Wild World and Pokémon HeartGold, SoulSilver, Diamond, Pearl and Platinum, see the real time. |
 
@@ -332,13 +333,13 @@ A shelf for Pokémon games played on [PokeDaisy](https://gitlab.com/pokedaisy/po
 
 | | |
 |---|---|
-| **Games** | `.gba`, `.gb` and `.gbc` together in `Games/PokeDaisy/`. Putting a game there is how you choose PokeDaisy for it; the same game can stay on its own shelf too. |
-| **Core** | PokeDaisy: over armGBA for Game Boy Advance games, over mGBA for Game Boy and Game Boy Color games. |
+| **Games** | `.gba`, `.gb` and `.gbc`, and from 3.4 `.nds`, together in `Games/PokeDaisy/`. Putting a game there is how you choose PokeDaisy for it; the same game can stay on its own shelf too. From 3.4 (Ultra), while other shelves hold games PokeDaisy supports, the shelf ends with the dashed outline of a cart, **Add Game to PokeDaisy**: A on it shows those games, each with its size and shelf; A on one asks **Move** (A: it leaves its own shelf, and stays in Recents, Favorites and its collections) or **Copy** (X: it stays on both), and B goes back. A game counts as supported by PokeDaisy's own rules and list (taken from its source): Ruby, Sapphire and LeafGreen by their header, FireRed, Emerald, the ROM hacks PokeDaisy knows and Game Boy and Game Boy Color games by their file's SHA-1 (worked out once, kept in `Cache/pokedaisy_sha1.txt`), and DS games by their header (PokeDaisy's DS ROM hacks aren't offered). The outline shows only once the shelf has a game, and goes when there's nothing left to add. |
+| **Core** | PokeDaisy: over armGBA for Game Boy Advance games, over mGBA for Game Boy and Game Boy Color games, and from 3.4 over DSperate for DS games (Platinum, HeartGold and SoulSilver, Black and White, Black 2 and White 2 have the companion; other DS games play without it). A DS game gets the DS shelf's thread layout and runs a frame ahead, as on the DS shelf. |
 | **Label art** | `Labels/PokeDaisy/`, or the game's own system's (`Labels/GBA/` and so on) when that folder has none. |
-| **Picture** | PokeDaisy draws its own screen round the game, and it always fills the screen. No bezel or overlay. A Game Boy Advance game follows the GBA's Shader and Colour Correction (in game, or Settings → Screen → GBA; changing them here changes them there): the shader lies over the game itself, never over the companion or the quick menu, and the colour correction leaves PokeDaisy's own colours alone. A Game Boy or Game Boy Color game follows its own system's the same way, from the LCD shaders only (Off, LCD3x, Grid, Shimmerless; a screen texture set for the Game Boy shows as Off here). |
+| **Picture** | PokeDaisy draws its own screen round the game, and it always fills the screen. No bezel or overlay. A Game Boy Advance game follows the GBA's Shader and Colour Correction (in game, or Settings → Screen → GBA; changing them here changes them there): the shader lies over the game itself, never over the companion or the quick menu, and the colour correction leaves PokeDaisy's own colours alone. A Game Boy or Game Boy Color game follows its own system's the same way, from the LCD shaders only (Off, LCD3x, Grid, Shimmerless; a screen texture set for the Game Boy shows as Off here). A DS game shows PokeDaisy's own layout of the two screens, with no shader. |
 | **Cart** | Each game's own system's cart, side by side on one shelf. START opens it to its board, with the play-time sticker. On Recents, Favorites, collections and All Games it wears PokeDaisy's icon as a sticker in the top left of its label, so it can be told from the same game on its own shelf. With Cart Slot set to Bespoke, the slot is slotPlus's own: a meadow-green shell with small daisies, for all three systems' carts. |
 | **Saves** | The game's save is its system's (`Saves/GBA/` for a Game Boy Advance game), so a game moved between its shelf and this one keeps its save. Save states and the resume state are PokeDaisy's own, in `States/PokeDaisy/`. |
-| **RetroAchievements** | In slotPlus Ultra, softcore, as on the game's own shelf: the same file earns from the same set. Paused while PokeDaisy's Flight Area is set to Anywhere, as PokeDaisy's own apps pause them, since flying ahead could reach a set's places early. A pill in the corner says ACHIEVEMENTS PAUSED when that starts (or when a game starts paused) and ACHIEVEMENTS ON when it ends. |
+| **RetroAchievements** | In slotPlus Ultra, softcore, as on the game's own shelf (not yet for DS games here): the same file earns from the same set. Paused while PokeDaisy's Flight Area is set to Anywhere, as PokeDaisy's own apps pause them, since flying ahead could reach a set's places early. A pill in the corner says ACHIEVEMENTS PAUSED when that starts (or when a game starts paused) and ACHIEVEMENTS ON when it ends. |
 
 ### Controls
 
@@ -363,7 +364,7 @@ In Gamebit, the PokeDaisy folder is one system with all three systems' games in 
 | **Core** | fake-08, or PICO-8 itself, picked per game on the cart's board when it's in `Bios/`. |
 | **Label art** | None needed: each cart carries its own label picture, and its code names the game and its author. Both are read from the cart. |
 | **Picture** | Sharp and square: at 3x, or filling the screen's height (L1 and R1, below), kept per game. No overlay or bezel. |
-| **Shaders** | Off or Shimmerless (Settings → Screen → PICO-8, or Shader in game), Shimmerless to start with. At 3x the two look the same; filling the screen's height (3.75x), Shimmerless keeps every pixel the same size so the picture doesn't shimmer as it scrolls. Core keeps it on Shimmerless. |
+| **Shaders** | Off, LCD3x (from 3.4) or Shimmerless (Settings → Screen → PICO-8, or Shader in game), Shimmerless to start with. At 3x Off and Shimmerless look the same; filling the screen's height (3.75x), Shimmerless keeps every pixel the same size so the picture doesn't shimmer as it scrolls. Core keeps it on Shimmerless. Shaders are fake-08's only: PICO-8 itself draws its own screen. |
 | **Cart** | A fantasy cartridge (PICO-8 has no real one): light grey, a ribbed grip along the top, the cart's own label picture in a dark window, and its name and author on a paper strip below. START opens it to a board with the game's name on the big chip and the play-time sticker; with PICO-8 in `Bios/`, the board has two sockets, fake-08 and PICO-8, to move its chip between. With Cart Slot set to Bespoke, the slot is slotPlus's own, as PICO-8 has no handheld: the back of a made-up console drawn as pixel art in PICO-8's own colours: a dark blue shell, the slot's edge stepped in big pixels, a ribbed grip like the carts' along the top and a row of coloured squares either side. To delete a cart, hold X on it on the PICO-8 shelf for three seconds (X Delete shows by the clock): it shakes harder as you hold, then falls apart into pixels and is gone from the card with its save states. Let go before then and nothing happens. Its saved data stays, and Splore can't be deleted. The Splore cart stands out in clear blue; Cart Studio can give it another shell, as any cart. |
 | **Saves** | A game's own saved data (PICO-8's cart data) is kept in `Saves/PICO8/cdata/`, plus save states and the resume state. There is no rewind for PICO-8 games: fake-08 saves a game's whole program state, and taking one as often as rewind does slowed bigger games down. |
 
@@ -379,7 +380,7 @@ In Gamebit, the PokeDaisy folder is one system with all three systems' games in 
 | L1 | Fill the screen's height, still square |
 | R1 | Back to 3x |
 
-PICO-8 has no L or R, so L1 and R1 size the picture, as on the Game Boy.
+PICO-8 has no L or R, so L1 and R1 size the picture, as on the Game Boy: L1 fills the screen's height (480 pixels square), R1 goes back to 3x (384 square). Each game remembers its choice. From 3.4 the same is on the Screen page: in a game, its Stretch row is Fill for that game; under Settings → Screen → PICO-8, **Fill** is how a game you haven't sized yet starts.
 
 ### Splore
 
@@ -411,7 +412,7 @@ Not a system, but it lives on a shelf like one: a white Play-On cart on the Game
 
 ### Controls
 
-Inside, every file is a step on a staircase: folders are doors, songs are notes and playlists are two notes, and a little cart climbs it.
+Inside, every file is a step on a staircase: folders are doors, songs are notes and playlists are two notes, and a little cart climbs it. He's Yan-chan. While a song plays he dances on its step: swaying, stepping side to side, hopping and cheering. Every half a minute to two minutes of music he does something more: spins round, leaps with a flip, or puts on a pair of shades and strikes a few poses.
 
 | Press | Does |
 |-------|------|
@@ -427,6 +428,43 @@ Inside, every file is a step on a staircase: folders are doors, songs are notes 
 
 The volume is the handheld's own volume buttons. Shut the lid while a song plays and only the screen goes off: the music plays on, the volume buttons still work, and the handheld sleeps once the music stops. With the lid shut the shoulder buttons work too, a moment after it shuts: out of the box L1 goes back a song, R1 on a song, L2 plays and pauses and R2 changes the play order. Choose what each does (or nothing) in More → Lid Buttons: Play / Pause, Previous or Next Song, back or on 10 seconds, the volume, or the play order. For a pocket or a bag, turn on Hit Prevention at the bottom of the same page: with the lid shut, a shoulder button then works only once it has been held for half a second, so a knock does nothing. A song paused from the lid keeps the handheld awake for ten minutes, so the next press plays it again, and while the lid is shut a song that won't play is skipped over rather than stopping the music.
 
+## Book-On, the audiobook cart
+
+An amber Book-On cart joins Play-On on the Game Boy Advance shelf once there's a book in `Audiobooks/`. It keeps each book's place.
+
+| | |
+|---|---|
+| **Books** | In `Audiobooks/`, MP3, M4B, M4A, OGG, FLAC or WAV. A folder of files is one book, its files in name order (`Disc 1`, `Disc 2` folders inside it too); a file on its own is one book. Put books in a folder named for their author and the name shows under each title; several `.m4b` files side by side in a folder are a book each. |
+| **Chapters** | An `.m4b`'s own chapters; for a book of several files, each file is a chapter. |
+| **Covers** | A `cover` or `folder` picture in the book's folder, or the picture its file carries. |
+| **The shelf** | Books you're reading come first, the last one read at the top, then new ones, then finished ones, each with how far through it is. |
+| **Label art** | Its own label ships with slotPlus. `Labels/GBA/slotPlus Books.png` replaces it. |
+| **Saves** | Each book's place, speed and whether it's finished, and which book was playing. |
+
+### Controls
+
+| Press | On the shelf | Reading |
+|-------|--------------|---------|
+| A | Listen: the book from its place | Play and pause |
+| START | Play and pause | Play and pause |
+| Up / Down | Move (hold to scroll) | Speed: 0.8x to 2x, the voice's pitch kept |
+| Left / Right | A page at a time | Back 15 seconds, on 30 (hold to go again) |
+| L1 / R1 | | The chapter before (or the start of this one) and the next |
+| Y | | Back to 1x |
+| B | Back to the book playing | The shelf; the book plays on |
+| X | More: Sleep Timer, Mark as Finished, Start Over | More, for the book playing |
+| SELECT | Amber or Monochrome-ish | Amber or Monochrome-ish |
+
+Played again after a pause of five seconds or more, a book first goes back five seconds; opened from the shelf, or after the cart has been out, ten. The Sleep Timer runs 5 to 90 minutes, or until the end of the chapter. The book's speed is kept with it. A book read to its end is marked finished and goes to the end of the shelf; opened again, it starts from the beginning.
+
+Yan-chan, the little cart from Play-On's stairs, keeps you company. On the shelf he peeks in from the right edge while you move through the list. Open a book and he hops in, a comfy armchair slides in after him, a lamp comes up beside it, and he settles down with a book of his own: reading while yours plays, kicking his feet and turning a page now and then, and lowering it to look up when you pause. Every so often while you listen (never more than once in three minutes) he sips his tea, nods off and starts awake, or waves the lamp back on when it goes out.
+
+As with Play-On, shut the lid while a book plays and only the screen goes off. With the lid shut, L1 and R1 go to the chapter before and the next, L2 plays and pauses, and R2 goes back 15 seconds.
+
+## USB-C headphones
+
+USB-C headphones or a USB DAC, in the USB-C port (through an OTG adapter if they need one), take the sound within a second of going in, and it goes back to the speaker or the headphone jack when they come out. On the RG SP this works on any BaseOS; BaseOS 1.6 brings it to every Anbernic H700 handheld. The handheld doesn't charge while they're in.
+
 ## A wired controller
 
 A USB controller, in the USB-C port through an OTG adapter, plays alongside the built-in buttons, on the handheld or on a TV over HDMI. Plug it in or out at any time; a banner says when one is connected or unplugged. The handheld doesn't charge while it's in.
@@ -435,4 +473,5 @@ A USB controller, in the USB-C port through an OTG adapter, plays alongside the 
 - **A at the bottom?** Settings → Controls → Swap A/B and X/Y turns the controller's face buttons round. The row shows only while a controller is plugged in, and it never changes the built-in buttons.
 - **No home button?** Hold SELECT + START together for the menu.
 - **Controls** in Settings move the game's buttons for the controller and the built-in buttons alike.
+- **Rumble** stays on the handheld, even with a rumble controller plugged in when it starts (from 3.4).
 - Most controllers that work on a computer without a driver work here: Xbox-style, PlayStation, Switch-style and USB SNES-style pads among them. `Logs/slot.log` names each one it finds and the buttons it reports.

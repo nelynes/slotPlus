@@ -26,9 +26,11 @@ pub mod md;
 pub mod sms;
 pub mod snes;
 pub mod overlay;
+pub mod names;
 pub mod pico8;
 mod platform;
 pub mod play_log;
+pub mod pokedaisy_add;
 mod ring;
 mod scan;
 mod shots;
@@ -71,12 +73,12 @@ pub use play_log::{
 pub use ring::{is_stamp, StateEntry, StateRing, RING_MAX};
 pub use scan::{
     clean_label, initial, is_hidden, label_tags, listing, scan, scan_platform, scan_shelf,
-    sort_key, Cart, StoreError,
+    sort_carts, sort_key, sort_name, Cart, StoreError,
 };
 pub use scan::{folder_game, in_own_folder};
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};
 pub use slot_state::{
-    bezel_for_scale, bezel_scale, legacy_turbo_off, read_slot_state, screen_keys, state_lines,
+    bezel_for_scale, bezel_scale, legacy_turbo_off, read_slot_state, screen_keys, state_lines, volume_cap,
     with_state_lines, write_slot_state, Appearance,
     BatteryDisplay, BezelPick, Blending, CleanResets, KidMode, N64Overclock, PlayPrefs, Recent, Scale, Shader, ShelfMode,
     SlotState, Stretch, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX, BRIGHTNESS_MAX, CONTRAST_MAX,

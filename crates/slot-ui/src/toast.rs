@@ -42,6 +42,9 @@ pub enum Toast {
     KidUnlocked,
     KidTimeLow,
     KidTimeUp,
+    /// slotPlus 3.4: Kid Mode's bedtime is near, and here.
+    KidBedtimeSoon,
+    KidBedtime,
     TintOff,
     TintLow,
     TintMedium,
@@ -53,6 +56,10 @@ pub enum Toast {
     /// slotPlus: a wired controller plugged into the USB-C port, or pulled out.
     PadConnected,
     PadUnplugged,
+    /// slotPlus 3.4: an update never started, and the version before it was put back.
+    UpdateRolledBack,
+    /// slotPlus 3.4: the shelf's daily look found a newer version.
+    UpdateAvailable,
     /// slotPlus 3.3: on armGBA, a palette that changes its console (Auto's Game Boy Color, or
     /// an original Game Boy's screen) shows once the game starts again.
     PaletteNextStart,
@@ -92,7 +99,7 @@ pub const DS_LAYOUTS: [&str; 5] = [
 ];
 
 impl Toast {
-    const FIXED: [Toast; 44] = [
+    const FIXED: [Toast; 48] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -127,6 +134,8 @@ impl Toast {
         Toast::KidUnlocked,
         Toast::KidTimeLow,
         Toast::KidTimeUp,
+        Toast::KidBedtimeSoon,
+        Toast::KidBedtime,
         Toast::TintOff,
         Toast::TintLow,
         Toast::TintMedium,
@@ -137,6 +146,8 @@ impl Toast {
         Toast::PadUnplugged,
         Toast::PaletteNextStart,
         Toast::TurboPick,
+        Toast::UpdateRolledBack,
+        Toast::UpdateAvailable,
     ];
 
     pub fn all() -> Vec<Toast> {
@@ -191,16 +202,28 @@ impl Toast {
 
     pub fn hold_ms(self) -> crate::hud::Millis {
         match self {
-            Toast::CardRepaired | Toast::CardRepairFailed => REPAIR_HOLD_MS,
-            Toast::Duplicate(_) | Toast::KidUnlocked | Toast::KidTimeLow | Toast::KidTimeUp => {
-                WARNING_HOLD_MS
-            }
+            Toast::CardRepaired
+            | Toast::CardRepairFailed
+            | Toast::UpdateRolledBack
+            | Toast::UpdateAvailable => REPAIR_HOLD_MS,
+            Toast::Duplicate(_)
+            | Toast::KidUnlocked
+            | Toast::KidTimeLow
+            | Toast::KidTimeUp
+            | Toast::KidBedtimeSoon
+            | Toast::KidBedtime => WARNING_HOLD_MS,
             Toast::TintOff | Toast::TintLow | Toast::TintMedium | Toast::TintHigh => TINT_HOLD_MS,
             _ => crate::hud::HUD_MS,
         }
     }
 
+    /// The toast's second line, in the chosen language (`crate::lang`).
     pub fn detail(self) -> Option<&'static str> {
+        self.detail_english().map(crate::lang::t)
+    }
+
+    /// The toast's second line, in English.
+    pub fn detail_english(self) -> Option<&'static str> {
         match self {
             Toast::CardUnwritable => Some("Progress is not being saved"),
             Toast::CardRepair => Some("Press SELECT + START to repair"),
@@ -209,17 +232,20 @@ impl Toast {
         }
     }
 
+    /// The toast, in the chosen language (`crate::lang`).
     pub fn text(self) -> String {
+        use crate::lang::{t, tf};
         match self {
             Toast::Duplicate(row) if row.game_button().is_some() => {
-                format!("Same as Console {}", row.label())
+                tf("Same as Console {name}", &[("name", row.label())])
             }
-            Toast::Duplicate(row) => format!("Same as {}", row.label()),
-            other => other.fixed_text().to_string(),
+            Toast::Duplicate(row) => tf("Same as {name}", &[("name", row.label())]),
+            other => t(other.fixed_text()).to_string(),
         }
     }
 
-    fn fixed_text(self) -> &'static str {
+    /// The toast in English (empty for one whose words are made up as it shows).
+    pub fn fixed_text(self) -> &'static str {
         match self {
             Toast::StateSaved => "State Saved",
             Toast::StateLoaded => "State Loaded",
@@ -254,6 +280,10 @@ impl Toast {
             Toast::KidUnlocked => "Kid Mode is off until restart",
             Toast::KidTimeLow => "5 minutes of play left",
             Toast::KidTimeUp => "That's all the play for today",
+            Toast::KidBedtimeSoon => "5 minutes to bedtime",
+            Toast::KidBedtime => "Bedtime: no more play",
+            Toast::UpdateRolledBack => "Update failed: undone",
+            Toast::UpdateAvailable => "Update available",
             Toast::TintOff => "Wallpaper Tint: Off",
             Toast::TintLow => "Wallpaper Tint: 25%",
             Toast::TintMedium => "Wallpaper Tint: 45%",

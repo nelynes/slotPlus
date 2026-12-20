@@ -46,7 +46,7 @@ pub fn hint_row(legend: &[(&'static str, &'static str)]) -> Vec<Hint> {
         .iter()
         .map(|(key, label)| Hint {
             key,
-            label: label.to_string(),
+            label: crate::lang::t(label).to_string(),
         })
         .collect()
 }
@@ -64,7 +64,9 @@ pub fn cap_width(key: &str) -> u32 {
     CAP.max(ink.ceil() as u32 + 2 * CAP_PAD)
 }
 
+/// A hint's label is put in the chosen language here (a translated one stays as it is).
 pub fn hint_width(key: &str, label: &str) -> u32 {
+    let label = crate::lang::t(label);
     cap_width(key) + CAP_GAP + band_width(label) + EDGE
 }
 
@@ -73,6 +75,7 @@ pub fn hint_face(key: &str, label: &str) -> UndoFace {
 }
 
 pub fn hint_coloured(key: &str, label: &str, ink: [u8; 3]) -> UndoFace {
+    let label = crate::lang::t(label);
     let w = hint_width(key, label);
     let mut rgba = vec![0u8; (w * HINT_H * 4) as usize];
 
@@ -283,10 +286,11 @@ const PAD_GLYPH: char = '\u{f047}';
 const TICK_GLYPH: char = '\u{f00c}';
 
 pub fn pad_hint_width(label: &str) -> u32 {
-    CAP + CAP_GAP + band_width(label) + EDGE
+    CAP + CAP_GAP + band_width(crate::lang::t(label)) + EDGE
 }
 
 pub fn pad_hint_face(label: &str) -> UndoFace {
+    let label = crate::lang::t(label);
     let w = pad_hint_width(label);
     let mut rgba = vec![0u8; (w * HINT_H * 4) as usize];
     blit(

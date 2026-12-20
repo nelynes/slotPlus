@@ -32,6 +32,16 @@ unsafe extern "C" {
         present: *const u64,
         read: *mut u64,
     ) -> usize;
+    fn slot_ra_frame_live(
+        runtime: *mut c_void,
+        spans: *const slot_retro::LiveSpan,
+        span_count: usize,
+        earned: *mut u32,
+        capacity: usize,
+        presence: *mut c_char,
+        presence_size: usize,
+        want_presence: c_int,
+    ) -> usize;
 }
 
 pub(crate) struct Runtime {
@@ -157,10 +167,83 @@ impl Runtime {
     }
 }
 
+impl Runtime {
+    /// slotPlus 3.4: a frame checked against the core's memory where it lies (see
+    /// `slot_ra_frame_live`); the rich presence is worked out only when asked for.
+    pub fn frame_live(&mut self, spans: &[slot_retro::LiveSpan], presence: bool) -> &[u32] {
+        let count = unsafe {
+            slot_ra_frame_live(
+                self.ptr.as_ptr(),
+                spans.as_ptr(),
+                spans.len(),
+                self.earned.as_mut_ptr(),
+                self.earned.len(),
+                self.presence.as_mut_ptr().cast(),
+                self.presence.len(),
+                c_int::from(presence),
+            )
+        };
+        &self.earned[..count]
+    }
+}
+
+// slotPlus 3.4: a game's runtime moves between the achievements worker and, for a console
+// checked live, the emulator's thread; a lock keeps them from using it at once.
+unsafe impl Send for Runtime {}
+
 impl Drop for Runtime {
     fn drop(&mut self) {
         unsafe {
             rc_runtime_destroy(self.ptr.as_ptr());
+        }
+    }
+}
+
+#[cfg(test)]
+mod live_tests {
+    use super::*;
+    use slot_retro::LiveSpan;
+
+    fn spans(main: &[u8], dtcm: &[u8]) -> [LiveSpan; 2] {
+        [
+            LiveSpan {
+                start: 0,
+                len: main.len(),
+                ptr: main.as_ptr(),
+            },
+            LiveSpan {
+                start: 0x100_0000,
+                len: dtcm.len(),
+                ptr: dtcm.as_ptr(),
+            },
+        ]
+    }
+
+    #[test]
+    fn a_ds_achievement_is_earned_from_memory_where_it_lies() {
+        let mut runtime = Runtime::new().unwrap();
+        // One in main RAM, high up where a copied frame never reached; one in DTCM.
+        assert!(runtime.activate(1, "0xH3ffff0=5"));
+        assert!(runtime.activate(2, "0xH1000010=7"));
+        let mut main = vec![0u8; 0x40_0000];
+        let mut dtcm = vec![0u8; 0x4000];
+        for _ in 0..3 {
+            assert!(runtime.frame_live(&spans(&main, &dtcm), false).is_empty());
+        }
+        main[0x3f_fff0] = 5;
+        assert_eq!(runtime.frame_live(&spans(&main, &dtcm), false), &[1]);
+        dtcm[0x10] = 7;
+        assert_eq!(runtime.frame_live(&spans(&main, &dtcm), true), &[2]);
+    }
+
+    #[test]
+    fn a_read_outside_the_ds_memory_earns_nothing() {
+        let mut runtime = Runtime::new().unwrap();
+        // Past the end of DTCM: the core has no such memory.
+        assert!(runtime.activate(1, "0xH1004000=0"));
+        let (main, dtcm) = (vec![0u8; 0x40_0000], vec![0u8; 0x4000]);
+        for _ in 0..4 {
+            assert!(runtime.frame_live(&spans(&main, &dtcm), false).is_empty());
         }
     }
 }

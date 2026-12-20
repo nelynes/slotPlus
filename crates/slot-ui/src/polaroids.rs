@@ -1,4 +1,5 @@
 use crate::battery::Gauge;
+use crate::lang::{t, tf};
 use slot_gfx::{Canvas, Draw, TexId};
 use slot_store::{parse_stamp, StateEntry};
 
@@ -18,7 +19,11 @@ const DOT_DIM: f32 = 0.35;
 
 const MARGIN: f32 = 16.0;
 
-pub const LEGEND: [(&str, &str); 3] = [("B", "Back"), ("Y", "Delete"), ("A", "Load")];
+pub const LEGEND: [(&str, &str); 3] = [
+    ("B", crate::lang::to_translate("Back")),
+    ("Y", crate::lang::to_translate("Delete")),
+    ("A", crate::lang::to_translate("Load")),
+];
 const WAYS_OUT: usize = 2;
 const UNDO_KEY: &str = "X";
 
@@ -187,13 +192,13 @@ impl Polaroids {
         };
         let delta = parsed - then;
         if delta < 60 {
-            return "just now".into();
+            return t("just now").into();
         }
         if delta < 3600 {
-            return format!("{} min ago", delta / 60);
+            return tf("{n} min ago", &[("n", &(delta / 60).to_string())]);
         }
         if delta < RELATIVE_WINDOW {
-            return format!("{} hr ago", delta / 3600);
+            return tf("{n} hr ago", &[("n", &(delta / 3600).to_string())]);
         }
         format!(
             "{} {}",

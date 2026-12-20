@@ -16,10 +16,13 @@
 //! `Config/ds_tune.txt`, read each time a DS game starts, changes that. One
 //! `key = value` a line, `#` starts a comment:
 //!
-//! - `version = 3.4.1`: DSperate 3.4.1 (`System/dsperate_libretro.so`), kept beside 4.4.2
+//! - `version = 4.6`: DSperate 4.6.0 (`System/dsperate_libretro.so`, from slotPlus 3.4; 3.4.1
+//!   before), on the wrapper's v4.6 branch, to try beside 4.4.2
 //!   (`System/dsperate_next_libretro.so`), which plays DS games from slotPlus 3.3 on (the user,
 //!   2026-12-09: as fast as 3.4.1 in Mario Kart DS and Pokémon Black 2, faster in Golden Sun:
-//!   Dark Dawn's cutscenes, with fewer sound hiccups); `version = next` is 4.4.2 too
+//!   Dark Dawn's cutscenes, with fewer sound hiccups). plorpOS measured 4.6.0 at 9.1 ms a Mario
+//!   Kart DS race frame on an H700, against 9.7 on 4.2.0. `version = next`, or the old `3.4.1`,
+//!   is 4.4.2
 //! - `timing = classic`: 4.4.2's CPU timing model (`classic`, its default, keeps 3.x's costs;
 //!   `fast`, `exact`, `turbo`)
 //! - `frameskip = disabled`: DSperate draws every frame, even when slot is behind (`auto`, the
@@ -106,7 +109,7 @@ impl Tune {
             };
             let (key, value) = (key.trim(), value.trim());
             match key {
-                "version" => tune.next = !matches!(value, "3.4.1" | "3.4" | "3"),
+                "version" => tune.next = !matches!(value, "4.6" | "4.6.0" | "46"),
                 "timing" => {
                     let t = value.to_ascii_lowercase();
                     if ["classic", "fast", "exact", "turbo"].contains(&t.as_str()) {
@@ -223,6 +226,8 @@ pub fn prepare(root: &Path, ds: bool) {
     *pending = None;
     *current = None;
     AUX.store(0, Ordering::Relaxed);
+    // slotPlus 3.4: a DS game's sound has a deeper reserve.
+    crate::audio::set_deep(ds);
     if !ds {
         return;
     }
@@ -237,7 +242,7 @@ pub fn prepare(root: &Path, ds: bool) {
         if tune.next {
             "DSperate 4.4.2"
         } else {
-            "DSperate 3.4.1"
+            "DSperate 4.6.0"
         },
         tune.timing
             .as_deref()
@@ -275,6 +280,16 @@ pub fn ahead() -> bool {
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
         .is_none_or(|t| t.ahead)
+}
+
+/// slotPlus 3.4: whether the DS game being opened has the layout (DSperate 4.6's wrapper turns
+/// its own on unless told `free`, which `pin = off` asks for).
+pub fn pinned() -> bool {
+    CURRENT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_none_or(|t| t.pin)
 }
 
 /// The frame skip the DS game being opened asked for.
@@ -568,12 +583,14 @@ mod tests {
     }
 
     #[test]
-    fn dsperate_442_plays_unless_341_is_asked_for_by_name() {
+    fn dsperate_442_plays_unless_46_is_asked_for_by_name() {
         assert!(Tune::parse("").next);
+        assert!(Tune::parse("version = 3.4.1").next, "3.4.1 is gone: 4.4.2");
+        assert!(!Tune::parse("version = 4.6").next);
         let tune = Tune::parse("version = next\ntiming = Turbo\n");
         assert!(tune.next);
         assert_eq!(tune.timing.as_deref(), Some("turbo"));
-        let tune = Tune::parse("version = 3.4.1\ntiming = warp\n");
+        let tune = Tune::parse("version = 4.6\ntiming = warp\n");
         assert!(!tune.next);
         assert_eq!(tune.timing, None, "not one of DSperate's models");
     }

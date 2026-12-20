@@ -311,6 +311,14 @@ fn rename_failure_says_it_could_not_save() {
     slot::root::ensure(d.path());
     let games = d.path().join("Games/GBA");
     std::fs::set_permissions(&games, std::fs::Permissions::from_mode(0o555)).unwrap();
+    // slotPlus 3.4: root writes to a read-only folder anyway, so there the rename can't fail.
+    let probe = games.join(".probe");
+    if std::fs::write(&probe, b"").is_ok() {
+        let _ = std::fs::remove_file(&probe);
+        std::fs::set_permissions(&games, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipped: read-only folders don't stop this user (root), so this proves nothing");
+        return;
+    }
     let api = Fake::new("gba", "Game.gba", b"x".to_vec());
     let out = run(d.path(), &api);
     std::fs::set_permissions(&games, std::fs::Permissions::from_mode(0o755)).unwrap();

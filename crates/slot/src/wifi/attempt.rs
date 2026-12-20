@@ -15,10 +15,10 @@ pub enum Failure {
 impl Failure {
     pub fn label(&self) -> &'static str {
         match self {
-            Failure::WrongPassword => "Wrong Password",
-            Failure::NotFound => "Not Found",
-            Failure::NoIp => "No IP Address",
-            Failure::Other => "Could Not Connect",
+            Failure::WrongPassword => slot_ui::lang::t("Wrong Password"),
+            Failure::NotFound => slot_ui::lang::t("Not Found"),
+            Failure::NoIp => slot_ui::lang::t("No IP Address"),
+            Failure::Other => slot_ui::lang::t("Could Not Connect"),
         }
     }
 }
@@ -35,10 +35,10 @@ pub enum Phase {
 impl Phase {
     pub fn label(&self) -> &'static str {
         match self {
-            Phase::Connecting => "Connecting",
-            Phase::Authenticating => "Authenticating",
-            Phase::GettingIp => "Getting IP",
-            Phase::Connected => "Connected",
+            Phase::Connecting => slot_ui::lang::t("Connecting"),
+            Phase::Authenticating => slot_ui::lang::t("Authenticating"),
+            Phase::GettingIp => slot_ui::lang::t("Getting IP"),
+            Phase::Connected => slot_ui::lang::t("Connected"),
             Phase::Failed(f) => f.label(),
         }
     }

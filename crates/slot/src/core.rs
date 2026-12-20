@@ -9,8 +9,9 @@ pub use slot_store::SUNLIGHT_MAX;
 
 const CORE_ENV: &str = "SLOT_CORE";
 
-/// slotPlus 3.3: DSperate 4.4.2, which plays DS games unless Config/ds_tune.txt asks for 3.4.1
-/// (`dsperate_libretro.so`, kept beside it, and the one used if this file is missing).
+/// slotPlus 3.3: DSperate 4.4.2, which plays DS games unless Config/ds_tune.txt asks for 4.6
+/// (`dsperate_libretro.so` from 3.4, 3.4.1 before; kept beside it, and the one used if this file
+/// is missing).
 const NEXT_DSPERATE: &str = "dsperate_next_libretro.so";
 
 pub const SUNLIGHT_OPTION: &str = "mgba_solar_sensor_level";
@@ -42,7 +43,7 @@ fn candidates(root: &Path, core: Core) -> Vec<PathBuf> {
     }
     let name = dylib_name(core);
     let mut paths = vec![root.join("System").join(&name)];
-    // slotPlus 3.3: DSperate 4.4.2 first, unless Config/ds_tune.txt asks for 3.4.1.
+    // slotPlus 3.3: DSperate 4.4.2 first, unless Config/ds_tune.txt asks for 4.6.
     if core == Core::Dsperate && crate::ds_tune::wants_next() {
         paths.insert(0, root.join("System").join(NEXT_DSPERATE));
     }
@@ -75,7 +76,7 @@ pub fn open_core(
     // slotPlus: the music cart's player is built in: there's no library to find.
     if core == Core::Music {
         return Opened {
-            core: Box::new(crate::music::MusicPlayer::new()),
+            core: Box::new(crate::music::AudioCart::new()),
             named: true,
         };
     }
@@ -84,7 +85,7 @@ pub fn open_core(
         return open_ds(root, &candidates(root, core));
     }
     // slotPlus 3.3: DSperate's thread layout and knobs, set before it loads.
-    crate::ds_tune::prepare(root, core == Core::Dsperate);
+    crate::ds_tune::prepare(root, core.is_dsperate());
     // slotPlus (GKD): PokeDaisy's quick menu opens as a grid; its ring overlaps at 800x720.
     if crate::baseos::is_gkd() && matches!(core, Core::PokedaisyGba | Core::PokedaisyGbc) {
         crate::pokedaisy::grid_quick_menu_unless_chosen(root);
@@ -209,8 +210,15 @@ fn open_named(
                     let (w, h) = big.source_size();
                     opened.set_video_size(w, h);
                 }
-                if matches!(core, Core::PokedaisyGba | Core::PokedaisyGbc) {
-                    apply_pokedaisy(&mut opened);
+                if matches!(
+                    core,
+                    Core::PokedaisyGba | Core::PokedaisyGbc | Core::PokedaisyNds
+                ) {
+                    apply_pokedaisy(&mut opened, platform);
+                }
+                // slotPlus 3.4: room for the Super Game Boy's border.
+                if core == Core::Mgba && sgb_bordered(palette) {
+                    opened.set_video_size(SGB_FRAME.0, SGB_FRAME.1);
                 }
                 // slotPlus (GKD): the SNES pad has X and Y of its own: they reach the game as
                 // themselves, not as turbo A and B.
@@ -243,14 +251,18 @@ pub const POKEDAISY_PANEL: &str = "720x480";
 /// near-square screen rather than letterbox the H700's 3:2.
 pub const GKD_POKEDAISY_PANEL: &str = "800x720";
 
-fn apply_pokedaisy(core: &mut LibretroCore) {
+fn apply_pokedaisy(core: &mut LibretroCore, platform: Platform) {
     let panel = if crate::baseos::is_gkd() {
         GKD_POKEDAISY_PANEL
     } else {
         POKEDAISY_PANEL
     };
     core.set_option("pokedaisy_panel", panel);
-    let (w, h) = Platform::PdGba.source_size();
+    // slotPlus 3.4: its DS core's stage, 512x384, needs the bigger buffer.
+    let (w, h) = match platform {
+        Platform::PdNds => Platform::PdNds.source_size(),
+        _ => Platform::PdGba.source_size(),
+    };
     core.set_video_size(w, h);
     core.set_takes_xy(true);
 }
@@ -271,6 +283,23 @@ pub fn palette_for(
             _ if chosen == GbColors::Sgb && !takes_sgb(core, rom) => GbColors::Auto,
             _ => chosen,
         })
+}
+
+/// slotPlus 3.4: whether a Super Game Boy game wears its border: only with the picture on a TV,
+/// where the 256x224 frame has room (set by the session before a game opens).
+static SGB_BORDERS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// slotPlus 3.4: the Super Game Boy's whole picture, border and all, with the Game Boy's
+/// 160x144 in its middle.
+pub const SGB_FRAME: (u32, u32) = (256, 224);
+
+pub fn set_sgb_borders(on: bool) {
+    SGB_BORDERS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// slotPlus 3.4: whether a game opening with this palette wears the Super Game Boy's border.
+pub fn sgb_bordered(palette: Option<GbColors>) -> bool {
+    palette == Some(GbColors::Sgb) && SGB_BORDERS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// slotPlus 3.3: whether this game runs on a Super Game Boy on this core: one made for it (its
@@ -342,14 +371,15 @@ pub fn colour_option(
         | Core::Pokemini
         | Core::Fake08
         | Core::Pico8
+        | Core::PokedaisyNds
         | Core::Music => None,
         Core::Gpsp => Some((
             "gpsp_color_correction",
             if on { "enabled" } else { "disabled" },
         )),
-        // slotPlus 3.3: PokeDaisy's GBA core is armGBA underneath, and passes its colour
-        // correction through: armGBA corrects the game's frame before PokeDaisy draws its
-        // canvas, so the HUD and companion keep their own colours.
+        // slotPlus 3.3: PokeDaisy's GBA core is armGBA underneath, and takes its option. From
+        // 3.4 slotPlus's patch has PokeDaisy correct instead, as the game's pixels go into its
+        // canvas: the game and EXPAND's map round it alike, the HUD and companion untouched.
         Core::PokedaisyGba => Some((
             "armgba_color_correction",
             if on { "enabled" } else { "disabled" },
@@ -503,6 +533,8 @@ pub fn option_prefix(which: Core) -> &'static str {
         Core::ArqN64 => "arq_n64",
         Core::Snes9x2010 => "snes9x_2010",
         Core::ArqSnes => "arq_snes",
+        // slotPlus 3.4: PokeDaisy's DS core takes the wrapper's options, `dsperate_*`.
+        Core::PokedaisyNds => "dsperate",
         other => other.as_str(),
     }
 }
@@ -724,10 +756,15 @@ pub fn apply_core_options(
         core.set_option(&format!("{}_frameskip", option_prefix(which)), "auto");
     }
     if which == Core::Mgba {
-        core.set_option("mgba_sgb_borders", "OFF");
+        // slotPlus 3.4: a Super Game Boy game's border shows on a TV; on the handheld it stays
+        // off, so the picture is the Game Boy's.
+        let borders = match sgb_bordered(palette) {
+            true => "ON",
+            false => "OFF",
+        };
+        core.set_option("mgba_sgb_borders", borders);
         match palette {
-            // slotPlus 3.3: a game made for the Super Game Boy, on one; borders off, so the
-            // picture stays the Game Boy's.
+            // slotPlus 3.3: a game made for the Super Game Boy, on one.
             Some(GbColors::Sgb) => {
                 core.set_option("mgba_gb_model", "Super Game Boy");
                 core.set_option("mgba_gb_colors_preset", "0");
@@ -748,7 +785,7 @@ pub fn apply_core_options(
             core.set_option(key, value);
         }
     }
-    if which == Core::Dsperate {
+    if which.is_dsperate() {
         // The recompiler is what makes the DS fast enough on the H700.
         core.set_option("dsperate_jit", "enabled");
         if let Some(timing) = crate::ds_tune::timing() {
@@ -757,6 +794,13 @@ pub fn apply_core_options(
         if let Some(skip) = crate::ds_tune::frameskip() {
             core.set_option("dsperate_frameskip", &skip);
         }
+        // slotPlus 3.4: DSperate 4.6's wrapper lays its threads out itself, on slot's DS_PIN;
+        // `pin = off` frees them there too. Older wrappers have no such option.
+        let threads = match crate::ds_tune::pinned() {
+            true => "layout",
+            false => "free",
+        };
+        core.set_option("dsperate_threads", threads);
     }
     if which == Core::Cygne {
         // Slot does all the button mapping, so the core must always read the

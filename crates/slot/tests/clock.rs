@@ -7,8 +7,16 @@ use slot_store::{parse_stamp, read_slot_state, write_slot_state, SlotState, Zone
 use slot_ui::{ClockPicker, ClockRow, Part, QuickRow};
 use tempfile::TempDir;
 
+/// slotPlus 3.4: the time zone is the whole test process's, and every boot sets it, so the
+/// tests here take turns rather than reading a zone another test has just set.
+fn tz_lock() -> std::sync::MutexGuard<'static, ()> {
+    static TZ: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TZ.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[test]
 fn the_clock_is_asked_for_once_and_only_once() {
+    let _tz = tz_lock();
     let d = tmp_root_with_carts(&["Emerald"]);
     let a = App::boot(d.path());
     assert!(
@@ -28,6 +36,7 @@ fn the_clock_is_asked_for_once_and_only_once() {
 
 #[test]
 fn the_clock_comes_before_a_seated_cart() {
+    let _tz = tz_lock();
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     write_slot_state(
         d.path(),
@@ -43,6 +52,7 @@ fn the_clock_comes_before_a_seated_cart() {
 
 #[test]
 fn confirming_writes_the_picked_time_to_the_platform() {
+    let _tz = tz_lock();
     let d = tmp_root_with_carts(&["Emerald"]);
     let (mut a, clock) = app_booting_with_clock(d.path());
     a.apply(Action::GbaDown(Btn::Up));
@@ -52,6 +62,7 @@ fn confirming_writes_the_picked_time_to_the_platform() {
 
 #[test]
 fn the_picker_starts_from_the_clock_the_platform_already_has() {
+    let _tz = tz_lock();
     let d = tmp_root_with_carts(&["Emerald"]);
     let (mut a, clock) = app_booting_at(d.path(), 1_700_000_000);
     a.confirm_clock();
@@ -89,6 +100,7 @@ fn open(c: &mut ClockPicker, row: ClockRow, part: Part) {
 
 #[test]
 fn the_rows_read_as_a_date_a_time_a_city_and_the_clock() {
+    let _tz = tz_lock();
     let c = ClockPicker::new(at("2026-10-27_18-05-00"), city("New York"), false);
     assert_eq!(c.value_text(ClockRow::Date), "OCT 27 2026");
     assert_eq!(c.value_text(ClockRow::Time), "2:05 PM");
@@ -102,6 +114,7 @@ fn the_rows_read_as_a_date_a_time_a_city_and_the_clock() {
 
 #[test]
 fn up_and_down_walk_the_rows_and_wrap() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 8, 12);
     assert_eq!(c.row(), ClockRow::Date);
     c.up();
@@ -113,6 +126,7 @@ fn up_and_down_walk_the_rows_and_wrap() {
 
 #[test]
 fn a_opens_the_date_and_left_and_right_walk_its_parts() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 8, 12);
     c.a();
     assert_eq!(c.part(), Some(Part::Month));
@@ -131,6 +145,7 @@ fn a_opens_the_date_and_left_and_right_walk_its_parts() {
 
 #[test]
 fn a_closes_an_open_row_keeping_the_change() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 8, 12);
     open(&mut c, ClockRow::Date, Part::Day);
     c.up();
@@ -141,6 +156,7 @@ fn a_closes_an_open_row_keeping_the_change() {
 
 #[test]
 fn a_on_the_clock_opens_nothing() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 8, 12);
     on_row(&mut c, ClockRow::Clock);
     c.a();
@@ -150,6 +166,7 @@ fn a_on_the_clock_opens_nothing() {
 
 #[test]
 fn a_on_the_city_opens_the_list_at_the_city_already_picked() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::new(at("2026-08-12_12-00-00"), city("New York"), true);
     on_row(&mut c, ClockRow::Zone);
     c.a();
@@ -158,6 +175,7 @@ fn a_on_the_city_opens_the_list_at_the_city_already_picked() {
 
 #[test]
 fn up_and_down_move_one_city_and_left_and_right_skip_a_page() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::new(at("2026-08-12_12-00-00"), city("New York"), true);
     on_row(&mut c, ClockRow::Zone);
     c.a();
@@ -177,6 +195,7 @@ fn up_and_down_move_one_city_and_left_and_right_skip_a_page() {
 
 #[test]
 fn a_page_skip_stops_at_the_ends_of_the_list() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 8, 12);
     on_row(&mut c, ClockRow::Zone);
     c.a();
@@ -192,6 +211,7 @@ fn a_page_skip_stops_at_the_ends_of_the_list() {
 
 #[test]
 fn a_picks_the_highlighted_city_and_b_keeps_it_too() {
+    let _tz = tz_lock();
     for (key, name) in [("A", "a"), ("B", "b")] {
         let mut c = ClockPicker::new(at("2026-08-12_12-00-00"), city("New York"), true);
         on_row(&mut c, ClockRow::Zone);
@@ -213,12 +233,14 @@ fn a_picks_the_highlighted_city_and_b_keeps_it_too() {
 
 #[test]
 fn b_away_from_the_list_is_left_to_the_screen() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 8, 12);
     assert!(!c.b());
 }
 
 #[test]
 fn left_and_right_on_the_closed_city_row_change_nothing() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::new(at("2026-08-12_12-00-00"), city("New York"), true);
     on_row(&mut c, ClockRow::Zone);
     c.right();
@@ -229,6 +251,7 @@ fn left_and_right_on_the_closed_city_row_change_nothing() {
 
 #[test]
 fn left_and_right_on_the_clock_switch_between_12_and_24_hours() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 8, 12);
     assert!(c.clock_24h());
     on_row(&mut c, ClockRow::Clock);
@@ -240,6 +263,7 @@ fn left_and_right_on_the_clock_switch_between_12_and_24_hours() {
 
 #[test]
 fn a_12_hour_time_has_an_am_and_pm_part() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::new(at("2026-08-12_14-05-00"), Zone::default(), false);
     open(&mut c, ClockRow::Time, Part::Meridiem);
     c.up();
@@ -256,6 +280,7 @@ fn a_12_hour_time_has_an_am_and_pm_part() {
 
 #[test]
 fn a_24_hour_time_has_no_am_and_pm_part() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 8, 12);
     open(&mut c, ClockRow::Time, Part::Minute);
     c.right();
@@ -264,6 +289,7 @@ fn a_24_hour_time_has_no_am_and_pm_part() {
 
 #[test]
 fn a_part_wraps_rather_than_running_off_the_end() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 8, 12);
     open(&mut c, ClockRow::Date, Part::Month);
     for _ in 0..13 {
@@ -278,6 +304,7 @@ fn a_part_wraps_rather_than_running_off_the_end() {
 
 #[test]
 fn february_29_is_reachable_in_a_leap_year_and_not_otherwise() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2028, 2, 28);
     open(&mut c, ClockRow::Date, Part::Day);
     c.up();
@@ -290,6 +317,7 @@ fn february_29_is_reachable_in_a_leap_year_and_not_otherwise() {
 
 #[test]
 fn a_day_the_new_month_does_not_have_is_pulled_back() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::from_ymd(2026, 1, 31);
     open(&mut c, ClockRow::Date, Part::Month);
     c.up();
@@ -298,6 +326,7 @@ fn a_day_the_new_month_does_not_have_is_pulled_back() {
 
 #[test]
 fn the_picker_hands_back_utc_for_the_time_typed_in_the_city() {
+    let _tz = tz_lock();
     let c = ClockPicker::new(at("2026-07-04_13-00-00"), city("New York"), true);
     assert_eq!(c.value_text(ClockRow::Time), "09:00");
     assert_eq!(c.secs(), at("2026-07-04_13-00-00"));
@@ -305,6 +334,7 @@ fn the_picker_hands_back_utc_for_the_time_typed_in_the_city() {
 
 #[test]
 fn the_offset_shown_is_the_one_on_the_date_typed() {
+    let _tz = tz_lock();
     let mut c = ClockPicker::new(at("2026-07-04_13-00-00"), city("New York"), true);
     assert_eq!(c.offset_text(), "UTC-04:00");
     open(&mut c, ClockRow::Date, Part::Month);
@@ -318,6 +348,7 @@ fn the_offset_shown_is_the_one_on_the_date_typed() {
 
 #[test]
 fn confirming_saves_the_city_and_the_hour_clock_and_sets_the_platform_to_utc() {
+    let _tz = tz_lock();
     let d = tmp_root_with_carts(&["Emerald"]);
     let (mut a, clock) = app_booting_at(d.path(), 1_700_000_000);
     for _ in 0..2 {
@@ -341,6 +372,7 @@ fn confirming_saves_the_city_and_the_hour_clock_and_sets_the_platform_to_utc() {
 
 #[test]
 fn the_wall_clock_is_local_to_the_city_and_follows_its_summer_time() {
+    let _tz = tz_lock();
     let d = tmp_root_with_carts(&["Emerald"]);
     write_slot_state(
         d.path(),
@@ -361,6 +393,7 @@ fn the_wall_clock_is_local_to_the_city_and_follows_its_summer_time() {
 
 #[test]
 fn a_clock_that_never_got_set_is_asked_for_again() {
+    let _tz = tz_lock();
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     write_slot_state(
         d.path(),
@@ -380,6 +413,7 @@ fn a_clock_that_never_got_set_is_asked_for_again() {
 
 #[test]
 fn a_clock_that_looks_like_a_real_date_is_not_asked_for_again() {
+    let _tz = tz_lock();
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     write_slot_state(
         d.path(),
@@ -446,6 +480,7 @@ fn to_the_city(a: &mut App) {
 
 #[test]
 fn confirming_the_clock_untouched_leaves_it_where_it_is() {
+    let _tz = tz_lock();
     for way in [Way::FirstBoot, Way::QuickMenu] {
         let (_d, mut a, clock) = clock_screen(way);
         clock.advance(OPEN_FOR);
@@ -461,6 +496,7 @@ fn confirming_the_clock_untouched_leaves_it_where_it_is() {
 
 #[test]
 fn changing_the_minute_moves_the_clock_by_exactly_that_minute() {
+    let _tz = tz_lock();
     for way in [Way::FirstBoot, Way::QuickMenu] {
         let (_d, mut a, clock) = clock_screen(way);
         a.apply(Action::GbaDown(Btn::Down));
@@ -482,6 +518,7 @@ fn changing_the_minute_moves_the_clock_by_exactly_that_minute() {
 
 #[test]
 fn changing_only_the_city_moves_utc_by_exactly_the_change_in_offset() {
+    let _tz = tz_lock();
     for way in [Way::FirstBoot, Way::QuickMenu] {
         let (d, mut a, clock) = clock_screen(way);
         let before = a.picker().expect("on the clock").zone();
@@ -510,6 +547,7 @@ fn changing_only_the_city_moves_utc_by_exactly_the_change_in_offset() {
 
 #[test]
 fn network_time_is_not_offered_without_a_network() {
+    let _tz = tz_lock();
     let p = ClockPicker::new(1_700_000_000, Zone::default(), true);
     assert_eq!(p.network_time(), None);
     assert_eq!(p.rows(), &ClockRow::ALL[1..]);
@@ -517,6 +555,7 @@ fn network_time_is_not_offered_without_a_network() {
 
 #[test]
 fn network_time_sits_on_top_when_offered() {
+    let _tz = tz_lock();
     let p = ClockPicker::new(1_700_000_000, Zone::default(), true).with_network_time(Some(false));
     assert_eq!(p.rows(), &ClockRow::ALL);
     assert_eq!(p.row(), ClockRow::NetworkTime);
@@ -525,6 +564,7 @@ fn network_time_sits_on_top_when_offered() {
 
 #[test]
 fn turning_network_time_on_hides_the_date_and_the_time() {
+    let _tz = tz_lock();
     let mut p =
         ClockPicker::new(1_700_000_000, Zone::default(), true).with_network_time(Some(false));
     p.a();
@@ -540,6 +580,7 @@ fn turning_network_time_on_hides_the_date_and_the_time() {
 
 #[test]
 fn left_and_right_flip_network_time_too() {
+    let _tz = tz_lock();
     let mut p =
         ClockPicker::new(1_700_000_000, Zone::default(), true).with_network_time(Some(true));
     p.right();
@@ -550,6 +591,7 @@ fn left_and_right_flip_network_time_too() {
 
 #[test]
 fn the_network_row_is_called_set_automatically() {
+    let _tz = tz_lock();
     assert_eq!(ClockRow::NetworkTime.label(), "Set Automatically");
 }
 
@@ -562,6 +604,7 @@ fn libc_offset_min(utc: i64) -> i64 {
 
 #[test]
 fn the_cores_read_the_cart_clock_in_the_city_on_the_card() {
+    let _tz = tz_lock();
     std::env::set_var("TZ", "<+13>-13");
     let d = tmp_root_with_carts(&["Boktai"]);
     write_slot_state(
@@ -580,6 +623,7 @@ fn the_cores_read_the_cart_clock_in_the_city_on_the_card() {
 
 #[test]
 fn picking_a_new_city_moves_the_cart_clock_with_it() {
+    let _tz = tz_lock();
     std::env::set_var("TZ", "<+13>-13");
     let d = tmp_root_with_carts(&["Boktai"]);
     let (mut a, _clock) = app_booting_at(d.path(), 1_700_000_000);

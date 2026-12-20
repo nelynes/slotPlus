@@ -266,6 +266,12 @@ pub trait RetroCore: Send {
     ) -> crate::AchievementMemory {
         self.achievement_memory(console, ram)
     }
+    /// slotPlus 3.4: for a console whose memory is too big to copy every frame (the DS),
+    /// where the core keeps each stretch of it, numbered as RetroAchievements numbers it.
+    /// Valid until the game is unloaded, and read only on the emulator thread, between frames.
+    fn achievement_spans(&self, _console: u32) -> Vec<crate::LiveSpan> {
+        Vec::new()
+    }
     fn set_touch(&mut self, _at: Option<(u8, u8)>) {}
     fn set_lid(&mut self, _shut: bool) {}
     /// slotPlus: how the frontend is running the core right now, for a core that asks

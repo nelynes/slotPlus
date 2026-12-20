@@ -85,13 +85,13 @@ pub(crate) const NOTICE_IDS: u32 = 100_000_000;
 impl Game {
     pub fn supported_console(&self) -> bool {
         // Game Boy, Game Boy Advance, Game Boy Color; slotPlus: Atari Lynx, WonderSwan,
-        // and Ultra's PC Engine, NeoGeo Pocket and Game Gear; on the GKD the NES and the
-        // Famicom Disk System, the SNES (3) and the N64 (2); the Genesis (1), 32X (10) and
-        // Master System (11).
+        // and Ultra's PC Engine, NeoGeo Pocket, Game Gear and (3.4) DS (18); on the GKD the NES
+        // and the Famicom Disk System, the SNES (3) and the N64 (2); the Genesis (1), 32X (10)
+        // and Master System (11).
         // slotPlus (GKD): the N64 only while its achievements are on.
         match self.console {
             2 => crate::N64_ACHIEVEMENTS,
-            c => matches!(c, 1 | 3..=8 | 10 | 11 | 13 | 14 | 15 | 53 | 81),
+            c => matches!(c, 1 | 3..=8 | 10 | 11 | 13 | 14 | 15 | 18 | 53 | 81),
         }
     }
 

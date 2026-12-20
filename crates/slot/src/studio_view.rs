@@ -1,4 +1,5 @@
 use slot_store::{Outline, Platform, ShellChoice, ShellFinish};
+use slot_ui::lang::t;
 use slot_ui::palette::{chip_grid, Chip};
 use slot_ui::{shell_presets, GB_CART_H, GB_CART_W};
 
@@ -185,38 +186,40 @@ fn preset_name(color: [u8; 3], finish: ShellFinish) -> Option<&'static str> {
 
 fn shell_name(shell: Option<ShellChoice>) -> String {
     match shell {
-        None => "Automatic".into(),
-        Some(s) => preset_name(s.colour, s.finish).unwrap_or("Custom").into(),
+        None => t("Automatic").into(),
+        Some(s) => preset_name(s.colour, s.finish)
+            .unwrap_or(t("Custom"))
+            .into(),
     }
 }
 
 fn ground_name(ground: Option<[u8; 3]>) -> String {
     match ground {
-        None => "Automatic".into(),
+        None => t("Automatic").into(),
         Some(g) => shell_presets()
             .into_iter()
             .find(|(_, s)| s.colour == g)
-            .map_or("Custom", |(n, _)| n)
+            .map_or(t("Custom"), |(n, _)| n)
             .into(),
     }
 }
 
 pub fn kind_name(kind: LabelKind) -> &'static str {
     match kind {
-        LabelKind::Existing => "Existing",
-        LabelKind::Real => "Real Label",
-        LabelKind::Logo => "Logo Only",
-        LabelKind::Hand => "Handwritten",
+        LabelKind::Existing => t("Existing"),
+        LabelKind::Real => t("Real Label"),
+        LabelKind::Logo => t("Logo Only"),
+        LabelKind::Hand => t("Handwritten"),
     }
 }
 
 fn row_name(row: Row) -> &'static str {
     match row {
-        Row::Label => "Label Printer",
-        Row::LabelColor => "Label Color",
-        Row::Color => "Shell Color",
-        Row::Finish => "Finish",
-        Row::Shape => "Shape",
+        Row::Label => t("Label Printer"),
+        Row::LabelColor => t("Label Color"),
+        Row::Color => t("Shell Color"),
+        Row::Finish => t("Finish"),
+        Row::Shape => t("Shape"),
     }
 }
 
@@ -224,15 +227,15 @@ fn row_choice(s: &Studio, row: Row) -> Option<(&'static str, usize, usize)> {
     let shell = s.current_shell();
     match row {
         Row::Finish => Some(match shell.finish {
-            ShellFinish::Solid => ("Solid", 0, 3),
-            ShellFinish::Clear => ("Clear", 1, 3),
-            ShellFinish::Glitter => ("Glitter", 2, 3),
+            ShellFinish::Solid => (t("Solid"), 0, 3),
+            ShellFinish::Clear => (t("Clear"), 1, 3),
+            ShellFinish::Glitter => (t("Glitter"), 2, 3),
         }),
         Row::Shape => {
             let name = match shell.outline {
-                Outline::Auto => "Automatic",
-                Outline::Notched => "Notched",
-                Outline::Rounded => "Rounded",
+                Outline::Auto => t("Automatic"),
+                Outline::Notched => t("Notched"),
+                Outline::Rounded => t("Rounded"),
                 Outline::Nes => "NES",
                 Outline::Famicom => "Famicom",
                 Outline::FamicomNamco => "Famicom (Namco)",
@@ -315,8 +318,8 @@ fn list(s: &Studio, row: usize, left: f32, right: f32, out: &mut Vec<Item>) {
 
 fn chip_label(s: &Studio, chip: Chip, target: Target) -> String {
     match (chip, target) {
-        (Chip::Auto, _) => "Automatic".into(),
-        (Chip::Custom, _) => "Custom".into(),
+        (Chip::Auto, _) => t("Automatic").into(),
+        (Chip::Custom, _) => t("Custom").into(),
         (Chip::Current, Target::Shell) => shell_name(s.cart.shell),
         (Chip::Current, Target::Label) => ground_name(s.opened_ground),
         (Chip::Preset(i), _) => shell_presets()[i].0.into(),
@@ -340,8 +343,8 @@ fn chips(
     let top = 16.0;
     let x0 = right - GRID_W;
     let heading = match target {
-        Target::Shell => "Shell Color",
-        Target::Label => "Label Color",
+        Target::Shell => t("Shell Color"),
+        Target::Label => t("Label Color"),
     };
     out.push(text(
         heading,
@@ -445,8 +448,8 @@ fn custom(
     let total = HEAD_H + 12.0 + 3.0 * ROW + 40.0;
     let top = ((FOOTER_TOP - total) / 2.0).floor();
     let heading = match target {
-        Target::Shell => "Custom Shell",
-        Target::Label => "Custom Label",
+        Target::Shell => t("Custom Shell"),
+        Target::Label => t("Custom Label"),
     };
     out.push(text(heading, Style::Heading, Align::Center, mid, top, 1.0));
     for c in 0..3 {
@@ -500,8 +503,8 @@ fn hex(target: Target, digits: [u8; 6], pos: usize, left: f32, right: f32, out: 
     let top = ((FOOTER_TOP - total) / 2.0).floor();
     let x0 = right - (5.0 * step + box_w);
     let heading = match target {
-        Target::Shell => "Shell Hex",
-        Target::Label => "Label Hex",
+        Target::Shell => t("Shell Hex"),
+        Target::Label => t("Label Hex"),
     };
     let y = top + HEAD_H + 16.0;
     out.push(text(
@@ -562,10 +565,10 @@ pub fn view(s: &Studio, canvas_w: f32) -> View {
         ),
         Screen::Sheet { .. } if s.sheet.iter().all(|k| *k == LabelKind::Hand) => {
             let line = match (s.art_failed || !s.wifi(), s.duplicates) {
-                (true, _) => "No Connection",
-                (false, true) => "No New Labels",
-                (false, false) if !s.wearing_hand() => "No Other Labels",
-                (false, false) => "No Art Found",
+                (true, _) => t("No Connection"),
+                (false, true) => t("No New Labels"),
+                (false, false) if !s.wearing_hand() => t("No Other Labels"),
+                (false, false) => t("No Art Found"),
             };
             let t = tray(canvas_w, &s.shaped());
             let mid = t.printer_x + t.printer_w / 2.0;
@@ -735,7 +738,7 @@ pub fn tray(canvas_w: f32, cart: &slot_store::Cart) -> Tray {
 
 pub fn well_of(cart: &slot_store::Cart) -> [u32; 4] {
     #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
+    if cart.platform.hardware() == Platform::Nds {
         return [
             slot_ui::DS_LABEL_X,
             slot_ui::DS_LABEL_Y,

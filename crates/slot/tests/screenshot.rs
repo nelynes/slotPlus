@@ -613,3 +613,42 @@ fn x_on_a_shot_prints_it_and_keeps_the_print_beside_it() {
     press(&mut a, slot_input::Btn::X);
     assert!(a.set_print().is_none(), "a print isn't printed again");
 }
+
+/// slotPlus 3.4: MENU + R2 on the shelf asks for a picture of the whole screen, drawn last
+/// (after the menus), and it lands in `Screenshots/Slot/`, not with a game's shots.
+#[test]
+fn menu_r2_takes_the_whole_screen_into_screenshots_slot() {
+    use slot::screen::Screen;
+    use slot::session::Session;
+    use slot_gfx::Draw;
+    use slot_input::{Btn, RawEvent};
+    let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    let mut s = Session::boot(d.path().to_path_buf());
+    s.feed([RawEvent::Down(Btn::Menu)], 100);
+    s.feed([RawEvent::Down(Btn::R2)], 150);
+    s.feed([RawEvent::Up(Btn::R2)], 200);
+    s.feed([RawEvent::Up(Btn::Menu)], 250);
+    assert!(
+        s.app().in_game_menu().is_none() && s.app().quick_menu().is_none(),
+        "letting go of MENU after the chord opened Settings"
+    );
+    let mut draws = Vec::new();
+    s.app().draw_screen(Screen::Top, &mut draws);
+    assert!(
+        matches!(draws.last(), Some(Draw::Capture)),
+        "the capture isn't the last thing drawn"
+    );
+    let a = s.app_mut();
+    a.shot_taken(4, 2, vec![0x80; 4 * 2 * 4]);
+    a.flush_shots();
+    let dir = d.path().join("Screenshots/Slot");
+    let files: Vec<_> = std::fs::read_dir(&dir).expect("Screenshots/Slot").collect();
+    assert_eq!(files.len(), 1);
+    let path = files[0].as_ref().unwrap().path();
+    assert_eq!(decoded(&path), (4, 2, png::ColorType::Rgb));
+    let mut draws = Vec::new();
+    s.app().draw_screen(Screen::Top, &mut draws);
+    assert!(!draws.iter().any(|d| matches!(d, Draw::Capture)), "a second picture");
+    let shots = ShotDir::new(d.path(), Platform::Gba, "Emerald").list().unwrap_or_default();
+    assert!(shots.is_empty(), "it went with the game's shots");
+}

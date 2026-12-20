@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use crate::network::{self, Failure, Transport};
 use crate::storage::{self, Auth, Config, Game};
-use crate::{badges, library, ScanReport, ScanState, Status};
+use crate::{library, ScanReport, ScanState, Status};
 
 /// A set slot can use: a real game on a tracked system with at least one official
 /// achievement that isn't one of RetroAchievements' notices.
@@ -114,7 +114,6 @@ pub(crate) fn run(
         return finish(status, dir, ScanState::SignInFailed);
     };
     update(status, |r| r.state = ScanState::Running);
-    let mut badges = badges::Queue::empty(dir);
     for (number, (_, paths)) in systems.iter().enumerate() {
         update(status, |r| r.system = number + 1);
         for path in paths {
@@ -168,29 +167,9 @@ pub(crate) fn run(
                 (true, true) | (false, _) => r.already += 1,
             });
             status.add_set(path);
-            // The game's badges come with it, so a stop part way leaves whole games.
-            badges.enqueue(&game);
-            // A badge that doesn't get through stays first in the queue, so asking again
-            // fetches the same one.
-            loop {
-                let next = patiently(&stopped, || match badges.fetch_next(http) {
-                    Some(result) => result.map(|()| true),
-                    None => Ok(false),
-                });
-                if stopped() {
-                    return finish(status, dir, ScanState::Stopped);
-                }
-                match next {
-                    Tried::Stopped => return finish(status, dir, ScanState::Stopped),
-                    Tried::Done(Ok(true)) => update(status, |r| r.badges += 1),
-                    Tried::Done(Ok(false)) => break,
-                    Tried::Done(Err(Failure::Network)) => {
-                        return finish(status, dir, ScanState::Offline)
-                    }
-                    // A badge that won't come shows the trophy instead; not worth stopping.
-                    Tried::Done(Err(_)) => {}
-                }
-            }
+            // slotPlus 3.4: sets only. A game's badges are fetched the first times it's
+            // played, while it plays (see `network::run`): they were most of the time this
+            // took.
             library::flush_due();
         }
     }
@@ -244,17 +223,9 @@ pub(crate) fn fetch_arrival(
     };
     let found = has_set(&game);
     library::checked(dir, path, network::now(), found);
+    // slotPlus 3.4: the set only; its badges come while the game is played.
     if found {
         status.add_set(path);
-        let mut badges = badges::Queue::empty(dir);
-        badges.enqueue(&game);
-        while let Some(fetched) = badges.fetch_next(http) {
-            match fetched {
-                Err(Failure::Network) => return Err(Failure::Network),
-                // A badge that won't come shows the trophy instead.
-                Ok(()) | Err(_) => {}
-            }
-        }
     }
     library::flush();
     status.publish_awards(library::awards(dir));

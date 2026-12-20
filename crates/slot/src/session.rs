@@ -243,6 +243,15 @@ impl Session {
         self.emu.as_ref()
     }
 
+    /// slotPlus 3.4: the rate to run the panel at: the playing game's own with Match Refresh
+    /// Rate on, else None (the panel's own).
+    pub fn matched_fps(&self) -> Option<f64> {
+        if !self.app.matches_refresh() || !matches!(self.app.phase(), Phase::Playing { .. }) {
+            return None;
+        }
+        self.emu.as_ref()?.game_fps()
+    }
+
     pub fn set_fixed_present(&mut self, fixed: bool) {
         self.fixed_present = fixed;
         if let Some(emu) = &self.emu {
@@ -262,7 +271,7 @@ impl Session {
         // is started as the last one goes on screen, so it has the whole of a present to run
         // in, not what's left of the step timeout (Mario Kart DS's races take 11-13 ms a frame).
         let ahead = crate::ds_view::playing(self)
-            || (self.app.core() == Core::Dsperate
+            || (self.app.core().is_dsperate()
                 && matches!(self.app.phase(), Phase::Playing { .. })
                 && crate::ds_tune::ahead());
         self.emu.as_ref().is_some_and(|emu| match ahead {
@@ -320,6 +329,11 @@ impl Session {
         let latched = self.gestures.ff_latched();
         self.gestures.set_context(self.app.input_context());
         let mut entries = self.app.binding_table().entries();
+        // slotPlus 3.4: a PokeDaisy DS game's own controls get the buttons slot's shortcuts
+        // would take (`pokedaisy_ds_takes`).
+        if self.app.pokedaisy_ds_playing() {
+            entries.retain(|e| !pokedaisy_ds_takes(e));
+        }
         if self.app.restart_chord() {
             entries.insert(
                 0,
@@ -347,6 +361,25 @@ impl Session {
                 });
             }
         }
+        // slotPlus 3.4: MENU + R2 takes a picture of the whole screen, anywhere. A shortcut the
+        // player gave MENU + R2 comes first.
+        entries.push(Entry {
+            chord: Chord {
+                modifier: Some(Mod::Menu),
+                button: Btn::R2,
+            },
+            action: Action::WholeScreenShot,
+            contexts: Contexts::ALL,
+        });
+        // slotPlus 3.4: SELECT + Y spins the shelf to a cart picked at random.
+        entries.push(Entry {
+            chord: Chord {
+                modifier: Some(Mod::Select),
+                button: Btn::Y,
+            },
+            action: Action::PickForMe,
+            contexts: Contexts::SHELF,
+        });
         if self.app.repair_offered() {
             let chord = Chord {
                 modifier: Some(Mod::Select),
@@ -568,13 +601,29 @@ impl Session {
             let controls = self.app.controls();
             let mask = match self.app.core() {
                 // slotPlus: the music cart's X (More) and Y (play order), as Muse's.
-                Core::PokedaisyGba | Core::PokedaisyGbc | Core::Dsperate | Core::Music => {
-                    self.pad.mask_with_own_xy(&controls)
-                }
+                Core::PokedaisyGba
+                | Core::PokedaisyGbc
+                | Core::PokedaisyNds
+                | Core::Dsperate
+                | Core::Music => self.pad.mask_with_own_xy(&controls),
                 // slotPlus (GKD): the N64's X and Y are C buttons, L2 its Z, and R2 held makes
                 // the face buttons the C buttons.
                 Core::ArqN64 => self.pad.mask_with_own_xy_and_triggers(&controls),
                 _ => self.pad.mask(&controls),
+            };
+            // slotPlus 3.4: PokeDaisy DS's L2 (its companion) and R2 (the other screen).
+            let mask = match self.app.core() {
+                Core::PokedaisyNds => {
+                    use slot_retro::ButtonMask;
+                    let mut bits = mask.0;
+                    for (btn, bit) in [(Btn::L2, ButtonMask::L2), (Btn::R2, ButtonMask::R2)] {
+                        if self.pad.holds(btn) {
+                            bits |= bit;
+                        }
+                    }
+                    ButtonMask(bits)
+                }
+                _ => mask,
             };
             let mask = match self.app.core() {
                 Core::Cygne => mask.wonderswan_for(self.ws_layout()),
@@ -683,6 +732,10 @@ impl Session {
         {
             self.flip_lynx_layout();
         }
+        if action == Action::WholeScreenShot {
+            self.app.want_whole_screen_shot();
+            return;
+        }
         match action {
             Action::RewindStart if !menu_open => self.rewinding = true,
             Action::RewindStop => self.rewinding = false,
@@ -743,6 +796,9 @@ impl Session {
         if self.app.ra_scan_started() {
             self.app.set_ra_scan_report(self.achievements.scan_report());
         }
+        // slotPlus 3.4: Wi-Fi stays up in a game while its badges are still to come.
+        self.app
+            .set_badges_wanted(self.achievements.badges_wanted());
         let (changed, sets) = self.achievements.achievement_sets();
         if self.achievement_sets_seen != Some(changed) {
             self.achievement_sets_seen = Some(changed);
@@ -754,6 +810,7 @@ impl Session {
             self.app.set_achievement_awards(awards);
         }
         self.sink.hold_open(self.app.headphones());
+        self.sink.ring().set_mono(self.app.mono());
         if let Some(emu) = &self.emu {
             emu.set_volume(self.app.output_volume());
         }
@@ -971,6 +1028,7 @@ impl Session {
     fn held(&self) -> bool {
         self.app.game_menu_open()
             || self.app.in_game_menu().is_some()
+            || self.app.switcher_open()
             || self.app.repair_prompt()
             || self.app.shutting_down()
             || self.app.invite_card().is_some()
@@ -1006,11 +1064,11 @@ impl Session {
             emu.set_rewinding(self.actually_rewinding());
             emu.set_face_xy(self.app.core() == Core::Dsperate);
             emu.set_turbo(self.app.turbo_bits());
-            emu.set_skip_slow(self.app.core() == Core::Dsperate);
+            emu.set_skip_slow(self.app.core().is_dsperate());
             emu.set_pointer(self.app.pointer());
             emu.set_analog(self.app.analog());
             emu.set_rewind_recording(self.app.records_rewind());
-            ds_running = self.app.core() == Core::Dsperate && speed != Speed::Paused;
+            ds_running = self.app.core().is_dsperate() && speed != Speed::Paused;
             // On the GKD a loaded game holds full speed through its menus too: let go,
             // the in-game menu took 33-97 ms a frame under schedutil (2026-12-10). Only
             // sleep lets go there.
@@ -1129,8 +1187,10 @@ impl Session {
         self.app.set_core(core);
         self.app.set_platform(platform);
         self.app.enter_game_screen(platform, stem);
-        self.app
-            .set_video_mode(crate::video_mode::video_mode_for(&self.root, stem));
+        // slotPlus 3.4: a game not yet sized starts as its system's first picture.
+        let picture = crate::video_mode::chosen_video_mode(&self.root, stem)
+            .unwrap_or_else(|| self.app.first_picture(platform));
+        self.app.set_video_mode(picture);
         self.app
             .set_ds_view(crate::video_mode::ds_view_for(&self.root, stem));
         self.app.set_link_loaded(serial);
@@ -1140,6 +1200,8 @@ impl Session {
         let player = self.app.link_player();
         let chosen = self.app.gb_colors();
         let colour = self.app.colour_correction_for(platform);
+        // slotPlus 3.4: a Super Game Boy game wears its border on a TV.
+        crate::core::set_sgb_borders(self.app.external_display());
         let join = std::thread::Builder::new()
             .name("slot-open".into())
             .spawn(move || {
@@ -1198,8 +1260,8 @@ impl Session {
         let resume = self.app.card_read("resume", loaded.resume);
         let (sav_unread, resume_unread) = (sav.is_none(), resume.is_none());
         // Tracked for the Game Boy family, the WonderSwan, the Lynx, the Game Gear, the
-        // NeoGeo Pocket, the TurboGrafx-16 and (GKD) the NES, SNES and N64, never over a link
-        // cable.
+        // NeoGeo Pocket, the TurboGrafx-16, (slotPlus 3.4) the DS and (GKD) the NES, SNES and
+        // N64, never over a link cable.
         // slotPlus: and the PokeDaisy shelf, paused while its Flight Area is Anywhere.
         let tracked = crate::achievements_on()
             && (matches!(
@@ -1218,7 +1280,9 @@ impl Session {
                     | Platform::Sms
                     | Platform::Md
                     | Platform::Sega32x
-            ) || loaded.platform.is_pokedaisy()
+                    | Platform::Nds
+            // slotPlus 3.4: not PokeDaisy's DS core, which has no memory for them to read.
+            ) || (loaded.platform.is_pokedaisy() && loaded.platform != Platform::PdNds)
                 // slotPlus (GKD): N64 achievements are off for now.
                 || (loaded.platform == Platform::N64 && slot_achievements::N64_ACHIEVEMENTS))
             && loaded.player.is_none()
@@ -1340,4 +1404,21 @@ pub(crate) fn trace() -> bool {
 
 fn launch(step: &str) {
     eprintln!("slot: launch: {step} at {:.1} ms", crate::boot_time::ms());
+}
+
+/// slotPlus 3.4: the shortcuts left out while a PokeDaisy DS game plays, so its own controls
+/// reach it. Rewind, as it records none. L2 and R2 alone: its companion and the other screen.
+/// SELECT with the D-pad, A or Y: its stylus (SELECT held, the D-pad moves the pen, A touches,
+/// Y switches touch on the screen shown), which slot takes for brightness and the blue light
+/// (still in the in-game menu), and the shader and colour correction (which it doesn't have).
+pub fn pokedaisy_ds_takes(e: &Entry) -> bool {
+    e.action == Action::RewindStart
+        || match e.chord.modifier {
+            None => matches!(e.chord.button, Btn::L2 | Btn::R2),
+            Some(Mod::Select) => matches!(
+                e.chord.button,
+                Btn::Up | Btn::Down | Btn::Left | Btn::Right | Btn::A | Btn::Y
+            ),
+            Some(_) => false,
+        }
 }

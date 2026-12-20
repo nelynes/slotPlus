@@ -665,6 +665,14 @@ pub struct SlotState {
     pub shader_32x: Shader,
     /// A Pokémon mini game fills the screen (7.5x) instead of sitting at 6x.
     pub pm_full_screen: bool,
+    /// slotPlus 3.4: a PICO-8 game not yet sized with L1 or R1 starts filling the screen's
+    /// height (square), as L1 does.
+    pub pico8_fill: bool,
+    /// slotPlus 3.4: run the panel at the playing game's own refresh rate (BaseOS 1.6). On to
+    /// start with (the user, 2026-12-17, after it worked on the handheld).
+    pub match_refresh: bool,
+    /// slotPlus 3.4: the motor's strength, 0 Low, 1 Medium, 2 High (BaseOS 1.6).
+    pub rumble_level: u8,
     pub resume_insert: bool,
     pub resume_power_on: bool,
     pub rewind: bool,
@@ -703,6 +711,9 @@ pub struct SlotState {
     pub clean_resets: CleanResets,
     pub wifi_off: bool,
     pub nickname: String,
+    /// slotPlus 3.4: the language slot speaks, by its own name ("Español"), from a file in
+    /// `Languages/`; empty for English.
+    pub language: String,
     pub gb_core: Core,
     /// slotPlus 3.3: Splore draws PICO-8's screen at the panel's full height, not 3x.
     pub splore_fill: bool,
@@ -768,6 +779,21 @@ pub struct SlotState {
     /// played on it in a locked Kid Mode.
     pub kid_day: i64,
     pub kid_used: u32,
+    /// slotPlus 3.4: the loudest a locked Kid Mode lets the volume go, in percent; 0 is no
+    /// limit.
+    pub kid_volume_cap: u8,
+    /// slotPlus 3.4: when a locked Kid Mode stops play, in minutes after midnight; None is no
+    /// bedtime. Play starts again at `kid_wake`.
+    pub kid_bedtime: Option<u16>,
+    pub kid_wake: u16,
+    /// slotPlus 3.4: both ears hear the same sound (Settings > System), for one earbud or one
+    /// good ear.
+    pub mono: bool,
+    /// slotPlus 3.4: X renames the cart in front (a tap) or deletes it (held, then asked).
+    pub edit_carts: bool,
+    /// slotPlus 3.4: a double tap of MENU in a game opens States, as before 3.4, rather than
+    /// the cart switcher.
+    pub double_tap_states: bool,
 }
 
 impl SlotState {
@@ -894,8 +920,8 @@ impl Shader {
     /// The Pokémon mini's unlit screen picks from the Game Boy's list, Transparent among them.
     pub const PM: [Shader; 6] = Shader::GB;
     /// slotPlus 3.3: PICO-8 had no LCD to imitate: Off, or Shimmerless to keep its pixels even
-    /// when the picture fills the screen's height (3.75x).
-    pub const PICO8: [Shader; 2] = [Shader::Off, Shader::Shimmerless];
+    /// when the picture fills the screen's height (3.75x). slotPlus 3.4: LCD too, for the look.
+    pub const PICO8: [Shader; 3] = [Shader::Off, Shader::Lcd3x, Shader::Shimmerless];
     pub const NES: [Shader; 6] = [
         Shader::Off,
         Shader::Shimmerless,
@@ -990,6 +1016,9 @@ impl Default for SlotState {
             shader_md: Shader::Shimmerless,
             shader_32x: Shader::Shimmerless,
             pm_full_screen: false,
+            pico8_fill: false,
+            match_refresh: true,
+            rumble_level: 1,
             resume_insert: true,
             resume_power_on: true,
             rewind: true,
@@ -1014,6 +1043,7 @@ impl Default for SlotState {
             clean_resets: CleanResets::Both,
             wifi_off: false,
             nickname: String::new(),
+            language: String::new(),
             gb_core: Core::Gambatte,
             splore_fill: false,
             left_stick_dpad: true,
@@ -1069,6 +1099,12 @@ impl Default for SlotState {
             kid_allowance: 0,
             kid_day: 0,
             kid_used: 0,
+            kid_volume_cap: 0,
+            kid_bedtime: None,
+            kid_wake: 7 * 60,
+            mono: false,
+            edit_carts: false,
+            double_tap_states: false,
         }
     }
 }
@@ -1136,6 +1172,15 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
 /// slotPlus: the settings that shape one system's picture, by their keys in the state file:
 /// what a game's own screen settings hold (Settings → Screen in a game, hold SELECT).
 /// Brightness, blue light, saturation and contrast are the handheld's, never a game's.
+/// slotPlus 3.4: the loudest Kid Mode lets the volume go when it's on (and locked, which slot
+/// checks): its limit, or all the way when it has none.
+pub fn volume_cap(state: &SlotState) -> u8 {
+    match (state.kid_mode, state.kid_volume_cap) {
+        (KidMode::Off, _) | (_, 0) => VOLUME_MAX,
+        (_, cap) => cap.min(VOLUME_MAX),
+    }
+}
+
 pub fn screen_keys(platform: Platform) -> Vec<String> {
     let system = match platform.hardware() {
         Platform::Gba | Platform::Gbav => "gba",
@@ -1261,6 +1306,9 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("shader_md={}\n", s.shader_md.name()));
     text.push_str(&format!("shader_32x={}\n", s.shader_32x.name()));
     text.push_str(&format!("pm_full_screen={}\n", u8::from(s.pm_full_screen)));
+    text.push_str(&format!("pico8_fill={}\n", u8::from(s.pico8_fill)));
+    text.push_str(&format!("match_refresh={}\n", u8::from(s.match_refresh)));
+    text.push_str(&format!("rumble_level={}\n", s.rumble_level));
     if s.gb_sgb {
         text.push_str("gb_sgb=1\n");
     }
@@ -1287,6 +1335,9 @@ fn state_text(s: &SlotState) -> String {
     }
     if !s.nickname.is_empty() {
         text.push_str(&format!("nickname={}\n", s.nickname));
+    }
+    if !s.language.is_empty() {
+        text.push_str(&format!("language={}\n", s.language));
     }
     text.push_str(&format!("gb_core={}\n", s.gb_core.as_str()));
     if s.splore_fill {
@@ -1365,6 +1416,15 @@ fn state_text(s: &SlotState) -> String {
     text.push_str(&format!("kid_allowance={}\n", s.kid_allowance));
     text.push_str(&format!("kid_day={}\n", s.kid_day));
     text.push_str(&format!("kid_used={}\n", s.kid_used));
+    text.push_str(&format!("kid_volume_cap={}\n", s.kid_volume_cap));
+    match s.kid_bedtime {
+        Some(at) => text.push_str(&format!("kid_bedtime={at}\n")),
+        None => text.push_str("kid_bedtime=off\n"),
+    }
+    text.push_str(&format!("kid_wake={}\n", s.kid_wake));
+    text.push_str(&format!("mono={}\n", s.mono as u8));
+    text.push_str(&format!("edit_carts={}\n", s.edit_carts as u8));
+    text.push_str(&format!("double_tap_states={}\n", s.double_tap_states as u8));
     text.push_str(&format!(
         "collection={}\n",
         s.collection.as_deref().unwrap_or("")
@@ -1424,6 +1484,9 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shader_md = None;
     let mut shader_32x = None;
     let mut pm_full_screen = None;
+    let mut pico8_fill = None;
+    let mut match_refresh = None;
+    let mut rumble_level = None;
     let mut gb_sgb = None;
     let mut auto_load = None;
     let mut resume_insert = None;
@@ -1449,6 +1512,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut clean_resets = None;
     let mut wifi_off = None;
     let mut nickname = None;
+    let mut language = None;
     let mut gb_core = None;
     let mut splore_fill = None;
     let mut left_stick_dpad = None;
@@ -1499,6 +1563,12 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut kid_allowance = None;
     let mut kid_day = None;
     let mut kid_used = None;
+    let mut kid_volume_cap = None;
+    let mut kid_bedtime = None;
+    let mut kid_wake = None;
+    let mut mono = None;
+    let mut edit_carts = None;
+    let mut double_tap_states = None;
     let mut collection = None;
     let mut gba_video = None;
     for line in text.lines().filter(|l| !l.is_empty()) {
@@ -1554,6 +1624,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "clean_resets" => clean_resets = CleanResets::parse(value),
             "wifi_off" => wifi_off = flag(value),
             "nickname" => nickname = Some(value.to_string()),
+            "language" => language = Some(value.to_string()),
             "gb_core" => gb_core = Core::parse(value).filter(|c| c.runs(Platform::Gb)),
             "splore_fill" => splore_fill = flag(value),
             "left_stick_dpad" => left_stick_dpad = flag(value),
@@ -1610,6 +1681,17 @@ fn parse(text: &str) -> Option<SlotState> {
             "kid_allowance" => kid_allowance = value.parse().ok(),
             "kid_day" => kid_day = value.parse().ok(),
             "kid_used" => kid_used = value.parse().ok(),
+            "kid_volume_cap" => kid_volume_cap = value.parse::<u8>().ok().filter(|v| *v <= 100),
+            "kid_bedtime" => {
+                kid_bedtime = match value {
+                    "off" => Some(None),
+                    v => v.parse::<u16>().ok().filter(|m| *m < 24 * 60).map(Some),
+                }
+            }
+            "kid_wake" => kid_wake = value.parse::<u16>().ok().filter(|m| *m < 24 * 60),
+            "mono" => mono = flag(value),
+            "edit_carts" => edit_carts = flag(value),
+            "double_tap_states" => double_tap_states = flag(value),
             "collection" => collection = Some(value.to_string()).filter(|v| !v.is_empty()),
             "gba_video" => gba_video = flag(value),
             "shader_gb" => shader_gb = Shader::parse(value).filter(|s| Shader::GB.contains(s)),
@@ -1632,6 +1714,9 @@ fn parse(text: &str) -> Option<SlotState> {
             "shader_32x" => shader_32x = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
             "shader_snes" => shader_snes = Shader::parse(value).filter(|s| Shader::NES.contains(s)),
             "pm_full_screen" => pm_full_screen = flag(value),
+            "pico8_fill" => pico8_fill = flag(value),
+            "match_refresh" => match_refresh = flag(value),
+            "rumble_level" => rumble_level = value.parse::<u8>().ok().filter(|l| *l <= 2),
             "gb_sgb" => gb_sgb = flag(value),
             "shader_lynx" => {
                 shader_lynx = Shader::parse(value).filter(|s| Shader::LYNX.contains(s))
@@ -1699,6 +1784,9 @@ fn parse(text: &str) -> Option<SlotState> {
         shader_md: shader_md.unwrap_or(fallback.shader_md),
         shader_32x: shader_32x.unwrap_or(fallback.shader_32x),
         pm_full_screen: pm_full_screen.unwrap_or(fallback.pm_full_screen),
+        pico8_fill: pico8_fill.unwrap_or(fallback.pico8_fill),
+        match_refresh: match_refresh.unwrap_or(fallback.match_refresh),
+        rumble_level: rumble_level.unwrap_or(fallback.rumble_level),
         resume_insert: resume_insert
             .or(auto_load.map(|(insert, _)| insert))
             .unwrap_or(fallback.resume_insert),
@@ -1727,6 +1815,7 @@ fn parse(text: &str) -> Option<SlotState> {
         clean_resets: clean_resets.unwrap_or(fallback.clean_resets),
         wifi_off: wifi_off.unwrap_or(fallback.wifi_off),
         nickname: nickname.unwrap_or_default(),
+        language: language.unwrap_or_default(),
         gb_core: gb_core.unwrap_or(Core::Mgba),
         splore_fill: splore_fill.unwrap_or(fallback.splore_fill),
         left_stick_dpad: left_stick_dpad.unwrap_or(fallback.left_stick_dpad),
@@ -1779,6 +1868,12 @@ fn parse(text: &str) -> Option<SlotState> {
         kid_allowance: kid_allowance.unwrap_or(fallback.kid_allowance),
         kid_day: kid_day.unwrap_or(fallback.kid_day),
         kid_used: kid_used.unwrap_or(fallback.kid_used),
+        kid_volume_cap: kid_volume_cap.unwrap_or(fallback.kid_volume_cap),
+        kid_bedtime: kid_bedtime.unwrap_or(fallback.kid_bedtime),
+        kid_wake: kid_wake.unwrap_or(fallback.kid_wake),
+        mono: mono.unwrap_or(fallback.mono),
+        edit_carts: edit_carts.unwrap_or(fallback.edit_carts),
+        double_tap_states: double_tap_states.unwrap_or(fallback.double_tap_states),
         collection,
         gba_video: gba_video.unwrap_or(false),
     })

@@ -12,16 +12,16 @@ use crate::polaroids::{draw_album_chrome, AlbumChrome, Polaroids};
 pub const PAN_KEY: &str = "PAN";
 
 pub const SHOT_HINTS: [(&str, &str); 10] = [
-    ("A", "View"),
-    ("B", "Back"),
-    ("Y", "Delete"),
-    ("A", "Zoom"),
-    (PAN_KEY, "Pan"),
-    ("B", "Zoom Out"),
-    ("SELECT", "Multi"),
-    ("A", "Tick"),
-    ("B", "Done"),
-    ("X", "Print"),
+    ("A", crate::lang::to_translate("View")),
+    ("B", crate::lang::to_translate("Back")),
+    ("Y", crate::lang::to_translate("Delete")),
+    ("A", crate::lang::to_translate("Zoom")),
+    (PAN_KEY, crate::lang::to_translate("Pan")),
+    ("B", crate::lang::to_translate("Zoom Out")),
+    ("SELECT", crate::lang::to_translate("Multi")),
+    ("A", crate::lang::to_translate("Tick")),
+    ("B", crate::lang::to_translate("Done")),
+    ("X", crate::lang::to_translate("Print")),
 ];
 
 const GRID_LEGEND: [usize; 4] = [0, 1, 2, 6];

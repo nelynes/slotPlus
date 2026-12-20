@@ -9,6 +9,27 @@ use sha2::{Digest, Sha256};
 
 pub const STAGING: &str = "System.new";
 pub const MANIFEST: &str = ".manifest";
+/// slotPlus 3.4: the version an update replaced, kept by the launcher until the next one.
+pub const PREVIOUS: &str = "System.previous";
+/// Starts of a new version that hasn't drawn its first frame yet (the launcher counts them).
+pub const UNPROVEN: &str = "Cache/update.unproven";
+/// Left by the launcher when a new version never started and it put the one before back.
+pub const ROLLED_BACK: &str = "Cache/update.rolledback";
+
+/// slotPlus 3.4: this version drew its first frame, so the launcher keeps it.
+pub fn proven(root: &Path) {
+    match std::fs::remove_file(root.join(UNPROVEN)) {
+        Ok(()) => eprintln!("slot: update: the new version started"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => eprintln!("slot: update: {e}"),
+    }
+}
+
+/// slotPlus 3.4: whether the launcher put this version back after an update that never
+/// started; said once.
+pub fn take_rolled_back(root: &Path) -> bool {
+    std::fs::remove_file(root.join(ROLLED_BACK)).is_ok()
+}
 const REQUIRED: [&str; 5] = [
     "slot",
     "launch_frontend.sh",
@@ -881,5 +902,143 @@ pub(crate) fn request_fail(e: &ureq::Error) -> UpdateFail {
     match text.contains("Expired") || text.contains("NotValidYet") {
         true => UpdateFail::Clock,
         false => UpdateFail::Offline,
+    }
+}
+
+/// slotPlus 3.4: what the shelf's own look for a newer version has found, kept on the card. While
+/// Wi-Fi is up for something else, the shelf looks once a day; a newer version puts the blue dot on
+/// Online and Check for Updates (till Check for Updates is opened) and is told in a toast, at most
+/// once a day and three times for that version.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Notice {
+    /// When it last looked, in seconds.
+    pub checked: u64,
+    /// The newest version found, or empty when up to date.
+    pub version: String,
+    /// How many times its toast has shown, and when it last did.
+    pub toasts: u32,
+    pub toasted: u64,
+    /// Check for Updates was opened with this version out: its dot is cleared.
+    pub seen: String,
+}
+
+pub const NOTICE: &str = "Cache/update_notice.txt";
+/// How often it looks, and its toast shows.
+pub const NOTICE_EVERY: u64 = 24 * 60 * 60;
+pub const NOTICE_TOASTS: u32 = 3;
+
+impl Notice {
+    pub fn read(root: &Path) -> Notice {
+        let text = std::fs::read_to_string(root.join(NOTICE)).unwrap_or_default();
+        let mut n = Notice::default();
+        for line in text.lines() {
+            let Some((k, v)) = line.split_once('=') else {
+                continue;
+            };
+            let v = v.trim();
+            match k.trim() {
+                "checked" => n.checked = v.parse().unwrap_or(0),
+                "version" => n.version = v.to_string(),
+                "toasts" => n.toasts = v.parse().unwrap_or(0),
+                "toasted" => n.toasted = v.parse().unwrap_or(0),
+                "seen" => n.seen = v.to_string(),
+                _ => {}
+            }
+        }
+        n
+    }
+
+    pub fn write(&self, root: &Path) {
+        let text = format!(
+            "checked={}\nversion={}\ntoasts={}\ntoasted={}\nseen={}\n",
+            self.checked, self.version, self.toasts, self.toasted, self.seen
+        );
+        let path = root.join(NOTICE);
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(path, text);
+    }
+
+    /// Whether it's time to look again.
+    pub fn due(&self, now: u64) -> bool {
+        now.saturating_sub(self.checked) >= NOTICE_EVERY
+    }
+
+    /// A look found `version` out (newer than the running one): whether to show the toast now.
+    pub fn found(&mut self, version: &str, now: u64) -> bool {
+        if self.version != version {
+            self.version = version.to_string();
+            self.toasts = 0;
+            self.toasted = 0;
+        }
+        let toast = self.toasts < NOTICE_TOASTS && now.saturating_sub(self.toasted) >= NOTICE_EVERY;
+        if toast {
+            self.toasts += 1;
+            self.toasted = now;
+        }
+        toast
+    }
+
+    /// Up to date: nothing waits.
+    pub fn up_to_date(&mut self) {
+        self.version.clear();
+        self.toasts = 0;
+        self.toasted = 0;
+    }
+
+    /// Whether the dot shows: a newer version found, not the one running, and Check for Updates
+    /// not yet opened for it.
+    pub fn dot(&self, running: &str) -> bool {
+        !self.version.is_empty() && self.version != running && self.seen != self.version
+    }
+}
+
+#[cfg(test)]
+mod notice_tests {
+    use super::*;
+
+    const DAY: u64 = NOTICE_EVERY;
+
+    #[test]
+    fn the_toast_shows_at_most_once_a_day_and_three_times_a_version() {
+        let mut n = Notice::default();
+        let t0 = 10 * DAY;
+        assert!(n.found("v2", t0));
+        assert!(!n.found("v2", t0 + DAY / 2), "not twice in a day");
+        assert!(n.found("v2", t0 + DAY));
+        assert!(n.found("v2", t0 + 2 * DAY));
+        assert!(!n.found("v2", t0 + 3 * DAY), "three times at most");
+        assert!(!n.found("v2", t0 + 9 * DAY));
+        assert!(n.found("v3", t0 + 9 * DAY), "a newer version starts again");
+    }
+
+    #[test]
+    fn the_dot_shows_till_check_for_updates_is_opened_or_the_update_is_in() {
+        let mut n = Notice::default();
+        assert!(!n.dot("v1"));
+        n.found("v2", DAY);
+        assert!(n.dot("v1"));
+        assert!(!n.dot("v2"), "updated");
+        n.seen = "v2".into();
+        assert!(!n.dot("v1"), "opened");
+        n.found("v3", 3 * DAY);
+        assert!(n.dot("v1"), "back for a newer one");
+        n.up_to_date();
+        assert!(!n.dot("v1"));
+    }
+
+    #[test]
+    fn it_is_kept_on_the_card() {
+        let d = tempfile::tempdir().unwrap();
+        let mut n = Notice::default();
+        assert!(n.due(DAY));
+        n.checked = 5;
+        n.found("v2.1", DAY);
+        n.seen = "v2.0".into();
+        n.write(d.path());
+        assert_eq!(Notice::read(d.path()), n);
+        assert!(!n.due(5 + DAY - 1));
+        assert!(n.due(5 + DAY));
     }
 }

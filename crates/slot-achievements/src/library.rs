@@ -172,8 +172,9 @@ pub(crate) fn indexed(dir: &Path) -> Vec<(PathBuf, String)> {
 }
 
 /// The systems slot tracks achievements for, in the order a scan visits them. slotPlus: the
-/// PokeDaisy shelf counts as one, its three systems' games together (`PdGba` is its shelf).
-pub(crate) const SYSTEMS: [Platform; 15] = [
+/// PokeDaisy shelf counts as one, its three systems' games together (`PdGba` is its shelf),
+/// and 3.4 adds the DS (checked on the emulator's thread, see `Tracked::check_live`).
+pub(crate) const SYSTEMS: [Platform; 16] = [
     Platform::Gb,
     Platform::Gbc,
     Platform::Gba,
@@ -194,6 +195,7 @@ pub(crate) const SYSTEMS: [Platform; 15] = [
     Platform::Sms,
     Platform::Md,
     Platform::Sega32x,
+    Platform::Nds,
 ];
 
 /// slotPlus (GKD): whether a system in `SYSTEMS` is tracked now: all but the N64 while N64
@@ -236,7 +238,9 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         // RetroAchievements has no PICO-8 sets; not tracked either.
         Platform::Pico8 => 0,
         // A PokeDaisy game is its own system's, for RetroAchievements as for everything else.
-        Platform::PdGba | Platform::PdGb | Platform::PdGbc => console_of(platform.hardware()),
+        Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => {
+            console_of(platform.hardware())
+        }
     }
 }
 
@@ -450,7 +454,62 @@ fn read_up_to(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize
     Ok(got)
 }
 
+/// slotPlus 3.4: a DS game as RetroAchievements knows it (rcheevos `rc_hash_nintendo_ds`): not
+/// the whole file, but its 352-byte header, its ARM9 and ARM7 code and its 2560-byte icon and
+/// title block, each where the header says. A SuperCard's 512-byte header is skipped. Reads
+/// only those pieces, so a big cart never has to be read whole.
+pub(crate) fn ds_hash(path: &Path) -> Result<String, String> {
+    let mut file = std::fs::File::open(path).map_err(|_| "Cannot open ROM")?;
+    let mut header = [0u8; 512];
+    file.read_exact(&mut header)
+        .map_err(|_| "Failed to read header")?;
+    let mut offset = 0u64;
+    if header[..4] == [0x2E, 0x00, 0x00, 0xEA] && header[0xB0..0xB4] == [0x44, 0x46, 0x96, 0] {
+        offset = 512;
+        file.read_exact(&mut header)
+            .map_err(|_| "Failed to read header")?;
+    }
+    let word = |at: usize| {
+        u32::from_le_bytes([header[at], header[at + 1], header[at + 2], header[at + 3]])
+    };
+    let (arm9_addr, arm9_size) = (word(0x20), word(0x2C));
+    let (arm7_addr, arm7_size) = (word(0x30), word(0x3C));
+    let icon_addr = word(0x68);
+    if u64::from(arm9_size) + u64::from(arm7_size) > 16 * 1024 * 1024 {
+        return Err("Not a DS ROM".into());
+    }
+    let mut md5 = md5::Context::new();
+    md5.consume(&header[..0x160]);
+    // A block cut short by the end of the file is hashed as rcheevos does: whole, the rest
+    // zeros (and the icon block always 0xA00 bytes).
+    let mut block = |file: &mut std::fs::File, at: u32, len: usize| -> Result<(), String> {
+        let mut buffer = vec![0u8; len];
+        file.seek(std::io::SeekFrom::Start(u64::from(at) + offset))
+            .map_err(|_| "Cannot read ROM")?;
+        let mut got = 0;
+        while got < len {
+            match file.read(&mut buffer[got..]) {
+                Ok(0) => break,
+                Ok(n) => got += n,
+                Err(_) => return Err("Cannot read ROM".into()),
+            }
+        }
+        md5.consume(&buffer);
+        Ok(())
+    };
+    block(&mut file, arm9_addr, arm9_size as usize)?;
+    block(&mut file, arm7_addr, arm7_size as usize)?;
+    block(&mut file, icon_addr, 0xA00)?;
+    Ok(format!("{:x}", md5.compute()))
+}
+
 pub(crate) fn content_hash(path: &Path) -> Result<String, String> {
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("nds"))
+    {
+        return ds_hash(path);
+    }
     let size = path
         .metadata()
         .map_err(|_| "Cannot read ROM metadata")?
@@ -519,4 +578,60 @@ pub(crate) fn verdict(dir: &Path, path: &Path) -> Option<(bool, u8)> {
     with_index(dir, |index, _| {
         index.get(path).map(|e| (e.has_set, e.badge_version))
     })
+}
+
+#[cfg(test)]
+mod ds_tests {
+    use super::*;
+
+    /// A made-up DS ROM: a patterned file whose header points at an ARM9 block, an ARM7
+    /// block and an icon block cut short by the end of the file.
+    fn rom() -> Vec<u8> {
+        let mut rom: Vec<u8> = (0..0x4000u32).map(|i| (i * 7 + 3) as u8).collect();
+        for (at, value) in [
+            (0x20, 0x1000u32),
+            (0x2C, 0x800),
+            (0x30, 0x2000),
+            (0x3C, 0x400),
+        ] {
+            rom[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        rom[0x68..0x6C].copy_from_slice(&0x3800u32.to_le_bytes());
+        rom
+    }
+
+    // Worked out apart from slot, with Python's hashlib, the way rcheevos hashes a DS game.
+    const EXPECTED: &str = "2c4bfa23cb247582a03fc474a4c76e70";
+
+    #[test]
+    fn a_ds_game_is_hashed_as_retroachievements_does() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Game.nds");
+        std::fs::write(&path, rom()).unwrap();
+        assert_eq!(ds_hash(&path).unwrap(), EXPECTED);
+        assert_eq!(content_hash(&path).unwrap(), EXPECTED);
+    }
+
+    #[test]
+    fn a_supercard_header_is_skipped() {
+        let mut file = vec![0u8; 512];
+        file[..4].copy_from_slice(&[0x2E, 0, 0, 0xEA]);
+        file[0xB0..0xB4].copy_from_slice(&[0x44, 0x46, 0x96, 0]);
+        file.extend(rom());
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Game.nds");
+        std::fs::write(&path, file).unwrap();
+        assert_eq!(ds_hash(&path).unwrap(), EXPECTED);
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_ds_game_is_refused() {
+        let mut rom = rom();
+        rom[0x2C..0x30].copy_from_slice(&0x0100_0000u32.to_le_bytes());
+        rom[0x3C..0x40].copy_from_slice(&1u32.to_le_bytes());
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Game.nds");
+        std::fs::write(&path, rom).unwrap();
+        assert!(ds_hash(&path).is_err());
+    }
 }

@@ -95,8 +95,10 @@ fn screen_shows_the_palette_only_when_palettes_are_live() {
     let (_d, mut a) = playing();
     // slotPlus (GKD): the Play list and a system's Play page, never shown in a game here.
     let play: Vec<QuickRow> = [&QuickRow::GAME[6..], &QuickRow::PLAY_SYSTEM[..]].concat();
+    // slotPlus 3.4: Swap Cart too, with no other recent game to swap to.
     let empty = [
         QuickRow::States,
+        QuickRow::SwapCart,
         QuickRow::Screenshots,
         QuickRow::Guide,
         QuickRow::AchievementList,
@@ -295,11 +297,12 @@ fn screenshots_is_hidden_until_a_shot_is_taken() {
     a.flush_shots();
     a.apply(Action::QuickMenu);
     assert!(!a.in_game_hidden().contains(&QuickRow::Screenshots));
+    // slotPlus 3.4: Swap Cart sits between States and Screenshots.
     let at = QuickRow::PLAY.iter().position(|r| *r == QuickRow::States);
     assert_eq!(
-        at.map(|i| QuickRow::PLAY[i + 1]),
+        at.map(|i| QuickRow::PLAY[i + 2]),
         Some(QuickRow::Screenshots),
-        "Screenshots does not follow States"
+        "Screenshots does not follow States and Swap Cart"
     );
 }
 

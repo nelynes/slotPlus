@@ -160,8 +160,12 @@ pub fn folder_image(dir: &Path) -> Option<PathBuf> {
 /// A cover as the player draws it: `SIDE` by `SIDE`, the middle square of the picture,
 /// each pixel the average of the ones it covers.
 pub fn load(path: &Path) -> Option<Vec<[u8; 3]>> {
-    let bytes = std::fs::read(path).ok()?;
-    let png = crate::art::make::as_png(&bytes)?;
+    pixels(&std::fs::read(path).ok()?, SIDE)
+}
+
+/// slotPlus 3.4: a picture's bytes as a cover `side` by `side` (Book-On's are larger).
+pub fn pixels(bytes: &[u8], side_out: usize) -> Option<Vec<[u8; 3]>> {
+    let png = crate::art::make::as_png(bytes)?;
     let (rgba, w, h) = slot_ui::decode_png_bytes(&png)?;
     let (w, h) = (w as usize, h as usize);
     if w == 0 || h == 0 {
@@ -169,16 +173,16 @@ pub fn load(path: &Path) -> Option<Vec<[u8; 3]>> {
     }
     let side = w.min(h);
     let (ox, oy) = ((w - side) / 2, (h - side) / 2);
-    let mut out = vec![[0u8; 3]; SIDE * SIDE];
+    let mut out = vec![[0u8; 3]; side_out * side_out];
     for (i, px) in out.iter_mut().enumerate() {
-        let (cx, cy) = (i % SIDE, i / SIDE);
+        let (cx, cy) = (i % side_out, i / side_out);
         let (x0, x1) = (
-            ox + cx * side / SIDE,
-            ox + ((cx + 1) * side / SIDE).max(cx * side / SIDE + 1),
+            ox + cx * side / side_out,
+            ox + ((cx + 1) * side / side_out).max(cx * side / side_out + 1),
         );
         let (y0, y1) = (
-            oy + cy * side / SIDE,
-            oy + ((cy + 1) * side / SIDE).max(cy * side / SIDE + 1),
+            oy + cy * side / side_out,
+            oy + ((cy + 1) * side / side_out).max(cy * side / side_out + 1),
         );
         let mut sum = [0u32; 4];
         for y in y0..y1.min(h) {

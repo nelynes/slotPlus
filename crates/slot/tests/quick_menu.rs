@@ -5,6 +5,7 @@ use common::{
     CLOCK_IS_SET,
 };
 use slot::app::{App, Phase};
+use slot::video_mode::VideoMode;
 use slot_input::{Action, Btn};
 use slot_store::{
     read_slot_state, write_slot_state, Appearance, BatteryDisplay, BezelPick, Blending, GbColors,
@@ -652,6 +653,7 @@ fn library_holds_how_games_are_arranged_and_how_they_arrive() {
         [
             QuickRow::ShelfMode,
             QuickRow::Recents,
+            QuickRow::EditCarts,
             QuickRow::FetchArt,
             QuickRow::Server,
             QuickRow::Romm,
@@ -664,6 +666,7 @@ fn library_holds_how_games_are_arranged_and_how_they_arrive() {
         [
             "Shelf Mode",
             "Recents",
+            "Rename & Delete",
             "Fetch Missing Art",
             "Gamebit",
             "RomM",
@@ -2569,21 +2572,22 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
         .into_iter()
         .filter(|r| r.marked_new(&hidden, &[]))
         .collect();
-    // 3.3: Play leads to Default Cores, Screen to the Game Boy page's Palette (its Super
-    // Game Boy), Controls to the Turbo shortcut; PICO-8's page shows only with PICO-8 games,
-    // and none are on this card.
-    let want = vec![QuickRow::Game, QuickRow::Screen, QuickRow::Controls];
+    // 3.4: Library leads to Rename & Delete, Controls to Double-Tap MENU, System to Kid
+    // Mode's new rows and Mono Sound; RetroShelf shows only with a client id, and this build
+    // has none.
+    let want = vec![QuickRow::Network, QuickRow::Controls, QuickRow::System];
     assert_eq!(marked, want);
     assert_eq!(dots(&frame(&a)).len(), want.len());
 
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::DefaultCores);
+    open_at(&mut a, QuickRow::Mono);
     let out = frame(&a);
     let on_page = dots(&out);
-    assert_eq!(on_page.len(), 1, "Default Cores is new");
+    // Kid Mode's new rows show only once it's on, so its page has no dot here.
+    assert_eq!(on_page.len(), 1, "Mono Sound is new");
     let [px, _, pw, _] = placed(&out, 700).expect("the pointer");
-    let [lx, ly, _, lh] = placed(&out, label(QuickRow::DefaultCores, true)).unwrap();
+    let [lx, ly, _, lh] = placed(&out, label(QuickRow::Mono, true)).unwrap();
     let [dx, dy, dw, dh] = on_page[0];
     assert!(px + pw <= dx, "the dot clears the pointer");
     assert!(dx + dw <= lx + MENU_PAD as f32, "the dot clears the label");
@@ -2591,20 +2595,16 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
 
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::SYSTEM[0]);
+    open_at(&mut a, QuickRow::ONLINE[0]);
     assert!(
         dots(&frame(&a)).is_empty(),
-        "nothing new on the System page"
+        "nothing new on the Online page"
     );
 
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::GbPalette);
-    assert_eq!(
-        dots(&frame(&a)).len(),
-        1,
-        "the Palette, for its Super Game Boy"
-    );
+    open_at(&mut a, QuickRow::ScDoubleTap);
+    assert_eq!(dots(&frame(&a)).len(), 1, "Double-Tap MENU");
 }
 
 /// slotPlus: Controls → Swap A/B and X/Y shows only while a wired controller is plugged in,
@@ -2653,14 +2653,14 @@ fn new_dots(a: &App) -> usize {
 fn pressing_a_dotted_row_clears_its_dot_for_good() {
     let (d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::Game);
-    assert_eq!(new_dots(&a), 3, "Play, Screen and Controls");
+    open_at(&mut a, QuickRow::System);
+    assert_eq!(new_dots(&a), 3, "Library, Controls and System");
     press(&mut a, Btn::A);
-    assert_eq!(new_dots(&a), 1, "Default Cores still wears its dot");
+    assert_eq!(new_dots(&a), 1, "Mono Sound");
     press(&mut a, Btn::B);
-    assert_eq!(new_dots(&a), 2, "Play's dot is gone");
+    assert_eq!(new_dots(&a), 2, "System's dot is gone");
     press(&mut a, Btn::B);
-    open_at(&mut a, QuickRow::GbPalette);
+    open_at(&mut a, QuickRow::Mono);
     assert_eq!(new_dots(&a), 1);
     press(&mut a, Btn::Right);
     assert_eq!(new_dots(&a), 0, "changing it counts as pressing it");
@@ -2668,23 +2668,15 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
     // Kept on the card.
     let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut b);
-    open_at(&mut b, QuickRow::GbPalette);
-    assert_eq!(
-        new_dots(&b),
-        0,
-        "the Palette's dot stays gone after a restart"
-    );
+    open_at(&mut b, QuickRow::Mono);
+    assert_eq!(new_dots(&b), 0, "Mono's dot stays gone after a restart");
     let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut b);
-    open_at(&mut b, QuickRow::DefaultCores);
-    assert_eq!(
-        new_dots(&b),
-        1,
-        "Default Cores, never pressed, keeps its dot"
-    );
+    b.apply(Action::QuickMenu);
+    assert_eq!(new_dots(&b), 2, "Library and Controls, never pressed, keep theirs");
 
     // A card whose cleared dots were for another version's list gets them all back.
-    std::fs::write(d.path().join("Config/new-seen"), "3.2\nGame\nGbPalette\n").unwrap();
+    std::fs::write(d.path().join("Config/new-seen"), "3.3\nSystem\nMono\n").unwrap();
     let (mut c, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut c);
     c.apply(Action::QuickMenu);
@@ -2697,7 +2689,7 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
 fn resting_on_a_dotted_row_for_five_seconds_clears_its_dot() {
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    open_at(&mut a, QuickRow::Game);
+    open_at(&mut a, QuickRow::Controls);
     a.tick_ms(a.now() + 1);
     a.tick_ms(a.now() + 4_000);
     press(&mut a, Btn::Down);
@@ -2705,13 +2697,9 @@ fn resting_on_a_dotted_row_for_five_seconds_clears_its_dot() {
     press(&mut a, Btn::Up);
     a.tick_ms(a.now() + 1);
     a.tick_ms(a.now() + 4_900);
-    assert_eq!(
-        new_dots(&a),
-        3,
-        "the clock starts again on coming back to it"
-    );
+    assert_eq!(new_dots(&a), 3, "the clock starts again on coming back to it");
     a.tick_ms(a.now() + slot::app::NEW_HOVER_MS);
-    assert_eq!(new_dots(&a), 2, "Play's dot is gone");
+    assert_eq!(new_dots(&a), 2, "Controls' dot is gone");
 }
 
 #[test]
@@ -2852,4 +2840,115 @@ fn default_cores_is_not_offered_in_a_game() {
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     let a = app_playing_in(d.path(), "Emerald");
     assert!(a.hidden_rows().contains(&QuickRow::DefaultCores));
+}
+
+/// slotPlus 3.4: PICO-8's page has Fill, how a game not yet sized with L1 or R1 starts.
+#[test]
+fn the_pico8_page_has_fill_for_games_not_yet_sized() {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    std::fs::create_dir_all(d.path().join("Games/PICO8")).unwrap();
+    std::fs::write(d.path().join("Games/PICO8/Celeste.p8"), b"__lua__\n").unwrap();
+    let state = SlotState {
+        clock_set: true,
+        ..SlotState::default()
+    };
+    write_slot_state(d.path(), &state).unwrap();
+    let (mut a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
+    open_at(&mut a, QuickRow::Pico8Fill);
+    assert_eq!(a.quick_value(QuickRow::Pico8Fill), Some(QuickValue::Off));
+    assert_eq!(a.first_picture(Platform::Pico8), VideoMode::Actual);
+    press(&mut a, Btn::Right);
+    assert!(read_slot_state(d.path()).pico8_fill, "Fill did not reach the card");
+    assert_eq!(a.first_picture(Platform::Pico8), VideoMode::Stretch);
+    assert_eq!(a.first_picture(Platform::Gb), VideoMode::Actual, "PICO-8's alone");
+}
+
+/// slotPlus 3.4: Match Refresh Rate shows only where BaseOS can set the panel's rate (1.6),
+/// is on to start with, and is kept.
+#[test]
+fn match_refresh_rate_shows_only_where_baseos_can_set_the_panel() {
+    let (d, mut a, _) = on_carousel();
+    assert!(a.hidden_rows().contains(&QuickRow::MatchRefresh), "BaseOS before 1.6");
+    a.set_panel_rate(true);
+    assert!(!a.hidden_rows().contains(&QuickRow::MatchRefresh));
+    assert!(a.matches_refresh(), "on to start with");
+    open_at(&mut a, QuickRow::MatchRefresh);
+    assert_eq!(a.quick_value(QuickRow::MatchRefresh), Some(QuickValue::On));
+    press(&mut a, Btn::Right);
+    assert!(!a.matches_refresh());
+    assert!(!read_slot_state(d.path()).match_refresh, "kept on the card");
+    press(&mut a, Btn::Right);
+    assert!(a.matches_refresh());
+    a.set_panel_rate(false);
+    assert!(!a.matches_refresh(), "on, but nothing to set on this BaseOS");
+}
+
+/// A handheld with BaseOS 1.6's pulsed motor, keeping the strength slot sets.
+struct PulsedMotor {
+    root: std::path::PathBuf,
+    level: std::sync::Arc<std::sync::atomic::AtomicU8>,
+}
+
+impl slot_power::Platform for PulsedMotor {
+    fn set_backlight(&mut self, _step: u8) {}
+    fn battery(&self) -> Option<slot_power::Battery> {
+        None
+    }
+    fn charge(&self) -> slot_power::Charge {
+        slot_power::Charge::Unknown
+    }
+    fn set_led(&mut self, _state: slot_power::LedState) {}
+    fn poweroff(&mut self) -> ! {
+        panic!("poweroff")
+    }
+    fn restart(&mut self) -> ! {
+        panic!("restart")
+    }
+    fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+    fn now(&self) -> i64 {
+        CLOCK_IS_SET
+    }
+    fn set_clock(&mut self, _secs: i64) {}
+    fn set_rumble(&mut self, _strength: u16) {}
+    fn rumble_levels(&self) -> bool {
+        true
+    }
+    fn set_rumble_level(&mut self, level: u8) {
+        self.level.store(level, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// slotPlus 3.4: with BaseOS 1.6's pulsed motor, Rumble is Off, Low, Medium or High, and the
+/// motor is set to the strength picked; before 1.6 it stays On or Off.
+#[test]
+fn rumble_has_strengths_with_a_pulsed_motor() {
+    use std::sync::atomic::{AtomicU8, Ordering};
+    let (d, mut a, _) = on_carousel();
+    open_at(&mut a, QuickRow::Rumble);
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::On), "before 1.6");
+    let level = std::sync::Arc::new(AtomicU8::new(u8::MAX));
+    let motor = PulsedMotor {
+        root: d.path().to_path_buf(),
+        level: level.clone(),
+    };
+    a.set_power(slot_power::Power::new(
+        Box::new(motor),
+        std::time::Duration::from_secs(60),
+    ));
+    assert_eq!(level.load(Ordering::Relaxed), 1, "Medium, as BaseOS's own");
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::RumbleMedium));
+    press(&mut a, Btn::Right);
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::RumbleHigh));
+    assert_eq!(level.load(Ordering::Relaxed), 2);
+    press(&mut a, Btn::Right);
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::Off));
+    assert!(!a.rumble_enabled());
+    press(&mut a, Btn::Right);
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::RumbleLow));
+    assert_eq!(level.load(Ordering::Relaxed), 0);
+    let kept = read_slot_state(d.path());
+    assert!(kept.rumble);
+    assert_eq!(kept.rumble_level, 0);
 }

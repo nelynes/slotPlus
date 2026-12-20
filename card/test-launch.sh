@@ -189,6 +189,70 @@ grep -q "UPDATE FAILED" "$TMP/splash.log" 2>/dev/null || fail "a failed move sho
 tail -1 "$TMP/card/Logs/slot-session.log" | grep -q "exec $TMP/card/System/slot" \
 	|| fail "a failed swap did not go on to start slot"
 
+# slotPlus 3.4: the version an update replaces is kept in System.previous.
+setup
+stage
+echo old > "$TMP/card/System/a.txt"
+echo stale > "$TMP/card/System/stale.txt"
+echo new > "$TMP/card/System.new/a.txt"
+manifest a.txt
+launch
+P="$TMP/card/System.previous"
+[ "$(cat "$TMP/card/System/slot")" = new ] || fail "the update was not applied"
+[ "$(cat "$P/slot" 2>/dev/null)" = old ] || fail "the old slot was not kept"
+[ -f "$P/launch_frontend.sh" ] || fail "the old launcher was not kept"
+[ "$(cat "$P/a.txt" 2>/dev/null)" = old ] || fail "a replaced file was not kept"
+[ "$(cat "$P/stale.txt" 2>/dev/null)" = stale ] || fail "a file the release dropped was not kept"
+[ ! -e "$TMP/card/System/stale.txt" ] || fail "a file the release dropped stayed in System"
+[ "$(cat "$TMP/card/Cache/update.unproven" 2>/dev/null)" = 1 ] \
+	|| fail "the new version's first start was not counted"
+
+# The next update clears the last one kept; one the power cut short keeps it.
+stage
+echo older > "$P/only-before.txt"
+manifest
+launch
+[ ! -e "$P/only-before.txt" ] || fail "an old System.previous outlived the next update"
+[ "$(cat "$P/slot" 2>/dev/null)" = old ] || fail "the update before was not kept"
+stage
+: > "$TMP/card/System.new/.applying"
+echo kept > "$P/half.txt"
+manifest
+launch
+[ "$(cat "$P/half.txt" 2>/dev/null)" = kept ] || fail "a resumed update threw away what it had kept"
+
+# A new version that never reaches the shelf is counted, then put back.
+setup
+mkdir -p "$TMP/card/Cache" "$TMP/card/System.previous"
+echo new > "$TMP/card/System/slot"
+cp "$SCRIPT" "$TMP/card/System/launch_frontend.sh"
+echo old > "$TMP/card/System.previous/slot"
+cp "$SCRIPT" "$TMP/card/System.previous/launch_frontend.sh"
+: > "$TMP/card/System.previous/led.sh"
+: > "$TMP/card/System.previous/lid.sh"
+echo 1 > "$TMP/card/Cache/update.unproven"
+launch
+[ "$(cat "$TMP/card/Cache/update.unproven")" = 2 ] || fail "a second start was not counted"
+[ "$(cat "$TMP/card/System/slot")" = new ] || fail "went back too soon"
+launch
+rm -f "$TMP/splash.log"
+launch
+[ "$(cat "$TMP/card/System/slot")" = old ] || fail "a version that never started was kept"
+[ ! -e "$TMP/card/System.previous" ] || fail "System.previous was left after going back"
+[ ! -e "$TMP/card/System.failed" ] || fail "the failed version was left on the card"
+[ -e "$TMP/card/Cache/update.rolledback" ] || fail "slot was not told it went back"
+[ ! -e "$TMP/card/Cache/update.unproven" ] || fail "the old version's starts were counted"
+grep -q "RESTORING LAST VERSION" "$TMP/splash.log" 2>/dev/null || fail "going back showed no pill"
+
+# With nothing kept, there's nothing to go back to: it only counts.
+setup
+mkdir -p "$TMP/card/Cache"
+echo 3 > "$TMP/card/Cache/update.unproven"
+echo new > "$TMP/card/System/slot"
+launch
+[ "$(cat "$TMP/card/System/slot")" = new ] || fail "went back to nothing"
+[ "$(cat "$TMP/card/Cache/update.unproven")" = 4 ] || fail "starts were not counted"
+
 setup
 rm -f "$TMP/link.log"
 printf 'echo "$*" >> "%s"\n' "$TMP/link.log" > "$TMP/card/System/slotlink.sh"

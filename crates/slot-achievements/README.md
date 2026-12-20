@@ -4,7 +4,7 @@ slotPlus Ultra earns **softcore RetroAchievements for Game Boy, Game Boy Color, 
 Advance, WonderSwan, WonderSwan Color and Atari Lynx games**, the PokeDaisy shelf's games (paused
 while PokeDaisy's Flight Area is Anywhere, read from `Saves/pokedaisy/settings.ini`, with an
 ACHIEVEMENTS PAUSED pill in the corner, and ACHIEVEMENTS ON when it lifts), and **Game Gear,
-NeoGeo Pocket, NeoGeo Pocket Color and TurboGrafx-16 games** (not yet the DS). Earning one shows a short banner in Slot's style, the achievement's title and
+NeoGeo Pocket, NeoGeo Pocket Color, TurboGrafx-16 and DS games**. Earning one shows a short banner in Slot's style, the achievement's title and
 points on one line and its description below, with its own badge, and plays a quiet chime that
 follows the game's volume. There is no achievement browser, leaderboards or hardcore mode. slotPlus Core leaves RetroAchievements out.
 Save states, resume, rewind and fast-forward all still work.
@@ -59,14 +59,27 @@ the NeoGeo Pocket's 16 KB at 0x0000, and the TurboGrafx-16's 8 KB at 0x0000. A H
 with a copier's 512-byte header is hashed without it, as RetroAchievements does; Game Gear
 and NeoGeo Pocket games are hashed whole.
 
+## DS
+
+The DS has 4 MB of main RAM, too much to copy every frame, so a DS game's achievements are
+checked on the emulator's thread, against the core's memory where it lies: main RAM at
+0x000000 and the ARM9's DTCM at 0x1000000, as RetroAchievements numbers them. Only what was
+earned goes on to be saved and sent. The game is hashed as RetroAchievements does, from its
+header, its ARM9 and ARM7 code and its icon, so a DS ROM is never read whole; a SuperCard
+header is skipped.
+
 ## Downloading sets
 
 A game earns from its achievement set, which has to be on the card first. In Settings → Online →
 RetroAchievements, **Download Achievement Sets** checks every `.gb`, `.gbc`, `.gba`, `.ws`, `.wsc`, `.lnx` and `.lyx` game, and every
 `.gg`, `.ngp`, `.ngc`, `.ngpc` and `.pce` one, on
 the card while you watch: the game it's on, the systems done, sets downloaded and already on
-the card, games RetroAchievements has no achievements for, and badges downloaded. Each game's
-badges come straight after its set, so stopping with B leaves whole games.
+the card, and games RetroAchievements has no achievements for. It fetches sets only.
+
+A game's badges come the first time it's played: while any of its badges aren't on the card,
+Wi-Fi stays on in the game and they're fetched in the background, then Wi-Fi goes off. Played
+out of reach of Wi-Fi, the game shows trophies in their place until the next time it's played
+in range.
 
 Games whose set is already on the card are counted without asking the server. **X (Refresh
 All)** asks again for every game, for sets that changed and for achievements earned elsewhere
@@ -76,9 +89,16 @@ achievements; for a version it doesn't support it sends a stand-in, which isn't 
 A gold trophy on the shelf marks a game with a downloaded set, and **Achievements Ready**
 shows with it for three seconds when that game starts.
 
+## On the Game Boy Printer
+
+With a game's cart open, SELECT prints its set: every achievement with its badge, title, points
+and description. The sheet comes back half as large again, in the middle of the screen, and Up
+and Down scroll it. **Y (Easy Read)** swaps the paper for a plain list in large type on a dark
+screen, with the badges in colour; Y again brings the paper back, and B puts it away.
+
 ## Wi-Fi and offline play
 
-slotPlus uses Slot's Wi-Fi, which is up on the shelf and off while a game runs, and nothing is
+slotPlus uses Slot's Wi-Fi, which is up on the shelf and off while a game runs (but for its badges, above), and nothing is
 fetched during play. So:
 
 - Achievements earned in a game are saved on the card at once, survive ejects and power-offs,

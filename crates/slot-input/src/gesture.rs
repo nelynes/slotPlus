@@ -75,6 +75,11 @@ pub enum Action {
     NextCollection,
     /// slotPlus 3.3: SELECT + L1 or R1 on the shelf: every shelf with games, to jump to one.
     ShelfPicker,
+    /// slotPlus 3.4: SELECT + Y on the shelf: spin to a cart picked at random.
+    PickForMe,
+    /// slotPlus 3.4: MENU + R2 anywhere: a picture of the whole screen as drawn, menus
+    /// included, into `Screenshots/Slot/` (for the release pictures).
+    WholeScreenShot,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]

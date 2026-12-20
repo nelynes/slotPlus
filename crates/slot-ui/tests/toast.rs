@@ -42,7 +42,7 @@ fn the_link_ending_says_who_ended_it() {
 fn the_banner_says_what_happened_and_never_what_is_on_screen() {
     let all = Toast::all();
     assert_eq!(
-        all[..44],
+        all[..48],
         [
             Toast::StateSaved,
             Toast::StateLoaded,
@@ -78,6 +78,8 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
             Toast::KidUnlocked,
             Toast::KidTimeLow,
             Toast::KidTimeUp,
+            Toast::KidBedtimeSoon,
+            Toast::KidBedtime,
             Toast::TintOff,
             Toast::TintLow,
             Toast::TintMedium,
@@ -88,19 +90,21 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
             Toast::PadUnplugged,
             Toast::PaletteNextStart,
             Toast::TurboPick,
+            Toast::UpdateRolledBack,
+            Toast::UpdateAvailable,
         ],
         "a banner was added or dropped: every face is uploaded by its place in this list"
     );
     let palettes = GbColors::all().count();
     assert_eq!(palettes, 50);
     assert_eq!(
-        all[44..44 + palettes],
+        all[48..48 + palettes],
         GbColors::all().map(Toast::Palette).collect::<Vec<_>>()[..],
         "the palette banners do not follow the fixed ones in palette order"
     );
     let duplicates = QuickRow::ALL.into_iter().filter(|r| r.binds()).count();
     assert_eq!(
-        all[44 + palettes..44 + palettes + duplicates],
+        all[48 + palettes..48 + palettes + duplicates],
         QuickRow::ALL
             .into_iter()
             .filter(|r| r.binds())
@@ -109,12 +113,12 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
         "the duplicate warnings do not follow the palettes in row order"
     );
     assert_eq!(
-        all[44 + palettes + duplicates..49 + palettes + duplicates],
+        all[48 + palettes + duplicates..53 + palettes + duplicates],
         (0..5).map(Toast::DsLayout).collect::<Vec<_>>()[..],
         "the DS layouts follow, in the order SELECT + L2 steps them"
     );
     assert_eq!(
-        all[49 + palettes + duplicates..],
+        all[53 + palettes + duplicates..],
         (0..12).map(Toast::Turbo).collect::<Vec<_>>()[..],
         "the turbo rates come last"
     );

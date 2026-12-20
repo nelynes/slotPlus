@@ -1955,6 +1955,66 @@ fn pad(s: &Session) -> u16 {
     s.emu().expect("no core in the slot").input().0
 }
 
+/// slotPlus 3.4: PokeDaisy's games don't link: its Pokémon would otherwise take the Pokémon
+/// link, which reloads the game on armGBA, a core the PokeDaisy shelf doesn't run.
+#[test]
+fn a_pokedaisy_game_has_no_link() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Sapphire.gba");
+    let mut s = session_playing(d.path());
+    s.app_mut().apply(slot_input::Action::GameMenu);
+    assert_eq!(s.app().game_menu(), None, "the link screen opened");
+    assert_eq!(s.app().toast(), Some(slot_ui::Toast::NoLink));
+}
+
+/// slotPlus 3.4: a PokeDaisy game keeps the audio output open, as its companion's silence let
+/// it go and its coming back lost the game's sound. Other games let it go after silence.
+#[test]
+fn a_pokedaisy_game_keeps_the_audio_output_open() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Platinum.nds");
+    let s = session_playing(d.path());
+    assert!(s.app().expects_sound(), "PokeDaisy DS");
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Sapphire.gba");
+    let s = session_playing(d.path());
+    assert!(s.app().expects_sound(), "PokeDaisy GBA");
+    let d = common::tmp_root_with_carts(&["Zzz"]);
+    let s = session_playing(d.path());
+    assert!(!s.app().expects_sound(), "a GBA game");
+}
+
+/// slotPlus 3.4: a PokeDaisy DS game's own controls: L2 (its companion), R2 (the other screen)
+/// and SELECT with the D-pad and A (its stylus) reach it, not slot's shortcuts on them.
+/// Elsewhere L2 stays Rewind.
+#[test]
+fn l2_r2_and_the_stylus_reach_a_pokedaisy_ds_game_and_not_a_gba_one() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Platinum.nds");
+    let mut s = session_playing(d.path());
+    assert_eq!(s.app().core(), Core::PokedaisyNds);
+    s.feed([RawEvent::Down(Btn::L2)], 100);
+    assert_ne!(pad(&s) & ButtonMask::L2, 0, "L2 didn't reach the DS game");
+    s.feed([RawEvent::Up(Btn::L2)], 120);
+    assert_eq!(pad(&s) & ButtonMask::L2, 0, "L2 stayed held");
+    s.feed([RawEvent::Down(Btn::R2)], 200);
+    assert_ne!(pad(&s) & ButtonMask::R2, 0, "R2 didn't reach the DS game");
+    s.feed([RawEvent::Up(Btn::R2)], 220);
+    // Its stylus: SELECT held, the D-pad moves the pen and A touches.
+    s.feed([RawEvent::Down(Btn::Select)], 1000);
+    s.feed([RawEvent::Down(Btn::Up)], 1300);
+    let stylus = ButtonMask::SELECT | ButtonMask::UP;
+    assert_eq!(pad(&s) & stylus, stylus, "SELECT + Up didn't reach the DS game");
+    s.feed([RawEvent::Up(Btn::Up)], 1400);
+    s.feed([RawEvent::Down(Btn::A)], 1500);
+    let touch = ButtonMask::SELECT | ButtonMask::A;
+    assert_eq!(pad(&s) & touch, touch, "SELECT + A didn't reach the DS game");
+    s.feed([RawEvent::Up(Btn::A)], 1600);
+    s.feed([RawEvent::Up(Btn::Select)], 1700);
+
+    let d = common::tmp_root_with_carts(&["Zzz"]);
+    let mut s = session_playing(d.path());
+    s.feed([RawEvent::Down(Btn::L2)], 100);
+    assert_eq!(pad(&s) & ButtonMask::L2, 0, "L2 reached a GBA game");
+    s.feed([RawEvent::Up(Btn::L2)], 120);
+}
+
 #[test]
 fn l_and_r_change_the_mode_on_a_game_boy_cart_and_not_on_a_gba_one() {
     let d = common::tmp_root_with_gb_carts(&["Tetris", "Zzz"]);
@@ -2961,6 +3021,37 @@ fn the_printer_takes_the_buttons_while_it_prints() {
     );
 }
 
+/// slotPlus 3.4: Y on a laid-down achievement list brings up the readable list, and Y
+/// again takes it away; B from there puts it all away.
+#[test]
+fn y_on_an_achievement_list_brings_up_the_readable_list() {
+    let (_d, mut app) = on_shelf(&["Emerald", "Zzz"]);
+    fake_picker_faces(&mut app);
+    app.apply(Action::GbaDown(Btn::Start));
+    let list = slot_ui::printout::PrintList {
+        game: "Emerald".into(),
+        printed: "16 NOV 2026".into(),
+        rows: Vec::new(),
+    };
+    let readable = slot_ui::readable::Readable::new(&list);
+    app.print_set_with(slot_ui::printout::Printout::new(&list).larger(readable));
+    for _ in 0..200 {
+        app.update(0.05);
+        // The frontend puts each sheet on the paper; the printer waits for the first.
+        app.set_print_mut().unwrap().take_sheet();
+    }
+    app.apply(Action::GbaDown(Btn::Y));
+    assert!(app.set_print().unwrap().easy_on());
+    app.apply(Action::GbaDown(Btn::Y));
+    assert!(!app.set_print().unwrap().easy_on());
+    app.apply(Action::GbaDown(Btn::Y));
+    app.apply(Action::GbaDown(Btn::B));
+    for _ in 0..200 {
+        app.update(0.05);
+    }
+    assert!(app.set_print().is_none(), "B put it all away");
+}
+
 /// slotPlus 3.3: armGBA is the Game Boy board's middle chip, and keeping it writes it.
 #[test]
 fn choosing_armgba_on_a_game_boy_cart_writes_it() {
@@ -2975,6 +3066,29 @@ fn choosing_armgba_on_a_game_boy_cart_writes_it() {
         slot_store::core_for_platform(d.path(), "Tetris", Platform::Gb, Core::Gambatte),
         Core::Armgba
     );
+}
+
+/// slotPlus 3.4: PokeDaisy lays out its own DS screens, so its DS game shows the frame the core
+/// drew, centred in the buffer, not the window DSperate's stacked screens are cut from.
+#[test]
+fn a_pokedaisy_ds_game_shows_the_whole_frame_its_core_drew() {
+    let d = root_with_one_cart("PokeDaisy", "Pokemon Platinum.nds");
+    let mut s = session_playing(d.path());
+    assert_eq!(s.app().playing_platform(), Platform::PdNds);
+    for (w, h) in [(512u32, 384u32), (576, 384), (720, 480)] {
+        s.app_mut().set_frame_shape((w, h));
+        let (x, y) = ((720 - w) / 2, (480 - h) / 2);
+        assert_eq!(
+            s.app().source_rect(),
+            [
+                x as f32 / 720.0,
+                y as f32 / 480.0,
+                w as f32 / 720.0,
+                h as f32 / 480.0
+            ],
+            "{w}x{h}"
+        );
+    }
 }
 
 /// slotPlus 3.3: a PokeDaisy GBA game takes the GBA's shader and colour correction. The shader

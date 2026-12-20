@@ -19,6 +19,15 @@ fn seated(cart: &str) -> SlotState {
     }
 }
 
+/// slotPlus 3.4: whether a read-only folder stops a write here. It doesn't for root, which
+/// the workspace's tests run as; there a test that needs it can only skip.
+fn read_only_holds(dir: &Path) -> bool {
+    let probe = dir.join(".probe");
+    let wrote = std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    !wrote
+}
+
 fn set_mode(dir: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode)).expect("chmod");
@@ -84,6 +93,11 @@ fn an_unchanged_battery_save_is_not_rewritten() {
     std::fs::write(d.path().join("Saves/GBA/Emerald.sav"), b"savdata").unwrap();
     let saves = d.path().join("Saves/GBA");
     set_mode(&saves, 0o555);
+    if !read_only_holds(&saves) {
+        set_mode(&saves, 0o755);
+        eprintln!("skipped: read-only folders don't stop this user (root), so this proves nothing");
+        return;
+    }
     let unchanged = eject(
         d.path(),
         Platform::Gba,

@@ -5,6 +5,12 @@ RUN="${AGS_RUN:-/run}"
 LOGS="$SD/Logs"
 SESSION_MAX=65536
 NEW="$SD/System.new"
+# slotPlus 3.4: the version an update replaced, kept until the next one. A new version that
+# never reaches the shelf in TRIES starts is put back by it.
+PREV="$SD/System.previous"
+UNPROVEN="$SD/Cache/update.unproven"
+ROLLED_BACK="$SD/Cache/update.rolledback"
+TRIES="${AGS_TRIES:-3}"
 # The GKD 350H Ultra on BasedOS (BasedOS exports every /etc/baseos-release key): no LED, no lid,
 # no boot-resource partition, and its own splash and sleep programs.
 GKD=
@@ -64,8 +70,17 @@ say() {
 	shown="$(now)"
 }
 
+# Moves one file of the update into System, the one it replaces into System.previous.
+# slot and this script are copied there instead, so System never goes without them.
 put() {
 	[ -e "$NEW/$1" ] || return 0
+	if [ -e "$SYS/$1" ] && [ ! -e "$PREV/$1" ]; then
+		mkdir -p "$(dirname "$PREV/$1")" || return 1
+		case "$1" in
+		slot | launch_frontend.sh) cp -p "$SYS/$1" "$PREV/$1" || return 1 ;;
+		*) $MV -f "$SYS/$1" "$PREV/$1" || return 1 ;;
+		esac
+	fi
 	mkdir -p "$(dirname "$SYS/$1")" && $MV -f "$NEW/$1" "$SYS/$1"
 }
 
@@ -75,6 +90,11 @@ apply_update() {
 		log "discarded an unfinished update"
 		rm -rf "$NEW"
 		return 0
+	fi
+	# A fresh update clears the last one kept; one the power cut short goes on with it.
+	if [ ! -e "$NEW/.applying" ]; then
+		rm -rf "$PREV"
+		: > "$NEW/.applying"
 	fi
 	log "applying update"
 	say "UPDATING SLOT"
@@ -89,9 +109,11 @@ apply_update() {
 	done
 	$SYNC
 	(cd "$SYS" && find . -type f) | sed 's|^\./||' | while IFS= read -r f; do
-		grep -qxF "$f" "$NEW/.manifest" || rm -f "$SYS/$f"
+		grep -qxF "$f" "$NEW/.manifest" && continue
+		mkdir -p "$(dirname "$PREV/$f")" && $MV -f "$SYS/$f" "$PREV/$f" || rm -f "$SYS/$f"
 	done
 	find "$SYS" -mindepth 1 -type d -empty -delete 2>/dev/null
+	mkdir -p "$SD/Cache" && echo 0 > "$UNPROVEN"
 	rm -rf "$NEW"
 	$SYNC
 	log "update applied"
@@ -100,6 +122,34 @@ apply_update() {
 }
 
 apply_update
+
+# slotPlus 3.4: slot clears $UNPROVEN once it has drawn its first frame. A new version that
+# has started TRIES times without getting there is swapped for the one before it.
+roll_back() {
+	[ -f "$UNPROVEN" ] || return 0
+	tries="$(cat "$UNPROVEN" 2>/dev/null)"
+	case "$tries" in '' | *[!0-9]*) tries=0 ;; esac
+	if [ "$tries" -lt "$TRIES" ] || [ ! -f "$PREV/slot" ] || [ ! -f "$PREV/launch_frontend.sh" ]; then
+		echo $((tries + 1)) > "$UNPROVEN"
+		return 0
+	fi
+	log "update: the new version never started; going back to the one before"
+	say "RESTORING LAST VERSION"
+	rm -rf "$SD/System.failed"
+	$MV "$SYS" "$SD/System.failed" && $MV "$PREV" "$SYS" || {
+		[ -d "$SYS" ] || $MV "$SD/System.failed" "$SYS"
+		log "update: could not go back"
+		rm -f "$UNPROVEN"
+		return 0
+	}
+	rm -rf "$SD/System.failed"
+	rm -f "$UNPROVEN"
+	: > "$ROLLED_BACK"
+	$SYNC
+	exec /bin/sh "$SYS/launch_frontend.sh"
+}
+
+roll_back
 
 pid="$(cat "$RUN/slot-led.pid" 2>/dev/null)"
 if [ -z "$GKD" ] && { [ -z "$pid" ] || [ ! -d "/proc/$pid" ]; }; then

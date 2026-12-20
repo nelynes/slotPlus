@@ -2,7 +2,7 @@ mod common;
 
 use slot::link_kind::{serial_option, LinkKind};
 use slot_retro::LibretroCore;
-use slot_store::{Core, Platform};
+use slot_store::{Core, GbColors, Platform};
 
 fn dylib_for(core: Core) -> std::path::PathBuf {
     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -590,4 +590,64 @@ fn the_super_game_boy_asks_mgba_for_one_without_borders() {
     assert_eq!(get("mgba_sgb_borders"), Some("OFF"));
     assert_eq!(get("mgba_gb_colors_preset"), Some("0"));
     assert_eq!(get("mgba_gb_colors"), Some("SGB 1-A"));
+}
+
+/// slotPlus 3.4: the Super Game Boy's border is worn only with the picture on a TV, and only by
+/// a game on the Super Game Boy.
+#[test]
+fn the_super_game_boy_border_is_for_a_tv() {
+    let _g = common::core_lock();
+    slot::core::set_sgb_borders(false);
+    assert!(!slot::core::sgb_bordered(Some(GbColors::Sgb)));
+    slot::core::set_sgb_borders(true);
+    assert!(slot::core::sgb_bordered(Some(GbColors::Sgb)));
+    assert!(!slot::core::sgb_bordered(Some(GbColors::Auto)));
+    assert!(!slot::core::sgb_bordered(None));
+    slot::core::set_sgb_borders(false);
+}
+
+/// slotPlus 3.4: on mGBA's Super Game Boy, borders on, the frame is the Super Game Boy's whole
+/// 256x224 (as opened for a TV); off, the Game Boy's 160x144.
+#[test]
+fn mgba_draws_the_super_game_boy_border_into_a_bigger_frame() {
+    let _g = common::core_lock();
+    let path = dylib_for(Core::Mgba);
+    if !path.exists() {
+        eprintln!("no mgba dylib on this host, skipping");
+        return;
+    }
+    let d = tempfile::tempdir().unwrap();
+    let rom = d.path().join("Sgb.gb");
+    let mut bytes = vec![0u8; 0x8000];
+    bytes[0x100..0x104].copy_from_slice(&[0x00, 0xC3, 0x50, 0x01]);
+    bytes[0x150..0x152].copy_from_slice(&[0x18, 0xFE]);
+    // The first bytes of the header's logo, which mGBA looks for to take it as a Game Boy ROM.
+    bytes[0x104..0x108].copy_from_slice(&[0xCE, 0xED, 0x66, 0x66]);
+    bytes[0x146] = 0x03;
+    bytes[0x14B] = 0x33;
+    std::fs::write(&rom, bytes).unwrap();
+    for (tv, want) in [(true, slot::core::SGB_FRAME), (false, (160, 144))] {
+        slot::core::set_sgb_borders(tv);
+        let mut core = LibretroCore::open(&path).expect("open core");
+        let palette = Some(GbColors::Sgb);
+        slot::core::apply_core_options(
+            &mut core,
+            Core::Mgba,
+            Platform::Gb,
+            "auto",
+            false,
+            false,
+            palette,
+        );
+        if slot::core::sgb_bordered(palette) {
+            core.set_video_size(slot::core::SGB_FRAME.0, slot::core::SGB_FRAME.1);
+        }
+        use slot_retro::RetroCore;
+        core.load(&rom).expect("load");
+        for _ in 0..10 {
+            core.run_frame(slot_retro::ButtonMask(0));
+        }
+        assert_eq!(core.frame_size(), want, "on a TV: {tv}");
+    }
+    slot::core::set_sgb_borders(false);
 }

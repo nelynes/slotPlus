@@ -109,6 +109,10 @@ pub enum Pose {
     Hop,
     DanceLeft,
     DanceRight,
+    /// slotPlus 3.4: both arms up, feet on the ground.
+    Cheer,
+    /// slotPlus 3.4: legs apart, arms straight out.
+    Split,
 }
 
 type Glyph = (fontdue::Metrics, Vec<u8>);
@@ -444,6 +448,36 @@ impl Screen {
                 (10, -11),
                 (11, -12),
                 (12, -13),
+            ],
+            Pose::Cheer => &[
+                (3, -3),
+                (3, -2),
+                (3, -1),
+                (2, -1),
+                (7, -3),
+                (7, -2),
+                (7, -1),
+                (8, -1),
+                (0, -11),
+                (-1, -12),
+                (-1, -13),
+                (10, -11),
+                (11, -12),
+                (11, -13),
+            ],
+            Pose::Split => &[
+                (3, -3),
+                (2, -2),
+                (1, -1),
+                (7, -3),
+                (8, -2),
+                (9, -1),
+                (0, -9),
+                (-1, -9),
+                (-2, -9),
+                (10, -9),
+                (11, -9),
+                (12, -9),
             ],
         };
         for (dx, dy) in limbs {

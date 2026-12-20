@@ -1,3 +1,4 @@
+use crate::lang::{t, to_translate};
 use slot_gfx::{Canvas, Draw, TexId};
 use slot_store::{civil_from_days, days_from_civil, days_in_month, parse_stamp, Zone};
 
@@ -56,13 +57,24 @@ fn meridiem(hour: i64) -> &'static str {
 }
 
 const MONTHS: [&str; 12] = [
-    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    to_translate("JAN"),
+    to_translate("FEB"),
+    to_translate("MAR"),
+    to_translate("APR"),
+    to_translate("MAY"),
+    to_translate("JUN"),
+    to_translate("JUL"),
+    to_translate("AUG"),
+    to_translate("SEP"),
+    to_translate("OCT"),
+    to_translate("NOV"),
+    to_translate("DEC"),
 ];
 
 fn month_name(month: i64) -> &'static str {
     MONTHS
         .get((month - 1) as usize)
-        .copied()
+        .map(|m| t(m))
         .unwrap_or_default()
 }
 
@@ -91,11 +103,11 @@ impl ClockRow {
 
     pub fn label(self) -> &'static str {
         match self {
-            ClockRow::NetworkTime => "Set Automatically",
-            ClockRow::Date => "Date",
-            ClockRow::Time => "Time",
-            ClockRow::Zone => "City",
-            ClockRow::Clock => "Clock",
+            ClockRow::NetworkTime => t("Set Automatically"),
+            ClockRow::Date => t("Date"),
+            ClockRow::Time => t("Time"),
+            ClockRow::Zone => t("City"),
+            ClockRow::Clock => t("Clock"),
         }
     }
 }
@@ -335,8 +347,8 @@ impl ClockPicker {
             ClockRow::NetworkTime => vec![(
                 None,
                 match self.network_time {
-                    Some(true) => "On",
-                    _ => "Off",
+                    Some(true) => t("On"),
+                    _ => t("Off"),
                 }
                 .into(),
             )],
@@ -367,8 +379,8 @@ impl ClockPicker {
             ClockRow::Clock => vec![(
                 None,
                 match self.clock_24h {
-                    true => "24-Hour",
-                    false => "12-Hour",
+                    true => t("24-Hour"),
+                    false => t("12-Hour"),
                 }
                 .into(),
             )],

@@ -1,3 +1,4 @@
+use slot_ui::lang::t;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
@@ -58,8 +59,8 @@ impl LinkStep {
 
     pub fn line(self) -> &'static str {
         match self {
-            LinkStep::Radio => "Waiting for a friend",
-            LinkStep::Waiting => "Waiting for a friend",
+            LinkStep::Radio => t("Waiting for a friend"),
+            LinkStep::Waiting => t("Waiting for a friend"),
         }
     }
 
@@ -84,17 +85,17 @@ impl LinkFail {
 
     pub fn line(self, kind: LinkKind) -> &'static str {
         match self {
-            LinkFail::Radio => "The radio did not come up",
-            LinkFail::NobodyCame => "No one joined, try again",
-            LinkFail::PeerVanished if kind == LinkKind::Wireless => "Lost the connection",
-            LinkFail::PeerVanished => "The cable came loose",
-            LinkFail::Cancelled => "Cancelled",
+            LinkFail::Radio => t("The radio did not come up"),
+            LinkFail::NobodyCame => t("No one joined, try again"),
+            LinkFail::PeerVanished if kind == LinkKind::Wireless => t("Lost the connection"),
+            LinkFail::PeerVanished => t("The cable came loose"),
+            LinkFail::Cancelled => t("Cancelled"),
         }
     }
 
     pub fn hint(self) -> Option<&'static str> {
         match self {
-            LinkFail::Radio => Some("Check logs"),
+            LinkFail::Radio => Some(t("Check logs")),
             _ => None,
         }
     }
