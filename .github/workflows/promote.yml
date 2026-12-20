@@ -1,0 +1,45 @@
+name: promote
+
+# Makes a pre-release a full release, so cards are offered it over Wi-Fi: it becomes
+# the latest release, then the site is republished with versions.json pointing at it.
+# Run it by hand with the release's tag (such as v1.16.0-plus3.4).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The pre-release's tag
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    name: promote
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Make it the latest full release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          pre=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .prerelease)
+          if [ "$pre" != true ]; then
+            echo "::error::$TAG is not a pre-release"
+            exit 1
+          fi
+          # The install note said Check for Updates doesn't offer it; now it does.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .body > notes.md
+          sed -i "s|. This is a pre-release: Check for Updates doesn't offer it.|, or use Settings → Online → Check for Updates.|" notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest \
+            --notes-file notes.md
+
+      - name: Publish versions.json with the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

@@ -189,7 +189,12 @@ jobs:
           pattern: card-*
           merge-multiple: true
 
+      # A changelog entry whose heading ends "(pre-release)" goes out as a GitHub
+      # pre-release: versions.json (and the site's download links) keep offering the
+      # latest full release, so no card is updated to it over Wi-Fi. promote.yml makes
+      # it a full release later (the user, 2026-12-19, for 3.4).
       - name: Create the release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -204,7 +209,7 @@ jobs:
           # The release's own notes are its entry in the changelog, from its
           # heading to the next one, followed by how to install.
           python3 - "${tag#v}" <<'PY'
-          import sys
+          import os, sys
           head = "## [" + sys.argv[1] + "]"
           lines = open("CHANGELOG.md", encoding="utf-8").read().splitlines()
           start = next((i for i, l in enumerate(lines) if l.startswith(head)), None)
@@ -216,6 +221,10 @@ jobs:
               if l.startswith("## "):
                   break
               body.append(l)
+          pre = lines[start].rstrip().endswith("(pre-release)")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"pre={'true' if pre else 'false'}\n")
+          print("pre-release" if pre else "full release")
           notes = "\n".join(body).strip()
           if not notes:
               print(f"::error::the CHANGELOG.md entry {head} is empty")
@@ -223,20 +232,31 @@ jobs:
           open("notes.md", "w", encoding="utf-8").write(notes + "\n")
           print(f"notes: {len(notes.splitlines())} lines from {head}")
           PY
+          pre=$(grep '^pre=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)
+          if [ "$pre" = true ]; then
+            UPGRADE_OTA=". This is a pre-release: Check for Updates doesn't offer it."
+          else
+            UPGRADE_OTA=", or use Settings → Online → Check for Updates."
+          fi
           cat >> notes.md <<NOTES
 
           **Fresh install:** download \`slot-plusultra.zip\` (slotPlus Ultra, every option) or \`slot-core.zip\` (slotPlus Core, set up for you), unzip, and move all contents into the Slot card.
-          **Upgrade install:** download the same edition, unzip, and replace the 'System' folder in your card with the new one from the release, or use Settings → Online → Check for Updates.
+          **Upgrade install:** download the same edition, unzip, and replace the 'System' folder in your card with the new one from the release$UPGRADE_OTA
 
           All emulator licences and patches are in \`System/licenses/\` in each download, and their source is in \`slot-sources.tar\` on this release.
 
           Atari Lynx games need \`lynxboot.img\`, which is not included. Put your own copy in \`BIOS/\`.
           NOTES
+          flag=""
+          if [ "$pre" = true ]; then
+            flag="--prerelease"
+          fi
           gh release create "$tag" slot-plusultra.zip slot-core.zip slot-sources.tar --repo "$GITHUB_REPOSITORY" \
-            --title "$tag" --notes-file notes.md
+            --title "$tag" --notes-file notes.md $flag
 
       # Republish the site so versions.json offers this release to cards over Wi-Fi.
       - name: Publish versions.json with the site
+        if: steps.release.outputs.pre != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

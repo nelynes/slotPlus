@@ -1,5 +1,50 @@
 # Changelog
 
+## [1.16.0-plus3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4) (pre-release)
+
+slotPlus 3.4, a pre-release. Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
+
+Check for Updates doesn't offer a pre-release: to try it, replace the `System` folder on your card with the one from the zip.
+
+### Play
+
+- **Cart switcher:** double-tap MENU in a game, or Swap Cart in the in-game menu, to swap to a recent game without the shelf.
+- **Pick for Me:** SELECT + Y on a shelf spins it and lands on a random cart, unplayed ones first.
+- **Book-On:** audiobooks from `Audiobooks/`, with chapters, speed and skip, on an amber cart beside Play-On. Yan-chan reads along.
+- **Rename & Delete** (Ultra; Library → Rename & Delete): tap X on a cart to rename it, hold X to delete it.
+- **A game's own screen settings** (Ultra): hold SELECT on the in-game Screen page to switch between the whole shelf and this game.
+
+### PokeDaisy
+
+- **DS games on the PokeDaisy shelf**, on PokeDaisy's own DS core.
+- **Add Game to PokeDaisy:** on the PokeDaisy shelf, an outline cart lists the games on your other shelves that PokeDaisy supports, to move or copy over.
+
+### Achievements and RetroShelf
+
+- **DS achievements.**
+- **Badges download as you play** a game that's missing them.
+- **Easy Read** for the achievement list: Y swaps the printout for large type.
+- **[RetroShelf](https://www.retroshelf.org):** Online → RetroShelf sends what you play, and for how long, to your RetroShelf account.
+
+### Kid Mode and sound
+
+- **Volume Limit, Bedtime and Wake-Up** for Kid Mode.
+- **Mono Sound** (System) for one earbud.
+
+### With BaseOS 1.6
+
+- **Match Refresh Rate** (Screen → General): the screen runs at the game's own speed. On to start with.
+- **Rumble strengths:** Low, Medium and High.
+
+### And more
+
+- **Español:** System → Language.
+- **Super Game Boy borders** on a TV.
+- **PICO-8:** LCD3x, and Fill on the Screen page.
+- **Update notice:** a blue dot and a note when an update is out (checked once a day, only when Wi-Fi is already on).
+- **Update safety net:** if a new version won't start three times, the last one comes back.
+- **Smoother DS sound.**
+
 ## [1.16.0-plus3.3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3.4)
 
 Smooth Super Game Boy games.
