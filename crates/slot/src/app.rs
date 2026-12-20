@@ -16752,8 +16752,7 @@ impl App {
         let Some(studio) = &self.studio else {
             return;
         };
-        let cart = &studio.cart;
-        let t = crate::studio_view::tray(self.canvas().w, cart);
+        let t = crate::studio_view::tray(self.canvas().w, &studio.shaped());
         let sheet = studio.sheet.clone();
         let ready: Vec<LabelKind> = [
             LabelKind::Existing,
@@ -17276,7 +17275,7 @@ impl App {
             well[2] as f32 * sx,
             well[3] as f32 * sy,
         ];
-        let t = tray(self.canvas().w, &studio.cart);
+        let t = tray(self.canvas().w, &studio.shaped());
         let spot = [
             t.x + SLIP_PAD,
             TRAY_TOP + self.sheet_shift() + scene.used_y + SLIP_PAD,
@@ -17390,7 +17389,7 @@ impl App {
         let (Some(studio), Some(liner)) = (&self.studio, self.studio_liner) else {
             return;
         };
-        let t = tray(self.canvas().w, &studio.cart);
+        let t = tray(self.canvas().w, &studio.shaped());
         let (w, h) = (t.slip_w * zoom, t.slip_h * zoom);
         let (x, y) = (t.x + shift - (w - t.slip_w) / 2.0, y - (h - t.slip_h) / 2.0);
         out.push(Draw::Rect {
@@ -17505,7 +17504,7 @@ impl App {
         };
         let mh = marker_len(self.canvas().w, studio.cart.platform);
         let mw = mh * slot_ui::hand::MARKER_W as f32 / slot_ui::hand::MARKER_H as f32;
-        let laid = marker_rest(self.canvas().w, &studio.cart);
+        let laid = marker_rest(self.canvas().w, &studio.shaped());
         let rest = [laid.at[0], laid.at[1] + self.canvas().inset_y()];
         let small = laid.len / mh;
         let cap = [laid.cap[0], laid.cap[1] + self.canvas().inset_y()];
@@ -17617,7 +17616,7 @@ impl App {
         let Some(studio) = &self.studio else {
             return 0.0;
         };
-        let t = crate::studio_view::tray(self.canvas().w, &studio.cart);
+        let t = crate::studio_view::tray(self.canvas().w, &studio.shaped());
         if t.bottom >= t.slip_h {
             return 0.0;
         }
@@ -17630,7 +17629,7 @@ impl App {
         let Some(studio) = &self.studio else {
             return;
         };
-        let t = tray(self.canvas().w, &studio.cart);
+        let t = tray(self.canvas().w, &studio.shaped());
         let now = self.now() as f64;
         let picked = match studio.screen {
             Screen::Sheet { at } => studio.sheet.get(at).copied(),
@@ -17752,12 +17751,12 @@ impl App {
             colour,
         });
         // The marker lies by the footer: it keeps to the band wherever the printer hangs.
+        // It is drawn where it goes on the canvas (it writes on the cart, which is), so only
+        // the sheet's own shift is taken back off. Moved down by the band as well it lay a
+        // band too low on the GKD, its lower half under the footer (the user, 2026-12-19).
         let start = out.len();
         self.draw_marker(out);
-        shift_down(
-            &mut out[start..],
-            self.canvas().inset_y() - self.sheet_shift(),
-        );
+        shift_down(&mut out[start..], -self.sheet_shift());
     }
 
     fn set_cart_label(&mut self, platform: Platform, stem: &str, label: Option<PathBuf>) {
@@ -18429,7 +18428,10 @@ impl App {
                 )
             }
         };
-        let (fw, fh) = (tex.w as f32, tex.h as f32);
+        // slotPlus (GKD): the cart's own size, whatever the picture's (three times it on the
+        // GKD, where the carts overlapped and ran off the screen; the user, 2026-12-19).
+        let k = slot_ui::face_scale() as f32;
+        let (fw, fh) = (tex.w as f32 / k, tex.h as f32 / k);
         let (w, h) = (fw * scale, fh * scale);
         let x = ((self.canvas().w - w) / 2.0).floor();
         let y = ((self.canvas().h - MOUTH_H - h) / 2.0).floor();

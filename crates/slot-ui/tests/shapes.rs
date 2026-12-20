@@ -160,3 +160,13 @@ fn a_game_whose_cart_had_its_own_colour_is_drawn_in_it() {
     assert_eq!(own_colour(Mould::Sfc, "Doom (USA)"), None);
     assert_eq!(own_colour(Mould::N64, "Doom (USA)"), None);
 }
+
+#[test]
+fn a_fan_translation_that_names_no_region_is_the_famicom_game_it_is() {
+    let shape = |name: &str| mould_of(&cart(Platform::Nes, "NES", name));
+    assert_eq!(shape("Metal Max (English v1.0).nes"), Mould::Fc);
+    // A name with a region goes by it, and an untranslated one stays a Game Pak.
+    assert_eq!(shape("Metal Max (USA) (English v1.0).nes"), Mould::Nes);
+    assert_eq!(shape("Metal Max.nes"), Mould::Nes);
+    assert_eq!(shape("Some Unlisted Game (English v1.0).nes"), Mould::Nes);
+}

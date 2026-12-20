@@ -426,10 +426,21 @@ pub fn is_cassette(mould: Mould) -> bool {
     matches!(mould, Mould::Fc | Mould::FcNamco | Mould::FcKonami)
 }
 
+/// What an NES game came on: as its name's region says, and a fan translation that names no
+/// region as the Famicom game it is.
+fn nes_media(cart: &Cart) -> slot_store::nes::Media {
+    match slot_store::nes::media_of(&cart.rom) {
+        slot_store::nes::Media::Nes if crate::shapes::translated_famicom(&cart.stem) => {
+            slot_store::nes::Media::Famicom
+        }
+        media => media,
+    }
+}
+
 /// The maker's own shape a game came in (`crate::shapes`), if it did.
 fn own_shape(cart: &Cart) -> Option<Mould> {
-    let famicom = cart.platform == Platform::Nes
-        && slot_store::nes::media_of(&cart.rom) == slot_store::nes::Media::Famicom;
+    let famicom =
+        cart.platform == Platform::Nes && nes_media(cart) == slot_store::nes::Media::Famicom;
     let japanese = cart.platform == Platform::Md && slot_store::md::is_japanese(&cart.rom);
     crate::shapes::own_shape(cart.platform, &cart.stem, famicom, japanese)
 }
@@ -449,7 +460,7 @@ pub fn mould_of(cart: &Cart) -> Mould {
         Platform::Tg16 => Mould::Tg16,
         // slotPlus (GKD): the Game Pak, the Famicom cassette or the disk card.
         // The player can choose the Game Pak or the cassette in Cart Studio.
-        Platform::Nes => match (slot_store::nes::media_of(&cart.rom), outline_of(cart)) {
+        Platform::Nes => match (nes_media(cart), outline_of(cart)) {
             (slot_store::nes::Media::Disk, _) => Mould::Disk,
             (_, Some(Outline::Nes)) => Mould::Nes,
             (_, Some(Outline::Famicom)) => Mould::Fc,

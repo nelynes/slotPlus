@@ -470,7 +470,10 @@ fn sync_fetch_art(app: &mut App, compositor: &mut Compositor, st: &mut FetchSync
             FaceDone::Examples([a, b]) => {
                 let ta = upload_rgba(compositor, &mut st.example_slots[0], a.w, a.h, &a.rgba);
                 let tb = upload_rgba(compositor, &mut st.example_slots[1], b.w, b.h, &b.rgba);
-                app.set_fetch_example_tex([(ta, a.w, a.h), (tb, b.w, b.h)]);
+                // slotPlus (GKD): laid out by the cart's own size, not the larger picture's
+                // (drawn by its pixels the two carts overlapped and ran off the screen).
+                let k = slot_ui::face_scale();
+                app.set_fetch_example_tex([(ta, a.w / k, a.h / k), (tb, b.w / k, b.h / k)]);
             }
             FaceDone::Cart(platform, stem, set) => {
                 if !is_wanted(platform, &stem) {

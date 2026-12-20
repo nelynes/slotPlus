@@ -14,16 +14,32 @@ const SIDE_SCALE: f32 = 0.78;
 const SIDE_ALPHA: f32 = 1.0;
 
 pub fn rest_y(canvas: Canvas, h: f32) -> f32 {
+    // slotPlus (GKD): a box made taller for one maker's cart (Codemasters' Game Gear cart, the
+    // Japanese Master System one) stands where the system's usual cart did, the extra
+    // above it. Centred as a whole it stood so low that the Game Gear carts covered the
+    // title under them (the user, 2026-12-19).
+    let usual = match h as u32 {
+        crate::bitmaps::GG_CART_H if h.fract() == 0.0 => GG_USUAL_H,
+        crate::bitmaps::SMS_CART_H if h.fract() == 0.0 => {
+            crate::bitmaps::SMS_CART_H - crate::bitmaps::SMS_TOP
+        }
+        _ => h as u32,
+    } as f32;
     let y = canvas.inset_y()
-        + if h > CART_H as f32 {
-            (OUT_H as f32 - MOUTH_H - h) / 2.0
+        + if usual > CART_H as f32 {
+            (OUT_H as f32 - MOUTH_H - usual) / 2.0
         } else {
-            (OUT_H + CART_H) as f32 / 2.0 - h
-        };
+            (OUT_H + CART_H) as f32 / 2.0 - usual
+        }
+        - (h - usual);
     // A Game Boy pak is 337px in a 422px gap, which centres at 42.5. Snap to a
     // whole pixel so the 312×337 bitmap hits the RG SP panel 1:1.
     y.round()
 }
+
+/// The height the Game Gear's carts stand by: the cart slotPlus first drew, which the shelf
+/// was laid out for.
+const GG_USUAL_H: u32 = 329;
 
 pub fn foot_y(canvas: Canvas, h: f32) -> f32 {
     rest_y(canvas, h) + h

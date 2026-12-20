@@ -79,6 +79,18 @@ pub struct Layout {
     pub cart_h: f32,
 }
 
+/// slotPlus (GKD): the label printer is one width on every shelf, whatever the label's shape
+/// (the user, 2026-12-19): a narrow label comes out of the middle of it. It was as wide as
+/// the system's usual label, so it changed from shelf to shelf, and a cart given another
+/// shape in the studio got labels of the wrong one. Only a label wider than this widens it.
+/// The RG SP's screen keeps the printer it had.
+fn printer_min(canvas_w: f32) -> f32 {
+    match canvas_w >= 760.0 {
+        true => 290.0,
+        false => 0.0,
+    }
+}
+
 pub fn layout(canvas_w: f32, platform: Platform) -> Layout {
     let narrow = canvas_w < 700.0;
     let (w, ratio) = match platform {
@@ -135,7 +147,7 @@ pub fn layout(canvas_w: f32, platform: Platform) -> Layout {
                 / slot_ui::platform_art_size(other).0 as f32
         }
     };
-    let printer = w * sticker + 2.0 * (SLIP_PAD + PRINTER_LIP);
+    let printer = (w * sticker + 2.0 * (SLIP_PAD + PRINTER_LIP)).max(printer_min(canvas_w));
     let margin = ((canvas_w - wide - printer) / 3.0).floor().max(EDGE);
     Layout {
         margin,
@@ -555,7 +567,7 @@ pub fn view(s: &Studio, canvas_w: f32) -> View {
                 (false, false) if !s.wearing_hand() => "No Other Labels",
                 (false, false) => "No Art Found",
             };
-            let t = tray(canvas_w, &s.cart);
+            let t = tray(canvas_w, &s.shaped());
             let mid = t.printer_x + t.printer_w / 2.0;
             items.push(text(line, Style::Detail, Align::Center, mid, 197.0, 1.0));
             items.push(Item::Sheet);
@@ -705,7 +717,9 @@ pub fn tray(canvas_w: f32, cart: &slot_store::Cart) -> Tray {
     let scale = l.cart_w / shelf_rect(reference, cart)[2];
     let (sticker_w, sticker_h) = (well[2] as f32 * scale, well[3] as f32 * scale);
     let (slip_w, slip_h) = (sticker_w + 2.0 * SLIP_PAD, sticker_h + 2.0 * SLIP_PAD);
-    let printer_w = (slip_w + 2.0 * PRINTER_LIP).ceil();
+    let printer_w = (slip_w + 2.0 * PRINTER_LIP)
+        .ceil()
+        .max(printer_min(canvas_w));
     let printer_x = canvas_w - l.margin - printer_w;
     Tray {
         x: (printer_x + (printer_w - slip_w) / 2.0).floor(),

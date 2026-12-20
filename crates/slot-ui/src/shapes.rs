@@ -57,6 +57,37 @@ pub fn japan_only(stem: &str) -> bool {
             .any(|w| matches!(*w, "USA" | "Europe" | "World" | "Brazil" | "Korea"))
 }
 
+/// Whether this is a Famicom game under a fan translation's name that gives no region
+/// ("Metal Max (English v1.0)", the user's, 2026-12-19): a translation, of a game the
+/// Famicom list knows. A game also sold in the West would not have needed one.
+pub fn translated_famicom(stem: &str) -> bool {
+    let region = stem
+        .split('(')
+        .skip(1)
+        .filter_map(|rest| rest.split_once(')').map(|(tag, _)| tag))
+        .flat_map(|tag| tag.split(','))
+        .any(|w| {
+            matches!(
+                w.trim(),
+                "Japan"
+                    | "USA"
+                    | "Europe"
+                    | "World"
+                    | "Brazil"
+                    | "Korea"
+                    | "Asia"
+                    | "J"
+                    | "U"
+                    | "E"
+            )
+        });
+    let lower = stem.to_ascii_lowercase();
+    let translated = ["(english", "[t-en", "[t+en", "translat", "(en)"]
+        .iter()
+        .any(|mark| lower.contains(mark));
+    !region && translated && famicom().contains_key(title_key(stem).as_str())
+}
+
 fn hex(word: &str) -> Option<[u8; 3]> {
     if word.len() != 6 || !word.is_ascii() {
         return None;
