@@ -6,6 +6,19 @@
 
 ---
 
+# New in 3.4: The Pickle
+
+Swap games without the shelf, a cart for audiobooks, and DS games on PokeDaisy. Full notes are in the [3.4 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4).
+
+- **The cart switcher.** Double-tap MENU in a game, or pick Swap Cart in the in-game menu, to jump to another recent game without going back to the shelf.
+- **Book-On, for audiobooks.** Put books in `Audiobooks/` and an amber cart joins Play-On, with chapters, speed and skip, and it remembers your place. Yan-chan reads along.
+- **DS games on PokeDaisy.** DS Pokémon games join the PokeDaisy shelf on PokeDaisy's own DS core, with its enhanced single-screen play. On that shelf, Add Game to PokeDaisy moves or copies a supported game over from your other shelves.
+- **DS achievements and RetroShelf.** DS games earn RetroAchievements (Ultra), with Easy Read for the list (Y). Online → [RetroShelf](https://www.retroshelf.org) sends what you play, and for how long, to your RetroShelf account.
+- **Rename & Delete and a game's own screen** (Ultra). Tap X on a cart to rename it, hold X to delete it. Hold SELECT on the in-game Screen page to give one game its own settings.
+- **Kid Mode bedtime.** A volume limit, and a bedtime and wake-up: at bedtime the game saves and ejects.
+- **With BaseOS 1.6:** Match Refresh Rate runs the screen at each game's own speed, and rumble comes in Low, Medium and High.
+- **And more:** Español (System → Language), Mono Sound, Super Game Boy borders on a TV, LCD3x and Fill for PICO-8, smoother DS sound, and safer updates with a notice when one is out.
+  
 # Last time, 3.3: More to Play
 
 New shelves, a new core, new ways to play. Full notes are in the [3.3 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3).
