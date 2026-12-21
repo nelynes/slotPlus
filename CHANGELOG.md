@@ -1,10 +1,10 @@
 # Changelog
 
-## [1.16.0-plus3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4) (pre-release)
+## [1.16.0-plus3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4)
 
-slotPlus 3.4, a pre-release. Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
+slotPlus 3.4. Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
 
-Check for Updates doesn't offer a pre-release: to try it, replace the `System` folder on your card with the one from the zip.
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
 
 ### Play
 
