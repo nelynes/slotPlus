@@ -33,10 +33,11 @@ jobs:
             echo "::error::$TAG is not a pre-release"
             exit 1
           fi
-          # The install note said Check for Updates doesn't offer it; now it does.
+          # The notes said Check for Updates doesn't offer it; now it does. A body edited on
+          # GitHub ends its lines in CRLF, so line ends aren't matched.
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .body > notes.md
           sed -i "s|. This is a pre-release: Check for Updates doesn't offer it.|, or use Settings → Online → Check for Updates.|" notes.md
-          sed -i "s|^Check for Updates doesn't offer a pre-release: to try it, replace the \`System\` folder on your card with the one from the zip.\$|To upgrade, use Settings → Online → Check for Updates, or replace the \`System\` folder on your card with the one from the zip.|" notes.md
+          sed -i "s|^Check for Updates doesn't offer a pre-release: to try it, replace the \`System\` folder on your card with the one from the zip.|To upgrade, use Settings → Online → Check for Updates, or replace the \`System\` folder on your card with the one from the zip.|" notes.md
           sed -i "s|^slotPlus \([0-9.]*\), a pre-release\. |slotPlus \1. |" notes.md
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest \
             --notes-file notes.md
