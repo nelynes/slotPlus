@@ -37,7 +37,7 @@ New shelves, a new core, new ways to play. Full notes are in the [3.3 release](h
 
 # Coming Soon
 
-<img src=".github/resources/roadmap.jpg" width="100%" alt="The slotPlus 3 roadmap. Out now: 3.0, The Cart Remembers; 3.1, Play or Tinker; 3.2, Shelf Life, Part Two; 3.3, More to Play. Up next, 3.4: an upgraded shelf picker, swapping carts from a game, delete and rename, a game's own screen settings, Kid Mode limits, DS GBA slot and achievements, DS on the PokeDaisy shelf, audiobooks, Super Game Boy borders on a TV, mono sound and safer updates. Further out, 3.5 and beyond, fades off the edge">
+<img width="1600" height="900" alt="roadmap" src="https://github.com/user-attachments/assets/3205a4a4-2665-48f3-b51f-5c5002422252" />
 
 # What is slotPlus?
 
