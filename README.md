@@ -6,40 +6,19 @@
 
 ---
 
-# New in 3.3: More to Play
+# Last time, 3.3: More to Play
 
 New shelves, a new core, new ways to play. Full notes are in the [3.3 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.3).
 
-<img src=".github/resources/new-in-3.3/01-pico8.jpg" width="100%" alt="The PICO-8 shelf with Splore in the middle, and a PICO-8 cart opened to its board with fake-08 and PICO-8 sockets">
-
 - **A PICO-8 shelf.** Put `.p8` and `.p8.png` carts in `Games/PICO8/` and they play on fake-08, each a fantasy cartridge with its own label, name and author.
 - **Own PICO-8?** Put your retail version files (`pico8_64` and `pico8.dat` from PICO-8's Raspberry Pi download) in `Bios/` and Splore leads the shelf to find new carts, and any cart can play on PICO-8 itself. [More on PICO-8](SYSTEMS.md#pico-8)
-
-<img src=".github/resources/new-in-3.3/02-armgba.jpg" width="100%" alt="A Game Boy Advance board with three sockets in a triangle and a Game Boy board with three side by side, the armGBA chip being soldered in on each">
-
 - **armGBA, a third core** for the Game Boy Advance, Game Boy and Game Boy Color: about one and a half times as fast as mGBA, with the same saves (not states). START on a cart opens its board, and A solders the chip in, with sparks and a sizzle.
-
-<img src=".github/resources/new-in-3.3/03-pokemon-link.jpg" width="100%" alt="Pokémon Red linked to Pokémon Blue, and Pokémon Ruby linked to Pokémon Sapphire">
-
 - **Trade between versions** (experimental). Any two Pokémon games of a generation link over Wi-Fi: Red with Blue, Gold with Crystal, Ruby with Sapphire, FireRed with Emerald. Each handheld plays its own game and save. [How to link](LINKING.md)
-
-<img src=".github/resources/new-in-3.3/04-get-around.jpg" width="100%" alt="The Default Cores page and the shelf picker">
-
 - **Default Cores and the shelf picker** (Ultra). Settings → Play → Default Cores sets the core for a whole system. SELECT + L1 or R1 lists every shelf with games, and A goes straight there.
 - **Pick for Me:** can't decide? SELECT + Y spins the shelf like a slot machine's reel and lands on a game picked at random, one you've never played first.
 - **Super Game Boy colours.** Pick Super Game Boy in the Game Boy's Palette row, and games made for it play in the colours they chose, screen by screen. (Only available on mgba core)
 - **The DS at full speed.** DSperate 4.4.2, tuned for the RG SP: Mario Kart DS and Pokémon Black 2 run at full speed, and games start in about a second.
 - **And more:** your achievements from inside a game and sets fetched for games that arrive (Ultra), colour correction and shaders on the PokeDaisy shelf, Play-On's shoulder buttons with the lid shut and songs listed by title, and pages that scroll.
-
-## Last time, 3.2: Shelf Life, Part Two
-
-More for your carts to show off. Full notes are in the [3.2 release](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.2).
-
-- **Play-On, a music cart.** Put songs in a `Music/` folder and a Play-On cart joins your Game Boy Advance games: a little cart climbs a staircase of your songs, with playlists, Sort By, Jump To and a Sleep Timer, and the music plays on with the lid shut.
-- **Beaten and Mastered stamps** on the carts of games you've beaten or mastered in RetroAchievements (Ultra).
-- **The Game Boy Printer prints more:** your screenshots, and a summary of each month's play.
-- **Play with a wired controller,** on the handheld or on a TV over HDMI.
-- **RomM in slotPlus Ultra,** for every system slotPlus plays.
 
 # Coming Soon
 
