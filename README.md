@@ -18,6 +18,8 @@ Swap games without the shelf, a cart for audiobooks, and DS games on PokeDaisy. 
 - **Kid Mode bedtime.** A volume limit, and a bedtime and wake-up: at bedtime the game saves and ejects.
 - **With BaseOS 1.6:** Match Refresh Rate runs the screen at each game's own speed, and rumble comes in Low, Medium and High.
 - **And more:** Español (System → Language), Mono Sound, Super Game Boy borders on a TV, LCD3x and Fill for PICO-8, smoother DS sound, and safer updates with a notice when one is out.
+
+<img width="1600" height="900" alt="slotplus-3 4-release" src="https://github.com/user-attachments/assets/ccf5436c-af63-4b72-83c5-58d932b14799" />
   
 # Last time, 3.3: More to Play
 
