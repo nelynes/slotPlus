@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.16.0-plus3.4.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4.1)
+
+RetroShelf's Link Account works again on handhelds where it said "Can't reach the server" straight away.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **RetroShelf linking.** The handheld's Wi-Fi address, which names it to RetroShelf, was read only at start-up, often before Wi-Fi was ready. It's now read when you press Link Account.
+- **Clearer messages.** A clock that isn't set asks for the date and time first. RetroShelf turning the link down, or being busy, now says so, rather than "Can't reach the server". Each failure is written to the log with its reason.
+
 ## [1.16.0-plus3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4)
 
 slotPlus 3.4. Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
