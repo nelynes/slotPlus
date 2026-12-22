@@ -31,11 +31,17 @@ pub fn rest_y(canvas: Canvas, h: f32) -> f32 {
         } else {
             (OUT_H + CART_H) as f32 / 2.0 - usual
         }
-        - (h - usual);
+        - (h - usual)
+        // slotPlus (GKD): the carts stand higher, clear of the trophy in the corner below
+        // them (a Game Boy pak and a Famicom disk reached into it; the user, 2026-12-20).
+        - if slot_gfx::low_band() { GKD_LIFT } else { 0.0 };
     // A Game Boy pak is 337px in a 422px gap, which centres at 42.5. Snap to a
     // whole pixel so the 312×337 bitmap hits the RG SP panel 1:1.
     y.round()
 }
+
+/// slotPlus (GKD): how much higher the carts stand on the GKD's canvas.
+const GKD_LIFT: f32 = 24.0;
 
 /// The height the Game Gear's carts stand by: the cart slotPlus first drew, which the shelf
 /// was laid out for.

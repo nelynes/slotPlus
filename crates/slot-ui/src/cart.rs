@@ -403,6 +403,16 @@ fn cart_media_fixed(cart: &Cart) -> bool {
 /// title instead) until one made for this shape is chosen. A cart left on Automatic wears
 /// whatever label it has, as before.
 pub fn label_fits(cart: &Cart, sw: u32, sh: u32) -> bool {
+    // slotPlus (GKD): Sonic & Knuckles' label is a strip along the lock-on flap. A picture far
+    // from that shape (a box's front) showed as a sliver of its middle; the cart is written
+    // on instead (the user, 2026-12-20), as slot. for Android does.
+    if mould_of(cart) == Mould::MdSk && sw > 0 && sh > 0 {
+        let (lw, lh) = label_size(cart);
+        let off = ((sw as f32 / sh as f32) / (lw as f32 / lh as f32))
+            .ln()
+            .abs();
+        return off < 1.6f32.ln();
+    }
     let chosen = matches!(
         outline_of(cart),
         Some(Outline::Nes | Outline::Famicom | Outline::Snes | Outline::SuperFamicom)

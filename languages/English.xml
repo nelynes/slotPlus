@@ -855,6 +855,9 @@
   <string en="Glitter">Glitter</string>
   <string en="Notched">Notched</string>
   <string en="Rounded">Rounded</string>
+  <string en="Cartridge">Cartridge</string>
+  <string en="Japan">Japan</string>
+  <string en="Sega Card">Sega Card</string>
   <string en="Custom Shell">Custom Shell</string>
   <string en="Custom Label">Custom Label</string>
   <string en="Shell Hex">Shell Hex</string>

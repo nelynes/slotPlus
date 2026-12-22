@@ -179,6 +179,8 @@ fn cache_dir(platform: slot_store::Platform) -> String {
         // slotPlus (GKD): so did Famicom cassettes' (whole, in the middle of the well), which
         // share the NES folder.
         slot_store::Platform::Nes => "NES-fit".into(),
+        // slotPlus (GKD): and Sonic & Knuckles' strip, written on where its picture won't fit.
+        slot_store::Platform::Md => "MD-fit".into(),
         other => other.dir_name().into(),
     }
 }

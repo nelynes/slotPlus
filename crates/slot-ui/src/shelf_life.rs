@@ -1240,11 +1240,14 @@ impl Tag {
     }
 
     fn rule(&mut self, x0: u32, x1: u32, y: u32, ink: [u8; 3], k: f32) {
-        for x in x0..x1.min(self.w) {
-            if y < self.h {
-                let at = ((y * self.w + x) * 4) as usize;
-                if self.rgba[at + 3] > 0 {
-                    mix(&mut self.rgba[at..at + 4], ink, k);
+        // A line a cart's pixel thick, however many pixels of the face that is.
+        for y in y..y + crate::bitmaps::face_scale() {
+            for x in x0..x1.min(self.w) {
+                if y < self.h {
+                    let at = ((y * self.w + x) * 4) as usize;
+                    if self.rgba[at + 3] > 0 {
+                        mix(&mut self.rgba[at..at + 4], ink, k);
+                    }
                 }
             }
         }
@@ -1282,8 +1285,11 @@ fn price_sticker(face: &mut CartFace, seed: u64, money: Money) {
     let prices = money.prices();
     let price = prices[pick(1, prices.len())];
     // Sizes are worked out at a small scale and printed a third larger, to read on the shelf.
-    let z = |v: f32| (v * 1.3).round() as u32;
-    let zf = |v: f32| v * 1.3;
+    // slotPlus (GKD): and as many times larger again as the face is drawn (they came out a
+    // third of their size on the GKD's faces; the user, 2026-12-20).
+    let k = crate::bitmaps::face_scale() as f32;
+    let z = move |v: f32| (v * 1.3 * k).round() as u32;
+    let zf = move |v: f32| v * 1.3 * k;
     let dark = [30, 28, 20];
     let tag = match pick(0, 4) {
         // Marked down: the old price struck through, the new one large.
@@ -1402,7 +1408,7 @@ fn price_sticker(face: &mut CartFace, seed: u64, money: Money) {
     // the cart's own, not its box's: a Famicom cassette or a disk card (slotPlus, GKD) is
     // smaller than the box it is drawn in.
     let [left, top, w, h] = drawn_box(face).map(i64::from);
-    let inset = FILM_SLACK as i64 + 6 + pick(5, 8) as i64;
+    let inset = (FILM_SLACK as i64 + 6 + pick(5, 8) as i64) * k as i64;
     let right = pick(6, 3) != 0;
     let low = pick(7, 4) == 0;
     // A tag too big for a small cart keeps to the cart's left or top edge.
@@ -1682,9 +1688,11 @@ pub fn stamp_sticker(face: &mut CartFace, stamp: Stamp, seed: u64, label: [u32; 
     let Some(font) = crate::text::label_font() else {
         return;
     };
+    // slotPlus (GKD): its limits grow with the face, as the label it is measured on does.
+    let k = crate::bitmaps::face_scale() as f32;
     let sh = ((lw as f32).min(lh as f32 * 1.4) * 0.12)
         .round()
-        .clamp(14.0, 48.0) as u32;
+        .clamp(14.0 * k, 48.0 * k) as u32;
     let words = stamp.words();
     let px = sh as f32 * 0.54;
     let star = match stamp {

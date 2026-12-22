@@ -244,14 +244,22 @@ impl App {
             return None;
         }
         let c = self.chosen_candidate()?;
-        Some(slot_ui::lang::tf(
+        let name = slot_ui::label_text(&c.cart);
+        // A long name is cut short, not the size and shelf after it (the user, 2026-12-20),
+        // where the language puts the name first.
+        let line = slot_ui::lang::tf(
             "{name} · {size} · {shelf}",
             &[
-                ("name", &slot_ui::label_text(&c.cart)),
+                ("name", "\u{0}"),
                 ("size", &pokedaisy_add::size_text(c.bytes)),
                 ("shelf", slot_ui::lang::t(c.cart.platform.name())),
             ],
-        ))
+        );
+        Some(match line.split_once('\u{0}') {
+            Some(("", rest)) => slot_ui::title_line_keeping_end(&name, rest),
+            Some((before, after)) => format!("{before}{name}{after}"),
+            None => line,
+        })
     }
 
     /// The question about the chosen game, or how its move or copy is going.

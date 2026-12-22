@@ -249,9 +249,9 @@ fn row_choice(s: &Studio, row: Row) -> Option<(&'static str, usize, usize)> {
                 Outline::GenesisCodemasters => "Codemasters",
                 Outline::GenesisVr => "Virtua Racing",
                 Outline::GenesisSk => "Sonic & Knuckles",
-                Outline::MasterSystem => "Cartridge",
-                Outline::MasterSystemJapan => "Japan",
-                Outline::SegaCard => "Sega Card",
+                Outline::MasterSystem => t("Cartridge"),
+                Outline::MasterSystemJapan => t("Japan"),
+                Outline::SegaCard => t("Sega Card"),
                 Outline::GameGear => "Game Gear",
                 Outline::GameGearCodemasters => "Codemasters",
             };

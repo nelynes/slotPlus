@@ -157,6 +157,33 @@ fn capped_width(label: &str, max_w: f32) -> u32 {
     (ink.ceil() as u32).clamp(1, max_w as u32)
 }
 
+/// slotPlus 3.4 (GKD): `name` and then `rest` ("· 1 MB · Game"), the name cut short with
+/// three dots where the whole would not fit the title line, so the rest is always read. The
+/// line on its own cut the end off (the user, 2026-12-20).
+pub fn title_line_keeping_end(name: &str, rest: &str) -> String {
+    let whole = format!("{name}{rest}");
+    let Some(font) = text::label_font() else {
+        return whole;
+    };
+    let fits = |line: &str| {
+        let upper = line.to_uppercase();
+        let tracking = text::tracking_for(TITLE_LINE_MIN_PX);
+        text::line_width(font, &upper, TITLE_LINE_MIN_PX, tracking) <= TITLE_LINE_MAX_W
+    };
+    if fits(&whole) {
+        return whole;
+    }
+    let chars: Vec<char> = name.trim_end().chars().collect();
+    for keep in (1..chars.len()).rev() {
+        let short: String = chars[..keep].iter().collect();
+        let line = format!("{}...{rest}", short.trim_end());
+        if fits(&line) {
+            return line;
+        }
+    }
+    format!("...{rest}")
+}
+
 pub fn title_line_face(text: &str) -> UndoFace {
     let Some(font) = text::label_font() else {
         return UndoFace {
