@@ -2741,10 +2741,10 @@ fn the_shader_shortcut_steps_only_the_turbografx_shader_in_a_hucard_game() {
     let d = root_with_one_cart("TG16", "Bonk's Adventure.pce");
     let mut s = session_playing(d.path());
     assert_eq!(s.app().core(), Core::Pce);
-    assert_eq!(s.app().screen_shader(), Shader::Grid);
+    assert_eq!(s.app().screen_shader(), Shader::Shimmerless);
     s.app_mut().apply(slot_input::Action::ShaderPrev);
     let after = slot_store::read_slot_state(d.path());
-    assert_eq!(after.shader_tg16, Shader::Lcd3x);
+    assert_eq!(after.shader_tg16, Shader::Dot);
     assert_eq!(
         (after.shader_gba, after.shader_ngp),
         (Shader::Lcd3x, Shader::Lcd3x),

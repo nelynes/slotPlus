@@ -2004,11 +2004,10 @@ fn the_neogeo_pocket_has_a_screen_page_with_its_own_shader_and_bezel() {
 fn the_turbografx_16_has_a_screen_page_with_its_own_shader_and_bezel() {
     let (d, mut a, _) = on_carousel();
     open_at(&mut a, QuickRow::Tg16Shader);
-    assert_eq!(a.quick_value(QuickRow::Tg16Shader), Some(QuickValue::Grid));
-    press(&mut a, Btn::Right);
-    assert_eq!(read_slot_state(d.path()).shader_tg16, Shader::Dot);
-    press(&mut a, Btn::Right);
-    assert_eq!(read_slot_state(d.path()).shader_tg16, Shader::Shimmerless);
+    assert_eq!(
+        a.quick_value(QuickRow::Tg16Shader),
+        Some(QuickValue::Shimmerless)
+    );
     // slotPlus (GKD): then the TV looks, as it was a TV's console too.
     for want in [Shader::Scanlines, Shader::Crt, Shader::CurvedCrt] {
         press(&mut a, Btn::Right);

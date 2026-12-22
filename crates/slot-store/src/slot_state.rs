@@ -1017,7 +1017,7 @@ impl Default for SlotState {
             shader_lynx: Shader::Lcd3x,
             shader_gg: Shader::Lcd3x,
             shader_ngp: Shader::Lcd3x,
-            shader_tg16: Shader::Grid,
+            shader_tg16: Shader::Shimmerless,
             shader_nds: Shader::Lcd3x,
             shader_pm: Shader::Lcd3x,
             shader_pico8: Shader::Shimmerless,

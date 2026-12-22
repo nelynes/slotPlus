@@ -253,7 +253,7 @@ fn a_card_from_before_the_settings_keeps_all_its_values() {
             shader_lynx: Shader::Lcd3x,
             shader_gg: Shader::Lcd3x,
             shader_ngp: Shader::Lcd3x,
-            shader_tg16: Shader::Grid,
+            shader_tg16: Shader::Shimmerless,
             shader_nds: Shader::Lcd3x,
             shader_pm: Shader::Lcd3x,
             pm_full_screen: false,
