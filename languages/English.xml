@@ -597,6 +597,12 @@
   <string en="Pairing">Pairing</string>
   <string en="was denied">was denied</string>
   <string en="expired">expired</string>
+  <string en="Can't read">Can't read</string>
+  <string en="the Wi-Fi address">the Wi-Fi address</string>
+  <string en="RetroShelf refused">RetroShelf refused</string>
+  <string en="the link">the link</string>
+  <string en="RetroShelf is busy">RetroShelf is busy</string>
+  <string en="Try again later.">Try again later.</string>
   <string en="Not Connected">Not Connected</string>
   <string en="Nothing was changed. Try again later.">Nothing was changed. Try again later.</string>
   <string en="Checking for updates">Checking for updates</string>
@@ -606,9 +612,9 @@
   <string en="Plug in before updating BaseOS. A installs anyway.">Plug in before updating BaseOS. A installs anyway.</string>
   <string en="Saves stay. Core starts on its own settings.">Saves stay. Core starts on its own settings.</string>
   <string en="Could not fetch update info">Could not fetch update info</string>
-  <string en="Try again later.">Try again later.</string>
   <string en="Invalid Password">Invalid Password</string>
   <string en="Invalid Port">Invalid Port</string>
+  <string en="Set the date and time, then try again.">Set the date and time, then try again.</string>
   <string en="Not connected">Not connected</string>
   <string en="Join a Wi-Fi network first.">Join a Wi-Fi network first.</string>
   <string en="Enter a server first">Enter a server first</string>
@@ -620,7 +626,6 @@
   <string en="Could not connect">Could not connect</string>
   <string en="Check the network has internet access.">Check the network has internet access.</string>
   <string en="Could not check for updates">Could not check for updates</string>
-  <string en="Set the date and time, then try again.">Set the date and time, then try again.</string>
   <string en="Download failed">Download failed</string>
   <string en="The download was damaged">The download was damaged</string>
   <string en="The update could not be read">The update could not be read</string>

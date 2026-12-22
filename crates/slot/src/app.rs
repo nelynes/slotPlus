@@ -672,6 +672,9 @@ enum NetNotice {
     NoNetwork,
     RommNoServer,
     RommPort,
+    /// slotPlus 3.4.1: linking RetroShelf needs the clock: without it the server's
+    /// certificate can't be checked.
+    NoClock,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -10117,6 +10120,9 @@ impl App {
             {
                 self.set_update(Some(UpdateState::Notice(NetNotice::NoNetwork)));
             }
+            QuickRow::ShelfLink if !clock_trusted(self.state.clock_set, system_secs()) => {
+                self.set_update(Some(UpdateState::Notice(NetNotice::NoClock)));
+            }
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt if !self.wifi_up() => {
                 self.set_update(Some(UpdateState::Notice(NetNotice::NoNetwork)));
@@ -19393,7 +19399,14 @@ impl App {
     fn pair_retryable(&self) -> bool {
         matches!(
             self.pair_screen,
-            PairScreen::Failed(PairFail::Offline | PairFail::Denied | PairFail::Expired)
+            PairScreen::Failed(
+                PairFail::Offline
+                    | PairFail::Denied
+                    | PairFail::Expired
+                    | PairFail::NoAddress
+                    | PairFail::Refused
+                    | PairFail::Busy
+            )
         )
     }
 
@@ -19657,6 +19670,16 @@ impl App {
                     }
                     PairFail::Denied => words([(Scan, t("Pairing")), (Phone, t("was denied"))]),
                     PairFail::Expired => words([(Scan, t("Pairing")), (Phone, t("expired"))]),
+                    // slotPlus 3.4.1: RetroShelf's own failures.
+                    PairFail::NoAddress => {
+                        words([(Scan, t("Can't read")), (Phone, t("the Wi-Fi address"))])
+                    }
+                    PairFail::Refused => {
+                        words([(Scan, t("RetroShelf refused")), (Phone, t("the link"))])
+                    }
+                    PairFail::Busy => {
+                        words([(Scan, t("RetroShelf is busy")), (Phone, t("Try again later."))])
+                    }
                 },
             },
         })
@@ -20158,6 +20181,10 @@ impl App {
                 (t("Invalid Password").into(), String::new())
             }
             UpdateState::Notice(NetNotice::RommPort) => (t("Invalid Port").into(), String::new()),
+            UpdateState::Notice(NetNotice::NoClock) => (
+                t("Clock Not Set").into(),
+                t("Set the date and time, then try again.").into(),
+            ),
             UpdateState::Notice(NetNotice::NoNetwork) => {
                 (t("Not connected").into(), t("Join a Wi-Fi network first.").into())
             }
@@ -22063,6 +22090,15 @@ fn ff_next_with(speed: u8, sound: bool, right: bool) -> (u8, bool) {
     }]
 }
 
+/// slotPlus 3.4.1: 2026-01-01. A clock behind this can't check RetroShelf's certificate,
+/// which is newer: it was reset (a flat battery) or set to the wrong year.
+const CERT_CLOCK_FLOOR: i64 = 1_767_225_600;
+
+/// slotPlus 3.4.1: whether the clock can be used to check a server's certificate.
+pub(crate) fn clock_trusted(set: bool, utc: i64) -> bool {
+    set && utc >= CERT_CLOCK_FLOOR
+}
+
 fn clock_screen(utc: i64, state: &SlotState, networked: bool, from_menu: bool) -> Phase {
     Phase::SetClock {
         picker: ClockPicker::new(utc, state.zone, state.clock_24h)
@@ -22361,4 +22397,16 @@ fn crumble(layers: &[Draw], rect: [f32; 4], t: f32) -> Vec<Draw> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::clock_trusted;
+
+    #[test]
+    fn a_clock_reset_to_1970_is_not_trusted_even_once_set() {
+        assert!(clock_trusted(true, 1_794_798_000));
+        assert!(!clock_trusted(false, 1_794_798_000));
+        assert!(!clock_trusted(true, 86_400));
+    }
 }

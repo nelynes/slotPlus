@@ -92,9 +92,11 @@ pub fn no_shelf_jobs() -> ShelfJobs {
 
 pub type MakeApi = Box<dyn Fn(&str) -> Box<dyn Api> + Send>;
 
-/// The worker. `fingerprint` names this handheld to RetroShelf; `hint` is the device's
-/// own name for its model.
-pub fn shelf_jobs(make: MakeApi, fingerprint: Option<String>, hint: String) -> ShelfJobs {
+/// The worker. `nets` is where the network interfaces are listed (`/sys/class/net`): the
+/// Wi-Fi chip's address there names this handheld to RetroShelf. It's read when linking,
+/// not at start, as the Wi-Fi driver may still be loading then. `hint` is the device's own
+/// name for its model.
+pub fn shelf_jobs(make: MakeApi, nets: PathBuf, hint: String) -> ShelfJobs {
     let (job_tx, job_rx) = channel();
     let (event_tx, event_rx) = channel();
     let _ = std::thread::Builder::new()
@@ -102,7 +104,8 @@ pub fn shelf_jobs(make: MakeApi, fingerprint: Option<String>, hint: String) -> S
         .spawn(move || {
             let mut worker = Worker {
                 make,
-                fingerprint,
+                fingerprint: None,
+                nets: Some(nets),
                 hint,
                 hashes: HashMap::new(),
             };
@@ -129,9 +132,38 @@ pub fn fingerprint(address: &Path) -> Option<String> {
     Some(format!("{:x}", Sha256::digest(mac.as_bytes())))
 }
 
+/// slotPlus 3.4.1: the Wi-Fi chip's address under `nets`: `wlan0`'s, else the first
+/// interface with a `wireless` folder (another model may name it otherwise).
+pub fn wifi_address(nets: &Path) -> Option<String> {
+    let wlan0 = nets.join("wlan0/address");
+    if let Some(print) = fingerprint(&wlan0) {
+        return Some(print);
+    }
+    let mut names: Vec<_> = std::fs::read_dir(nets)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.join("wireless").is_dir())
+        .collect();
+    names.sort();
+    names.iter().find_map(|p| fingerprint(&p.join("address")))
+}
+
+/// What a RetroShelf error means for linking.
+fn pair_fail(e: &ApiError) -> PairFail {
+    match e {
+        ApiError::Offline => PairFail::Offline,
+        ApiError::Server(_) | ApiError::Client(429) => PairFail::Busy,
+        ApiError::Unauthorized | ApiError::Client(_) => PairFail::Refused,
+    }
+}
+
 pub struct Worker {
     pub make: MakeApi,
+    /// The handheld's fingerprint, once read.
     pub fingerprint: Option<String>,
+    /// slotPlus 3.4.1: where to read it from, when linking.
+    pub nets: Option<PathBuf>,
     pub hint: String,
     hashes: HashMap<PathBuf, (u64, Option<String>)>,
 }
@@ -141,6 +173,7 @@ impl Worker {
         Worker {
             make,
             fingerprint,
+            nets: None,
             hint,
             hashes: HashMap::new(),
         }
@@ -177,14 +210,28 @@ impl Worker {
         jobs: &Receiver<ShelfJob>,
         emit: &mut dyn FnMut(ShelfEvent),
     ) {
-        let (Some(client_id), Some(fingerprint)) = (conf.client_id(), self.fingerprint.clone())
-        else {
-            return emit(ShelfEvent::PairFailed(PairFail::Offline));
+        // slotPlus 3.4.1: each failure is logged, and says what it was on the screen.
+        let fail = |why: &str, fail: PairFail, emit: &mut dyn FnMut(ShelfEvent)| {
+            eprintln!("slot: retroshelf: link failed: {why}");
+            emit(ShelfEvent::PairFailed(fail));
+        };
+        let Some(client_id) = conf.client_id() else {
+            return fail("this build has no client id", PairFail::Refused, emit);
+        };
+        if self.fingerprint.is_none() {
+            self.fingerprint = self.nets.as_deref().and_then(wifi_address);
+        }
+        let Some(fingerprint) = self.fingerprint.clone() else {
+            return fail(
+                "no Wi-Fi address to name the handheld",
+                PairFail::NoAddress,
+                emit,
+            );
         };
         let api = (self.make)(&conf.origin());
         let pending = match api.device_code(&client_id) {
             Ok(pending) => pending,
-            Err(_) => return emit(ShelfEvent::PairFailed(PairFail::Offline)),
+            Err(e) => return fail(&format!("device code: {e:?}"), pair_fail(&e), emit),
         };
         emit(ShelfEvent::PairShow {
             url: pending.url.clone(),
@@ -200,18 +247,18 @@ impl Worker {
                 Ok(_) | Err(RecvTimeoutError::Timeout) => {}
             }
             if Instant::now() >= until {
-                return emit(ShelfEvent::PairFailed(PairFail::Expired));
+                return fail("the code expired", PairFail::Expired, emit);
             }
             match api.poll(&client_id, &pending.device_code) {
                 Ok(Poll::Waiting) => failures = 0,
                 Ok(Poll::SlowDown) => interval += SLOW_DOWN_STEP,
-                Ok(Poll::Denied) => return emit(ShelfEvent::PairFailed(PairFail::Denied)),
-                Ok(Poll::Expired) => return emit(ShelfEvent::PairFailed(PairFail::Expired)),
+                Ok(Poll::Denied) => return fail("denied", PairFail::Denied, emit),
+                Ok(Poll::Expired) => return fail("the code expired", PairFail::Expired, emit),
                 Ok(Poll::Token(token)) => break token,
-                Err(_) => {
+                Err(e) => {
                     failures += 1;
                     if failures >= 3 {
-                        return emit(ShelfEvent::PairFailed(PairFail::Offline));
+                        return fail(&format!("polling: {e:?}"), pair_fail(&e), emit);
                     }
                 }
             }
@@ -227,7 +274,7 @@ impl Worker {
                 sync_client_id: linked.sync_client_id,
                 device: linked.device,
             }),
-            Err(_) => emit(ShelfEvent::PairFailed(PairFail::Offline)),
+            Err(e) => fail(&format!("linking: {e:?}"), pair_fail(&e), emit),
         }
     }
 
@@ -427,8 +474,45 @@ mod tests {
         none.client_id.clear();
         if none.client_id().is_none() {
             let events = run(&mut worker(&seen), ShelfJob::Pair(none));
-            assert_eq!(events, [ShelfEvent::PairFailed(PairFail::Offline)]);
+            assert_eq!(events, [ShelfEvent::PairFailed(PairFail::Refused)]);
         }
+    }
+
+    /// slotPlus 3.4.1: the address is read when linking, not at start: a Wi-Fi driver that
+    /// was still loading then has its address by now. With none at all, the screen says so.
+    #[test]
+    fn the_wifi_address_is_read_when_linking() {
+        let nets = tempfile::tempdir().unwrap();
+        let seen = Arc::new(Mutex::new(Seen::default()));
+        seen.lock().unwrap().polls = vec![Poll::Token("tok".into())];
+        let mut w = worker(&seen);
+        w.fingerprint = None;
+        w.nets = Some(nets.path().to_path_buf());
+        let events = run(&mut w, ShelfJob::Pair(conf()));
+        assert_eq!(events, [ShelfEvent::PairFailed(PairFail::NoAddress)]);
+        // The driver comes up, under another name than wlan0.
+        std::fs::create_dir_all(nets.path().join("wlan1/wireless")).unwrap();
+        std::fs::write(nets.path().join("wlan1/address"), "AA:BB:CC:DD:EE:FF\n").unwrap();
+        std::fs::create_dir_all(nets.path().join("eth0")).unwrap();
+        std::fs::write(nets.path().join("eth0/address"), "11:22:33:44:55:66\n").unwrap();
+        let events = run(&mut w, ShelfJob::Pair(conf()));
+        assert!(
+            matches!(events.last(), Some(ShelfEvent::Linked { .. })),
+            "{events:?}"
+        );
+        let print = fingerprint(&nets.path().join("wlan1/address")).unwrap();
+        assert_eq!(seen.lock().unwrap().linked_with[0].0, print);
+    }
+
+    /// slotPlus 3.4.1: the server's answers aren't "Can't reach the server".
+    #[test]
+    fn server_errors_say_what_they_were() {
+        assert_eq!(pair_fail(&ApiError::Offline), PairFail::Offline);
+        assert_eq!(pair_fail(&ApiError::Server(503)), PairFail::Busy);
+        assert_eq!(pair_fail(&ApiError::Client(429)), PairFail::Busy);
+        assert_eq!(pair_fail(&ApiError::Client(400)), PairFail::Refused);
+        assert_eq!(pair_fail(&ApiError::Client(409)), PairFail::Refused);
+        assert_eq!(pair_fail(&ApiError::Unauthorized), PairFail::Refused);
     }
 
     #[test]

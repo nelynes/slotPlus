@@ -655,9 +655,7 @@ impl Frontend {
             .app_mut()
             .set_shelf_jobs(crate::retroshelf::shelf_jobs(
                 Box::new(crate::retroshelf::api::http_api),
-                crate::retroshelf::fingerprint(std::path::Path::new(
-                    crate::retroshelf::WIFI_ADDRESS,
-                )),
+                std::path::PathBuf::from(crate::retroshelf::NETS),
                 crate::retroshelf::device_hint(),
             ));
         session.app_mut().set_wifi(wifi_worker(platform.root()));

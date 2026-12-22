@@ -40,6 +40,14 @@ pub enum PairFail {
     TooOld,
     Denied,
     Expired,
+    /// slotPlus 3.4.1, RetroShelf: the handheld's Wi-Fi address, which names it to
+    /// RetroShelf, couldn't be read.
+    NoAddress,
+    /// slotPlus 3.4.1, RetroShelf: the server answered, and said no.
+    Refused,
+    /// slotPlus 3.4.1, RetroShelf: the server answered with an error of its own, or asked
+    /// for fewer requests.
+    Busy,
 }
 
 #[derive(Clone, Debug, PartialEq)]
