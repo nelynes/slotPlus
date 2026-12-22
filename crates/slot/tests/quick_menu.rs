@@ -488,15 +488,16 @@ fn each_systems_frame_blending_steps_off_mix_lcd_ghosting_wraps_and_saves_alone(
 }
 
 #[test]
-fn each_platform_keeps_its_own_shader_wraps_and_starts_on_grid_and_simpletex() {
+fn each_platform_keeps_its_own_shader_wraps_and_starts_on_lcd_and_transparent() {
     let (d, mut a, _) = on_carousel();
     open_at(&mut a, QuickRow::GbaShader);
-    assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Grid));
+    assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Lcd3x));
     assert_eq!(
         a.quick_value(QuickRow::GbShader),
-        Some(QuickValue::Simpletex)
+        Some(QuickValue::Transparent)
     );
     for (btn, want, shown) in [
+        (Btn::Right, Shader::Grid, QuickValue::Grid),
         (Btn::Right, Shader::Dot, QuickValue::Dot),
         (Btn::Right, Shader::Shimmerless, QuickValue::Shimmerless),
         (Btn::Right, Shader::Off, QuickValue::Off),
@@ -514,28 +515,28 @@ fn each_platform_keeps_its_own_shader_wraps_and_starts_on_grid_and_simpletex() {
             "{btn:?} never reached the card"
         );
     }
-    assert_eq!(read_slot_state(d.path()).shader_gb, Shader::Simpletex);
+    assert_eq!(read_slot_state(d.path()).shader_gb, Shader::Transparent);
     while a.quick_menu().is_some() {
         press(&mut a, Btn::B);
     }
     open_at(&mut a, QuickRow::GbShader);
     press(&mut a, Btn::Left);
-    assert_eq!(read_slot_state(d.path()).shader_gb, Shader::Grid);
+    assert_eq!(read_slot_state(d.path()).shader_gb, Shader::Shimmerless);
     assert_eq!(read_slot_state(d.path()).shader_gba, Shader::Off);
     assert_eq!(
         a.quick_value(QuickRow::GbcShader),
-        Some(QuickValue::Simpletex)
+        Some(QuickValue::Transparent)
     );
     while a.quick_menu().is_some() {
         press(&mut a, Btn::B);
     }
     open_at(&mut a, QuickRow::GbcShader);
-    press(&mut a, Btn::Right);
+    press(&mut a, Btn::Left);
     let s = read_slot_state(d.path());
     assert_eq!(
         (s.shader_gba, s.shader_gb, s.shader_gbc),
-        (Shader::Off, Shader::Grid, Shader::Shimmerless),
-        "GBC steps from Simpletex to Shimmerless"
+        (Shader::Off, Shader::Shimmerless, Shader::Shimmerless),
+        "GBC steps back from Transparent to Shimmerless"
     );
     press(&mut a, Btn::Right);
     assert_eq!(
@@ -1863,10 +1864,10 @@ fn a_frame_file_that_is_gone_reads_back_as_none() {
 fn the_wonderswan_and_the_lynx_each_have_a_screen_page_with_their_own_shader() {
     let (d, mut a, _) = on_carousel();
     open_at(&mut a, QuickRow::WsShader);
-    assert_eq!(
-        a.quick_value(QuickRow::WsShader),
-        Some(QuickValue::Simpletex)
-    );
+    assert_eq!(a.quick_value(QuickRow::WsShader), Some(QuickValue::Lcd3x));
+    // Past Grid to Simpletex.
+    press(&mut a, Btn::Right);
+    press(&mut a, Btn::Right);
     press(&mut a, Btn::Right);
     assert_eq!(read_slot_state(d.path()).shader_ws, Shader::Shimmerless);
     press(&mut a, Btn::Right);
@@ -1882,12 +1883,12 @@ fn the_wonderswan_and_the_lynx_each_have_a_screen_page_with_their_own_shader() {
         press(&mut a, Btn::B);
     }
     open_at(&mut a, QuickRow::LynxShader);
-    press(&mut a, Btn::Left);
+    press(&mut a, Btn::Right);
     let s = read_slot_state(d.path());
-    assert_eq!(s.shader_lynx, Shader::Lcd3x);
+    assert_eq!(s.shader_lynx, Shader::Grid);
     assert_eq!(
         (s.shader_gba, s.shader_gb, s.shader_gbc),
-        (Shader::Grid, Shader::Simpletex, Shader::Simpletex),
+        (Shader::Lcd3x, Shader::Transparent, Shader::Transparent),
         "a WonderSwan or Lynx row moved another console's shader"
     );
 }
@@ -1918,10 +1919,10 @@ fn a_wonderswan_bezel_cycles_through_the_cards_own_pngs_and_none() {
 fn the_game_gear_has_a_screen_page_with_its_own_shader_and_no_transparent() {
     let (d, mut a, _) = on_carousel();
     open_at(&mut a, QuickRow::GgShader);
-    assert_eq!(
-        a.quick_value(QuickRow::GgShader),
-        Some(QuickValue::Simpletex)
-    );
+    assert_eq!(a.quick_value(QuickRow::GgShader), Some(QuickValue::Lcd3x));
+    // Past Grid to Simpletex.
+    press(&mut a, Btn::Right);
+    press(&mut a, Btn::Right);
     press(&mut a, Btn::Right);
     assert_eq!(read_slot_state(d.path()).shader_gg, Shader::Shimmerless);
     press(&mut a, Btn::Right);
@@ -1937,7 +1938,7 @@ fn the_game_gear_has_a_screen_page_with_its_own_shader_and_no_transparent() {
     assert_eq!(s.shader_gg, Shader::Grid);
     assert_eq!(
         (s.shader_gb, s.shader_gbc, s.shader_ws),
-        (Shader::Simpletex, Shader::Simpletex, Shader::Simpletex),
+        (Shader::Transparent, Shader::Transparent, Shader::Lcd3x),
         "the Game Gear row moved another console's shader"
     );
     press(&mut a, Btn::B);
@@ -1967,10 +1968,10 @@ fn a_game_gear_bezel_cycles_through_default_the_cards_own_pngs_and_none() {
 fn the_neogeo_pocket_has_a_screen_page_with_its_own_shader_and_bezel() {
     let (d, mut a, _) = on_carousel();
     open_at(&mut a, QuickRow::NgpShader);
-    assert_eq!(
-        a.quick_value(QuickRow::NgpShader),
-        Some(QuickValue::Simpletex)
-    );
+    assert_eq!(a.quick_value(QuickRow::NgpShader), Some(QuickValue::Lcd3x));
+    // Past Grid to Simpletex.
+    press(&mut a, Btn::Right);
+    press(&mut a, Btn::Right);
     press(&mut a, Btn::Right);
     assert_eq!(read_slot_state(d.path()).shader_ngp, Shader::Shimmerless);
     press(&mut a, Btn::Right);
@@ -1979,7 +1980,7 @@ fn the_neogeo_pocket_has_a_screen_page_with_its_own_shader_and_bezel() {
         Shader::Off,
         "it went on to Transparent instead of wrapping"
     );
-    assert_eq!(read_slot_state(d.path()).shader_gg, Shader::Simpletex);
+    assert_eq!(read_slot_state(d.path()).shader_gg, Shader::Lcd3x);
     press(&mut a, Btn::B);
     assert_eq!(a.quick_menu(), Some(QuickRow::ScreenNgp));
 
@@ -2008,13 +2009,18 @@ fn the_turbografx_16_has_a_screen_page_with_its_own_shader_and_bezel() {
     assert_eq!(read_slot_state(d.path()).shader_tg16, Shader::Dot);
     press(&mut a, Btn::Right);
     assert_eq!(read_slot_state(d.path()).shader_tg16, Shader::Shimmerless);
+    // slotPlus (GKD): then the TV looks, as it was a TV's console too.
+    for want in [Shader::Scanlines, Shader::Crt, Shader::CurvedCrt] {
+        press(&mut a, Btn::Right);
+        assert_eq!(read_slot_state(d.path()).shader_tg16, want);
+    }
     press(&mut a, Btn::Right);
     assert_eq!(
         read_slot_state(d.path()).shader_tg16,
         Shader::Off,
-        "it went past Shimmerless instead of wrapping"
+        "it went past Curved CRT instead of wrapping"
     );
-    assert_eq!(read_slot_state(d.path()).shader_ngp, Shader::Simpletex);
+    assert_eq!(read_slot_state(d.path()).shader_ngp, Shader::Lcd3x);
     press(&mut a, Btn::B);
     assert_eq!(a.quick_menu(), Some(QuickRow::ScreenTg16));
 
@@ -2210,6 +2216,7 @@ fn gba_skips_shimmerless_on_a_three_by_two_panel_and_keeps_it_on_four_by_three()
     a.set_panel((720, 480));
     open_at(&mut a, QuickRow::GbaShader);
     press(&mut a, Btn::Right);
+    press(&mut a, Btn::Right);
     assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Dot));
     press(&mut a, Btn::Right);
     assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Off));
@@ -2230,7 +2237,7 @@ fn game_boy_keeps_shimmerless_on_a_three_by_two_panel() {
     let (_d, mut a, _) = on_carousel();
     a.set_panel((720, 480));
     open_at(&mut a, QuickRow::GbShader);
-    press(&mut a, Btn::Right);
+    press(&mut a, Btn::Left);
     assert_eq!(
         a.quick_value(QuickRow::GbShader),
         Some(QuickValue::Shimmerless)

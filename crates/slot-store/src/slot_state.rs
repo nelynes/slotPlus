@@ -913,8 +913,18 @@ impl Shader {
     /// The NeoGeo Pocket's 160x152 screen sits at 3x like the Game Boy's, so
     /// it picks from the same list as the Game Gear.
     pub const NGP: [Shader; 5] = Shader::WS;
-    /// The TurboExpress's colour LCD picks from the same list as the Lynx's.
-    pub const TG16: [Shader; 5] = Shader::GBA;
+    /// The TurboExpress's colour LCD picks from the same list as the Lynx's, and slotPlus (GKD):
+    /// the TurboGrafx-16 was a TV's console too, so it has the TV looks after them.
+    pub const TG16: [Shader; 8] = [
+        Shader::Off,
+        Shader::Lcd3x,
+        Shader::Grid,
+        Shader::Dot,
+        Shader::Shimmerless,
+        Shader::Scanlines,
+        Shader::Crt,
+        Shader::CurvedCrt,
+    ];
     /// The DS's two screens pick from the GBA's list, as the TurboExpress does.
     pub const NDS: [Shader; 5] = Shader::GBA;
     /// The Pokémon mini's unlit screen picks from the Game Boy's list, Transparent among them.
@@ -998,16 +1008,18 @@ impl Default for SlotState {
             colour_correction_gba: false,
             colour_correction_gb: false,
             colour_correction_gbc: false,
-            shader_gba: Shader::Grid,
-            shader_gb: Shader::Simpletex,
-            shader_gbc: Shader::Simpletex,
-            shader_ws: Shader::Simpletex,
-            shader_lynx: Shader::Grid,
-            shader_gg: Shader::Simpletex,
-            shader_ngp: Shader::Simpletex,
+            // slotPlus (GKD): each handheld starts on its own screen's look (the user,
+            // 2026-12-22). A card with settings keeps its own.
+            shader_gba: Shader::Lcd3x,
+            shader_gb: Shader::Transparent,
+            shader_gbc: Shader::Transparent,
+            shader_ws: Shader::Lcd3x,
+            shader_lynx: Shader::Lcd3x,
+            shader_gg: Shader::Lcd3x,
+            shader_ngp: Shader::Lcd3x,
             shader_tg16: Shader::Grid,
-            shader_nds: Shader::Off,
-            shader_pm: Shader::Grid,
+            shader_nds: Shader::Lcd3x,
+            shader_pm: Shader::Lcd3x,
             shader_pico8: Shader::Shimmerless,
             shader_nes: Shader::Shimmerless,
             shader_snes: Shader::Shimmerless,

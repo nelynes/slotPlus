@@ -2380,7 +2380,7 @@ fn a_game_boy_color_game_keeps_its_own_colour_and_shader() {
     s.app_mut().apply(slot_input::Action::Insert);
     s.app_mut()
         .apply(slot_input::Action::ColourCorrectionToggle);
-    s.app_mut().apply(slot_input::Action::ShaderNext);
+    s.app_mut().apply(slot_input::Action::ShaderPrev);
     let saved = slot_store::read_slot_state(d.path());
     assert_eq!(
         (
@@ -2393,7 +2393,7 @@ fn a_game_boy_color_game_keeps_its_own_colour_and_shader() {
     );
     assert_eq!(
         (saved.shader_gb, saved.shader_gbc),
-        (Shader::Simpletex, Shader::Shimmerless),
+        (Shader::Transparent, Shader::Shimmerless),
         "a Game Boy Color game's shader shortcut did not land on GBC alone"
     );
     assert_eq!(s.app().screen_shader(), Shader::Shimmerless);
@@ -2520,6 +2520,8 @@ fn the_shader_shortcut_steps_the_seated_carts_shader_both_ways_and_names_it() {
     let (mut s, _motor) = common::session_with_platform(d.path());
     s.app_mut().apply(slot_input::Action::Insert);
     use slot_store::Shader;
+    // From LCD, where it starts, to Grid.
+    s.app_mut().apply(slot_input::Action::ShaderNext);
     for (action, want, said) in [
         (
             slot_input::Action::ShaderNext,
@@ -2567,7 +2569,7 @@ fn the_shader_shortcut_steps_the_seated_carts_shader_both_ways_and_names_it() {
     }
     assert_eq!(
         slot_store::read_slot_state(d.path()).shader_gb,
-        Shader::Simpletex,
+        Shader::Transparent,
         "a GBA cart moved the Game Boy shader"
     );
 }
@@ -2586,14 +2588,14 @@ fn root_with_one_cart(dir: &str, file: &str) -> tempfile::TempDir {
 fn the_shader_shortcut_steps_only_the_wonderswan_shader_in_a_wonderswan_game() {
     let d = root_with_one_cart("WS", "Klonoa.ws");
     let mut s = session_playing(d.path());
-    assert_eq!(s.app().screen_shader(), Shader::Simpletex);
+    assert_eq!(s.app().screen_shader(), Shader::Lcd3x);
     s.app_mut().apply(slot_input::Action::ShaderNext);
     let after = slot_store::read_slot_state(d.path());
-    assert_eq!(after.shader_ws, Shader::Shimmerless);
-    assert_eq!(s.app().screen_shader(), Shader::Shimmerless);
+    assert_eq!(after.shader_ws, Shader::Grid);
+    assert_eq!(s.app().screen_shader(), Shader::Grid);
     assert_eq!(
         (after.shader_gb, after.shader_gba, after.shader_lynx),
-        (Shader::Simpletex, Shader::Grid, Shader::Grid),
+        (Shader::Transparent, Shader::Lcd3x, Shader::Lcd3x),
         "a WonderSwan game moved another system's shader"
     );
 }
@@ -2602,14 +2604,14 @@ fn the_shader_shortcut_steps_only_the_wonderswan_shader_in_a_wonderswan_game() {
 fn the_shader_shortcut_steps_only_the_lynx_shader_in_a_lynx_game() {
     let d = root_with_one_cart("Lynx", "Klax.lnx");
     let mut s = session_playing(d.path());
-    assert_eq!(s.app().screen_shader(), Shader::Grid);
-    s.app_mut().apply(slot_input::Action::ShaderPrev);
-    let after = slot_store::read_slot_state(d.path());
-    assert_eq!(after.shader_lynx, Shader::Lcd3x);
     assert_eq!(s.app().screen_shader(), Shader::Lcd3x);
+    s.app_mut().apply(slot_input::Action::ShaderNext);
+    let after = slot_store::read_slot_state(d.path());
+    assert_eq!(after.shader_lynx, Shader::Grid);
+    assert_eq!(s.app().screen_shader(), Shader::Grid);
     assert_eq!(
         (after.shader_gba, after.shader_gb, after.shader_ws),
-        (Shader::Grid, Shader::Simpletex, Shader::Simpletex),
+        (Shader::Lcd3x, Shader::Transparent, Shader::Lcd3x),
         "a Lynx game moved another system's shader"
     );
 }
@@ -2618,14 +2620,14 @@ fn the_shader_shortcut_steps_only_the_lynx_shader_in_a_lynx_game() {
 fn the_shader_shortcut_steps_only_the_game_gear_shader_in_a_game_gear_game() {
     let d = root_with_one_cart("GG", "Columns.gg");
     let mut s = session_playing(d.path());
-    assert_eq!(s.app().screen_shader(), Shader::Simpletex);
-    s.app_mut().apply(slot_input::Action::ShaderPrev);
+    assert_eq!(s.app().screen_shader(), Shader::Lcd3x);
+    s.app_mut().apply(slot_input::Action::ShaderNext);
     let after = slot_store::read_slot_state(d.path());
     assert_eq!(after.shader_gg, Shader::Grid);
     assert_eq!(s.app().screen_shader(), Shader::Grid);
     assert_eq!(
         after.shader_gb,
-        Shader::Simpletex,
+        Shader::Transparent,
         "a Game Gear game moved the Game Boy shader"
     );
 }
@@ -2635,13 +2637,13 @@ fn the_shader_shortcut_steps_only_the_neogeo_pocket_shader_in_a_pocket_game() {
     let d = root_with_one_cart("NGP", "Metal Slug.ngp");
     let mut s = session_playing(d.path());
     assert_eq!(s.app().core(), Core::Ngp);
-    assert_eq!(s.app().screen_shader(), Shader::Simpletex);
-    s.app_mut().apply(slot_input::Action::ShaderPrev);
+    assert_eq!(s.app().screen_shader(), Shader::Lcd3x);
+    s.app_mut().apply(slot_input::Action::ShaderNext);
     let after = slot_store::read_slot_state(d.path());
     assert_eq!(after.shader_ngp, Shader::Grid);
     assert_eq!(
         (after.shader_gb, after.shader_gg),
-        (Shader::Simpletex, Shader::Simpletex),
+        (Shader::Transparent, Shader::Lcd3x),
         "a Pocket game moved another system's shader"
     );
 }
@@ -2745,7 +2747,7 @@ fn the_shader_shortcut_steps_only_the_turbografx_shader_in_a_hucard_game() {
     assert_eq!(after.shader_tg16, Shader::Lcd3x);
     assert_eq!(
         (after.shader_gba, after.shader_ngp),
-        (Shader::Grid, Shader::Simpletex),
+        (Shader::Lcd3x, Shader::Lcd3x),
         "a HuCard game moved another system's shader"
     );
 }
@@ -2812,7 +2814,6 @@ fn the_lcd_shader_draws_lcd3x_on_a_3_by_2_panel_and_the_grid_lcd_elsewhere() {
     let d = common::tmp_root_with_carts(&["Emerald"]);
     let (mut s, _motor) = common::session_with_platform(d.path());
     s.app_mut().apply(slot_input::Action::Insert);
-    s.app_mut().apply(slot_input::Action::ShaderPrev);
     assert_eq!(s.app().screen_shader(), slot_store::Shader::Lcd3x);
     for (panel, want) in [
         ((720, 480), slot_gfx::ScreenEffect::Lcd3x),
@@ -3103,17 +3104,21 @@ fn a_pokedaisy_gba_game_takes_the_gbas_shader_over_gameplay_alone() {
     assert!(!hidden.contains(&slot_ui::QuickRow::Shader));
     assert!(!hidden.contains(&slot_ui::QuickRow::ColourCorrection));
     for (frame, shader) in [
-        ((240, 160), Shader::Grid),
+        ((240, 160), Shader::Lcd3x),
         ((360, 240), Shader::Off),
         ((480, 320), Shader::Off),
-        ((240, 160), Shader::Grid),
+        ((240, 160), Shader::Lcd3x),
     ] {
         s.app_mut().set_frame_shape(frame);
         assert_eq!(s.app().screen_shader(), shader, "{frame:?}");
     }
     s.app_mut().apply(Action::ShaderNext);
     let after = slot_store::read_slot_state(d.path());
-    assert_ne!(after.shader_gba, Shader::Grid, "the GBA's own shader moved");
+    assert_ne!(
+        after.shader_gba,
+        Shader::Lcd3x,
+        "the GBA's own shader moved"
+    );
     assert_eq!(s.app().screen_shader(), after.shader_gba);
 
     let was = s.app().colour_correction();

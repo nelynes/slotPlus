@@ -205,8 +205,8 @@ fn a_first_boot_rumbles_and_fast_forwards_silently_at_the_default() {
         !s.colour_correction_gb,
         "boots with the Game Boy picture tinted"
     );
-    assert_eq!(s.shader_gba, Shader::Grid);
-    assert_eq!(s.shader_gb, Shader::Simpletex);
+    assert_eq!(s.shader_gba, Shader::Lcd3x);
+    assert_eq!(s.shader_gb, Shader::Transparent);
 }
 
 #[test]
@@ -246,16 +246,16 @@ fn a_card_from_before_the_settings_keeps_all_its_values() {
             colour_correction_gba: false,
             colour_correction_gb: false,
             colour_correction_gbc: false,
-            shader_gba: Shader::Grid,
-            shader_gb: Shader::Simpletex,
-            shader_gbc: Shader::Simpletex,
-            shader_ws: Shader::Simpletex,
-            shader_lynx: Shader::Grid,
-            shader_gg: Shader::Simpletex,
-            shader_ngp: Shader::Simpletex,
+            shader_gba: Shader::Lcd3x,
+            shader_gb: Shader::Transparent,
+            shader_gbc: Shader::Transparent,
+            shader_ws: Shader::Lcd3x,
+            shader_lynx: Shader::Lcd3x,
+            shader_gg: Shader::Lcd3x,
+            shader_ngp: Shader::Lcd3x,
             shader_tg16: Shader::Grid,
-            shader_nds: Shader::Off,
-            shader_pm: Shader::Grid,
+            shader_nds: Shader::Lcd3x,
+            shader_pm: Shader::Lcd3x,
             pm_full_screen: false,
             resume_insert: true,
             resume_power_on: true,
@@ -919,5 +919,8 @@ fn a_systems_own_play_settings_read_back_and_others_keep_the_cards() {
         text.replace("play_n64=1.5,1,0,1,0,1,0", "play_n64=fast"),
     )
     .unwrap();
-    assert_eq!(read_slot_state(d.path()).play_for(Platform::N64).ff_speed, 16);
+    assert_eq!(
+        read_slot_state(d.path()).play_for(Platform::N64).ff_speed,
+        16
+    );
 }
