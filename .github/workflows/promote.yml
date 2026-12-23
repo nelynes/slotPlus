@@ -2,7 +2,7 @@ name: promote
 
 # Makes a pre-release a full release, so cards are offered it over Wi-Fi: it becomes
 # the latest release, then the site is republished with versions.json pointing at it.
-# Run it by hand with the release's tag (such as v1.16.0-plus3.4).
+# Run it by hand with the release's tag (such as v3.5).
 
 on:
   workflow_dispatch:

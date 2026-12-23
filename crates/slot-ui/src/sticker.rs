@@ -802,7 +802,7 @@ mod credit_tests {
         let fields = StickerFields {
             battery: Some(80),
             serial: "SP0000000001",
-            version: "1.16.0-plus3.3",
+            version: "3.4.2",
             baseos: Some("1.0"),
             model: "rgsp",
         };

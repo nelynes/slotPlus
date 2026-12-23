@@ -178,8 +178,9 @@ fn hex32(s: &str) -> Option<[u8; 32]> {
     Some(out)
 }
 
-/// A version's numbers in order. slotPlus's carry Slot's and then its own:
-/// `1.13.0-plus2.5` is 1, 13, 0, 2, 5, so it is newer than plain Slot 1.13.0.
+/// A version's numbers in order. From 3.4.2 slotPlus's are its own alone. Until then they
+/// carried Slot's first: `1.16.0-plus3.4.1` is 1, 16, 0, 3, 4, 1, so 3.4.2 is newer. Every
+/// card out there reads versions this way, so one must stay numbers and dots.
 fn parts(v: &str) -> Option<Vec<u64>> {
     v.replacen("-plus", ".", 1)
         .split('.')

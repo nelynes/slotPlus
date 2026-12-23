@@ -1,8 +1,10 @@
 # Changelog
 
-## [1.16.0-plus3.4.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4.2)
+## [3.4.2](https://github.com/nelynes/slotPlus/releases/tag/v3.4.2)
 
-Small fixes, brought over from the work on Slot's next version.
+slotPlus 3.4.2: small fixes, and a version number of its own.
+
+**slotPlus now goes its own way.** Slot is ending support for handhelds without a 3:2 screen, and slotPlus is keeping them. From here slotPlus no longer follows Slot's releases, so its version drops Slot's number: 3.4.2, not 1.16.0-plus3.4.2. Your handheld updates as before.
 
 To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
 
