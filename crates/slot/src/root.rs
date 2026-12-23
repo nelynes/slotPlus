@@ -49,7 +49,7 @@ pub fn android_root(storage: &Path) -> PathBuf {
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .filter(|e| !matches!(e.file_name().to_str(), Some("emulated" | "self")))
         .map(|e| e.path())
-        .filter(|p| slot_store::folded(p, &["Games"]).is_dir())
+        .filter(|p| slot_store::library_folder(p).is_some())
         .collect();
     volumes.sort();
     volumes
@@ -59,9 +59,16 @@ pub fn android_root(storage: &Path) -> PathBuf {
 }
 
 pub fn ensure(root: &Path) {
+    let games = slot_store::games_folder(root);
     for sub in DIRS {
         let dir = match cfg!(target_os = "android") {
-            true => slot_store::folded(root, &sub.split('/').collect::<Vec<_>>()),
+            true => {
+                let parts: Vec<&str> = sub
+                    .split('/')
+                    .map(|part| if part == "Games" { &games } else { part })
+                    .collect();
+                slot_store::folded(root, &parts)
+            }
             false => root.join(sub),
         };
         let _ = std::fs::create_dir_all(dir);

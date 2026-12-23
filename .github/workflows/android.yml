@@ -34,8 +34,10 @@ jobs:
           set -eu
           cargo test --no-fail-fast -p slot --no-default-features --features android \
             --test android_app --test android_device --test android_input --test android_root \
-            --test unsupported --test quick_menu --test web_install
+            --test unsupported --test quick_menu --test web_install \
+            --test server_files --test server_games
           cargo test --no-fail-fast -p slot-android
+          cargo test --no-fail-fast -p slot-store --test scan
           cargo test --no-fail-fast -p slot-power --test android
           cargo test --no-fail-fast -p slot-ui --test sticker
 

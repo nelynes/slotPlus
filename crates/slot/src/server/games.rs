@@ -293,7 +293,10 @@ pub fn games(root: &Path, mut req: Request) -> Reply {
             if req.query.get("file").is_some_and(|f| *f != name) {
                 return Reply::error(404, "not found");
             }
-            match at(root, &["Games", platform.dir_name(), &name]) {
+            match at(
+                root,
+                &[&slot_store::games_folder(root), platform.dir_name(), &name],
+            ) {
                 Ok(p) => Reply::file(p),
                 Err(r) => refused(r),
             }
@@ -403,7 +406,7 @@ fn delete(root: &Path, index: &Index, cart: &Cart, req: &Request) -> Reply {
         None if purge => return Reply::error(400, "rom param required"),
         _ => {}
     }
-    let rom = match at(root, &["Games", tag, &rom_name]) {
+    let rom = match at(root, &[&slot_store::games_folder(root), tag, &rom_name]) {
         Ok(p) => p,
         Err(r) => return refused(r),
     };
@@ -492,7 +495,10 @@ fn clean_stem(stem: &str) -> &str {
 }
 
 fn needs_sweep(root: &Path, platform: Platform) -> bool {
-    let Ok(dir) = at(root, &["Games", platform.dir_name()]) else {
+    let Ok(dir) = at(
+        root,
+        &[&slot_store::games_folder(root), platform.dir_name()],
+    ) else {
         return false;
     };
     let Ok(entries) = fs::read_dir(dir) else {
@@ -547,8 +553,8 @@ fn rename(root: &Path, index: &Index, cart: &Cart, name: &str) -> Result<String,
     }
     let mut plan: Vec<(PathBuf, PathBuf)> = Vec::new();
     plan.push((
-        at(root, &["Games", tag, &rom_name])?,
-        at(root, &["Games", tag, &new_rom])?,
+        at(root, &[&slot_store::games_folder(root), tag, &rom_name])?,
+        at(root, &[&slot_store::games_folder(root), tag, &new_rom])?,
     ));
     for save in index.saves(&cart.stem) {
         plan_step(&mut plan, root, tag, &new_stem, "Saves", save)?;

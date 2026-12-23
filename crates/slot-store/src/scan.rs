@@ -116,10 +116,31 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
     Ok(carts)
 }
 
+const GAMES: &str = "Games";
+
+/// The folder an Android card keeps its games in: `Roms` or `Games`, in any case, and `Roms`
+/// when it has both.
+pub fn library_folder(root: &Path) -> Option<String> {
+    ["Roms", GAMES].iter().find_map(|name| {
+        let dir = folded(root, &[name]);
+        dir.is_dir()
+            .then(|| dir.file_name()?.to_str().map(str::to_string))?
+    })
+}
+
+/// The name of the games folder on this card, there or not. Only Android looks for `Roms`.
+pub fn games_folder(root: &Path) -> String {
+    cfg!(target_os = "android")
+        .then(|| library_folder(root))
+        .flatten()
+        .unwrap_or_else(|| GAMES.to_string())
+}
+
 pub fn games_dir(root: &Path, platform: Platform) -> PathBuf {
+    let games = games_folder(root);
     match cfg!(target_os = "android") {
-        true => folded(root, &["Games", platform.dir_name()]),
-        false => root.join("Games").join(platform.dir_name()),
+        true => folded(root, &[&games, platform.dir_name()]),
+        false => root.join(games).join(platform.dir_name()),
     }
 }
 

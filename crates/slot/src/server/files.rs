@@ -50,7 +50,10 @@ pub fn resource(root: &Path, req: Request) -> Reply {
             return flat_overlay(root, req, &file);
         }
     }
-    let folder = folder(&name).unwrap_or_default().to_string();
+    let folder = match name.as_str() {
+        "roms" => slot_store::games_folder(root),
+        _ => folder(&name).unwrap_or_default().to_string(),
+    };
     let sub: Vec<String> = req.path[2..].to_vec();
     let display = std::iter::once(folder.clone())
         .chain(sub.iter().cloned())

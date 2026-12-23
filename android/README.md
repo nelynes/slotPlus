@@ -9,6 +9,7 @@ close to it so new upstream work can be merged.
   `android test build` workflow does the same on every push to `android`.
 - **App ids:** a release is `com.nelynes.slotplus`. A test build is `com.nelynes.slotplus.test`,
   signed with the public `test.keystore`; never sign a release with it.
-- **Files:** the SD card, if it has a `Games` folder, otherwise `Slot` in internal storage.
+- **Files:** the SD card, if it has a `Roms` or `Games` folder (any case; `Roms` wins when it has
+  both), otherwise `Slot` in internal storage, where the same goes.
 - **Log:** `Logs/slot.log` on that card or folder. It names the device, its screen, and any button
   slot has no use for, by key code.

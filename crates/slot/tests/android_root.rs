@@ -61,3 +61,10 @@ fn a_card_with_games_in_any_case_wins() {
     std::fs::create_dir_all(d.path().join("33AC-1403/games")).unwrap();
     assert_eq!(android_root(d.path()), d.path().join("33AC-1403"));
 }
+
+#[test]
+fn a_card_with_roms_in_any_case_wins() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("33AC-1403/roms")).unwrap();
+    assert_eq!(android_root(d.path()), d.path().join("33AC-1403"));
+}

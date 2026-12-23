@@ -250,3 +250,30 @@ fn the_handhelds_read_only_the_written_case() {
         d.path().join("Games/GBA")
     );
 }
+
+#[test]
+fn a_card_keeps_its_games_in_roms_or_games_and_roms_wins() {
+    let folder = |made: &[&str]| {
+        let d = tempfile::tempdir().unwrap();
+        for dir in made {
+            std::fs::create_dir_all(d.path().join(dir)).unwrap();
+        }
+        slot_store::library_folder(d.path())
+    };
+    assert_eq!(folder(&[]), None);
+    assert_eq!(folder(&["Saves"]), None);
+    assert_eq!(folder(&["games"]).as_deref(), Some("games"));
+    assert_eq!(folder(&["ROMs"]).as_deref(), Some("ROMs"));
+    assert_eq!(folder(&["Games", "roms"]).as_deref(), Some("roms"));
+}
+
+#[test]
+fn a_file_called_roms_is_not_the_games_folder() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("roms"), b"").unwrap();
+    std::fs::create_dir(d.path().join("Games")).unwrap();
+    assert_eq!(
+        slot_store::library_folder(d.path()).as_deref(),
+        Some("Games")
+    );
+}
