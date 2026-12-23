@@ -699,6 +699,20 @@ pub fn tray(canvas_w: f32, cart: &slot_store::Cart) -> Tray {
     }
 }
 
+/// slotPlus 3.4.2: how big Fetch Art draws a cart, and the label's well on its own shell.
+pub fn peel_well(cart: &slot_store::Cart) -> (f32, [u32; 4]) {
+    let scale = match cart.platform.hardware() {
+        Platform::Gba | Platform::Gbav => 1.0,
+        Platform::Gb | Platform::Gbc => 0.72,
+        // slotPlus's carts, at about the Game Boy pak's size.
+        other => {
+            let (w, h) = slot_ui::platform_art_size(other);
+            ((slot_ui::GB_CART_W * slot_ui::GB_CART_H) as f32 / (w * h) as f32).sqrt() * 0.72
+        }
+    };
+    (scale, well_of(cart))
+}
+
 pub fn well_of(cart: &slot_store::Cart) -> [u32; 4] {
     #[cfg(feature = "nds")]
     if cart.platform.hardware() == Platform::Nds {

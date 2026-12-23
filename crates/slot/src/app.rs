@@ -9552,7 +9552,6 @@ impl App {
             Action::LidOpen => return self.wake(),
             Action::PowerPress => {
                 if self.link_active() {
-                    self.end_link();
                     return;
                 }
                 self.woke_on_press = matches!(self.phase, Phase::Doze { .. });
@@ -9561,6 +9560,7 @@ impl App {
                 }
                 return self.flush_resume();
             }
+            Action::PowerTap if self.link_active() => return,
             Action::PowerTap => return self.power_press(),
             Action::PowerHold => return self.hold_power(),
             Action::PowerOff => return,
@@ -9570,6 +9570,12 @@ impl App {
             if matches!(action, Action::GbaDown(Btn::A | Btn::B)) {
                 self.confirm_clock();
             }
+            return;
+        }
+        if matches!(self.phase, Phase::SetClock { .. })
+            && is_level_key(action)
+            && self.adjust(action)
+        {
             return;
         }
         if let Phase::SetClock { picker, .. } = &mut self.phase {
@@ -9601,21 +9607,14 @@ impl App {
             }
             false => action,
         };
+        // slotPlus 3.4.2: what Kid Mode lets through of them, over every prompt and page.
+        if is_level_key(action) && self.adjust(action) {
+            return;
+        }
         if self.invite.is_some() {
             return self.invite_input(action);
         }
-        let server_adjusts = matches!(
-            action,
-            Action::VolumeUp
-                | Action::VolumeDown
-                | Action::MuteToggle
-                | Action::BrightnessUp
-                | Action::BrightnessDown
-        );
-        let adjusts = self.fetch_art.is_some()
-            || self.studio.is_some()
-            || (self.server.is_some() && server_adjusts);
-        if adjusts && self.adjust(action) {
+        if (self.fetch_art.is_some() || self.studio.is_some()) && self.adjust(action) {
             return;
         }
         if self.fetch_art.is_some() {
@@ -18576,54 +18575,14 @@ impl App {
         else {
             return;
         };
-        let (scale, well) = match scene.cart.platform.hardware() {
-            Platform::Gba | Platform::Gbav => (
-                1.0,
-                [
-                    slot_ui::LABEL_X,
-                    slot_ui::LABEL_Y,
-                    slot_ui::LABEL_W,
-                    slot_ui::LABEL_H,
-                ],
-            ),
-            #[cfg(feature = "nds")]
-            Platform::Nds => (
-                1.0,
-                [
-                    slot_ui::DS_LABEL_X,
-                    slot_ui::DS_LABEL_Y,
-                    slot_ui::DS_LABEL_W,
-                    slot_ui::DS_LABEL_H,
-                ],
-            ),
-            Platform::Gb => (
-                0.72,
-                [
-                    slot_ui::GB_LABEL_X,
-                    slot_ui::GB_LABEL_Y,
-                    slot_ui::GB_LABEL_W,
-                    slot_ui::GB_LABEL_H,
-                ],
-            ),
-            Platform::Gbc => (
-                0.72,
-                [
-                    slot_ui::GBC_LABEL_X,
-                    slot_ui::GBC_LABEL_Y,
-                    slot_ui::GBC_LABEL_W,
-                    slot_ui::GBC_LABEL_H,
-                ],
-            ),
-            // slotPlus's carts, at about the Game Boy pak's size.
-            other => {
-                let (w, h) = slot_ui::platform_art_size(other);
-                (
-                    ((slot_ui::GB_CART_W * slot_ui::GB_CART_H) as f32 / (w * h) as f32).sqrt()
-                        * 0.72,
-                    slot_ui::platform_label_well(other),
-                )
-            }
+        // slotPlus 3.4.2: the well of the shell the cart really wears.
+        let Some(cart) = self
+            .carts()
+            .find(|c| c.platform == scene.cart.platform && c.stem == scene.cart.stem)
+        else {
+            return;
         };
+        let (scale, well) = crate::studio_view::peel_well(cart);
         let (fw, fh) = (tex.w as f32, tex.h as f32);
         let (w, h) = (fw * scale, fh * scale);
         let x = ((self.canvas().w - w) / 2.0).floor();
@@ -22088,6 +22047,20 @@ fn ff_next_with(speed: u8, sound: bool, right: bool) -> (u8, bool) {
     } else {
         (at + n - 1) % n
     }]
+}
+
+/// slotPlus 3.4.2: the keys that work over every prompt, keyboard and page.
+fn is_level_key(action: Action) -> bool {
+    matches!(
+        action,
+        Action::VolumeUp
+            | Action::VolumeDown
+            | Action::MuteToggle
+            | Action::BrightnessUp
+            | Action::BrightnessDown
+            | Action::BlueLightUp
+            | Action::BlueLightDown
+    )
 }
 
 /// slotPlus 3.4.1: 2026-01-01. A clock behind this can't check RetroShelf's certificate,

@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.16.0-plus3.4.2](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4.2)
+
+Small fixes, brought over from the work on Slot's next version.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **Link play:** tapping POWER no longer ends the link.
+- **Volume, brightness and blue light** now work on prompts, the keyboard and the clock, and blue light on the Gamebit screen.
+- **MENU held down:** closing the lid, POWER and the volume buttons no longer do nothing.
+- **Prompts:** longer questions are no longer set in smaller type than short ones.
+- **Gamebit:** renaming a game keeps its page on that game.
+- **Fetch Missing Art:** the old label peels from the right place on Game Boy Color games in a Game Boy shell.
+
 ## [1.16.0-plus3.4.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4.1)
 
 RetroShelf's Link Account works again on handhelds where it said "Can't reach the server" straight away.
