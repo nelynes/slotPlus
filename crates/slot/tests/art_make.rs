@@ -132,3 +132,42 @@ fn an_nes_shelf_label_takes_its_own_carts_shape() {
     assert!(fw > fh * 2, "a cassette's label is wide: {fw}x{fh}");
     assert!(dw > dh * 2, "a disk card's label is wide: {dw}x{dh}");
 }
+
+/// slotPlus (GKD): the art set's Tengen scans that aren't the label alone. Each is painted as
+/// a grid to see which part of it lands on the label.
+#[test]
+fn a_tengen_label_is_found_in_a_scan_of_another_shape() {
+    let made = |stem: &str, w: u32, h: u32, at: &dyn Fn(u32, u32) -> [u8; 4]| {
+        let px: Vec<u8> = (0..w * h).flat_map(|i| at(i % w, i / w)).collect();
+        let rom = format!("Games/NES/{stem}.nes");
+        let png = real_label(&encode(w, h, &px), &cart(Platform::Nes, stem, &rom)).unwrap();
+        slot_ui::decode_png_bytes(&png).unwrap()
+    };
+    let px = |(rgba, w, h): &(Vec<u8>, u32, u32), x: f32, y: f32| {
+        let at = |of: f32, n: u32| ((of * n as f32) as u32).min(n - 1);
+        let i = ((at(y, *h) * w + at(x, *w)) * 4) as usize;
+        [rgba[i], rgba[i + 1], rgba[i + 2]]
+    };
+    const LABEL: [u8; 4] = [160, 130, 60, 255];
+    const SHELL: [u8; 4] = [0, 0, 2, 255];
+
+    // A picture of the whole cart: only the label is left, to its corners.
+    let whole = made("Fantasy Zone (USA) (Tengen) (Unl)", 432, 490, &|x, y| match (x, y) {
+        (0..=22 | 409.., 0..=88) => [0; 4],
+        (53..=378, 150..=473) => LABEL,
+        _ => SHELL,
+    });
+    for (x, y) in [(0.01, 0.01), (0.99, 0.01), (0.5, 0.5), (0.01, 0.99), (0.99, 0.99)] {
+        assert_eq!(px(&whole, x, y), [160, 130, 60], "at {x} {y}");
+    }
+
+    // One squeezed tall keeps all of itself.
+    let halves = |_: u32, y: u32| if y < 60 || y >= 540 { LABEL } else { SHELL };
+    let klax = made("Klax (USA) (Tengen) (Unl)", 365, 600, &halves);
+    assert_eq!(px(&klax, 0.5, 0.03), [160, 130, 60]);
+    assert_eq!(px(&klax, 0.5, 0.97), [160, 130, 60]);
+    // One that's tall in truth keeps its top, where the title is.
+    let rbi = made("R.B.I. Baseball 3 (USA) (Unl)", 365, 600, &halves);
+    assert_eq!(px(&rbi, 0.5, 0.03), [160, 130, 60]);
+    assert_eq!(px(&rbi, 0.5, 0.97), [0, 0, 2]);
+}

@@ -129,6 +129,12 @@ fn tengen(stem: &str, key: &str) -> bool {
         || (TENGEN_TOO.contains(&key) && (unlicensed || (others && lower.contains("(tengen"))))
 }
 
+/// Whether the art set's scan of a Tengen game's label is squeezed to a Game Pak label's tall
+/// shape: Klax's and R.B.I. Baseball 2's, whose own are nearly square as the others' are.
+pub fn squeezed_scan(stem: &str) -> bool {
+    matches!(title_key(stem).as_str(), "klax" | "rbibaseball2")
+}
+
 fn hex(word: &str) -> Option<[u8; 3]> {
     if word.len() != 6 || !word.is_ascii() {
         return None;

@@ -67,6 +67,11 @@ pub const NES_LABEL_X: u32 = 123;
 pub const NES_LABEL_Y: u32 = 0;
 pub const NES_LABEL_W: u32 = 141;
 pub const NES_LABEL_H: u32 = 233;
+/// Whether a cart is drawn as Tengen's own.
+pub fn is_tengen(cart: &Cart) -> bool {
+    mould_of(cart) == Mould::Tengen
+}
+
 /// slotPlus (GKD): Tengen's cart's nearly square label, as `TENGEN_LABEL` in carts.py.
 pub const TENGEN_LABEL_X: u32 = 35;
 pub const TENGEN_LABEL_Y: u32 = 103;

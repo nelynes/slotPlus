@@ -13,6 +13,11 @@ fn preview_real_labels_on_the_nes_shelfs_carts() {
     for (scan, rom) in [
         ("80E08660.png", "Mega Man 2 (USA).nes"),
         ("316CFF69.png", "Legend of Zelda, The (USA).nes"),
+        ("fantasyzone_USA_2B137C87.png", "Fantasy Zone (USA) (Tengen) (Unl).nes"),
+        ("klax_USA_7F7F7DB9.png", "Klax (USA) (Tengen) (Unl).nes"),
+        ("rbibaseball2_USA_B39DB82E.png", "R.B.I. Baseball 2 (USA) (Unl).nes"),
+        ("rbibaseball3_USA_D82198F4.png", "R.B.I. Baseball 3 (USA) (Unl).nes"),
+        ("shinobi_USA_6580E686.png", "Shinobi (USA) (Tengen) (Unl).nes"),
         ("EE7F1751.png", "Rockman 2 - Dr. Wily no Nazo (Japan).nes"),
         // slotPlus (GKD): and the SNES shelf's, where the scans are there.
         ("us_supermarioworld.png", "Super Mario World (USA).sfc"),
