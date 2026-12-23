@@ -13,8 +13,8 @@ pub use jobs::{
 };
 pub use queue::Session;
 
-/// Where Linux keeps the Wi-Fi chip's address.
-pub const WIFI_ADDRESS: &str = "/sys/class/net/wlan0/address";
+/// Where the network interfaces are listed; the Wi-Fi chip's address names the handheld.
+pub const NETS: &str = "/sys/class/net";
 
 /// The device's own name for its model, sent unchanged (`rgsp` on the RG SP).
 pub fn device_hint() -> String {

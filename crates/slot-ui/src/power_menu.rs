@@ -22,6 +22,8 @@ impl PowerChoice {
 
 pub(crate) const MENU_PX: f32 = 30.0;
 const MENU_MIN_PX: f32 = 18.0;
+/// slotPlus 3.4.2: the widest a line is set before it shrinks: a 640-wide screen's.
+const MENU_MAX_W: u32 = 640 - 2 * MENU_PAD;
 pub(crate) const MENU_H: u32 = 40;
 pub const MENU_PAD: u32 = 18;
 pub(crate) const MENU_INK: [u8; 3] = [0xf6, 0xf4, 0xef];
@@ -34,10 +36,13 @@ pub fn menu_face(label: &str) -> UndoFace {
             h: 0,
         };
     };
-    let ink = text::line_width(font, label, MENU_PX, 0.0).ceil() as u32;
-    let w = ink + 2 * MENU_PAD;
+    // Measured as it's drawn, in capitals and spaced, so a long line isn't set smaller.
+    let shown = label.to_uppercase();
+    let ink = text::line_width(font, &shown, MENU_PX, text::tracking_for(MENU_PX)).ceil() as u32;
+    let room = ink.min(MENU_MAX_W);
+    let w = room + 2 * MENU_PAD;
     let mut rgba = vec![0u8; (w * MENU_H * 4) as usize];
-    let layout = text::fit(font, label, w as f32, 1, MENU_PX, MENU_MIN_PX);
+    let layout = text::fit(font, label, room as f32, 1, MENU_PX, MENU_MIN_PX);
     text::draw_centred(&mut rgba, w, MENU_H, &layout, MENU_INK);
     UndoFace { rgba, w, h: MENU_H }
 }

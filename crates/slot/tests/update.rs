@@ -220,6 +220,36 @@ fn a_slotplus_version_is_newer_than_the_slot_it_is_built_on() {
     assert!(!newer("1.12.0-plus2.5", "1.13.0-plus2.5"));
 }
 
+/// slotPlus 3.4.2: its version dropped Slot's number. Cards on the old ones are offered the
+/// new ones, and nothing goes back.
+#[test]
+fn a_version_without_slots_number_is_newer_than_every_one_with_it() {
+    for old in ["1.13.0-plus2.5", "1.16.0-plus3.0", "1.16.0-plus3.3.4", "1.16.0-plus3.4.1"] {
+        assert!(newer("3.4.2", old), "{old} isn't offered 3.4.2");
+        assert!(!newer(old, "3.4.2"), "3.4.2 is offered {old}");
+    }
+    assert!(newer("3.4.10", "3.4.2"));
+    assert!(newer("3.5", "3.4.2"));
+    assert!(newer("3.10", "3.9.1"));
+    assert!(!newer("3.4.2", "3.4.2"));
+    assert!(!newer("plus3.4.2", "1.16.0-plus3.4.1"), "a card can't read it");
+}
+
+#[test]
+fn a_card_on_the_old_numbers_takes_the_new_ones() {
+    let json = release_json("v3.4.2", slot::edition::ZIP, DIGEST);
+    let now = 1_798_000_000;
+    let mut fetch = |_: &str| Ok(json.clone().into_bytes());
+    let UpdateEvent::Available(offers) = check_with(now, &mut fetch, slot_only("1.16.0-plus3.4.1"))
+    else {
+        panic!("3.4.2 isn't offered");
+    };
+    assert_eq!(offers[0].version, "3.4.2");
+    assert!(offers[0].url.contains("/releases/download/v3.4.2/"));
+    let again = check_with(now, &mut fetch, slot_only("3.4.2"));
+    assert!(matches!(again, UpdateEvent::UpToDate), "{again:?}");
+}
+
 #[test]
 fn an_update_comes_from_slotplus_and_never_from_slot() {
     assert_eq!(slot::update::LATEST, "https://nelynes.github.io/slotPlus/versions.json");

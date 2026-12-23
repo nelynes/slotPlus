@@ -18,10 +18,27 @@ permissions:
   contents: read
 
 jobs:
+  # From 3.4.2 a version is slotPlus's own numbers alone (v3.4.2, no longer
+  # v1.16.0-plus3.4.2). A card reads only numbers (update.rs, `parts`): one offered
+  # "plus3.4.2" would call itself up to date for good, so such a tag stops here.
+  version:
+    name: version
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check that cards can read the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -eu
+          if ! echo "$GITHUB_REF_NAME" | grep -Eq '^v([3-9]|[1-9][0-9]+)(\.[0-9]+){1,2}$'; then
+            echo "::error::$GITHUB_REF_NAME isn't a version cards can read: use numbers alone, such as v3.4.2"
+            exit 1
+          fi
+
   # DSperate's PGO profile is read only by the GCC that made it (13.3), which is
   # built once against bullseye's glibc and kept (cores/dsperate/build.sh).
   toolchain:
     name: GCC 13.3
+    needs: version
     runs-on: ubuntu-24.04-arm
     container: rust:1-bullseye
     steps:
@@ -252,7 +269,7 @@ jobs:
             flag="--prerelease"
           fi
           gh release create "$tag" slot-plusultra.zip slot-core.zip slot-sources.tar --repo "$GITHUB_REPOSITORY" \
-            --title "$tag" --notes-file notes.md $flag
+            --title "slotPlus ${tag#v}" --notes-file notes.md $flag
 
       # Republish the site so versions.json offers this release to cards over Wi-Fi.
       - name: Publish versions.json with the site

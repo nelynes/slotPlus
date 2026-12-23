@@ -1,25 +1,60 @@
 # Changelog
 
-## [1.16.0-plus3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4) (pre-release)
+## [3.4.2](https://github.com/nelynes/slotPlus/releases/tag/v3.4.2)
 
-slotPlus 3.4, a pre-release. Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
+slotPlus 3.4.2: small fixes, and a version number of its own.
 
-Check for Updates doesn't offer a pre-release: to try it, replace the `System` folder on your card with the one from the zip.
+**slotPlus now goes its own way.** Slot is ending support for handhelds without a 3:2 screen, and slotPlus is keeping them. From here slotPlus no longer follows Slot's releases, so its version drops Slot's number: 3.4.2, not 1.16.0-plus3.4.2. Your handheld updates as before.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **Link play:** tapping POWER no longer ends the link.
+- **Volume, brightness and blue light** now work on prompts, the keyboard and the clock, and blue light on the Gamebit screen.
+- **MENU held down:** closing the lid, POWER and the volume buttons no longer do nothing.
+- **Prompts:** longer questions are no longer set in smaller type than short ones.
+- **Gamebit:** renaming a game keeps its page on that game.
+- **Fetch Missing Art:** the old label peels from the right place on Game Boy Color games in a Game Boy shell.
+
+## [1.16.0-plus3.4.1](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4.1)
+
+RetroShelf's Link Account works again on handhelds where it said "Can't reach the server" straight away.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **RetroShelf linking.** The handheld's Wi-Fi address, which names it to RetroShelf, was read only at start-up, often before Wi-Fi was ready. It's now read when you press Link Account.
+- **Clearer messages.** A clock that isn't set asks for the date and time first. RetroShelf turning the link down, or being busy, now says so, rather than "Can't reach the server". Each failure is written to the log with its reason.
+
+## [1.16.0-plus3.4](https://github.com/nelynes/slotPlus/releases/tag/v1.16.0-plus3.4)
+
+slotPlus 3.4. Still built on Slot 1.16.0. New options in Settings wear a blue dot until you've looked at them.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
 
 ### Play
 
+<img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.4/.github/resources/new-in-3.4/01-play.jpg" width="100%" alt="The cart switcher open over Pokémon Yellow, and Pick for Me landing on a cart">
+
 - **Cart switcher:** double-tap MENU in a game, or Swap Cart in the in-game menu, to swap to a recent game without the shelf.
 - **Pick for Me:** SELECT + Y on a shelf spins it and lands on a random cart, unplayed ones first.
-- **Book-On:** audiobooks from `Audiobooks/`, with chapters, speed and skip, on an amber cart beside Play-On. Yan-chan reads along.
 - **Rename & Delete** (Ultra; Library → Rename & Delete): tap X on a cart to rename it, hold X to delete it.
 - **A game's own screen settings** (Ultra): hold SELECT on the in-game Screen page to switch between the whole shelf and this game.
 
+### Book-On
+
+<img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.4/.github/resources/new-in-3.4/02-book-on.jpg" width="100%" alt="The Book-On cart beside Play-On, and an audiobook playing with Yan-chan in his armchair">
+
+Audiobooks from `Audiobooks/`, with chapters, speed and skip, on an amber cart beside Play-On. Yan-chan reads along.
+
 ### PokeDaisy
 
-- **DS games on the PokeDaisy shelf**, on PokeDaisy's own DS core.
+<img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.4/.github/resources/new-in-3.4/03-pokedaisy.jpg" width="100%" alt="Pokémon Platinum on PokeDaisy, and the Add Game to PokeDaisy outline cart">
+
+- **DS games on the PokeDaisy shelf**, on PokeDaisy's own DS core, with its enhanced single-screen play.
 - **Add Game to PokeDaisy:** on the PokeDaisy shelf, an outline cart lists the games on your other shelves that PokeDaisy supports, to move or copy over.
 
 ### Achievements and RetroShelf
+
+<img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.4/.github/resources/new-in-3.4/04-achievements.jpg" width="100%" alt="Tetris DS's achievements in Easy Read, and the RetroShelf page">
 
 - **DS achievements.**
 - **Badges download as you play** a game that's missing them.
@@ -37,6 +72,8 @@ Check for Updates doesn't offer a pre-release: to try it, replace the `System` f
 - **Rumble strengths:** Low, Medium and High.
 
 ### And more
+
+<img src="https://raw.githubusercontent.com/nelynes/slotPlus/v1.16.0-plus3.4/.github/resources/new-in-3.4/05-and-more.jpg" width="100%" alt="The rest of 3.4 in short">
 
 - **Español:** System → Language.
 - **Super Game Boy borders** on a TV.

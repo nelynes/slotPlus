@@ -695,6 +695,9 @@ enum NetNotice {
     NoNetwork,
     RommNoServer,
     RommPort,
+    /// slotPlus 3.4.1: linking RetroShelf needs the clock: without it the server's
+    /// certificate can't be checked.
+    NoClock,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -10272,7 +10275,6 @@ impl App {
             Action::LidOpen => return self.wake(),
             Action::PowerPress => {
                 if self.link_active() {
-                    self.end_link();
                     return;
                 }
                 self.woke_on_press = matches!(self.phase, Phase::Doze { .. });
@@ -10281,6 +10283,7 @@ impl App {
                 }
                 return self.flush_resume();
             }
+            Action::PowerTap if self.link_active() => return,
             Action::PowerTap => return self.power_press(),
             Action::PowerHold => return self.hold_power(),
             Action::PowerOff => return,
@@ -10290,6 +10293,12 @@ impl App {
             if matches!(action, Action::GbaDown(Btn::A | Btn::B)) {
                 self.confirm_clock();
             }
+            return;
+        }
+        if matches!(self.phase, Phase::SetClock { .. })
+            && is_level_key(action)
+            && self.adjust(action)
+        {
             return;
         }
         if let Phase::SetClock { picker, .. } = &mut self.phase {
@@ -10321,21 +10330,14 @@ impl App {
             }
             false => action,
         };
+        // slotPlus 3.4.2: what Kid Mode lets through of them, over every prompt and page.
+        if is_level_key(action) && self.adjust(action) {
+            return;
+        }
         if self.invite.is_some() {
             return self.invite_input(action);
         }
-        let server_adjusts = matches!(
-            action,
-            Action::VolumeUp
-                | Action::VolumeDown
-                | Action::MuteToggle
-                | Action::BrightnessUp
-                | Action::BrightnessDown
-        );
-        let adjusts = self.fetch_art.is_some()
-            || self.studio.is_some()
-            || (self.server.is_some() && server_adjusts);
-        if adjusts && self.adjust(action) {
+        if (self.fetch_art.is_some() || self.studio.is_some()) && self.adjust(action) {
             return;
         }
         if self.fetch_art.is_some() {
@@ -10864,6 +10866,9 @@ impl App {
                 if !self.wifi_up() =>
             {
                 self.set_update(Some(UpdateState::Notice(NetNotice::NoNetwork)));
+            }
+            QuickRow::ShelfLink if !clock_trusted(self.state.clock_set, system_secs()) => {
+                self.set_update(Some(UpdateState::Notice(NetNotice::NoClock)));
             }
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt if !self.wifi_up() => {
@@ -19679,54 +19684,14 @@ impl App {
         else {
             return;
         };
-        let (scale, well) = match scene.cart.platform.hardware() {
-            Platform::Gba | Platform::Gbav => (
-                1.0,
-                [
-                    slot_ui::LABEL_X,
-                    slot_ui::LABEL_Y,
-                    slot_ui::LABEL_W,
-                    slot_ui::LABEL_H,
-                ],
-            ),
-            #[cfg(feature = "nds")]
-            Platform::Nds => (
-                1.0,
-                [
-                    slot_ui::DS_LABEL_X,
-                    slot_ui::DS_LABEL_Y,
-                    slot_ui::DS_LABEL_W,
-                    slot_ui::DS_LABEL_H,
-                ],
-            ),
-            Platform::Gb => (
-                0.72,
-                [
-                    slot_ui::GB_LABEL_X,
-                    slot_ui::GB_LABEL_Y,
-                    slot_ui::GB_LABEL_W,
-                    slot_ui::GB_LABEL_H,
-                ],
-            ),
-            Platform::Gbc => (
-                0.72,
-                [
-                    slot_ui::GBC_LABEL_X,
-                    slot_ui::GBC_LABEL_Y,
-                    slot_ui::GBC_LABEL_W,
-                    slot_ui::GBC_LABEL_H,
-                ],
-            ),
-            // slotPlus's carts, at about the Game Boy pak's size.
-            other => {
-                let (w, h) = slot_ui::platform_art_size(other);
-                (
-                    ((slot_ui::GB_CART_W * slot_ui::GB_CART_H) as f32 / (w * h) as f32).sqrt()
-                        * 0.72,
-                    slot_ui::platform_label_well(other),
-                )
-            }
+        // slotPlus 3.4.2: the well of the shell the cart really wears.
+        let Some(cart) = self
+            .carts()
+            .find(|c| c.platform == scene.cart.platform && c.stem == scene.cart.stem)
+        else {
+            return;
         };
+        let (scale, well) = crate::studio_view::peel_well(cart);
         // slotPlus (GKD): the cart's own size, whatever the picture's (three times it on the
         // GKD, where the carts overlapped and ran off the screen; the user, 2026-12-19).
         let k = slot_ui::face_scale() as f32;
@@ -20512,7 +20477,14 @@ impl App {
     fn pair_retryable(&self) -> bool {
         matches!(
             self.pair_screen,
-            PairScreen::Failed(PairFail::Offline | PairFail::Denied | PairFail::Expired)
+            PairScreen::Failed(
+                PairFail::Offline
+                    | PairFail::Denied
+                    | PairFail::Expired
+                    | PairFail::NoAddress
+                    | PairFail::Refused
+                    | PairFail::Busy
+            )
         )
     }
 
@@ -20776,6 +20748,16 @@ impl App {
                     }
                     PairFail::Denied => words([(Scan, t("Pairing")), (Phone, t("was denied"))]),
                     PairFail::Expired => words([(Scan, t("Pairing")), (Phone, t("expired"))]),
+                    // slotPlus 3.4.1: RetroShelf's own failures.
+                    PairFail::NoAddress => {
+                        words([(Scan, t("Can't read")), (Phone, t("the Wi-Fi address"))])
+                    }
+                    PairFail::Refused => {
+                        words([(Scan, t("RetroShelf refused")), (Phone, t("the link"))])
+                    }
+                    PairFail::Busy => {
+                        words([(Scan, t("RetroShelf is busy")), (Phone, t("Try again later."))])
+                    }
                 },
             },
         })
@@ -21277,6 +21259,10 @@ impl App {
                 (t("Invalid Password").into(), String::new())
             }
             UpdateState::Notice(NetNotice::RommPort) => (t("Invalid Port").into(), String::new()),
+            UpdateState::Notice(NetNotice::NoClock) => (
+                t("Clock Not Set").into(),
+                t("Set the date and time, then try again.").into(),
+            ),
             UpdateState::Notice(NetNotice::NoNetwork) => {
                 (t("Not connected").into(), t("Join a Wi-Fi network first.").into())
             }
@@ -23245,6 +23231,29 @@ fn ff_next_with(speed: u8, sound: bool, right: bool) -> (u8, bool) {
     }]
 }
 
+/// slotPlus 3.4.2: the keys that work over every prompt, keyboard and page.
+fn is_level_key(action: Action) -> bool {
+    matches!(
+        action,
+        Action::VolumeUp
+            | Action::VolumeDown
+            | Action::MuteToggle
+            | Action::BrightnessUp
+            | Action::BrightnessDown
+            | Action::BlueLightUp
+            | Action::BlueLightDown
+    )
+}
+
+/// slotPlus 3.4.1: 2026-01-01. A clock behind this can't check RetroShelf's certificate,
+/// which is newer: it was reset (a flat battery) or set to the wrong year.
+const CERT_CLOCK_FLOOR: i64 = 1_767_225_600;
+
+/// slotPlus 3.4.1: whether the clock can be used to check a server's certificate.
+pub(crate) fn clock_trusted(set: bool, utc: i64) -> bool {
+    set && utc >= CERT_CLOCK_FLOOR
+}
+
 fn clock_screen(utc: i64, state: &SlotState, networked: bool, from_menu: bool) -> Phase {
     Phase::SetClock {
         picker: ClockPicker::new(utc, state.zone, state.clock_24h)
@@ -23549,4 +23558,16 @@ fn crumble(layers: &[Draw], rect: [f32; 4], t: f32) -> Vec<Draw> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::clock_trusted;
+
+    #[test]
+    fn a_clock_reset_to_1970_is_not_trusted_even_once_set() {
+        assert!(clock_trusted(true, 1_794_798_000));
+        assert!(!clock_trusted(false, 1_794_798_000));
+        assert!(!clock_trusted(true, 86_400));
+    }
 }

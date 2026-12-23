@@ -202,12 +202,14 @@ impl HttpApi {
                 .header("Authorization", format!("Bearer {token}"))
                 .header("X-RetroShelf-Client-Version", client_version());
         }
-        let mut reply = request.send(body).map_err(|_| ApiError::Offline)?;
+        // slotPlus 3.4.1: what went wrong is logged (no address, no certificate, a timeout).
+        let offline = |e: ureq::Error| {
+            eprintln!("slot: retroshelf: {path}: {e}");
+            ApiError::Offline
+        };
+        let mut reply = request.send(body).map_err(offline)?;
         let status = reply.status().as_u16();
-        let text = reply
-            .body_mut()
-            .read_to_string()
-            .map_err(|_| ApiError::Offline)?;
+        let text = reply.body_mut().read_to_string().map_err(offline)?;
         Ok((status, text))
     }
 
@@ -231,10 +233,17 @@ fn short(text: &str) -> String {
 impl Api for HttpApi {
     fn device_code(&self, client_id: &str) -> Result<Pending, ApiError> {
         let body = json!({"client_id": client_id}).to_string();
-        match self.post("/api/auth/device/code", None, &body)? {
-            (200..=299, text) => parse_pending(&text),
-            (status, _) => Err(status_error(status)),
+        let (status, text) = self.post("/api/auth/device/code", None, &body)?;
+        let pending = match status {
+            200..=299 => parse_pending(&text),
+            _ => Err(status_error(status)),
+        };
+        // slotPlus 3.4.1: a refusal, or a page that isn't RetroShelf's (a hotel or
+        // school network's sign-in page), says what it was in the log.
+        if pending.is_err() {
+            eprintln!("slot: retroshelf: device code {status}: {}", short(&text));
         }
+        pending
     }
 
     fn poll(&self, client_id: &str, device_code: &str) -> Result<Poll, ApiError> {

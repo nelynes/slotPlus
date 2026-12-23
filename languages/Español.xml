@@ -883,6 +883,11 @@
   <string en="Zoom Out">Alejar</string>
   <string en="Multi">Varias</string>
   <string en="Tick">Marcar</string>
+  <string en="Can&#x27;t read">No se puede leer</string>
+  <string en="the Wi-Fi address">la dirección Wi-Fi</string>
+  <string en="RetroShelf refused">RetroShelf rechazó</string>
+  <string en="the link">el enlace</string>
+  <string en="RetroShelf is busy">RetroShelf está ocupado</string>
 
   <!-- slotPlus for the GKD 350H Ultra: its systems, settings and Cart Studio shapes -->
   <string en="NES">NES</string>

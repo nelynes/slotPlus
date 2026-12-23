@@ -458,23 +458,6 @@ fn a_plain_session_keeps_a_brightness_change() {
     assert_ne!(slot_store::read_slot_state(d.path()).brightness, before);
 }
 
-#[test]
-fn the_screen_takes_only_volume_mute_and_brightness() {
-    let (d, mut a) = on_shelf();
-    a.set_server_net(net(&[free_port()]));
-    open(&mut a);
-    paper(&mut a);
-    a.apply(Action::BlueLightUp);
-    a.apply(Action::ShaderNext);
-    a.apply(Action::SunlightUp);
-    press(&mut a, Btn::B);
-    until(&mut a, |a| !a.server_open());
-    a.flush_state();
-    let after = slot_store::read_slot_state(d.path());
-    let base = SlotState::default();
-    assert_eq!(after.blue_light, base.blue_light);
-}
-
 fn solid_png(path: &std::path::Path, w: u32, h: u32, rgb: [u8; 3]) {
     let file = std::fs::File::create(path).unwrap();
     let mut e = png::Encoder::new(std::io::BufWriter::new(file), w, h);
@@ -1190,4 +1173,21 @@ mod screen {
         r.wait_closed();
         assert!(r.f.app().carts().any(|c| c.stem == "Added"));
     }
+}
+
+#[test]
+fn the_screen_takes_volume_mute_brightness_and_blue_light() {
+    let (d, mut a) = on_shelf();
+    a.set_server_net(net(&[free_port()]));
+    open(&mut a);
+    paper(&mut a);
+    a.apply(Action::BlueLightUp);
+    a.apply(Action::BrightnessUp);
+    press(&mut a, Btn::B);
+    until(&mut a, |a| !a.server_open());
+    a.flush_state();
+    let after = slot_store::read_slot_state(d.path());
+    let base = SlotState::default();
+    assert_eq!(after.blue_light, base.blue_light + 1);
+    assert_eq!(after.brightness, base.brightness + 1);
 }

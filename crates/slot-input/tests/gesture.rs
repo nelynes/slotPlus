@@ -1255,3 +1255,16 @@ fn home_held_with_a_button_is_its_shortcut_in_a_game_and_on_the_shelf() {
         assert!(!out.contains(&BrightnessUp), "Up alone is Up: {out:?}");
     }
 }
+
+#[test]
+fn holding_menu_does_not_swallow_the_system_keys() {
+    for (key, want) in [
+        (Btn::Lid, LidClose),
+        (Btn::Power, PowerPress),
+        (VolUp, VolumeUp),
+    ] {
+        let mut g = gestures();
+        g.feed(Down(Menu), 0);
+        assert_eq!(g.feed(Down(key), 100), vec![want], "{key:?}");
+    }
+}
