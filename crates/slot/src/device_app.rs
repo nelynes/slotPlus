@@ -22,6 +22,17 @@ const LOG_SYNC: Duration = Duration::from_secs(1);
 /// it is the picture left on screen whichever buffer the panel shows.
 const LOADING_FRAMES: u8 = 2;
 
+/// The turn the system says its panel needs. On the GKD that is left to the panel's shape: from
+/// 0.0.2, BasedOS says 0 because it turns every program's picture itself, unless it is told not
+/// to (launch_frontend.sh does) or can't. A portrait panel still needs slot's turn; a landscape
+/// one has been turned already.
+fn system_turn() -> Option<String> {
+    match slot::baseos::is_gkd() {
+        true => None,
+        false => slot::baseos::var("BASEOS_PANEL_ROTATION_CCW"),
+    }
+}
+
 pub fn run() {
     slot::boot_time::mark("start");
     // Put the picture on a TV if an HDMI cable is in, or back on the panel if
@@ -80,7 +91,7 @@ pub fn run() {
         true => PanelTurn::None,
         false => panel_turn(
             panel,
-            slot::baseos::var("BASEOS_PANEL_ROTATION_CCW").as_deref(),
+            system_turn().as_deref(),
             env("SLOT_ROTATE").as_deref(),
         ),
     };

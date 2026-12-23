@@ -264,8 +264,9 @@ grep -qx "wifi stop" "$TMP/link.log" 2>/dev/null || fail "WiFi left up by a cras
 
 # The GKD 350H Ultra on BasedOS: no LED or lid loops, BasedOS's splash called its own way, and no
 # boot logo written to the H700's partition.
+GKD_NAME=BASEOS_TARGET
 gkd_launch() {
-	BASEOS_TARGET=gkd350hultra SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" \
+	env "$GKD_NAME=gkd350hultra" SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" \
 		AGS_DEBUGFS="$TMP/debug" AGS_MOUNT="$TMP/mount" AGS_HOLD=0 AGS_LOADER="$TMP/loader" AGS_MV="${MV_FAKE:-mv}" AGS_SYNC="$TMP/sync" \
 		sh "$SCRIPT" 2>/dev/null || true
 }
@@ -297,18 +298,25 @@ gkd_launch
 
 # The GKD's panel turns the other way to the one BasedOS's 270 suggests; a SLOT_ROTATE the player
 # set still wins.
-printf '#!/bin/sh\necho "rotate=$SLOT_ROTATE sleep=$DSOS_SLEEP" >> "%s"\n' "$TMP/env.log" > "$TMP/loader"
+printf '#!/bin/sh\necho "rotate=$SLOT_ROTATE sleep=$DSOS_SLEEP basedos_off=$BASEDOS_DRM_ROTATE_DISABLE" >> "%s"\n' "$TMP/env.log" > "$TMP/loader"
 rm -f "$TMP/env.log"
 gkd_launch
 grep -q "rotate=ccw sleep=$TMP/card/System/gkd_sleep.sh" "$TMP/env.log" \
 	|| fail "the GKD was not started turned the other way with its sleep: $(cat "$TMP/env.log" 2>/dev/null)"
+# Newer BasedOS: its own names, and its own turn, which slot asks it to leave off.
+rm -f "$TMP/env.log"
+GKD_NAME=BASEDOS_TARGET
+gkd_launch
+GKD_NAME=BASEOS_TARGET
+grep -q "rotate=ccw sleep=$TMP/card/System/gkd_sleep.sh basedos_off=1" "$TMP/env.log" \
+	|| fail "the GKD was not known by newer BasedOS's names, or left turned twice: $(cat "$TMP/env.log" 2>/dev/null)"
 rm -f "$TMP/env.log"
 SLOT_ROTATE=cw gkd_launch
 grep -q "rotate=cw " "$TMP/env.log" || fail "a SLOT_ROTATE the player set was overridden"
 rm -f "$TMP/env.log"
 SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" AGS_HOLD=0 AGS_LOADER="$TMP/loader" \
 	AGS_SYNC="$TMP/sync" sh "$SCRIPT" 2>/dev/null || true
-grep -q "rotate= sleep=$" "$TMP/env.log" || fail "the H700 was given the GKD's turn or sleep: $(cat "$TMP/env.log")"
+grep -q "rotate= sleep= basedos_off=$" "$TMP/env.log" || fail "the H700 was given the GKD's turn or sleep: $(cat "$TMP/env.log")"
 printf '#!/bin/sh\necho "$*" >> "%s"\n' "$TMP/slot.log" > "$TMP/loader"
 
 stage

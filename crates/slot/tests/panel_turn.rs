@@ -44,3 +44,11 @@ fn slot_rotate_does_not_turn_a_landscape_panel() {
         PanelTurn::None
     );
 }
+
+/// The GKD's turn goes by the panel's shape and the launcher's SLOT_ROTATE: BasedOS from 0.0.2
+/// can hand slot a picture it turns itself, which is landscape.
+#[test]
+fn the_gkd_is_turned_only_when_its_panel_is_portrait() {
+    assert_eq!(panel_turn((1440, 1600), None, Some("ccw")), PanelTurn::Ccw);
+    assert_eq!(panel_turn((1600, 1440), None, Some("ccw")), PanelTurn::None);
+}

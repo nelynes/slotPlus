@@ -63,3 +63,25 @@ fn no_file_and_no_environment_is_no_value() {
         None
     );
 }
+
+const BASEDOS: &str = "BASEDOS_NAME=BasedOS
+BASEDOS_PLATFORM=rk3576
+BASEDOS_TARGET=gkd350hultra
+BASEDOS_MODEL=\"GKD 350H Ultra\"
+BASEDOS_PANEL_ROTATION_CCW=0
+BASEDOS_VERSION=0.0.3
+";
+
+#[test]
+fn newer_basedos_names_are_read_by_the_baseos_ones() {
+    for (key, want) in [
+        ("BASEOS_PLATFORM", "rk3576"),
+        ("BASEOS_TARGET", "gkd350hultra"),
+        ("BASEOS_MODEL", "GKD 350H Ultra"),
+        ("BASEOS_VERSION", "0.0.3"),
+    ] {
+        assert_eq!(lookup(BASEDOS, key).as_deref(), Some(want), "{key}");
+    }
+    assert_eq!(lookup(BASEDOS, "BASEOS_TARG"), None);
+    assert_eq!(lookup(BASEDOS, "IS_DSOS"), None);
+}

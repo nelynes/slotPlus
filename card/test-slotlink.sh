@@ -231,6 +231,11 @@ gkd() {
 	BASEOS_TARGET=gkd350hultra AGS_BT_CONF="$TMP/bt.conf" AGS_RFKILL_SYS="$TMP/rfkill" \
 		AGS_GKD_BT_WAIT=8 run "$@"
 }
+# The same on BasedOS from 0.0.1-pre.10 on, which names itself in BASEDOS_TARGET.
+gkd_newer() {
+	BASEDOS_TARGET=gkd350hultra AGS_BT_CONF="$TMP/bt.conf" AGS_RFKILL_SYS="$TMP/rfkill" \
+		AGS_GKD_BT_WAIT=8 run "$@"
+}
 gkd_reset() {
 	reset no
 	rm -rf "$TMP/bt/hci0" "$TMP/rfkill"
@@ -258,6 +263,10 @@ gkd absent bt down && rc=0 || rc=$?
 grep -q 'hci0 down' "$TMP/hciconfig.log" || fail "GKD bt down did not lower hci0"
 [ "$(cat "$TMP/rfkill/rfkill1/soft")" = 1 ] || fail "GKD bt down left Bluetooth unblocked"
 [ ! -f "$TMP/run/slotbt.pid" ] || fail "GKD bt down kept the attach"
+gkd_reset
+gkd_newer absent bt up && rc=0 || rc=$?
+[ "$rc" = 0 ] && [ -e "$TMP/patchram.log" ] || fail "newer BasedOS's GKD was not known: bt up exited $rc"
+gkd_newer absent bt down
 
 gkd_reset
 mkdir -p "$TMP/bt/hci0"

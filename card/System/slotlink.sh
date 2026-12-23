@@ -35,7 +35,7 @@ CTRL_DIR="${AGS_CTRL_DIR:-/var/run/wpa_supplicant}"
 # command is in BT_CONF), without bluetoothd: slot talks to hci0 itself. Its Wi-Fi driver,
 # bcmdhd, has no second interface for an access point, so the GKD joins a link but can't host.
 GKD=""
-[ "${BASEOS_TARGET:-}" = gkd350hultra ] && GKD=1
+[ "${BASEOS_TARGET:-${BASEDOS_TARGET:-}}" = gkd350hultra ] && GKD=1
 BT_CONF="${AGS_BT_CONF:-/usr/share/basedos/bluetooth.conf}"
 RFKILL_SYS="${AGS_RFKILL_SYS:-/sys/class/rfkill}"
 GKD_BT_WAIT="${AGS_GKD_BT_WAIT:-60}"

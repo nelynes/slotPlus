@@ -11,10 +11,11 @@ PREV="$SD/System.previous"
 UNPROVEN="$SD/Cache/update.unproven"
 ROLLED_BACK="$SD/Cache/update.rolledback"
 TRIES="${AGS_TRIES:-3}"
-# The GKD 350H Ultra on BasedOS (BasedOS exports every /etc/baseos-release key): no LED, no lid,
-# no boot-resource partition, and its own splash and sleep programs.
+# The GKD 350H Ultra on BasedOS (BasedOS exports every key of its release file, named BASEDOS_*
+# from 0.0.1-pre.10 on and BASEOS_* before): no LED, no lid, no boot-resource partition, and its
+# own splash and sleep programs.
 GKD=
-[ "${BASEOS_TARGET:-}" = gkd350hultra ] && GKD=1
+[ "${BASEOS_TARGET:-${BASEDOS_TARGET:-}}" = gkd350hultra ] && GKD=1
 if [ -n "$GKD" ]; then
 	SPLASH="${AGS_SPLASH:-/usr/bin/basedos-splash}"
 	# slot's sleep hook (named for the RG DS+, which used it first): BasedOS's deep sleep, which
@@ -25,6 +26,9 @@ if [ -n "$GKD" ]; then
 	# the RG28XX), but the GKD's picture came out upside down (first boot, 2026-12-10): its panel
 	# wants the other quarter turn.
 	export SLOT_ROTATE="${SLOT_ROTATE:-ccw}"
+	# From 0.0.2, BasedOS turns every program's picture itself, a copy of each frame. slot turns
+	# its own as it draws, so it asks for the panel as it is. Older BasedOS doesn't look at this.
+	export BASEDOS_DRM_ROTATE_DISABLE="${BASEDOS_DRM_ROTATE_DISABLE:-1}"
 	# BasedOS leaves debugfs unmounted; slot reads the headphone jack's pin from it.
 	DEBUGFS="${AGS_DEBUGFS:-/sys/kernel/debug}"
 	[ -e "$DEBUGFS/gpio" ] || ${AGS_MOUNT:-mount} -t debugfs debugfs "$DEBUGFS" 2>/dev/null
