@@ -67,6 +67,11 @@ pub const NES_LABEL_X: u32 = 123;
 pub const NES_LABEL_Y: u32 = 0;
 pub const NES_LABEL_W: u32 = 141;
 pub const NES_LABEL_H: u32 = 233;
+/// slotPlus (GKD): Tengen's cart's nearly square label, as `TENGEN_LABEL` in carts.py.
+pub const TENGEN_LABEL_X: u32 = 35;
+pub const TENGEN_LABEL_Y: u32 = 103;
+pub const TENGEN_LABEL_W: u32 = 234;
+pub const TENGEN_LABEL_H: u32 = 232;
 /// slotPlus (GKD): the disk card's label, `DISK_LABEL` in carts.py moved by `DISK_AT`, and
 /// the card's own height on the pak's canvas.
 pub const DISK_LABEL_X: u32 = 77;
@@ -368,6 +373,7 @@ pub fn shape_choices(cart: &Cart) -> Option<&'static [Outline]> {
             Outline::Famicom,
             Outline::FamicomNamco,
             Outline::FamicomKonami,
+            Outline::Tengen,
         ]),
         (Platform::Snes, false) => Some(&[Outline::Snes, Outline::SuperFamicom]),
         (Platform::Md, false) => Some(&[
@@ -476,7 +482,9 @@ pub fn mould_of(cart: &Cart) -> Mould {
             (_, Some(Outline::Famicom)) => Mould::Fc,
             (_, Some(Outline::FamicomNamco)) => Mould::FcNamco,
             (_, Some(Outline::FamicomKonami)) => Mould::FcKonami,
-            (slot_store::nes::Media::Nes, _) => Mould::Nes,
+            (_, Some(Outline::Tengen)) => Mould::Tengen,
+            // Tengen's own black cart, by the game.
+            (slot_store::nes::Media::Nes, _) => own_shape(cart).unwrap_or(Mould::Nes),
             // Namco's and Konami's own cassettes, by the game.
             (slot_store::nes::Media::Famicom, _) => own_shape(cart).unwrap_or(Mould::Fc),
         },
@@ -534,8 +542,9 @@ pub fn mould_of(cart: &Cart) -> Mould {
 /// as it is printed, contacts at the top, so it turns end over end before it
 /// goes in contacts first, and turns back when it comes out.
 pub fn inserts_turned(cart: &Cart) -> bool {
-    // slotPlus (GKD): a disk card is drawn label upright, and goes in window first.
-    cart.platform == Platform::Tg16 || mould_of(cart) == Mould::Disk
+    // slotPlus (GKD): a disk card is drawn label upright, and goes in window first. Tengen's
+    // NES cart has its label the other way up from a Game Pak's, contacts at the top.
+    cart.platform == Platform::Tg16 || matches!(mould_of(cart), Mould::Disk | Mould::Tengen)
 }
 
 /// slotPlus (GKD): how far up its box a cart rides as it seats, as a share of the box. The
@@ -788,6 +797,12 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Sms => (SMS_LABEL_X, SMS_LABEL_Y, SMS_LABEL_W, SMS_LABEL_H),
                     Mould::Md => (MD_LABEL_X, MD_LABEL_Y, MD_LABEL_W, MD_LABEL_H),
                     Mould::Mdj => (MDJ_LABEL_X, MDJ_LABEL_Y, MDJ_LABEL_W, MDJ_LABEL_H),
+                    Mould::Tengen => (
+                        TENGEN_LABEL_X,
+                        TENGEN_LABEL_Y,
+                        TENGEN_LABEL_W,
+                        TENGEN_LABEL_H,
+                    ),
                     Mould::FcNamco => (
                         FC_NAMCO_LABEL_X,
                         FC_NAMCO_LABEL_Y,
@@ -1522,6 +1537,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::Fc
         | Mould::FcNamco
         | Mould::FcKonami
+        | Mould::Tengen
         | Mould::Disk
         | Mould::Snes
         | Mould::Sfc
@@ -1756,6 +1772,7 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Fc
             | Mould::FcNamco
             | Mould::FcKonami
+            | Mould::Tengen
             | Mould::Disk
             | Mould::Snes
             | Mould::Sfc
@@ -1851,7 +1868,7 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Nds => 4.0,
         Mould::Pico8 => 6.0,
         Mould::Nes | Mould::Fc | Mould::FcNamco | Mould::FcKonami => 4.0,
-        Mould::Disk => 3.0,
+        Mould::Disk | Mould::Tengen => 3.0,
         Mould::Snes => 4.0,
         Mould::Sfc => 5.0,
         Mould::Pack => 3.0,

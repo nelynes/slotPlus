@@ -59,12 +59,15 @@ pub enum Mould {
     MdSk,
     SmsJp,
     GgCodemasters,
+    /// slotPlus (GKD): Tengen's own black NES cart, the Game Pak's size, drawn with its label
+    /// upright and so with its contacts at the top. It turns over to go in.
+    Tengen,
     #[cfg(feature = "nds")]
     Ds,
 }
 
 impl Mould {
-    pub const ALL: [Mould; 32] = [
+    pub const ALL: [Mould; 33] = [
         Mould::Gba,
         Mould::Notched,
         Mould::Rounded,
@@ -97,10 +100,11 @@ impl Mould {
         Mould::MdSk,
         Mould::SmsJp,
         Mould::GgCodemasters,
+        Mould::Tengen,
     ];
 
     /// The shapes slotPlus adds to Slot's three, each its own set of art.
-    pub const EXTRA: [Mould; 29] = [
+    pub const EXTRA: [Mould; 30] = [
         Mould::Ws,
         Mould::Lynx,
         Mould::Gg,
@@ -130,6 +134,7 @@ impl Mould {
         Mould::MdSk,
         Mould::SmsJp,
         Mould::GgCodemasters,
+        Mould::Tengen,
     ];
 
     pub fn index(self) -> usize {
@@ -149,9 +154,12 @@ impl Mould {
             Mould::Nds => (NDS_CART_W, NDS_CART_H),
             Mould::Pm => (PM_CART_W, PM_CART_H),
             Mould::Pico8 => (PICO8_CART_W, PICO8_CART_H),
-            Mould::Nes | Mould::Fc | Mould::Disk | Mould::FcNamco | Mould::FcKonami => {
-                (NES_CART_W, NES_CART_H)
-            }
+            Mould::Nes
+            | Mould::Fc
+            | Mould::Disk
+            | Mould::FcNamco
+            | Mould::FcKonami
+            | Mould::Tengen => (NES_CART_W, NES_CART_H),
             Mould::Snes | Mould::Sfc | Mould::Pack => (SNES_CART_W, SNES_CART_H),
             Mould::N64 => (N64_CART_W, N64_CART_H),
             Mould::Sms | Mould::SmsCard | Mould::SmsJp => (SMS_CART_W, SMS_CART_H),
@@ -432,6 +440,11 @@ const FC_KONAMI_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/fc_konami_
 const FC_BOARD_PNG: &[u8] = include_bytes!("../../../assets/fc_board.png");
 const FC_NAMCO_BOARD_PNG: &[u8] = include_bytes!("../../../assets/fc_board.png");
 const FC_KONAMI_BOARD_PNG: &[u8] = include_bytes!("../../../assets/fc_board.png");
+const TENGEN_CART_PNG: &[u8] = include_bytes!("../../../assets/tengen_cart.png");
+const TENGEN_SHELL_PNG: &[u8] = include_bytes!("../../../assets/tengen_neutral.png");
+const TENGEN_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/tengen_neutral.png");
+const TENGEN_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/tengen_interior.png");
+const TENGEN_BOARD_PNG: &[u8] = include_bytes!("../../../assets/tengen_board.png");
 const NES_CART_PNG: &[u8] = include_bytes!("../../../assets/nes_cart.png");
 const NES_SHELL_PNG: &[u8] = include_bytes!("../../../assets/nes_neutral.png");
 const NES_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/nes_neutral.png");
@@ -616,6 +629,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_NAMCO: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_KONAMI: OnceLock<Vec<u8>> = OnceLock::new();
+    static TENGEN: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC: OnceLock<Vec<u8>> = OnceLock::new();
@@ -646,6 +660,7 @@ pub fn extra_cart(mould: Mould) -> &'static [u8] {
         Mould::Fc => (FC_CART_PNG, &FC),
         Mould::FcNamco => (FC_NAMCO_CART_PNG, &FC_NAMCO),
         Mould::FcKonami => (FC_KONAMI_CART_PNG, &FC_KONAMI),
+        Mould::Tengen => (TENGEN_CART_PNG, &TENGEN),
         Mould::Disk => (DISK_CART_PNG, &DISK),
         Mould::Snes => (SNES_CART_PNG, &SNES),
         Mould::Sfc => (SFC_CART_PNG, &SFC),
@@ -683,6 +698,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_NAMCO: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_KONAMI: OnceLock<Vec<u8>> = OnceLock::new();
+    static TENGEN: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC: OnceLock<Vec<u8>> = OnceLock::new();
@@ -713,6 +729,7 @@ pub fn extra_interior(mould: Mould) -> &'static [u8] {
         Mould::Fc => (FC_INTERIOR_PNG, &FC),
         Mould::FcNamco => (FC_NAMCO_INTERIOR_PNG, &FC_NAMCO),
         Mould::FcKonami => (FC_KONAMI_INTERIOR_PNG, &FC_KONAMI),
+        Mould::Tengen => (TENGEN_INTERIOR_PNG, &TENGEN),
         Mould::Disk => (DISK_INTERIOR_PNG, &DISK),
         Mould::Snes => (SNES_INTERIOR_PNG, &SNES),
         Mould::Sfc => (SFC_INTERIOR_PNG, &SFC),
@@ -750,6 +767,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_NAMCO: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_KONAMI: OnceLock<Vec<u8>> = OnceLock::new();
+    static TENGEN: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC: OnceLock<Vec<u8>> = OnceLock::new();
@@ -780,6 +798,7 @@ pub fn extra_board(mould: Mould) -> &'static [u8] {
         Mould::Fc => (FC_BOARD_PNG, &FC),
         Mould::FcNamco => (FC_NAMCO_BOARD_PNG, &FC_NAMCO),
         Mould::FcKonami => (FC_KONAMI_BOARD_PNG, &FC_KONAMI),
+        Mould::Tengen => (TENGEN_BOARD_PNG, &TENGEN),
         Mould::Disk => (DISK_BOARD_PNG, &DISK),
         Mould::Snes => (SNES_BOARD_PNG, &SNES),
         Mould::Sfc => (SFC_BOARD_PNG, &SFC),
@@ -1485,6 +1504,7 @@ fn shell_source(mould: Mould, clear: bool) -> Option<ShellSource> {
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_NAMCO: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_KONAMI: OnceLock<Vec<u8>> = OnceLock::new();
+    static TENGEN: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static GG_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static GG_CODEMASTERS_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
@@ -1492,6 +1512,7 @@ fn shell_source(mould: Mould, clear: bool) -> Option<ShellSource> {
     static FC_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_NAMCO_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_KONAMI_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static TENGEN_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC: OnceLock<Vec<u8>> = OnceLock::new();
     static N64: OnceLock<Vec<u8>> = OnceLock::new();
@@ -1561,6 +1582,8 @@ fn shell_source(mould: Mould, clear: bool) -> Option<ShellSource> {
         (Mould::Fc, false) => (FC_SHELL_PNG, NES_CART_W, NES_CART_H, &FC),
         (Mould::FcNamco, false) => (FC_NAMCO_SHELL_PNG, NES_CART_W, NES_CART_H, &FC_NAMCO),
         (Mould::FcKonami, false) => (FC_KONAMI_SHELL_PNG, NES_CART_W, NES_CART_H, &FC_KONAMI),
+        (Mould::Tengen, false) => (TENGEN_SHELL_PNG, NES_CART_W, NES_CART_H, &TENGEN),
+        (Mould::Tengen, true) => (TENGEN_CLEAR_PNG, NES_CART_W, NES_CART_H, &TENGEN_CLEAR),
         (Mould::Fc, true) => (FC_CLEAR_PNG, NES_CART_W, NES_CART_H, &FC_CLEAR),
         (Mould::FcNamco, true) => (FC_NAMCO_CLEAR_PNG, NES_CART_W, NES_CART_H, &FC_NAMCO_CLEAR),
         (Mould::FcKonami, true) => (

@@ -102,6 +102,8 @@ pub use art::png_size;
 pub use cart::{label_fits, shape_choices};
 pub use cart::{is_cassette, mould_filled, mould_top, seated_lift, DISK_CARD_H, FC_CASSETTE_H, DISK_LABEL_H, DISK_LABEL_W, DISK_LABEL_X, DISK_LABEL_Y};
 pub use cart::{FC_LABEL_H, FC_LABEL_W, FC_LABEL_X, FC_LABEL_Y};
+pub use board::{TENGEN_ROM_X, TENGEN_ROM_Y};
+pub use cart::{TENGEN_LABEL_H, TENGEN_LABEL_W, TENGEN_LABEL_X, TENGEN_LABEL_Y};
 pub use cart::{NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y};
 pub use cart::{SNES_LABEL_H, SNES_LABEL_W, SNES_LABEL_X, SNES_LABEL_Y};
 pub use cart::{SFC_LABEL_H, SFC_LABEL_W, SFC_LABEL_X, SFC_LABEL_Y};

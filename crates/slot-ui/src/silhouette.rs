@@ -57,6 +57,7 @@ pub(crate) fn extra_mask(mould: bitmaps::Mould) -> &'static [u8] {
     static FC: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_NAMCO: OnceLock<Vec<u8>> = OnceLock::new();
     static FC_KONAMI: OnceLock<Vec<u8>> = OnceLock::new();
+    static TENGEN: OnceLock<Vec<u8>> = OnceLock::new();
     static DISK: OnceLock<Vec<u8>> = OnceLock::new();
     static SNES: OnceLock<Vec<u8>> = OnceLock::new();
     static SFC: OnceLock<Vec<u8>> = OnceLock::new();
@@ -87,6 +88,7 @@ pub(crate) fn extra_mask(mould: bitmaps::Mould) -> &'static [u8] {
         bitmaps::Mould::Fc => &FC,
         bitmaps::Mould::FcNamco => &FC_NAMCO,
         bitmaps::Mould::FcKonami => &FC_KONAMI,
+        bitmaps::Mould::Tengen => &TENGEN,
         bitmaps::Mould::Disk => &DISK,
         bitmaps::Mould::Snes => &SNES,
         bitmaps::Mould::Sfc => &SFC,

@@ -680,7 +680,9 @@ def sfc(choice="a"):
 # its top right for the mapper, bites at the shoulders of the foot; PRG and CHR side by
 # side (the game's name goes on PRG), the lockout chip on its side at the left.
 
-def nes_pcb(c):
+def nes_pcb(c, turned=False):
+    """The NES board; `turned`, with its contacts at the top, as Tengen's cart holds it. Its
+    writing is put on after it turns, so it still reads."""
     x0, y0, x1, y1 = K.NES_BOARD
     tab_y = y0 + 34
     outline = c.layer()
@@ -729,10 +731,21 @@ def nes_pcb(c):
         b.chip(cx0, cy0, cx1, cy1, "tb", (cx1 - cx0) / legs, leg=3.8, seed=seed)
     b.chip(34, 216, 50, 268, "lr", 6.5, leg=3.0, seed=98)
     b.chip(196, 152, 250, 170, "tb", 6.75, leg=3.0, seed=99)
-    b.smd(96, 176, False, label="R1", label_at=(99, 172))
-    b.smd(128, 176, False, kind="c", label="C1", label_at=(131, 172))
+    b.smd(96, 176, False, label=None if turned else "R1", label_at=(99, 172))
+    b.smd(128, 176, False, kind="c", label=None if turned else "C1", label_at=(131, 172))
     b.smd(258, 196, True, kind="c")
     b.can(240, 284, 6.0)
+    if turned:
+        b.fill_vias()
+        b.rgb = b.rgb[::-1, ::-1].copy()
+        b.region = b.region[::-1, ::-1].copy()
+        b.holes = b.holes.rotate(180)
+        w, h = c.w, c.h
+        b.text(w - K.NES_ROM[2] + 12, h - K.NES_ROM[1] + 20, "PRG", 7)
+        b.text(w - K.NES_CHR[2] + 12, h - K.NES_CHR[1] + 20, "CHR", 7)
+        b.text(w - 80, h - 162, "SP-2026T", 7)
+        b.mark(152, h - 290, year_px=9, name_px=11)
+        return b.finish()
     b.text(K.NES_ROM[0] + 12, K.NES_ROM[1] - 22, "PRG", 7)
     b.text(K.NES_CHR[0] + 12, K.NES_CHR[1] - 22, "CHR", 7)
     b.text(42, 208, "U3", 6)
@@ -764,6 +777,26 @@ def nes(choice="a"):
     code = [((152, 60), ">ABS<   7", 7)]
     inside = moulded(c, body, 93, wall=wall, bosses=bosses, posts=posts, ribs=ribs, pins=pins,
                      code=code, board=alpha, soft_wall=True, deep=True)
+    return inside, K.rgba_colour(rgb, alpha)
+
+
+def tengen(choice="a"):
+    """Tengen's cart, open: the NES board turned over, contacts in the narrow top."""
+    c = Canvas(K.TENGEN_W, K.TENGEN_H)
+    body = K.tengen_body(c)
+    rgb, alpha = nes_pcb(Canvas(K.NES_W, K.NES_H), turned=True)
+    below = ((0, (K.TENGEN_H - K.NES_H) * S), (0, 0))
+    rgb, alpha = np.pad(rgb, below + ((0, 0),)), np.pad(alpha, below)
+    w, h = K.TENGEN_W, K.TENGEN_H
+    wall = 8.0
+    ribs = [((x, h - wall), (x, h - wall - 7), 1.8) for x in (60, 120, 184, 244)]
+    for y in (226, 280):
+        ribs.append(((wall, y), (wall + 11, y), 1.8))
+        ribs.append(((w - wall, y), (w - wall - 11, y), 1.8))
+    ribs.append(((w / 2 - 16, 242), (w / 2 + 16, 242), 1.8))
+    posts = [(34, 193, 2.6), (270, 159, 2.6), (28, h - 26, 4.5), (w - 28, h - 26, 4.5)]
+    inside = moulded(c, body, 193, wall=wall, bosses=[(w / 2, 242, 8.0)], posts=posts, ribs=ribs,
+                     pins=[(90, 262, 2.8), (214, 262, 2.8)], board=alpha, soft_wall=True, deep=True)
     return inside, K.rgba_colour(rgb, alpha)
 
 

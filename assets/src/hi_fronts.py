@@ -24,6 +24,8 @@ FRONTS = {
     "x32": (["x32_neutral", "x32_clear"], (274, 269)),
     "x32_adapter": (["x32_adapter"], None),
     "nds": (["nds_neutral", "nds_clear"], None),
+    # Tengen's NES cart, which slot. for Android has no front for.
+    "tengen": (["tengen_neutral"], None),
     # Sharper only, as drawn: the carts kept as they were.
     "tg16": (["tg16_neutral", "tg16_clear", "tg16_decal"], None),
     "smscard": (["smscard_neutral", "smscard_clear", "smscard_decal"], (272, 314)),
@@ -32,7 +34,7 @@ FRONTS = {
     "pm": (["pm_neutral", "pm_clear"], None),
     "pico8": (["pico8_neutral", "pico8_clear"], None),
 }
-RESTYLED = ("n64", "pack", "bsx", "x32", "x32_adapter", "nds")
+RESTYLED = ("n64", "pack", "bsx", "x32", "x32_adapter", "nds", "tengen")
 
 
 def smooth_style(C):

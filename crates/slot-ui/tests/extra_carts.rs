@@ -124,7 +124,8 @@ fn each_cart_has_its_own_mould() {
             Mould::MdVr,
             Mould::MdSk,
             Mould::SmsJp,
-            Mould::GgCodemasters
+            Mould::GgCodemasters,
+            Mould::Tengen
         ]
     );
     assert_eq!(mould_for(Platform::Snes), Mould::Snes);

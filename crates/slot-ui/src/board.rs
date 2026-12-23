@@ -119,6 +119,10 @@ pub const X32_ROM_X: u32 = 84;
 pub const X32_ROM_Y: u32 = 104 + bitmaps::MD_TOP;
 pub const X32_ROM_W: u32 = 130;
 pub const X32_ROM_H: u32 = 24;
+/// slotPlus (GKD): the program ROM on Tengen's board: the NES board turned over, contacts at
+/// the top (`tengen` in assets/src/insides.py).
+pub const TENGEN_ROM_X: u32 = 156;
+pub const TENGEN_ROM_Y: u32 = 86;
 /// slotPlus (GKD): the program ROM on the SNES board, as `SNES_ROM` in carts.py.
 pub const SNES_ROM_X: u32 = 128;
 pub const SNES_ROM_Y: u32 = 66 + bitmaps::SNES_TOP;
@@ -250,6 +254,12 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 (FC_ROM_X, FC_ROM_Y, FC_ROM_W, FC_ROM_H),
             ))
         }
+        slot_store::Platform::Nes if crate::cart::mould_of(cart) == bitmaps::Mould::Tengen => {
+            Some((
+                bitmaps::Mould::Tengen,
+                (TENGEN_ROM_X, TENGEN_ROM_Y, NES_ROM_W, NES_ROM_H),
+            ))
+        }
         slot_store::Platform::Nes => Some((
             bitmaps::Mould::Nes,
             (NES_ROM_X, NES_ROM_Y, NES_ROM_W, NES_ROM_H),
@@ -312,6 +322,7 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::Fc
                 | bitmaps::Mould::FcNamco
                 | bitmaps::Mould::FcKonami
+                | bitmaps::Mould::Tengen
                 | bitmaps::Mould::Disk
                 | bitmaps::Mould::Snes
                 | bitmaps::Mould::Sfc

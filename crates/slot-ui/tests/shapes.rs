@@ -41,6 +41,56 @@ fn a_game_comes_in_its_makers_own_cart() {
 }
 
 #[test]
+fn tengens_games_come_in_its_own_black_cart_unless_they_were_licensed() {
+    let nes = |n: &str| cart(Platform::Nes, "NES", n);
+    for name in [
+        "Shinobi (USA) (Unl).nes",
+        "Fantasy Zone (USA).nes",
+        "Super Sprint (USA) (Unl).nes",
+        "Toobin' (USA) (Unl).nes",
+        "Skull & Crossbones (USA) (Unl).nes",
+        "R.B.I. Baseball 2 (USA) (Unl).nes",
+        "Gauntlet (USA) (Unl).nes",
+        "Pac-Man (USA) (Tengen) (Unl).nes",
+        "Tetris (USA) (Tengen) (Unl).nes",
+        "Tetris (USA) (Tengen).nes",
+        "Tetris - The Soviet Mind Game (USA).nes",
+        "Ms. Pac-Man (USA) (Tengen, Unl).nes",
+    ] {
+        let c = nes(name);
+        assert_eq!(mould_of(&c), Mould::Tengen, "{name}");
+        let colour = slot_ui::shell_for(&c).colour;
+        assert!(colour.iter().all(|&v| v < 0x38), "{name} is not black: {colour:?}");
+    }
+    for name in [
+        "Gauntlet (USA).nes",
+        "Pac-Man (USA) (Tengen).nes",
+        "Pac-Man (USA) (Namco).nes",
+        "Ms. Pac-Man (USA).nes",
+        "R.B.I. Baseball (USA).nes",
+        "Tetris (USA).nes",
+        "Micro Machines (USA) (Unl).nes",
+    ] {
+        assert_eq!(mould_of(&nes(name)), Mould::Nes, "{name}");
+    }
+    // The licensed one is the usual grey pak.
+    assert_eq!(
+        slot_ui::shell_for(&nes("Gauntlet (USA).nes")).colour,
+        slot_ui::shell_for(&nes("Mega Man 2 (USA).nes")).colour
+    );
+    // Japan's own releases of the same games came in cassettes.
+    assert_ne!(mould_of(&nes("Rolling Thunder (Japan).nes")), Mould::Tengen);
+    // Any NES game can be given the shape in Cart Studio, or an ordinary pak's instead.
+    let mut c = nes("Gauntlet (USA).nes");
+    assert!(shape_choices(&c).unwrap().contains(&Outline::Tengen));
+    c.shell = ShellChoice::parse("tengen 292c30 solid");
+    assert_eq!(mould_of(&c), Mould::Tengen);
+    let mut c = nes("Shinobi (USA) (Unl).nes");
+    c.shell = ShellChoice::parse("nes 8c8c8e solid");
+    assert_eq!(mould_of(&c), Mould::Nes);
+}
+
+#[test]
 fn each_shape_stands_in_its_systems_box_with_a_label_on_it() {
     for (platform, dir, name, mould) in [
         (
@@ -54,6 +104,12 @@ fn each_shape_stands_in_its_systems_box_with_a_label_on_it() {
             "Genesis",
             "Virtua Racing (USA).md",
             Mould::MdVr,
+        ),
+        (
+            Platform::Nes,
+            "NES",
+            "Shinobi (USA) (Unl).nes",
+            Mould::Tengen,
         ),
         (
             Platform::Md,

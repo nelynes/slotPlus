@@ -206,6 +206,8 @@ fn n64_shell_for(rom: &Path) -> Shell {
         .map_or(N64_SHELL, |&(_, shell)| shell)
 }
 pub const NES_SHELL: Shell = shell([0x8c, 0x8c, 0x8e], Finish::Solid);
+/// Tengen's own cart: black, as slot. for Android's list has its games.
+pub const TENGEN_SHELL: Shell = shell([0x29, 0x2c, 0x30], Finish::Solid);
 pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
 pub const FAMICOM_SHELL: Shell = shell([0xf2, 0xa9, 0x1c], Finish::Solid);
 pub const DISK_SHELL: Shell = shell([0xf0, 0xb4, 0x1e], Finish::Solid);
@@ -258,6 +260,7 @@ fn nes_shell_for(cart: &Cart, mould: crate::bitmaps::Mould) -> Shell {
         Mould::Nes if slot_store::nes::gold_pak(rom) => NES_GOLD_SHELL,
         Mould::Nes => listed_shell(cart, mould).unwrap_or(NES_SHELL),
         Mould::Disk => disk_shell_for(rom),
+        Mould::Tengen => listed_shell(cart, mould).unwrap_or(TENGEN_SHELL),
         // The cassettes photographed first, then the lists', then the yellow.
         _ => famicom_shell_for(rom)
             .or_else(|| listed_shell(cart, mould))

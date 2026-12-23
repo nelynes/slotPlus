@@ -837,7 +837,7 @@ fn a_turning_cart_is_drawn_turned_about_its_middle_and_a_still_one_plainly() {
 }
 
 #[test]
-fn only_the_hucard_and_the_disk_card_go_in_upside_down() {
+fn only_the_hucard_the_disk_card_and_tengens_cart_go_in_upside_down() {
     for p in Platform::ALL {
         let c = Cart {
             platform: p,
@@ -859,6 +859,13 @@ fn only_the_hucard_and_the_disk_card_go_in_upside_down() {
     assert!(!slot_ui::inserts_turned(&nes(
         "Games/NES/Gimmick! (Japan).nes"
     )));
+    // Tengen's cart has its contacts at the top too, and fills the box, so it seats as a pak.
+    let tengen = Cart {
+        stem: "Shinobi (USA) (Unl)".into(),
+        ..nes("Games/NES/Shinobi (USA) (Unl).nes")
+    };
+    assert!(slot_ui::inserts_turned(&tengen));
+    assert_eq!(slot_ui::seated_lift(&tengen), 0.0);
     // A Famicom cassette stands in the foot of the pak's box, so it seats higher by the
     // empty top; a turned disk is at the top of its box already, and a pak fills it.
     let lift = slot_ui::seated_lift(&nes("Games/NES/Gimmick! (Japan).nes"));

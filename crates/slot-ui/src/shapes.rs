@@ -1,6 +1,6 @@
 //! slotPlus (GKD): which games came in a maker's own cart shape: Namco's and Konami's Famicom
 //! cassettes, EA's, Accolade's and Codemasters' Genesis carts, Virtua Racing's and Sonic &
-//! Knuckles', Japan's Master System cart and Codemasters' Game Gear cart.
+//! Knuckles', Japan's Master System cart, Codemasters' Game Gear cart and Tengen's NES cart.
 //!
 //! The lists are slot. for Android's (Baggio94/slot-for-android, GPL-3; read there from
 //! ScreenScraper's cart pictures): `famicom_shapes.tsv` is title key, colour, shape, and
@@ -88,6 +88,47 @@ pub fn translated_famicom(stem: &str) -> bool {
     !region && translated && famicom().contains_key(title_key(stem).as_str())
 }
 
+/// The games Tengen sold for the NES only in its own cart, without Nintendo's licence.
+const TENGEN: [&str; 15] = [
+    "afterburner",
+    "aliensyndrome",
+    "fantasyzone",
+    "klax",
+    "pacmania",
+    "rbibaseball2",
+    "rbibaseball3",
+    "roadrunner",
+    "rollingthunder",
+    "shinobi",
+    "skullcrossbones",
+    "supersprint",
+    "tetristhesovietmindgame",
+    "toobin",
+    "vindicators",
+];
+
+/// And the games that also came in a licensed grey Game Pak, Tengen's own or another maker's:
+/// only a name that says unlicensed is the black cart's.
+const TENGEN_TOO: [&str; 6] = [
+    "gauntlet",
+    "indianajonesandthetempleofdoom",
+    "mspacman",
+    "pacman",
+    "rbibaseball",
+    "tetris",
+];
+
+/// Whether an NES game (not a Famicom one) came in Tengen's own cart: by its name, and for a
+/// name sold with a licence too, by its "(Unl)" tag. "(Tengen)" is enough for the three whose
+/// licensed cart was another maker's.
+fn tengen(stem: &str, key: &str) -> bool {
+    let lower = stem.to_ascii_lowercase();
+    let unlicensed = lower.contains("(unl") || lower.contains(", unl");
+    let others = matches!(key, "indianajonesandthetempleofdoom" | "mspacman" | "tetris");
+    TENGEN.contains(&key)
+        || (TENGEN_TOO.contains(&key) && (unlicensed || (others && lower.contains("(tengen"))))
+}
+
 fn hex(word: &str) -> Option<[u8; 3]> {
     if word.len() != 6 || !word.is_ascii() {
         return None;
@@ -171,9 +212,13 @@ pub fn own_colour(mould: Mould, stem: &str) -> Option<([u8; 3], bool)> {
     static SEEN: OnceLock<Mutex<HashMap<(usize, String), Option<([u8; 3], bool)>>>> =
         OnceLock::new();
     let sega = match mould {
-        Mould::Fc | Mould::FcNamco | Mould::FcKonami | Mould::Nes | Mould::Snes | Mould::Sfc => {
-            false
-        }
+        Mould::Fc
+        | Mould::FcNamco
+        | Mould::FcKonami
+        | Mould::Nes
+        | Mould::Tengen
+        | Mould::Snes
+        | Mould::Sfc => false,
         Mould::Md
         | Mould::MdEa
         | Mould::MdAccolade
@@ -197,6 +242,11 @@ pub fn own_colour(mould: Mould, stem: &str) -> Option<([u8; 3], bool)> {
             .map(|&(colour, _)| (colour, false)),
         // Killer Instinct's black cart, which the lists leave to the code.
         Mould::Snes if key == "killerinstinct" => Some(([0x11, 0x10, 0x11], false)),
+        // The lists have Tengen's black for these, which is its own cart's: the ones that came
+        // in a licensed Game Pak too were grey there (the user's photographs, 2026-12-23).
+        Mould::Nes if TENGEN.contains(&key.as_str()) || TENGEN_TOO.contains(&key.as_str()) => None,
+        // The lists have no Tengen shape: its games are there as black Game Paks.
+        Mould::Tengen => listed_shell(Mould::Nes, &key, usa(stem)),
         _ => listed_shell(mould, &key, usa(stem)),
     }
     .filter(|(colour, _)| !sega || colour.iter().any(|&c| c >= 0x30));
@@ -239,6 +289,7 @@ pub fn own_shape(
     let key = title_key(stem);
     let found = match platform {
         Platform::Nes if famicom_game => famicom().get(key.as_str()).and_then(|&(_, mould)| mould),
+        Platform::Nes => tengen(stem, &key).then_some(Mould::Tengen),
         Platform::Md if !japanese => listed(
             &[
                 Mould::MdEa,

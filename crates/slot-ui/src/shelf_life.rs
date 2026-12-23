@@ -1531,6 +1531,8 @@ pub fn sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => {
             (70, 303 + crate::bitmaps::NES_TOP)
         }
+        // On the back plastic below Tengen's board, which has its contacts at the top.
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Tengen => (64, 284),
         Platform::Nes => (36, 48 + crate::bitmaps::NES_TOP),
         // slotPlus (GKD): on the SNES cart's back plastic above the board, left of the
         // middle post.
@@ -1591,6 +1593,7 @@ pub fn gold_sticker_at(cart: &Cart, back: &CartFace) -> Option<(u32, u32)> {
         Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Disk => {
             (158, 303 + crate::bitmaps::NES_TOP)
         }
+        Platform::Nes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Tengen => (152, 284),
         Platform::Nes => (124, 48 + crate::bitmaps::NES_TOP),
         Platform::Snes if crate::cart::mould_of(cart) == crate::bitmaps::Mould::Pack => {
             (153, 46 + crate::bitmaps::SNES_TOP)

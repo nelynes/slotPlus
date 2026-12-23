@@ -255,6 +255,7 @@ fn the_stickers_inside_each_cart_sit_on_it_side_by_side() {
         ("Mega Man 2 (USA).nes", "nes_stickers.png"),
         ("Gimmick! (Japan).nes", "fc_stickers.png"),
         ("Metroid (Japan).fds", "disk_stickers.png"),
+        ("Shinobi (USA) (Unl).nes", "tengen_stickers.png"),
     ] {
         let cart = pak(name);
         let mut back = board_face(&cart);
@@ -288,6 +289,12 @@ fn the_stickers_inside_each_cart_sit_on_it_side_by_side() {
                 slot_ui::FC_ROM_H,
             ),
             Mould::Disk => (85, 252, 134, 40),
+            Mould::Tengen => (
+                slot_ui::TENGEN_ROM_X,
+                slot_ui::TENGEN_ROM_Y,
+                NES_ROM_W,
+                NES_ROM_H,
+            ),
             _ => (NES_ROM_X, NES_ROM_Y, NES_ROM_W, NES_ROM_H),
         };
         for (x, y) in [play, gold] {

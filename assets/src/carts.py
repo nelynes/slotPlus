@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board|mdj|mdj_board|x32|x32_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|tengen|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board|mdj|mdj_board|x32|x32_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1699,6 +1699,64 @@ def nes_pcb(c):
 
 
 # --------------------------------------------------------------------------
+# Tengen's own NES cart (slotPlus, GKD), after the user's reference photographs
+# (2026-12-23): black, the Game Pak's size, but its label reads with the contacts at the
+# top. The narrow end that goes into the console is up, a triangle of three sunken bars
+# points to it, the label is nearly square, and the foot slopes away below a crease. It
+# turns over to go in (`inserts_turned` in crates/slot-ui). No makers' names or marks.
+
+TENGEN_W, TENGEN_H = 304, 343
+# The label, as slot-ui's TENGEN_LABEL_*: x0, y0, x1, y1.
+TENGEN_LABEL = (35, 103, 269, 335)
+TENGEN_LABEL_R = 3
+TENGEN_STEP_Y, TENGEN_STEP_IN = 62, 18
+TENGEN_CREASE_Y = 300
+# The triangle: its point, its foot, half its width there, and its bars' tops and feet.
+TENGEN_MARK = (152, 41, 94, 52)
+TENGEN_BARS = ((41, 54), (61, 74), (81, 94))
+
+
+def tengen_body(c):
+    w, h = TENGEN_W, TENGEN_H
+    upper = c.rrect(c.layer(), TENGEN_STEP_IN, 0, w - TENGEN_STEP_IN, TENGEN_STEP_Y + 12, 5)
+    lower = c.rrect(c.layer(), 0, TENGEN_STEP_Y, w, h, 5)
+    # Below the crease the sides draw in a little, as the foot slopes away.
+    foot = c.poly(c.layer(), [(-1, -1), (w + 1, -1), (w + 1, TENGEN_CREASE_Y), (w, TENGEN_CREASE_Y),
+                              (w - 4, h + 1), (4, h + 1), (0, TENGEN_CREASE_Y), (-1, TENGEN_CREASE_Y)])
+    return np.maximum(f(upper), f(lower) * f(foot))
+
+
+def tengen_pak():
+    w, h = TENGEN_W, TENGEN_H
+    c = Canvas(w, h)
+    body = tengen_body(c)
+    lx0, ly0, lx1, ly1 = TENGEN_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, TENGEN_LABEL_R))
+    frame = f(c.rrect(c.layer(), lx0 - 2.5, ly0 - 2.5, lx1 + 2.5, ly1 + 2.5, TENGEN_LABEL_R + 1))
+    cx, top, bottom, half = TENGEN_MARK
+    slope = half / (bottom - top)
+    bars = c.layer()
+    for (y0, y1) in TENGEN_BARS:
+        a, b = (y0 - top) * slope, (y1 - top) * slope
+        c.poly(bars, [(cx - a, y0), (cx + a, y0), (cx + b, y1), (cx - b, y1)])
+    bars = f(bars)
+    ys = np.mgrid[0:c.H, 0:c.W][0] / S
+
+    height = bevel(body, 4.0) * 2.8
+    height -= soft(frame, 0.5) * 1.2
+    height -= soft(bars, 0.35) * 1.8
+    occl = soft(frame, 1.2) * 7 + soft(bars, 0.3) * 40
+    # The sloping foot turns from the light; the crease above it catches a little.
+    occl += 15 * np.clip((ys - TENGEN_CREASE_Y) / 1.5, 0, 1)
+    occl -= 12 * np.exp(-((ys - TENGEN_CREASE_Y) / 1.3) ** 2)
+
+    neutral = shade(height, body, well, seed=191, occlusion=occl, smooth=bars)
+    rgba(neutral, body).save(os.path.join(ASSETS, "tengen_neutral.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "tengen_cart.png"))
+    insides_save("tengen")
+
+
+# --------------------------------------------------------------------------
 # Famicom cassette (slotPlus, GKD), after the user's reference photographs
 # (2026-12-12): the standard Nintendo shape, much smaller than the NES pak and
 # wider than tall (drawn to the same scale: 108 mm against the pak's 120). A
@@ -3106,6 +3164,7 @@ def sega_card():
 
 
 MOULDS = {
+    "tengen": tengen_pak,
     "ws": wonderswan,
     "lynx": lynx,
     "pm": pokemini,
