@@ -62,7 +62,7 @@ android_stamp() {
 build_android() {
 	commit="$1" tarball="$2" work="$3" out="$4"
 	src="$work/gambatte-libretro-$commit"
-	bin="$ANDROID_NDK/toolchains/llvm/prebuilt/darwin-x86_64/bin"
+	bin="$ANDROID_NDK/toolchains/llvm/prebuilt/$(uname -s | tr A-Z a-z)-x86_64/bin"
 
 	rm -rf "$work"
 	mkdir -p "$work"

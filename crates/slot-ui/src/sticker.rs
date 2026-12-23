@@ -51,6 +51,8 @@ pub enum Maker {
     #[default]
     Anbernic,
     Konkr,
+    /// Any other Android handheld, by its model alone.
+    Android,
 }
 
 impl Maker {
@@ -58,13 +60,14 @@ impl Maker {
         match self {
             Maker::Anbernic => "AGS-102",
             Maker::Konkr => "AGS-002",
+            Maker::Android => "AGB-001",
         }
     }
 
     pub fn credits(self) -> &'static [&'static str] {
         match self {
             Maker::Anbernic => &CREDITS,
-            Maker::Konkr => &KONKR_CREDITS,
+            Maker::Konkr | Maker::Android => &KONKR_CREDITS,
         }
     }
 }
@@ -736,9 +739,14 @@ fn wordmark_svg(maker: Maker, model: &str) -> String {
     let (brand, model_x, model) = match maker {
         Maker::Anbernic => (ANBERNIC_PATHS, MODEL_X, model),
         Maker::Konkr => (KONKR_PATHS, KONKR_MODEL_X, KONKR_MODEL),
+        Maker::Android => ("", 0.0, model),
+    };
+    let unnamed = match maker {
+        Maker::Android => "ANDROID",
+        _ => DEFAULT_MODEL,
     };
     let (glyphs, advance) = model_line(model)
-        .or_else(|| model_line(DEFAULT_MODEL))
+        .or_else(|| model_line(unnamed))
         .unwrap_or_default();
     let w = 2.0 * LOCKUP_PAD + model_x + advance;
     let paths: String = brand

@@ -2478,17 +2478,20 @@ fn sync_about(app: &mut App, compositor: &mut Compositor, state: &mut AboutFace)
     state.battery = battery;
     let build = Build::current();
     let baseos = crate::baseos::var("BASEOS_VERSION");
-    let model = crate::baseos::var("BASEOS_MODEL").unwrap_or_default();
+    let (maker, model) = match app.on_android() {
+        true => crate::android_device::plate(),
+        false => (
+            slot_ui::Maker::Anbernic,
+            crate::baseos::var("BASEOS_MODEL").unwrap_or_default(),
+        ),
+    };
     let fields = StickerFields {
         battery,
         serial: &build.serial(),
         version: build.version,
         baseos: baseos.as_deref(),
         model: &model,
-        maker: match app.on_android() {
-            true => slot_ui::Maker::Konkr,
-            false => slot_ui::Maker::Anbernic,
-        },
+        maker,
     };
     let face = match crate::baseos::var("BASEOS_TARGET").as_deref() {
         Some("rgdsplus") => slot_ui::ds_sticker_face(&fields),

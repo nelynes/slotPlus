@@ -3,8 +3,12 @@ use std::time::Duration;
 use slot_gfx::{Canvas, Compositor, Draw, Surface, TexId};
 use slot_ui::text::{draw_centred, fit, label_font, Layout};
 
+#[cfg(not(feature = "android"))]
 pub const MESSAGE: &str =
     "slot no longer supports this device.\nPlease downgrade manually to v1.16.1.";
+
+#[cfg(feature = "android")]
+pub const MESSAGE: &str = "slotPlus needs a 960x640 (3:2) screen.\nThis device isn't supported.";
 
 const FACE_W: u32 = 560;
 const FACE_H: u32 = 120;

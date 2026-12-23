@@ -22,6 +22,49 @@ fn with_activity<T>(
     out.map_err(|e| eprintln!("slot: jni: {e}")).ok()
 }
 
+const BARS_BY_SWIPE: i32 = 2;
+
+fn hide_system_bars(env: &mut jni::JNIEnv, activity: &JObject) -> jni::errors::Result<()> {
+    let window = env
+        .call_method(activity, "getWindow", "()Landroid/view/Window;", &[])?
+        .l()?;
+    // The controller is null until the window has its decor view, which this call makes.
+    env.call_method(&window, "getDecorView", "()Landroid/view/View;", &[])?;
+    let controller = env
+        .call_method(
+            &window,
+            "getInsetsController",
+            "()Landroid/view/WindowInsetsController;",
+            &[],
+        )?
+        .l()?;
+    if controller.is_null() {
+        return Ok(());
+    }
+    let bars = env
+        .call_static_method("android/view/WindowInsets$Type", "systemBars", "()I", &[])?
+        .i()?;
+    env.call_method(
+        &controller,
+        "setSystemBarsBehavior",
+        "(I)V",
+        &[BARS_BY_SWIPE.into()],
+    )?;
+    env.call_method(&controller, "hide", "(I)V", &[bars.into()])?;
+    Ok(())
+}
+
+/// Hides Android's status and navigation bars; a swipe from the edge brings them back for a
+/// moment. Views belong to the main thread, so this only asks for it there.
+pub fn hide_bars(app: &AndroidApp) {
+    let on_main = app.clone();
+    app.run_on_java_main_thread(Box::new(move || {
+        with_activity(&on_main, |env, activity| {
+            env.with_local_frame(8, |env| hide_system_bars(env, activity))
+        });
+    }));
+}
+
 pub fn granted(app: &AndroidApp) -> bool {
     with_activity(app, |env, _| {
         env.call_static_method(

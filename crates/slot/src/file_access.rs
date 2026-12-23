@@ -3,7 +3,7 @@ use slot_ui::{footer_ink, prompt_legends, HINT_EDGE, MOUTH_H};
 
 use crate::unsupported::{draw_with, face_size, text_face};
 
-pub const MESSAGE: &str = "slot needs access to your files.";
+pub const MESSAGE: &str = "slotPlus needs access to your files.";
 pub const ALLOW: &str = "Allow";
 
 #[derive(Clone, Copy, Debug)]

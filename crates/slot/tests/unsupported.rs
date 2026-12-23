@@ -13,7 +13,7 @@ fn other_panels_are_not() {
 }
 
 #[test]
-fn the_konkr_panel_is_supported_only_on_android() {
+fn the_android_handhelds_panel_is_supported_only_on_android() {
     assert_eq!(supported_panel((960, 640)), cfg!(feature = "android"));
 }
 
@@ -36,6 +36,7 @@ fn the_message_is_drawn_on_a_4_by_3_panel() {
     assert!(!lit(0, 40), "the top of the panel is not blank");
 }
 
+#[cfg(not(feature = "android"))]
 #[test]
 fn the_message_breaks_where_it_was_written() {
     assert_eq!(

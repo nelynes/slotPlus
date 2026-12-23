@@ -5,6 +5,7 @@ macro_rules! eprintln {
     }};
 }
 
+pub mod android_device;
 pub mod app;
 pub mod apps;
 pub mod art;

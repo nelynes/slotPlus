@@ -8,7 +8,7 @@ use android_activity::input::{Axis, InputEvent, KeyAction};
 use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent, WindowManagerFlags};
 use slot::app::Phase;
 use slot::frontend::Frontend;
-use slot::input::android::{consumes, takes_motion, AndroidKeys};
+use slot::input::android::{consumes, takes_motion, unknown, AndroidKeys};
 use slot::pacer::Pacer;
 use slot_gfx::{AndroidSurface, Compositor, Surface};
 use slot_input::{Btn, InputSource, RawEvent};
@@ -65,6 +65,12 @@ fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
     while events.next(|event| match event {
         InputEvent::KeyEvent(key) => {
             let code = u32::from(key.key_code()) as i32;
+            if unknown(code) && key.action() == KeyAction::Down && key.repeat_count() == 0 {
+                eprintln!(
+                    "slot: no use for key {code} (scan code {})",
+                    key.scan_code()
+                );
+            }
             match key.action() {
                 KeyAction::Down => keys.key(code, true, key.repeat_count()),
                 KeyAction::Up => keys.key(code, false, 0),
@@ -132,6 +138,43 @@ fn reattach(app: &AndroidApp, surface: &mut AndroidSurface) {
     }
 }
 
+/// Shows the unsupported message until the window is a size slot draws for, which is at once
+/// on a 3:2 handheld unless Android is still turning the screen.
+fn wait_for_panel(
+    app: &AndroidApp,
+    surface: &mut AndroidSurface,
+    compositor: &mut Compositor,
+    me: u64,
+) -> bool {
+    let mut message = None;
+    loop {
+        surface.refresh_size();
+        let window = surface.window_size();
+        if slot::unsupported::supported_panel(window) {
+            return true;
+        }
+        if surface.attached() {
+            let tex = *message.get_or_insert_with(|| {
+                eprintln!("slot: panel {}x{} is not supported", window.0, window.1);
+                slot::unsupported::message_texture(compositor)
+            });
+            slot::unsupported::draw_face(compositor, window, tex);
+            let _ = surface.swap();
+        }
+        for step in poll_steps(app, Duration::from_millis(100)) {
+            match step {
+                Step::Quit => return false,
+                Step::Detach => surface.detach(),
+                Step::Attach => reattach(app, surface),
+                _ => {}
+            }
+        }
+        if superseded(me) {
+            return false;
+        }
+    }
+}
+
 fn gain_access(
     app: &AndroidApp,
     surface: &mut AndroidSurface,
@@ -178,16 +221,24 @@ fn gain_access(
     }
 }
 
-fn system_zone() -> Option<slot_store::Zone> {
+fn property(name: &std::ffi::CStr) -> String {
     let mut value = [0u8; 92];
     let len = unsafe {
-        libc::__system_property_get(
-            c"persist.sys.timezone".as_ptr(),
-            value.as_mut_ptr() as *mut libc::c_char,
-        )
+        libc::__system_property_get(name.as_ptr(), value.as_mut_ptr() as *mut libc::c_char)
     };
-    let id = std::str::from_utf8(&value[..len.max(0) as usize]).unwrap_or("");
-    if let Some(zone) = slot_store::Zone::parse(id) {
+    String::from_utf8_lossy(&value[..len.max(0) as usize]).into_owned()
+}
+
+fn device() -> slot::android_device::Device {
+    slot::android_device::Device {
+        manufacturer: property(c"ro.product.manufacturer"),
+        brand: property(c"ro.product.brand"),
+        model: property(c"ro.product.model"),
+    }
+}
+
+fn system_zone() -> Option<slot_store::Zone> {
+    if let Some(zone) = slot_store::Zone::parse(&property(c"persist.sys.timezone")) {
         return Some(zone);
     }
     let utc = unsafe { libc::time(std::ptr::null_mut()) };
@@ -223,6 +274,7 @@ fn android_main(app: AndroidApp) {
     let me = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     app.set_window_flags(WindowManagerFlags::FULLSCREEN, WindowManagerFlags::empty());
+    access::hide_bars(&app);
     if !wait_for_window(&app, me) {
         return;
     }
@@ -244,27 +296,10 @@ fn android_main(app: AndroidApp) {
             return;
         }
     };
-    let window = surface.window_size();
-    eprintln!("slot: panel {}x{}", window.0, window.1);
-    if !slot::unsupported::supported_panel(window) {
-        eprintln!("slot: panel {}x{} is not supported", window.0, window.1);
-        let tex = slot::unsupported::message_texture(&mut compositor);
-        while !superseded(me) {
-            if surface.attached() {
-                slot::unsupported::draw_face(&mut compositor, window, tex);
-                let _ = surface.swap();
-            }
-            for step in poll_steps(&app, Duration::from_millis(500)) {
-                match step {
-                    Step::Quit => return,
-                    Step::Detach => surface.detach(),
-                    Step::Attach => reattach(&app, &mut surface),
-                    _ => {}
-                }
-            }
-        }
+    if !wait_for_panel(&app, &mut surface, &mut compositor, me) {
         return;
     }
+    let window = surface.window_size();
     if !gain_access(&app, &mut surface, &mut compositor, me) {
         return;
     }
@@ -276,6 +311,9 @@ fn android_main(app: AndroidApp) {
     slot::root::ensure(&root);
     log_to(&root);
     eprintln!("slot: android root {}", root.display());
+    let device = device();
+    eprintln!("slot: {device:?}, panel {}x{}", window.0, window.1);
+    slot::android_device::set_device(device);
     install_web(&app, &root);
     let mut platform = AndroidPlatform::new(root.clone(), PathBuf::from(SYSFS));
     if let Some(reader) = access::battery_reader(&app) {
@@ -328,7 +366,10 @@ fn android_main(app: AndroidApp) {
                     }
                 }
                 Step::Unfocus => keys.set_focused(false),
-                Step::Focus => keys.set_focused(true),
+                Step::Focus => {
+                    keys.set_focused(true);
+                    access::hide_bars(&app);
+                }
                 Step::Save => {
                     frontend.stop();
                     frontend.close_audio();

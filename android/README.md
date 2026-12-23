@@ -1,0 +1,14 @@
+# slotPlus on Android
+
+For 3:2 Android handhelds with a 960x640 screen: the MagicX One35 and the KONKR Pocket Advance.
+Any other screen gets a message saying so. The code is upstream slot's Android port (1.17), kept
+close to it so new upstream work can be merged.
+
+- **Build:** `task apk:debug`, on a Mac or Linux, with the SDK (`ANDROID_HOME`), NDK
+  30.0.15729638 (`ANDROID_NDK`), Rust's `aarch64-linux-android` target and Bun. The
+  `android test build` workflow does the same on every push to `android`.
+- **App ids:** a release is `com.nelynes.slotplus`. A test build is `com.nelynes.slotplus.test`,
+  signed with the public `test.keystore`; never sign a release with it.
+- **Files:** the SD card, if it has a `Games` folder, otherwise `Slot` in internal storage.
+- **Log:** `Logs/slot.log` on that card or folder. It names the device, its screen, and any button
+  slot has no use for, by key code.

@@ -74,6 +74,13 @@ impl AndroidSurface {
         self.surface = std::ptr::null_mut();
     }
 
+    /// Reads the window's size again: Android can turn or stretch it after it is attached.
+    pub fn refresh_size(&mut self) {
+        if self.attached() {
+            self.size = query_size(&self.egl, self.display, self.surface).unwrap_or(self.size);
+        }
+    }
+
     pub fn attached(&self) -> bool {
         !self.surface.is_null()
     }

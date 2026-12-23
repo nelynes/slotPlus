@@ -1,0 +1,105 @@
+name: android test build
+
+# A test APK for 3:2 Android handhelds (MagicX One35, KONKR Pocket Advance), never released.
+# Runs on every push to the android branch; its artifact, slotplus-android, holds the APK.
+# Test APKs are signed with android/test.keystore, so each one installs over the last.
+
+on:
+  push:
+    branches: [android]
+    paths-ignore: ['**.md', 'site/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tests and clippy
+    runs-on: ubuntu-24.04
+    env:
+      SLOT_SILENT: '1'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Android's own tests
+        run: |
+          set -eu
+          cargo test --no-fail-fast -p slot --no-default-features --features android \
+            --test android_app --test android_device --test android_input --test android_root \
+            --test unsupported --test quick_menu --test web_install
+          cargo test --no-fail-fast -p slot-android
+          cargo test --no-fail-fast -p slot-power --test android
+          cargo test --no-fail-fast -p slot-ui --test sticker
+
+  apk:
+    name: APK
+    runs-on: ubuntu-24.04
+    env:
+      NDK_VERSION: 30.0.15729638
+      SLOT_VERSION: 1.17-android.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Task and Bun
+        run: |
+          set -eu
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://taskfile.dev/install.sh | sh -s -- -b "$HOME/.local/bin"
+          curl -fsSL https://bun.sh/install | BUN_INSTALL="$HOME/.local" bash -s "bun-v1.2.6"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install the Android SDK and NDK this builds with
+        run: |
+          set -eu
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdk" --licenses > /dev/null
+          "$sdk" --install "platforms;android-31" "build-tools;36.1.0" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Install Rust's Android target
+        run: rustup target add aarch64-linux-android
+
+      - name: Restore the cores
+        uses: actions/cache@v6
+        with:
+          path: vendor
+          key: android-vendor-${{ hashFiles('taskfile.yml', 'cores/**') }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target-android
+
+      - name: Build the APK
+        run: task apk:debug
+
+      - name: Check the APK
+        run: |
+          set -eu
+          bt="$ANDROID_HOME/build-tools/36.1.0"
+          apk=target-android/slot-debug.apk
+          "$bt/apksigner" verify --verbose "$apk"
+          "$bt/aapt2" dump badging "$apk" | grep -E "^package|sdkVersion|targetSdk|native-code|application-label:"
+          unzip -l "$apk" > list
+          for so in slot_android mgba_libretro gpsp_libretro gambatte_libretro; do
+            grep "lib/arm64-v8a/lib$so.so" list
+          done
+          grep "assets/web/index.html" list
+          mkdir out
+          cp "$apk" "out/slotPlus-$SLOT_VERSION.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slotplus-android
+          path: out/
+          if-no-files-found: error
+          retention-days: 30

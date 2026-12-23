@@ -146,3 +146,14 @@ fn the_volume_keys_are_slots() {
     assert!(consumes(24));
     assert!(consumes(25));
 }
+
+#[test]
+fn only_a_button_with_no_use_is_worth_logging() {
+    for used in [96, 97, 4, 110, 24] {
+        assert!(!slot::input::android::unknown(used), "{used}");
+    }
+    for system in [3, 26, 164, 187] {
+        assert!(!slot::input::android::unknown(system), "{system}");
+    }
+    assert!(slot::input::android::unknown(106));
+}

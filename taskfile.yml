@@ -13,6 +13,10 @@ vars:
   ANDROID_SDK:
     sh: echo "${ANDROID_HOME:-$HOME/Library/Android/sdk}"
   ANDROID_BUILD_TOOLS: '{{.ANDROID_SDK}}/build-tools/36.1.0'
+  # The NDK's own name for the computer it runs on: darwin-x86_64 on any Mac, linux-x86_64 on Linux.
+  NDK_BIN:
+    sh: echo "${ANDROID_NDK:-$HOME/Library/Android/sdk/ndk/30.0.15729638}/toolchains/llvm/prebuilt/$(uname -s | tr A-Z a-z)-x86_64/bin"
+  APK_ID: com.nelynes.slotplus
   DSPERATE_COMMIT: 6e87946d10732cd6d56b6399bdf4d53029086b42
   EXFATPROGS_VERSION: 1.4.3
   EXFATPROGS_SHA256: 4b5052cba6ff9f6dcb1c63eeeac328620472c5b0b3caf3d38e4ada50e75469d3
@@ -499,11 +503,26 @@ tasks:
         vendor/gambatte-src.sha vendor/gambatte-src.meta
       - task: core:gambatte
 
+  core:android:sources:
+    desc: Fetch gpSP's and Gambatte's pinned source archives, without building their device cores
+    internal: true
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        fetch() {
+          tar -tzf "vendor/$1-src.tar.gz" 2>/dev/null | grep "^$2-$3/Makefile$" > /dev/null && return
+          curl -fsSL -o "vendor/$1-src.tar.gz" "https://github.com/libretro/$2/archive/$3.tar.gz"
+          tar -tzf "vendor/$1-src.tar.gz" | grep "^$2-$3/Makefile$" > /dev/null
+        }
+        fetch gpsp gpsp {{.GPSP_COMMIT}}
+        fetch gambatte gambatte-libretro {{.GAMBATTE_COMMIT}}
+
   core:android:
     desc: >-
       Build mGBA, gpSP and Gambatte for arm64 Android with the NDK, from the same pinned sources
       the device cores use; gpSP keeps its mmap JIT cache since Android refuses an RWX segment
-    deps: [ core:gpsp, core:gambatte ]
+    deps: [ core:android:sources ]
     env:
       ANDROID_NDK: '{{.ANDROID_NDK}}'
     status:
@@ -516,7 +535,7 @@ tasks:
       - sh cores/gambatte/build.sh build-android {{.GAMBATTE_COMMIT}} vendor/gambatte-src.tar.gz target-android/gambatte {{.ANDROID_LIBS}}/gambatte_libretro.so
       - |
         set -eu
-        bin="{{.ANDROID_NDK}}/toolchains/llvm/prebuilt/darwin-x86_64/bin"
+        bin="{{.NDK_BIN}}"
         for so in {{.ANDROID_LIBS}}/*.so; do
           file "$so" | grep -q 'ARM aarch64'
           if "$bin/llvm-readelf" -lW "$so" | grep -q RWE; then echo "$so has a writable and executable segment" >&2; exit 1; fi
@@ -526,10 +545,10 @@ tasks:
   build:android:
     desc: Build libslot_android.so for arm64 Android into target-android
     env:
-      CC_aarch64_linux_android: '{{.ANDROID_NDK}}/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android31-clang'
-      CXX_aarch64_linux_android: '{{.ANDROID_NDK}}/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android31-clang++'
-      AR_aarch64_linux_android: '{{.ANDROID_NDK}}/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-ar'
-      CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: '{{.ANDROID_NDK}}/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android31-clang'
+      CC_aarch64_linux_android: '{{.NDK_BIN}}/aarch64-linux-android31-clang'
+      CXX_aarch64_linux_android: '{{.NDK_BIN}}/aarch64-linux-android31-clang++'
+      AR_aarch64_linux_android: '{{.NDK_BIN}}/llvm-ar'
+      CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: '{{.NDK_BIN}}/aarch64-linux-android31-clang'
     cmds:
       - cargo build -p slot-android --release --target aarch64-linux-android --target-dir target-android
 
@@ -549,7 +568,8 @@ tasks:
         "$bt/aapt2" link -o "$out/base.apk" --manifest android/AndroidManifest.xml \
           -I {{.ANDROID_SDK}}/platforms/android-31/android.jar \
           --min-sdk-version 31 --target-sdk-version 32 \
-          --version-code 1 --version-name "$(git describe --tags --always)" \
+          --rename-manifest-package "{{.APK_PACKAGE | default .APK_ID}}" \
+          --version-code "$(git rev-list --count HEAD)" --version-name "${SLOT_VERSION:-$(git describe --tags --always)}" \
           "$out/res.zip"
         cp target-android/aarch64-linux-android/release/libslot_android.so "$out/stage/lib/arm64-v8a/"
         for so in {{.ANDROID_LIBS}}/*.so; do cp "$so" "$out/stage/lib/arm64-v8a/lib$(basename "$so")"; done
@@ -560,12 +580,15 @@ tasks:
         "$bt/zipalign" -P 16 -f 4 "$out/base.apk" "$out/aligned.apk"
 
   apk:debug:
-    desc: Package slot for Android, signed with the debug key, at target-android/slot-debug.apk
+    desc: >-
+      Package slot for Android as a test build at target-android/slot-debug.apk. It is signed with
+      android/test.keystore, which is public, so it goes by its own app id and installs beside a release
     cmds:
       - task: apk:package
+        vars: { APK_PACKAGE: '{{.APK_ID}}.test' }
       - |
         set -euo pipefail
-        "{{.ANDROID_BUILD_TOOLS}}/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
+        "{{.ANDROID_BUILD_TOOLS}}/apksigner" sign --ks android/test.keystore --ks-pass pass:android \
           --out target-android/slot-debug.apk target-android/apk/aligned.apk
       - 'echo "built target-android/slot-debug.apk"'
 
@@ -595,7 +618,7 @@ tasks:
     deps: [ apk:debug ]
     cmds:
       - adb install -r target-android/slot-debug.apk
-      - adb shell am start -n cfw.slot/android.app.NativeActivity
+      - adb shell am start -n {{.APK_ID}}.test/android.app.NativeActivity
 
   core:gpsp:test:
     desc: Prove gpSP's Advance Wars session-flip patch still fixes what it was written for

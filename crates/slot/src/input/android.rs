@@ -28,6 +28,14 @@ pub fn android_btn(keycode: i32) -> Option<Btn> {
     })
 }
 
+/// Android's own keys (Home, Power, Mute, Recents), which slot never sees or leaves alone.
+const SYSTEM_KEYS: [i32; 4] = [3, 26, 164, 187];
+
+/// Whether a key is worth a line in the log: a handheld's button slot has no use for yet.
+pub fn unknown(keycode: i32) -> bool {
+    android_btn(keycode).is_none() && !SYSTEM_KEYS.contains(&keycode)
+}
+
 pub fn consumes(keycode: i32) -> bool {
     android_btn(keycode).is_some()
 }
