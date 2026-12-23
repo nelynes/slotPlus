@@ -43,6 +43,9 @@ reset() {
 	make_fake udhcpc "$TMP/dhcp.log"
 	make_fake rtk_hciattach "$TMP/hciattach.log"
 	make_fake hciconfig "$TMP/hciconfig.log"
+	make_fake killall "$TMP/killall.log" "rm -f '$TMP/stray'"
+	make_fake pidof "$TMP/pidof.log" "[ -e '$TMP/stray' ] || exit 1"
+	rm -f "$TMP/stray"
 	echo 02:11:22:33:44:55 > "$TMP/net/wlan1/address"
 	mkdir -p "$TMP/bt/hci0"
 	printf 'network={\n\tssid="Home"\n\tpsk="hunter22"\n}\n' > "$TMP/wifi.conf"
@@ -57,6 +60,7 @@ run() {
 		AGS_IP="$TMP/bin/ip" AGS_INSMOD="$TMP/bin/insmod" AGS_UDHCPC="$TMP/bin/udhcpc" \
 		AGS_RFKILL="$TMP/bin/rfkill" AGS_RTK_HCIATTACH="$TMP/bin/rtk_hciattach" \
 		AGS_HCICONFIG="$TMP/bin/hciconfig" AGS_BT_SYS="$TMP/bt" AGS_LINK_TRACE="$TMP/trace.log" \
+		AGS_PIDOF="$TMP/bin/pidof" AGS_KILLALL="$TMP/bin/killall" \
 		AGS_LINK_WAIT_S="${WAIT_S:-1}" AGS_LINK_PIN_WAIT_S="${WAIT_S:-1}" \
 		sh "$SCRIPT" "$@"
 }
@@ -212,6 +216,25 @@ grep -q terminate "$TMP/cli.log" || fail "wifi off left the supplicant running"
 grep -q 'link set wlan0 down' "$TMP/ip.log" || fail "wifi off left wlan0 up"
 grep -q 'block wifi' "$TMP/rfkill.log" || fail "wifi off did not block wifi"
 
+# A supplicant that doesn't answer leaves its socket, which goes; but by the time wpa_cli gives up
+# a new one may have put its own there, which stays.
+reset yes
+: > "$TMP/run/slotwifi.on"
+: > "$TMP/ctrl/wlan0"
+make_fake wpa_cli "$TMP/cli.log" 'exit 1'
+run absent wifi stop
+[ ! -e "$TMP/ctrl/wlan0" ] || fail "a stale socket was kept"
+: > "$TMP/run/slotwifi.on"
+: > "$TMP/ctrl/wlan0"
+make_fake wpa_cli "$TMP/cli.log" ": > '$TMP/ctrl/new'; mv '$TMP/ctrl/new' '$TMP/ctrl/wlan0'; exit 1"
+run absent wifi stop
+[ -e "$TMP/ctrl/wlan0" ] || fail "a new supplicant's socket was removed for the old one's"
+
+reset yes
+: > "$TMP/stray"
+run absent wifi start "$TMP/wifi.conf"
+[ -e "$TMP/stray" ] || fail "the H700's other supplicant was killed"
+
 reset yes
 run absent bt up && rc=0 || rc=$?
 [ "$rc" = 0 ] || fail "bt up exited $rc"
@@ -294,6 +317,16 @@ grep -q 'host from the other handheld' "$TMP/trace.log" || fail "GKD host did no
 reset yes
 run absent link join 5180 02:aa:bb:cc:dd:ee >/dev/null
 grep -q -- '-Dnl80211$' "$TMP/sup.log" || fail "the H700's join changed driver: $(cat "$TMP/sup.log")"
+
+gkd_reset
+: > "$TMP/stray"
+gkd absent wifi start "$TMP/wifi.conf" && rc=0 || rc=$?
+[ "$rc" = 0 ] || fail "GKD wifi start past a stray supplicant exited $rc"
+[ ! -e "$TMP/stray" ] || fail "GKD wifi start left a stray supplicant"
+grep -q "wifi.conf" "$TMP/sup.log" || fail "GKD wifi start did not start its own supplicant"
+gkd_reset
+gkd absent wifi start "$TMP/wifi.conf"
+[ ! -e "$TMP/killall.log" ] || fail "GKD wifi start killed with no stray"
 
 reset yes
 run absent link sideways 2>/dev/null && rc=0 || rc=$?

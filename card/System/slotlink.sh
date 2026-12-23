@@ -18,6 +18,8 @@ LINK_AP_GLOBAL="${AGS_LINK_AP_GLOBAL:-}"
 LINK_TRACE="${AGS_LINK_TRACE:-}"
 LINK_MARK="$RUN/slotlink.session"
 WIFI_MARK="$RUN/slotwifi.on"
+PIDOF="${AGS_PIDOF:-pidof}"
+KILLALL="${AGS_KILLALL:-killall}"
 
 WPA_SUPPLICANT="${AGS_WPA_SUPPLICANT:-wpa_supplicant}"
 WPA_CLI="${AGS_WPA_CLI:-wpa_cli}"
@@ -86,17 +88,41 @@ wifi_up() {
 	$IP link set wlan0 up 2>/dev/null || true
 }
 
+# The inode of a control socket, so one put there since by another supplicant is known.
+socket_id() {
+	ls -di "$1" 2>/dev/null | awk '{ print $1 }'
+}
+
 supplicant_stop() {
+	was_id=$(socket_id "$1/$2")
 	if $WPA_CLI -p "$1" -i "$2" terminate >/dev/null 2>&1; then
 		s=0
 		while [ -e "$1/$2" ] && [ "$s" -lt 8 ]; do
 			sleep 0.25 2>/dev/null || sleep 1
 			s=$((s + 1))
 		done
-	elif [ -e "$1/$2" ]; then
+	elif [ -n "$was_id" ] && [ "$(socket_id "$1/$2")" = "$was_id" ]; then
+		# Asking a supplicant on its way out takes wpa_cli ten seconds to give up on. A new one
+		# may have its own socket there by then (the GKD, 2026-12-23: its Wi-Fi stayed off).
 		trace "$2: stale socket removed"
 		/bin/rm -f "$1/$2"
 	fi
+	return 0
+}
+
+# The GKD has wlan0 alone, so any supplicant still running once wlan0's was stopped is a stray
+# (stuck, or its socket gone): it goes before another starts, or the two fight over wlan0.
+strays_stop() {
+	[ -n "$GKD" ] || return 0
+	$PIDOF wpa_supplicant >/dev/null 2>&1 || return 0
+	trace "wlan0: a stray supplicant stopped"
+	$KILLALL -9 wpa_supplicant 2>/dev/null
+	s=0
+	while $PIDOF wpa_supplicant >/dev/null 2>&1 && [ "$s" -lt 8 ]; do
+		sleep 0.25 2>/dev/null || sleep 1
+		s=$((s + 1))
+	done
+	/bin/rm -f "$CTRL_DIR/wlan0"
 	return 0
 }
 
@@ -248,6 +274,7 @@ link_join() {
 
 	link_sta_conf "$freq" "$bssid"
 	supplicant_stop "$CTRL_DIR" wlan0
+	strays_stop
 	if $WPA_SUPPLICANT -B -i wlan0 -c "$RUN/slotlink-sta.conf" -D"$WPA_DRIVER" >/dev/null 2>&1; then
 		trace "join: attempt on $freq $bssid"
 		if link_wait "$CTRL_DIR" wlan0 "$LINK_PIN_WAIT_S" "$LINK_RESCAN" "$freq"; then
@@ -282,6 +309,7 @@ wifi_start() {
 	[ -d "$NET/wlan0" ] || return 3
 	/bin/mkdir -p "$CTRL_DIR"
 	supplicant_stop "$CTRL_DIR" wlan0
+	strays_stop
 	: > "$WIFI_MARK"
 	$WPA_SUPPLICANT -B -i wlan0 -c "$1" -D"$WPA_DRIVER" >/dev/null 2>&1 || return 3
 	n=0

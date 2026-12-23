@@ -176,7 +176,7 @@ impl Backend for Fake {
     }
 
     fn status(&mut self) -> Status {
-        if !self.on {
+        if !self.on || !self.running.load(Ordering::SeqCst) {
             return Status {
                 state: State::Off,
                 ssid: None,

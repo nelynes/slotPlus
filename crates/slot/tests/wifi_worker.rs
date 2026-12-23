@@ -87,6 +87,30 @@ fn hold_starts_and_release_stops() {
     assert!(!running.load(Ordering::SeqCst));
 }
 
+/// slotPlus: a supplicant lost while Wi-Fi is meant to be up (the GKD, around a sleep) is
+/// started again, not waited on for good.
+#[test]
+fn a_supplicant_that_stops_answering_is_started_again() {
+    let _g = serial();
+    let f = Fake::joined();
+    let running = f.running.clone();
+    let log = f.log.clone();
+    let mut w = Wifi::inline(Box::new(f));
+    let t = Instant::now();
+    w.send(Cmd::Hold);
+    settle(&mut w, t, 0, 10);
+    let starts =
+        |log: &Arc<Mutex<Vec<String>>>| lines(log).iter().filter(|l| *l == "start").count();
+    assert_eq!(starts(&log), 1);
+    running.store(false, Ordering::SeqCst);
+    settle(&mut w, t, 10, 14);
+    assert_eq!(starts(&log), 1, "one missed answer is not enough");
+    settle(&mut w, t, 14, 30);
+    assert_eq!(starts(&log), 2);
+    assert!(running.load(Ordering::SeqCst));
+    assert_eq!(w.snapshot().status.state, slot::wifi::State::Completed);
+}
+
 #[test]
 fn power_off_blocks_the_radio() {
     let _g = serial();

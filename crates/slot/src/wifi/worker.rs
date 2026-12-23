@@ -49,6 +49,9 @@ enum Intent {
 const SCAN_EVERY: Duration = Duration::from_secs(10);
 const STATUS_ATTEMPT: Duration = Duration::from_secs(1);
 const STATUS_IDLE: Duration = Duration::from_secs(3);
+/// slotPlus: how many status checks in a row the supplicant may leave unanswered, while Wi-Fi
+/// is meant to be up, before it's started again (on the GKD, one was lost around a sleep).
+const SILENT_CHECKS: u8 = 3;
 
 enum Msg {
     Cmd(Cmd),
@@ -65,6 +68,7 @@ struct Core {
     scans: bool,
     next_scan: Option<Instant>,
     next_status: Option<Instant>,
+    silent: u8,
 }
 
 impl Core {
@@ -83,6 +87,7 @@ impl Core {
             scans: false,
             next_scan: None,
             next_status: None,
+            silent: 0,
         }
     }
 
@@ -318,12 +323,27 @@ impl Core {
                 }
             }
             self.next_status = Some(now + self.status_gap());
+            self.revive(now);
         }
         if self.scans && self.next_scan.is_some_and(|t| now >= t) {
             self.snap.scan = Some(self.backend.scan());
             self.next_scan = Some(now + SCAN_EVERY);
         }
         self.publish();
+    }
+
+    fn revive(&mut self, now: Instant) {
+        if self.snap.status.state != State::Off || self.attempt.is_some() {
+            self.silent = 0;
+            return;
+        }
+        self.silent += 1;
+        if self.silent < SILENT_CHECKS {
+            return;
+        }
+        self.silent = 0;
+        eprintln!("slot: wifi: the supplicant stopped answering, starting it again");
+        self.command(Cmd::Hold, now);
     }
 
     fn next_deadline(&self) -> Option<Instant> {
