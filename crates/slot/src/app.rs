@@ -698,6 +698,9 @@ enum NetNotice {
     /// slotPlus 3.4.1: linking RetroShelf needs the clock: without it the server's
     /// certificate can't be checked.
     NoClock,
+    /// slotPlus (GKD): there is no release for the GKD, and the ones there are would put the
+    /// RG SP family's build on it.
+    NoRelease,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -20234,6 +20237,11 @@ impl App {
             self.update_notice.seen = self.update_notice.version.clone();
             self.write_update_notice();
         }
+        // slotPlus (GKD): nothing is asked for, so neither an update nor X's switch to the
+        // other edition can be offered.
+        if crate::baseos::is_gkd() {
+            return self.set_update(Some(UpdateState::Notice(NetNotice::NoRelease)));
+        }
         // slotPlus 3.4: the shelf's own look is under way: its answer comes here.
         if self.quiet_checking {
             self.quiet_checking = false;
@@ -20268,7 +20276,9 @@ impl App {
     fn quiet_update_check(&mut self) {
         let now = crate::update::now_unix();
         // A minute after slot starts, so it's not in the way of the first look round.
-        let ready = matches!(self.phase, Phase::Shelf)
+        // slotPlus (GKD): there is no release for the GKD to look for.
+        let ready = !crate::baseos::is_gkd()
+            && matches!(self.phase, Phase::Shelf)
             && self.now() >= QUIET_CHECK_AFTER_MS
             && self.update.is_none()
             && !self.quiet_checking
@@ -21262,6 +21272,10 @@ impl App {
             UpdateState::Notice(NetNotice::NoClock) => (
                 t("Clock Not Set").into(),
                 t("Set the date and time, then try again.").into(),
+            ),
+            UpdateState::Notice(NetNotice::NoRelease) => (
+                t("No updates for the GKD yet").into(),
+                t("Update by copying a build to the card.").into(),
             ),
             UpdateState::Notice(NetNotice::NoNetwork) => {
                 (t("Not connected").into(), t("Join a Wi-Fi network first.").into())

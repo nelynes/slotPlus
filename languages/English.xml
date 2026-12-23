@@ -668,6 +668,8 @@
   <string en="Invalid Password">Invalid Password</string>
   <string en="Invalid Port">Invalid Port</string>
   <string en="Set the date and time, then try again.">Set the date and time, then try again.</string>
+  <string en="No updates for the GKD yet">No updates for the GKD yet</string>
+  <string en="Update by copying a build to the card.">Update by copying a build to the card.</string>
   <string en="Not connected">Not connected</string>
   <string en="Join a Wi-Fi network first.">Join a Wi-Fi network first.</string>
   <string en="Enter a server first">Enter a server first</string>

@@ -930,6 +930,8 @@
   <string en="Shader: Scanlines">Sombreador: Líneas de Escaneo</string>
   <string en="Shader: CRT">Sombreador: CRT</string>
   <string en="Shader: Curved CRT">Sombreador: CRT Curvo</string>
+  <string en="No updates for the GKD yet">Aún no hay actualizaciones para la GKD</string>
+  <string en="Update by copying a build to the card.">Actualiza copiando una versión a la tarjeta.</string>
   <string en="Turbo: Press a Button">Turbo: Pulsa un Botón</string>
   <string en="Turbo Off: A">Turbo Desactivado: A</string>
   <string en="Turbo On: A">Turbo Activado: A</string>
