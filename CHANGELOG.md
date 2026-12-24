@@ -8,6 +8,7 @@ To upgrade, use Settings → Online → Check for Updates, or replace the `Syste
 
 - **Shrink wrap:** a new cart's film tears off in full again before the cart goes in. The sound played, but only the last moments of the animation showed.
 - **Atari Lynx:** L1 is Option 1 and R1 is Option 2, as the guide says. They were the wrong way round.
+- **Check for Updates** can now find releases at a second address, so updates keep coming if slotPlus's page moves.
 
 ## [3.4.2](https://github.com/nelynes/slotPlus/releases/tag/v3.4.2)
 

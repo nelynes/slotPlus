@@ -349,6 +349,13 @@ impl<R: Read> Read for Stoppable<R> {
 pub const WIFI_CONF: &str = "Config/wifi.conf";
 // slotPlus updates from its own releases, never Slot's, which would replace it with Slot.
 pub const LATEST: &str = "https://nelynes.github.io/slotPlus/versions.json";
+/// slotPlus 3.4.3: where it is looked for next, in this order. slotPlus is to be called
+/// shelfMade, and GitHub Pages leaves nothing at the old address once the repository is
+/// renamed. Addresses there keep their capitals, and the new name's aren't settled.
+pub const LATEST_NEXT: [&str; 2] = [
+    "https://nelynes.github.io/shelfMade/versions.json",
+    "https://nelynes.github.io/shelfmade/versions.json",
+];
 const RELEASES: &str = "https://github.com/nelynes/slotPlus/releases/download";
 const BASEOS_RELEASES: &str = "https://github.com/pvaibhav/BaseOS/releases/download";
 
@@ -413,7 +420,7 @@ pub fn check_editions_with(
     if clock_is_wrong(now_unix) {
         return (UpdateEvent::Failed(UpdateFail::Clock), None);
     }
-    let body = match fetch(LATEST).and_then(|b| String::from_utf8(b).map_err(|_| UpdateFail::Bad)) {
+    let body = match latest(fetch) {
         Ok(body) => body,
         Err(e) => return (UpdateEvent::Failed(e), None),
     };
@@ -422,6 +429,27 @@ pub fn check_editions_with(
         ..r
     });
     (check_body(&body, running), other)
+}
+
+/// The first of the addresses with a release to read. When none has one, what went wrong at the
+/// first.
+fn latest(
+    fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
+) -> Result<String, UpdateFail> {
+    let mut read = |url: &str| {
+        let body = String::from_utf8(fetch(url)?).map_err(|_| UpdateFail::Bad)?;
+        // The device makes no difference to whether it can be read.
+        parse_release(&body, Device::H700).map(|_| body)
+    };
+    let first = match read(LATEST) {
+        // The clock is as wrong for the others.
+        Err(e) if e != UpdateFail::Clock => e,
+        done => return done,
+    };
+    LATEST_NEXT
+        .iter()
+        .find_map(|url| read(url).ok())
+        .ok_or(first)
 }
 
 fn check_body(body: &str, running: Running) -> UpdateEvent {

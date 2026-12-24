@@ -250,6 +250,50 @@ fn a_card_on_the_old_numbers_takes_the_new_ones() {
     assert!(matches!(again, UpdateEvent::UpToDate), "{again:?}");
 }
 
+/// A check where only the addresses in `there` answer, and what was asked for.
+fn check_at(there: &[(&str, String)], gone: UpdateFail) -> (UpdateEvent, Vec<String>) {
+    let mut asked = Vec::new();
+    let mut fetch = |url: &str| {
+        asked.push(url.to_string());
+        let found = there.iter().find(|(at, _)| *at == url);
+        found.map(|(_, b)| b.clone().into_bytes()).ok_or(gone.clone())
+    };
+    let event = check_with(4_000_000_000, &mut fetch, slot_only("3.4.3"));
+    (event, asked)
+}
+
+/// slotPlus 3.4.3: the repository is to be renamed, and Pages leaves nothing at the old address.
+#[test]
+fn a_check_goes_on_to_the_new_names_address_when_the_old_one_is_gone() {
+    use slot::update::{LATEST, LATEST_NEXT};
+    let json = || release_json("v4.0.0", slot::edition::ZIP, DIGEST);
+    let found = |e: &UpdateEvent| matches!(e, UpdateEvent::Available(o) if o[0].version == "4.0.0");
+
+    let (event, asked) = check_at(&[(LATEST, json())], UpdateFail::Offline);
+    assert!(found(&event), "{event:?}");
+    assert_eq!(asked, [LATEST], "the old address answers for as long as it's there");
+
+    for (i, url) in LATEST_NEXT.iter().enumerate() {
+        let (event, asked) = check_at(&[(url, json())], UpdateFail::Offline);
+        assert!(found(&event), "{url}: {event:?}");
+        assert_eq!(asked.len(), i + 2);
+    }
+    // A page of another kind at the old address counts as gone.
+    let page = (LATEST, "<html></html>".to_string());
+    let (event, _) = check_at(&[page, (LATEST_NEXT[0], json())], UpdateFail::Offline);
+    assert!(found(&event), "{event:?}");
+}
+
+#[test]
+fn a_check_fails_only_when_no_address_answers() {
+    let (event, asked) = check_at(&[], UpdateFail::Offline);
+    assert_eq!(event, UpdateEvent::Failed(UpdateFail::Offline));
+    assert_eq!(asked.len(), 3);
+    let (event, asked) = check_at(&[], UpdateFail::Clock);
+    assert_eq!(event, UpdateEvent::Failed(UpdateFail::Clock));
+    assert_eq!(asked.len(), 1, "a wrong clock is wrong for all of them");
+}
+
 #[test]
 fn an_update_comes_from_slotplus_and_never_from_slot() {
     assert_eq!(slot::update::LATEST, "https://nelynes.github.io/slotPlus/versions.json");
