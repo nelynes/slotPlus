@@ -144,6 +144,11 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::RommPair,
             QuickRow::RommDisconnect,
             QuickRow::Apps,
+            QuickRow::Achievements,
+            QuickRow::RaUsername,
+            QuickRow::RaPassword,
+            QuickRow::RaDownload,
+            QuickRow::AchievementList,
         ]
     );
     for page in [
@@ -372,12 +377,12 @@ fn fetch_legends_are_built_like_the_other_prompts() {
 }
 
 #[test]
-fn fetch_art_sits_below_romm_on_the_tools_page() {
+fn fetch_art_sits_below_retroachievements_on_the_tools_page() {
     assert_eq!(
         slot_ui::QuickRow::NETWORK.last(),
         Some(&slot_ui::QuickRow::CheckUpdates)
     );
-    assert_eq!(slot_ui::QuickRow::NETWORK[2], slot_ui::QuickRow::FetchArt);
+    assert_eq!(slot_ui::QuickRow::NETWORK[3], slot_ui::QuickRow::FetchArt);
     assert_eq!(slot_ui::QuickRow::FetchArt.label(), "Fetch Missing Art");
     assert!(slot_ui::QuickRow::FetchArt.opens());
 }
@@ -487,7 +492,7 @@ fn a_taller_canvas_shows_more_rows_at_the_same_height() {
 }
 
 fn tools_labels() -> Vec<&'static str> {
-    let mut labels = vec!["Gamebit", "RomM", "Fetch Missing Art"];
+    let mut labels = vec!["Gamebit", "RomM", "RetroAchievements", "Fetch Missing Art"];
     if cfg!(feature = "nds") {
         labels.push("Fetch Box Art");
     }

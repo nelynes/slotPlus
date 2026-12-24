@@ -390,6 +390,7 @@ fn tools_holds_the_online_tools() {
         [
             QuickRow::Server,
             QuickRow::Romm,
+            QuickRow::Achievements,
             QuickRow::FetchArt,
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt,
@@ -401,6 +402,7 @@ fn tools_holds_the_online_tools() {
         [
             "Gamebit",
             "RomM",
+            "RetroAchievements",
             "Fetch Missing Art",
             #[cfg(feature = "nds")]
             "Fetch Box Art",
@@ -1418,4 +1420,160 @@ fn the_menu_corners_print_in_white_in_light_mode() {
     a.apply(Action::QuickMenu);
     assert!(a.quick_menu().is_some());
     assert_eq!(a.status_ink(), slot_ui::footer_ink(false));
+}
+
+fn ra_file(d: &TempDir) -> String {
+    std::fs::read_to_string(d.path().join("Config/retroachievements.toml")).unwrap_or_default()
+}
+
+#[test]
+fn the_retroachievements_page_holds_the_account_mode_and_encore() {
+    assert_eq!(
+        QuickRow::ACHIEVEMENTS.map(QuickRow::label),
+        [
+            "Username",
+            "Password",
+            "Cheevo Mode",
+            "Encore",
+            "Download Achievement Sets"
+        ]
+    );
+    let (_d, mut a, _) = on_carousel();
+    open_at(&mut a, QuickRow::Achievements);
+    press(&mut a, Btn::A);
+    assert_eq!(a.quick_menu(), Some(QuickRow::RaUsername));
+    assert_eq!(
+        a.achievements_values()[..3],
+        ["Not Set", "Not Set", "Casual"]
+    );
+    assert_eq!(a.quick_value(QuickRow::RaEncore), Some(QuickValue::Off));
+    press(&mut a, Btn::B);
+    assert_eq!(a.quick_menu(), Some(QuickRow::Achievements));
+}
+
+#[test]
+fn the_username_is_typed_on_the_keyboard_and_reaches_the_file() {
+    let (d, mut a, _) = on_carousel();
+    std::fs::write(
+        d.path().join("Config/retroachievements.toml"),
+        "# mine\nusername = \"Player\"\ntoken = \"old\"\n",
+    )
+    .unwrap();
+    open_at(&mut a, QuickRow::RaUsername);
+    press(&mut a, Btn::A);
+    assert!(a.keyboard().is_some(), "Username opens the keyboard");
+    // The keyboard starts with the name already there; Start is Done.
+    press(&mut a, Btn::Start);
+    assert!(a.keyboard().is_none());
+    assert!(
+        ra_file(&d).contains("token = \"old\""),
+        "an unchanged name leaves the file be"
+    );
+    assert!(!a.take_achievements_changed());
+    press(&mut a, Btn::A);
+    press(&mut a, Btn::Y);
+    assert!(a.keyboard().is_none(), "Y cancels");
+    assert_eq!(a.quick_menu(), Some(QuickRow::RaUsername));
+}
+
+#[test]
+fn a_password_is_never_shown_and_turns_achievements_on() {
+    let (d, mut a, _) = on_carousel();
+    open_at(&mut a, QuickRow::RaPassword);
+    press(&mut a, Btn::A);
+    assert!(a.keyboard().is_some());
+    press(&mut a, Btn::X);
+    press(&mut a, Btn::Start);
+    assert!(a.keyboard().is_none());
+    let text = ra_file(&d);
+    assert!(
+        text.contains("password = \" \"") && text.contains("enabled = true"),
+        "{text}"
+    );
+    assert_eq!(a.achievements_values()[1], "Set");
+    assert!(
+        a.take_achievements_changed(),
+        "the service starts again with it"
+    );
+}
+
+#[test]
+fn encore_flips_with_a_or_left_and_right() {
+    let (d, mut a, _) = on_carousel();
+    open_at(&mut a, QuickRow::RaEncore);
+    press(&mut a, Btn::A);
+    assert_eq!(a.quick_value(QuickRow::RaEncore), Some(QuickValue::On));
+    assert!(ra_file(&d).contains("encore = true"));
+    press(&mut a, Btn::Right);
+    assert_eq!(a.quick_value(QuickRow::RaEncore), Some(QuickValue::Off));
+    assert!(ra_file(&d).contains("encore = false"));
+    // Cheevo Mode stays Casual.
+    press(&mut a, Btn::Up);
+    assert_eq!(a.quick_menu(), Some(QuickRow::RaMode));
+    press(&mut a, Btn::A);
+    press(&mut a, Btn::Right);
+    assert_eq!(a.achievements_values()[2], "Casual");
+}
+
+#[test]
+fn download_achievement_sets_reads_out_the_scan_and_b_stops_it() {
+    use slot_achievements::{ScanReport, ScanState};
+    assert_eq!(
+        QuickRow::ACHIEVEMENT_SETS.map(QuickRow::label),
+        ["Status", "Systems", "Sets", "No Achievements", "Badges"]
+    );
+    let (_d, mut a, _) = on_carousel();
+    open_at(&mut a, QuickRow::RaDownload);
+    press(&mut a, Btn::A);
+    assert_eq!(a.quick_menu(), Some(QuickRow::RaSetsStatus));
+    // No Wi-Fi here, so nothing is asked of the worker.
+    assert_eq!(
+        a.achievements_values()[3..],
+        ["Wi-Fi Is Off", "-", "0 new, 0 already", "0", "0 new"]
+    );
+    assert_eq!(a.take_ra_scan_command(), None);
+    // The pointer stays put: the page is read, not chosen from.
+    press(&mut a, Btn::Down);
+    press(&mut a, Btn::A);
+    assert_eq!(a.quick_menu(), Some(QuickRow::RaSetsStatus));
+    a.set_ra_scan_report(ScanReport {
+        state: ScanState::Running,
+        game: "Pokemon - Crystal Version (USA, Europe) (Rev 1)".into(),
+        system: 2,
+        systems: 3,
+        new: 100,
+        already: 1,
+        none: 61,
+        failed: 0,
+        badges: 1200,
+        ..ScanReport::default()
+    });
+    let values = a.achievements_values();
+    assert_eq!(
+        values[4..],
+        ["2 of 3", "100 new, 1 already", "61", "1200 new"]
+    );
+    assert!(
+        values[3].starts_with("Pokemon") && values[3].chars().count() <= 26,
+        "{}",
+        values[3]
+    );
+    // B stops it and stays to show what was saved; B again goes back.
+    press(&mut a, Btn::B);
+    assert_eq!(
+        a.take_ra_scan_command(),
+        Some(slot::app::RaScanCommand::Stop)
+    );
+    assert_eq!(a.quick_menu(), Some(QuickRow::RaSetsStatus));
+    a.set_ra_scan_report(ScanReport {
+        state: ScanState::Stopped,
+        ..ScanReport::default()
+    });
+    assert_eq!(a.achievements_values()[3], "Stopped");
+    // X does nothing before a run has been asked for (no Wi-Fi here)...
+    press(&mut a, Btn::X);
+    assert_eq!(a.take_ra_scan_command(), None);
+    press(&mut a, Btn::B);
+    assert_eq!(a.quick_menu(), Some(QuickRow::RaDownload));
+    assert_eq!(a.take_ra_scan_command(), None);
 }

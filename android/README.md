@@ -52,3 +52,10 @@ close to it so new upstream work can be merged.
   game made to be held on its side fills the screen that way, and SELECT stands it up.
   `Config/lynx_rotation.txt` can say how a game is turned, as in slotPlus. The core is Beetle Lynx,
   built from `cores/lynx`.
+- **RetroAchievements:** Settings → Tools → RetroAchievements takes a username and password, and
+  Download Achievement Sets gets the sets for the games on the card. Every system but Pokémon mini
+  earns, in casual mode, on either core and offline too. A gold trophy on the shelf marks a game with
+  a set. The list is Achievements in a game's menu, or SELECT on a cart opened with START (Game Boy
+  and Game Boy Advance games only, as the others have no board to open). Android is online during a
+  game too, but nothing is sent until the game is back on the shelf. How it works, and the
+  file on the card, are in `crates/slot-achievements/README.md`.

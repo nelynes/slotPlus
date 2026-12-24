@@ -1,6 +1,7 @@
 use crate::bitmaps::{button_legend, ButtonLegend};
 use crate::draw::{Canvas, Draw, TexId, OUT_H, OUT_W};
 use crate::icon::{Icon, WARNING_INK};
+use crate::lang::t;
 use crate::plate::{blit, word_face, word_ink, UndoFace, CAP_GAP, HINT_EDGE};
 use crate::power_menu::{MENU_H, MENU_INK, MENU_PAD, MENU_PX};
 use crate::slot_chrome::{opening, MOUTH_H};
@@ -103,10 +104,25 @@ pub enum QuickRow {
     RommDisconnect,
     Overlay,
     Apps,
+    /// The RetroAchievements page, and the rows on it.
+    Achievements,
+    RaUsername,
+    RaPassword,
+    RaMode,
+    RaEncore,
+    RaDownload,
+    /// What Download Achievement Sets shows while it runs.
+    RaSetsStatus,
+    RaSetsSystems,
+    RaSetsFound,
+    RaSetsNone,
+    RaSetsBadges,
+    /// The game's achievement set, from the in-game menu.
+    AchievementList,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 92 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 104 + cfg!(feature = "nds") as usize] = [
         QuickRow::Screen,
         QuickRow::DateTime,
         QuickRow::About,
@@ -201,6 +217,18 @@ impl QuickRow {
         QuickRow::RommDisconnect,
         QuickRow::Overlay,
         QuickRow::Apps,
+        QuickRow::Achievements,
+        QuickRow::RaUsername,
+        QuickRow::RaPassword,
+        QuickRow::RaMode,
+        QuickRow::RaEncore,
+        QuickRow::RaDownload,
+        QuickRow::RaSetsStatus,
+        QuickRow::RaSetsSystems,
+        QuickRow::RaSetsFound,
+        QuickRow::RaSetsNone,
+        QuickRow::RaSetsBadges,
+        QuickRow::AchievementList,
     ];
 
     pub const MAIN: [QuickRow; 6] = [
@@ -224,13 +252,32 @@ impl QuickRow {
 
     pub const WIFI: [QuickRow; 2] = [QuickRow::WifiPower, QuickRow::Networks];
 
-    pub const NETWORK: [QuickRow; 4 + cfg!(feature = "nds") as usize] = [
+    pub const NETWORK: [QuickRow; 5 + cfg!(feature = "nds") as usize] = [
         QuickRow::Server,
         QuickRow::Romm,
+        QuickRow::Achievements,
         QuickRow::FetchArt,
         #[cfg(feature = "nds")]
         QuickRow::FetchBoxArt,
         QuickRow::CheckUpdates,
+    ];
+
+    /// Hardcore needs a live connection and no save states, so Cheevo Mode is fixed at Casual.
+    pub const ACHIEVEMENTS: [QuickRow; 5] = [
+        QuickRow::RaUsername,
+        QuickRow::RaPassword,
+        QuickRow::RaMode,
+        QuickRow::RaEncore,
+        QuickRow::RaDownload,
+    ];
+
+    /// Download Achievement Sets, as it runs. Read-only: no pointer, every row lit.
+    pub const ACHIEVEMENT_SETS: [QuickRow; 5] = [
+        QuickRow::RaSetsStatus,
+        QuickRow::RaSetsSystems,
+        QuickRow::RaSetsFound,
+        QuickRow::RaSetsNone,
+        QuickRow::RaSetsBadges,
     ];
 
     pub const ROMM: [QuickRow; 8] = [
@@ -328,7 +375,7 @@ impl QuickRow {
         QuickRow::GbPalette,
     ];
 
-    pub const PLAY: [QuickRow; 8 + cfg!(feature = "nds") as usize] = [
+    pub const PLAY: [QuickRow; 9 + cfg!(feature = "nds") as usize] = [
         QuickRow::Resume,
         QuickRow::UndoSave,
         QuickRow::UndoLoad,
@@ -336,6 +383,7 @@ impl QuickRow {
         QuickRow::States,
         QuickRow::Screenshots,
         QuickRow::Guide,
+        QuickRow::AchievementList,
         #[cfg(feature = "nds")]
         QuickRow::Settings,
         QuickRow::ExitGame,
@@ -374,9 +422,21 @@ impl QuickRow {
             | QuickRow::Wifi
             | QuickRow::DateTime => &QuickRow::GENERAL,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
-            QuickRow::FetchArt | QuickRow::Romm | QuickRow::Server | QuickRow::CheckUpdates => {
-                &QuickRow::NETWORK
-            }
+            QuickRow::FetchArt
+            | QuickRow::Romm
+            | QuickRow::Server
+            | QuickRow::Achievements
+            | QuickRow::CheckUpdates => &QuickRow::NETWORK,
+            QuickRow::RaUsername
+            | QuickRow::RaPassword
+            | QuickRow::RaMode
+            | QuickRow::RaEncore
+            | QuickRow::RaDownload => &QuickRow::ACHIEVEMENTS,
+            QuickRow::RaSetsStatus
+            | QuickRow::RaSetsSystems
+            | QuickRow::RaSetsFound
+            | QuickRow::RaSetsNone
+            | QuickRow::RaSetsBadges => &QuickRow::ACHIEVEMENT_SETS,
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => &QuickRow::NETWORK,
             QuickRow::RommProtocol
@@ -398,6 +458,7 @@ impl QuickRow {
             | QuickRow::States
             | QuickRow::Screenshots
             | QuickRow::Guide
+            | QuickRow::AchievementList
             | QuickRow::Settings
             | QuickRow::ExitGame => &QuickRow::PLAY,
             r if r.game_button().is_some() => &QuickRow::CONTROLS,
@@ -425,6 +486,8 @@ impl QuickRow {
             QuickRow::Theme => Some(QuickRow::General),
             QuickRow::Server => Some(QuickRow::Network),
             QuickRow::RommProtocol => Some(QuickRow::Romm),
+            QuickRow::RaUsername => Some(QuickRow::Achievements),
+            QuickRow::RaSetsStatus => Some(QuickRow::RaDownload),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
             QuickRow::ControlsShelf => Some(QuickRow::Controls),
             QuickRow::ShelfPrev => Some(QuickRow::ControlsShelf),
@@ -453,6 +516,8 @@ impl QuickRow {
             QuickRow::General => Some(QuickRow::GENERAL[0]),
             QuickRow::Network => Some(QuickRow::NETWORK[0]),
             QuickRow::Romm => Some(QuickRow::ROMM[0]),
+            QuickRow::Achievements => Some(QuickRow::ACHIEVEMENTS[0]),
+            QuickRow::RaDownload => Some(QuickRow::ACHIEVEMENT_SETS[0]),
             QuickRow::Wifi => Some(QuickRow::WIFI[0]),
             QuickRow::Controls => Some(QuickRow::CONTROL_PAGES[0]),
             QuickRow::ControlsShelf => Some(QuickRow::SHELF_KEYS[0]),
@@ -519,6 +584,18 @@ impl QuickRow {
             QuickRow::CheckUpdates => "Check for Updates",
             QuickRow::Server => "Gamebit",
             QuickRow::Romm => "RomM",
+            QuickRow::Achievements => "RetroAchievements",
+            QuickRow::AchievementList => "Achievements",
+            QuickRow::RaUsername => "Username",
+            QuickRow::RaPassword => "Password",
+            QuickRow::RaMode => "Cheevo Mode",
+            QuickRow::RaEncore => "Encore",
+            QuickRow::RaDownload => "Download Achievement Sets",
+            QuickRow::RaSetsStatus => "Status",
+            QuickRow::RaSetsSystems => "Systems",
+            QuickRow::RaSetsFound => "Sets",
+            QuickRow::RaSetsNone => "No Achievements",
+            QuickRow::RaSetsBadges => "Badges",
             QuickRow::RommProtocol => "Protocol",
             QuickRow::RommServer | QuickRow::RommPairedServer => "Server",
             QuickRow::RommPort => "Port",
@@ -614,6 +691,11 @@ impl QuickRow {
                 | QuickRow::CheckUpdates
                 | QuickRow::Server
                 | QuickRow::Romm
+                | QuickRow::Achievements
+                | QuickRow::AchievementList
+                | QuickRow::RaUsername
+                | QuickRow::RaPassword
+                | QuickRow::RaDownload
                 | QuickRow::RommServer
                 | QuickRow::RommPort
                 | QuickRow::RommPair
@@ -1049,6 +1131,8 @@ pub fn core_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
             true,
         ),
         with_hint(button_face(ButtonLegend::A), "Choose", hint, false),
+        // SELECT prints the game's achievement set.
+        with_hint(button_face(ButtonLegend::Select), "Print", hint, false),
     ]
 }
 
@@ -1126,20 +1210,67 @@ pub fn fetch_legends(ink: [u8; 3]) -> UndoFace {
     with_hint(button_face(ButtonLegend::B), "Stop", Some(ink), true)
 }
 
-pub fn print_stop_legend(ink: [u8; 3]) -> UndoFace {
-    let (src, w, h) = button_legend(ButtonLegend::B);
+fn small_button(which: ButtonLegend) -> UndoFace {
+    let (src, w, h) = button_legend(which);
     let side = PRINT_STOP_BUTTON;
     let rgba = crate::art::cover_rgba(src, w, h, side, side).unwrap_or_default();
-    let button = UndoFace {
+    UndoFace {
         rgba,
         w: side,
         h: side,
-    };
-    with_hint(button, "Stop", Some(ink), true)
+    }
+}
+
+pub fn print_stop_legend(ink: [u8; 3]) -> UndoFace {
+    with_hint(small_button(ButtonLegend::B), "Stop", Some(ink), true)
+}
+
+/// The achievement printout's own legends, printed on the paper: Up/Down to
+/// scroll a long list, and B to put it away.
+pub fn print_list_legends(ink: [u8; 3]) -> [UndoFace; 2] {
+    let pair = up_down_pair();
+    let h = PRINT_STOP_BUTTON;
+    let w = (pair.w as f32 * h as f32 / pair.h as f32).round() as u32;
+    let rgba = crate::art::cover_rgba(&pair.rgba, pair.w, pair.h, w, h).unwrap_or_default();
+    let small = UndoFace { rgba, w, h };
+    [
+        with_hint(small, t("Scroll"), Some(ink), true),
+        with_hint(small_button(ButtonLegend::B), t("Done"), Some(ink), true),
+    ]
+}
+
+/// Y Easy Read, on an achievement list's sheet.
+pub fn print_easy_legend(ink: [u8; 3]) -> UndoFace {
+    with_hint(
+        small_button(ButtonLegend::Y),
+        t("Easy Read"),
+        Some(ink),
+        true,
+    )
+}
+
+/// The readable list's legends: Scroll, Y Paper, B Done.
+pub fn print_easy_back_legends(ink: [u8; 3]) -> Vec<UndoFace> {
+    let [scroll, done] = print_list_legends(ink);
+    vec![
+        scroll,
+        with_hint(small_button(ButtonLegend::Y), t("Paper"), Some(ink), true),
+        done,
+    ]
 }
 
 pub fn fetch_skip_legend(ink: [u8; 3]) -> UndoFace {
     with_hint(button_face(ButtonLegend::X), "Skip", Some(ink), false)
+}
+
+/// Download Achievement Sets' X, which downloads every set again.
+pub fn ra_refresh_legend(ink: [u8; 3]) -> UndoFace {
+    with_hint(
+        button_face(ButtonLegend::X),
+        t("Refresh All"),
+        Some(ink),
+        false,
+    )
 }
 
 const PRINT_STOP_BUTTON: u32 = 24;
@@ -1325,6 +1456,9 @@ pub struct QuickMenu<'a> {
     pub wallpaper: Option<[(TexId, u32, u32); 2]>,
     pub networks: Option<[(TexId, u32, u32); 2]>,
     pub romm: [Option<[(TexId, u32, u32); 2]>; 4],
+    /// The RetroAchievements page's Username, Password and Cheevo Mode values, then Download
+    /// Achievement Sets' five.
+    pub achievements: [Option<[(TexId, u32, u32); 2]>; 8],
     pub faces: Option<&'a QuickMenuFaces>,
     pub ground: Option<MenuGround>,
     pub palette: Option<[(TexId, u32, u32); 2]>,
@@ -1372,7 +1506,9 @@ impl QuickMenu<'_> {
         let (start, len) = quick_window(self.canvas, self.row, self.hidden);
         for row in shown.into_iter().skip(start).take(len) {
             let y = quick_row_top_at(self.canvas, row, self.row, self.hidden) + TYPE_DROP;
-            let lit = row == self.row;
+            // Download Achievement Sets is read out, not chosen from: all lit, no pointer.
+            let report = row.page() == QuickRow::ACHIEVEMENT_SETS;
+            let lit = row == self.row || report;
             let mut label_end = QUICK_LABEL_X;
             if let Some(&(tex, w, h)) = faces.labels.get(row.index()).map(|l| &l[lit as usize]) {
                 let x = match row.centred() {
@@ -1381,7 +1517,7 @@ impl QuickMenu<'_> {
                 };
                 label_end = x + w as f32 - pad;
                 push(out, tex, x, y, w, h);
-                if lit {
+                if lit && !report {
                     let (tex, pw, ph) = faces.pointer;
                     let px = x + pad - POINTER_GAP - pw as f32;
                     push(out, tex, px, y - POINTER_BLEED as f32, pw, ph);
@@ -1397,6 +1533,15 @@ impl QuickMenu<'_> {
                 }
                 QuickRow::RommPort => self.romm[2].map(|c| c[lit as usize]),
                 QuickRow::RommStatus => self.romm[3].map(|c| c[lit as usize]),
+                QuickRow::RaUsername => self.achievements[0].map(|c| c[lit as usize]),
+                QuickRow::RaPassword => self.achievements[1].map(|c| c[lit as usize]),
+                // Not something to change, so never lit.
+                QuickRow::RaMode => self.achievements[2].map(|c| c[0]),
+                QuickRow::RaSetsStatus => self.achievements[3].map(|c| c[1]),
+                QuickRow::RaSetsSystems => self.achievements[4].map(|c| c[1]),
+                QuickRow::RaSetsFound => self.achievements[5].map(|c| c[1]),
+                QuickRow::RaSetsNone => self.achievements[6].map(|c| c[1]),
+                QuickRow::RaSetsBadges => self.achievements[7].map(|c| c[1]),
                 QuickRow::Palette | QuickRow::GbPalette => self.palette.map(|c| c[lit as usize]),
                 QuickRow::Overlay => self.overlay.map(|c| c[lit as usize]),
                 _ if row.binds() => self

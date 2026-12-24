@@ -1066,3 +1066,108 @@ fn b_held_to_close_the_help_does_not_delete() {
     hold(&mut a, Btn::B, 1000);
     assert_eq!(a.keyboard().unwrap().text(), "secret99");
 }
+
+#[test]
+fn download_achievement_sets_starts_once_wifi_is_up_and_x_refreshes_all() {
+    use slot::app::RaScanCommand;
+    use slot_achievements::{ScanReport, ScanState};
+    let _g = serial();
+    let (_d, mut a, _log) = booted(Fake::joined());
+    common::connect(&mut a);
+    a.apply(Action::QuickMenu);
+    let mut path = vec![QuickRow::RaDownload];
+    while let Some(parent) = path.last().and_then(|r| r.parent()) {
+        path.push(parent);
+    }
+    for (depth, step) in path.iter().rev().enumerate() {
+        if depth > 0 {
+            press(&mut a, Btn::A);
+        }
+        for _ in 0..step.position(&a.hidden_rows()) {
+            press(&mut a, Btn::Down);
+        }
+    }
+    press(&mut a, Btn::A);
+    assert_eq!(a.quick_menu(), Some(QuickRow::RaSetsStatus));
+    settle(&mut a);
+    assert_eq!(a.take_ra_scan_command(), Some(RaScanCommand::Start));
+    // While it runs, X does nothing.
+    a.set_ra_scan_report(ScanReport {
+        state: ScanState::Running,
+        ..ScanReport::default()
+    });
+    press(&mut a, Btn::X);
+    assert_eq!(a.take_ra_scan_command(), None);
+    // Once it's done, X asks for every set again.
+    a.set_ra_scan_report(ScanReport {
+        state: ScanState::Done,
+        new: 2,
+        already: 99,
+        ..ScanReport::default()
+    });
+    assert_eq!(a.achievements_values()[5], "2 new, 99 already");
+    press(&mut a, Btn::X);
+    assert_eq!(a.take_ra_scan_command(), Some(RaScanCommand::Refresh));
+    assert_eq!(a.achievements_values()[5], "0 new, 0 refreshed");
+    a.set_ra_scan_report(ScanReport {
+        state: ScanState::Running,
+        refresh: true,
+        refreshed: 40,
+        ..ScanReport::default()
+    });
+    assert_eq!(a.achievements_values()[5], "0 new, 40 refreshed");
+    press(&mut a, Btn::B);
+    assert_eq!(a.take_ra_scan_command(), Some(RaScanCommand::Stop));
+}
+
+#[test]
+fn download_achievement_sets_picks_up_again_after_losing_the_connection() {
+    use slot::app::RaScanCommand;
+    use slot_achievements::{ScanReport, ScanState};
+    let _g = serial();
+    let (_d, mut a, _log) = booted(Fake::joined());
+    common::connect(&mut a);
+    a.apply(Action::QuickMenu);
+    let mut path = vec![QuickRow::RaDownload];
+    while let Some(parent) = path.last().and_then(|r| r.parent()) {
+        path.push(parent);
+    }
+    for (depth, step) in path.iter().rev().enumerate() {
+        if depth > 0 {
+            press(&mut a, Btn::A);
+        }
+        for _ in 0..step.position(&a.hidden_rows()) {
+            press(&mut a, Btn::Down);
+        }
+    }
+    press(&mut a, Btn::A);
+    settle(&mut a);
+    assert_eq!(a.take_ra_scan_command(), Some(RaScanCommand::Start));
+    // The connection went part way through: 3 sets and 2 badges saved, 40 to go.
+    let lost = ScanReport {
+        state: ScanState::Offline,
+        new: 3,
+        already: 10,
+        badges: 2,
+        ..ScanReport::default()
+    };
+    a.set_ra_scan_report(lost.clone());
+    let t = a.now();
+    a.tick_ms(t + 1_000);
+    assert_eq!(a.achievements_values()[3], "Trying Again Soon");
+    assert_eq!(a.take_ra_scan_command(), None);
+    a.set_ra_scan_report(lost);
+    a.tick_ms(t + 12_000);
+    assert_eq!(a.take_ra_scan_command(), Some(RaScanCommand::Start));
+    // The picked-up run counts the 3 as already; the page keeps them as new.
+    a.set_ra_scan_report(ScanReport {
+        state: ScanState::Done,
+        new: 4,
+        already: 13,
+        badges: 1,
+        ..ScanReport::default()
+    });
+    let values = a.achievements_values();
+    assert_eq!(values[5], "7 new, 10 already");
+    assert_eq!(values[7], "3 new");
+}

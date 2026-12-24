@@ -71,6 +71,8 @@ pub struct Frontend {
     gift_boxes: crate::unwrap_scene::GiftBoxes,
     print_stage: Option<std::sync::mpsc::Receiver<Option<crate::print_scene::StageArt>>>,
     print_stage_asked: bool,
+    achievements: crate::achievement_ui::Notifications,
+    quick_achievements: [QuickClock; 8],
     quick_clock: QuickClock,
     quick_network: QuickClock,
     quick_romm: [QuickClock; 4],
@@ -352,6 +354,24 @@ fn sync_server(
     }
 }
 
+/// The achievement printout's sheet, redrawn as its list scrolls.
+fn sync_set_print(
+    app: &mut App,
+    compositor: &mut Compositor,
+    tex: Option<crate::print_scene::PrintTextures>,
+) {
+    let (Some(have), Some(print)) = (tex, app.set_print_mut()) else {
+        return;
+    };
+    print.set_tex(have);
+    if let Some(sheet) = print.take_sheet() {
+        have.set_paper_face(compositor, &sheet);
+    }
+    if let Some(easy) = print.take_easy() {
+        have.set_easy_face(compositor, &easy);
+    }
+}
+
 fn sync_fetch_art(app: &mut App, compositor: &mut Compositor, st: &mut FetchSync) {
     use crate::fetch_art::FetchTex;
     use crate::fetch_faces::{FaceDone, FaceJob};
@@ -367,6 +387,9 @@ fn sync_fetch_art(app: &mut App, compositor: &mut Compositor, st: &mut FetchSync
         };
         let legends = [set(footer_ink(false)), set(footer_ink(true))];
         app.set_fetch_legends(legends);
+        let mut refresh = |ink| up(slot_ui::ra_refresh_legend(ink));
+        let refresh = [refresh(footer_ink(false)), refresh(footer_ink(true))];
+        app.set_ra_refresh_legend(refresh);
         let paper = compositor.create_texture(1, 1, &[0xf6, 0xf4, 0xef, 255]);
         app.set_fetch_paper(paper);
     }
@@ -637,6 +660,8 @@ impl Frontend {
             gift_boxes: Default::default(),
             print_stage: None,
             print_stage_asked: false,
+            achievements: crate::achievement_ui::Notifications::new(),
+            quick_achievements: Default::default(),
             quick_clock: QuickClock::default(),
             quick_network: QuickClock::default(),
             quick_romm: Default::default(),
@@ -1171,6 +1196,9 @@ impl Frontend {
     fn draw_screen_list(&mut self, compositor: &mut Compositor, screen: Screen) {
         self.draws.clear();
         self.session.app().draw_screen(screen, &mut self.draws);
+        if screen == Screen::Top {
+            self.achievements.draw(&self.session, &mut self.draws);
+        }
         if screen == Screen::Top || self.draws.iter().any(|d| matches!(d, Draw::Game)) {
             self.ds
                 .swap_game(&mut self.draws, &self.session, compositor, screen);
@@ -1244,6 +1272,7 @@ impl Frontend {
         sync_studio(self.session.app_mut(), compositor, &mut self.studio_sync);
         self.step_print_stage(compositor);
         sync_server(self.session.app_mut(), compositor, self.print_tex);
+        sync_set_print(self.session.app_mut(), compositor, self.print_tex);
         self.gift_boxes.sync(self.session.app_mut(), compositor);
         let stale = self.session.app_mut().take_stale_labels();
         if !stale.is_empty() {
@@ -1265,6 +1294,11 @@ impl Frontend {
         sync_quick_clock(self.session.app_mut(), compositor, &mut self.quick_clock);
         sync_quick_network(self.session.app_mut(), compositor, &mut self.quick_network);
         sync_quick_romm(self.session.app_mut(), compositor, &mut self.quick_romm);
+        sync_quick_achievements(
+            self.session.app_mut(),
+            compositor,
+            &mut self.quick_achievements,
+        );
         self.networks.sync(self.session.app_mut(), compositor);
         sync_quick_palette(self.session.app_mut(), compositor, &mut self.quick_palette);
         sync_wallpaper(self.session.app_mut(), compositor, &mut self.wallpaper);
@@ -1333,6 +1367,7 @@ impl Frontend {
             &mut self.switcher,
         );
         sync_guide(self.session.app_mut(), compositor, &mut self.guide_page);
+        self.achievements.update(&mut self.session, compositor);
         true
     }
 
@@ -1532,11 +1567,11 @@ impl Frontend {
     }
 
     pub fn powering_off(&self) -> bool {
-        self.session.app().ready_to_power_off()
+        self.session.app().ready_to_power_off() && self.session.achievement_flush_ready()
     }
 
     pub fn restarting(&self) -> bool {
-        self.session.app().ready_to_restart()
+        self.session.app().ready_to_restart() && self.session.achievement_flush_ready()
     }
 
     pub fn restart(&mut self) {
@@ -1554,7 +1589,7 @@ impl Frontend {
     }
 
     pub fn repairing(&self) -> bool {
-        self.session.app().ready_to_repair()
+        self.session.app().ready_to_repair() && self.session.achievement_flush_ready()
     }
 
     pub fn repair(&mut self) {
@@ -1579,6 +1614,8 @@ impl Frontend {
         self.session.app_mut().flush_resume();
         self.session.app_mut().settle_saves();
         self.session.app_mut().clear_loading_mark();
+        // Give an unlock earned just now a moment to reach the card.
+        self.session.flush_achievements(Duration::from_secs(2));
     }
 }
 
@@ -2395,6 +2432,29 @@ fn sync_quick_romm(app: &mut App, compositor: &mut Compositor, state: &mut [Quic
         slot.shown = text;
     }
     app.set_quick_romm_faces(faces);
+}
+
+/// The RetroAchievements page's Username, Password and Cheevo Mode values, and Download
+/// Achievement Sets' five.
+fn sync_quick_achievements(
+    app: &mut App,
+    compositor: &mut Compositor,
+    states: &mut [QuickClock; 8],
+) {
+    if app.quick_menu().is_none() {
+        return;
+    }
+    let texts = app.achievements_values();
+    if texts.iter().zip(states.iter()).all(|(t, s)| *t == s.shown) {
+        return;
+    }
+    let faces = std::array::from_fn(|i| {
+        let state = &mut states[i];
+        let face = quick_value_pair(compositor, &mut state.dim, &mut state.lit, &texts[i]);
+        state.shown.clone_from(&texts[i]);
+        Some(face)
+    });
+    app.set_quick_achievement_faces(faces);
 }
 
 fn sync_quick_palette(app: &mut App, compositor: &mut Compositor, state: &mut QuickPalette) {

@@ -11,7 +11,7 @@ host = ["dep:winit", "dep:cpal", "dep:gilrs", "slot-gfx/host"]
 device = ["slot-gfx/device"]
 android = []
 romm = []
-nds = ["slot-store/nds", "slot-ui/nds"]
+nds = ["slot-achievements/nds", "slot-store/nds", "slot-ui/nds"]
 
 [dependencies]
 slot-gfx = { path = "../slot-gfx", default-features = false }
@@ -20,6 +20,8 @@ slot-power = { path = "../slot-power" }
 slot-retro = { path = "../slot-retro" }
 slot-store = { path = "../slot-store" }
 slot-ui = { path = "../slot-ui" }
+slot-achievements = { path = "../slot-achievements" }
+fontdue = { workspace = true }
 winit = { workspace = true, optional = true }
 cpal = { workspace = true, optional = true }
 gilrs = { workspace = true, optional = true }

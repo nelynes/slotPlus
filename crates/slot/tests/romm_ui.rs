@@ -78,6 +78,7 @@ fn tools_lists_romm_after_gamebit() {
         [
             "Gamebit",
             "RomM",
+            "RetroAchievements",
             "Fetch Missing Art",
             #[cfg(feature = "nds")]
             "Fetch Box Art",

@@ -216,6 +216,16 @@ pub fn line_width(font: &Font, line: &str, px: f32, tracking: f32) -> f32 {
     w + tracking * (n as f32 - 1.0).max(0.0)
 }
 
+/// `text` wrapped to `max_w` as written (not upper-cased), with no tracking.
+pub fn wrap_plain(font: &Font, text: &str, px: f32, max_w: f32) -> Vec<String> {
+    wrap(font, text, px, 0.0, max_w, true)
+}
+
+/// How tall `lines` lines are at `px`.
+pub fn lines_height(font: &Font, px: f32, lines: usize) -> f32 {
+    block_height(font, px, lines)
+}
+
 pub(crate) fn tracking_for(px: f32) -> f32 {
     (px * 0.10).round()
 }

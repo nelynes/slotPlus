@@ -287,6 +287,19 @@ pub trait RetroCore: Send {
     fn lcd_icons(&self) -> u8 {
         0
     }
+    /// Copies memory into a buffer of ACHIEVEMENT_RAM_SIZE, indexed by RetroAchievements
+    /// addresses for `console` (its RetroAchievements console ID, 0 when unknown), and
+    /// returns the valid spans; absent memory is never treated as zero RAM.
+    /// Called only on the emulator thread, between frames.
+    fn achievement_memory(&self, _console: u32, _ram: &mut [u8]) -> crate::AchievementMemory {
+        crate::AchievementMemory::default()
+    }
+    /// For a console whose memory is too big to copy every frame (the DS), where the core keeps
+    /// each stretch of it, numbered as RetroAchievements numbers it. Valid until the game is
+    /// unloaded, and read only on the emulator thread, between frames.
+    fn achievement_spans(&self, _console: u32) -> Vec<crate::LiveSpan> {
+        Vec::new()
+    }
     fn set_touch(&mut self, _at: Option<(u8, u8)>) {}
     fn set_lid(&mut self, _shut: bool) {}
     fn takes_xy(&self) -> bool {

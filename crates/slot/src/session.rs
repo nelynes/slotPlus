@@ -13,7 +13,7 @@ pub const RUMBLE_MIN_MS: Millis = 100;
 pub const RUMBLE_MAX_MS: Millis = 150;
 
 use crate::android_device::{self, Hold};
-use crate::app::{App, Phase};
+use crate::app::{App, Phase, RaScanCommand};
 use crate::audio::{opened_sink, AudioSink, Ring, Sfx};
 use crate::core::{open_core, Opened};
 use crate::emu::{CoreState, EmuHandle, Speed};
@@ -66,6 +66,10 @@ pub struct Session {
     fixed_present: bool,
     sunlight_sent: Option<u8>,
     buzz_ends: Option<Instant>,
+    achievements: slot_achievements::Service,
+    /// Whether the network was up last frame, so RetroAchievements hears when it comes back.
+    network_up: bool,
+    achievement_sets_seen: Option<u64>,
 }
 
 impl Session {
@@ -74,6 +78,7 @@ impl Session {
     }
 
     pub fn boot_with(root: PathBuf, sink: Box<dyn AudioSink>) -> Self {
+        let achievements = crate::achievement_service(&root);
         let mut session = Session {
             app: App::boot(&root),
             root,
@@ -101,6 +106,9 @@ impl Session {
             fixed_present: false,
             sunlight_sent: None,
             buzz_ends: None,
+            achievements,
+            network_up: false,
+            achievement_sets_seen: None,
         };
         // A game left running comes straight back. Its core loads on its own thread, so start it
         // now and let the card read overlap the rest of the boot. Waiting for the first update
@@ -117,9 +125,55 @@ impl Session {
         if rate == 0 {
             return;
         }
-        let mut samples = sfx.render(rate);
+        self.mix_sfx(sfx.render(rate));
+    }
+
+    /// Play samples already at the output's rate, at the current volume.
+    pub(crate) fn mix_sfx(&mut self, mut samples: Vec<i16>) {
+        if samples.is_empty() {
+            return;
+        }
         crate::audio::volume::apply(&mut samples, self.app.applied_volume());
-        ring.mix(&samples);
+        self.sink.ring().mix(&samples);
+    }
+
+    pub fn audio_ring(&self) -> std::sync::Arc<Ring> {
+        self.sink.ring()
+    }
+
+    pub fn take_achievement_notice(&self) -> Option<slot_achievements::Notice> {
+        self.achievements.take_notice()
+    }
+
+    /// True once, as the game in play's achievement set comes ready.
+    pub fn take_achievements_ready(&self) -> bool {
+        self.achievements.take_set_ready()
+    }
+
+    /// Whether the game in play has its achievements paused (PokeDaisy's Flight
+    /// Area set to Anywhere). None when it can't pause or has no set active.
+    pub fn achievements_paused(&self) -> Option<bool> {
+        self.achievements.paused()
+    }
+
+    pub fn achievement_flush_ready(&self) -> bool {
+        self.achievements.flush_ready()
+    }
+
+    pub fn flush_achievements(&self, within: Duration) {
+        self.achievements.flush_now(within);
+    }
+
+    pub fn achievement_sync_progress(&self) -> Option<u8> {
+        self.achievements.sync_progress()
+    }
+
+    pub fn achievement_sync_pending(&self) -> bool {
+        self.achievements.sync_pending()
+    }
+
+    pub fn achievement_sync_status(&self) -> slot_achievements::SyncStatus {
+        self.achievements.sync_status()
     }
 
     fn play_print_cue(&mut self, cue: Cue) {
@@ -144,10 +198,6 @@ impl Session {
 
     pub fn audio_queued(&self) -> usize {
         self.sink.ring().queued_frames()
-    }
-
-    pub fn audio_ring(&self) -> std::sync::Arc<Ring> {
-        self.sink.ring()
     }
 
     pub fn close_audio(&mut self) {
@@ -461,6 +511,7 @@ impl Session {
 
     pub fn update(&mut self, dt: f32) {
         self.bridge_link(|app| app.update(dt));
+        self.sync_achievements();
         self.sink.hold_open(self.app.headphones());
         if let Some(emu) = &self.emu {
             emu.set_volume(self.app.applied_volume());
@@ -700,6 +751,34 @@ impl Session {
         }
     }
 
+    fn sync_achievements(&mut self) {
+        let up = self.app.wifi_up();
+        if up && !self.network_up {
+            self.achievements.network_available();
+        }
+        self.network_up = up;
+        if self.app.take_achievements_changed() {
+            // The account or Encore changed in Settings: start again with the new file.
+            // Unlocks are already on the card, so nothing is lost.
+            self.achievements = crate::achievement_service(&self.root);
+            self.achievement_sets_seen = None;
+        }
+        match self.app.take_ra_scan_command() {
+            Some(RaScanCommand::Start) => self.achievements.start_scan(),
+            Some(RaScanCommand::Refresh) => self.achievements.start_refresh(),
+            Some(RaScanCommand::Stop) => self.achievements.stop_scan(),
+            None => {}
+        }
+        if self.app.ra_scan_started() {
+            self.app.set_ra_scan_report(self.achievements.scan_report());
+        }
+        let (changed, sets) = self.achievements.achievement_sets();
+        if self.achievement_sets_seen != Some(changed) {
+            self.achievement_sets_seen = Some(changed);
+            self.app.set_achievement_sets(sets);
+        }
+    }
+
     fn spawn_core(&mut self, stem: &str, serial: &'static str) {
         let Some((rom, platform)) = self
             .app
@@ -786,12 +865,20 @@ impl Session {
         let sav = self.app.card_read("save", loaded.sav);
         let resume = self.app.card_read("resume", loaded.resume);
         let (sav_unread, resume_unread) = (sav.is_none(), resume.is_none());
-        let (core, rom, sav, resume) = (
-            loaded.opened.core,
-            loaded.rom,
-            sav.flatten(),
-            resume.flatten(),
-        );
+        // Pokémon mini has no sets on RetroAchievements, and a linked game isn't tracked.
+        let tracked = crate::ACHIEVEMENTS
+            && loaded.player.is_none()
+            && matches!(
+                loaded.platform,
+                Platform::Gb | Platform::Gbc | Platform::Gba | Platform::Ws | Platform::Lynx
+            );
+        let core = match tracked {
+            true => self
+                .achievements
+                .wrap_for(loaded.opened.core, loaded.platform),
+            false => loaded.opened.core,
+        };
+        let (core, rom, sav, resume) = (core, loaded.rom, sav.flatten(), resume.flatten());
         let emu = match loaded.player.filter(|_| loaded.platform == Platform::Gba) {
             Some(p) => EmuHandle::spawn_linked(core, rom, ring, sav, resume, p),
             None => EmuHandle::spawn(core, rom, ring, sav, resume),

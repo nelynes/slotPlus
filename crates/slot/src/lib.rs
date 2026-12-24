@@ -5,6 +5,7 @@ macro_rules! eprintln {
     }};
 }
 
+mod achievement_ui;
 pub mod android_device;
 pub mod app;
 pub mod apps;
@@ -66,6 +67,7 @@ pub mod root;
 pub mod screen;
 pub mod server;
 pub mod session;
+pub mod set_print;
 pub mod shot_loader;
 pub mod shot_writer;
 pub mod state_writer;
@@ -80,3 +82,15 @@ pub mod video_mode;
 pub mod wallpaper;
 pub mod web_install;
 pub mod wifi;
+
+/// RetroAchievements. Switched off, the service never starts, no game is tracked, and their
+/// page in Settings won't open.
+pub const ACHIEVEMENTS: bool = true;
+
+/// The RetroAchievements service, or one that does nothing while they're switched off.
+pub(crate) fn achievement_service(root: &std::path::Path) -> slot_achievements::Service {
+    match ACHIEVEMENTS {
+        true => slot_achievements::Service::start(root.to_path_buf()),
+        false => slot_achievements::Service::off(),
+    }
+}

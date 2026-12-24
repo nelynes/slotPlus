@@ -34,7 +34,7 @@ fn android_shows_general_controls_tools_and_about() {
     );
     assert_eq!(
         QuickRow::Server.shown(&hidden),
-        [QuickRow::Server, QuickRow::FetchArt]
+        [QuickRow::Server, QuickRow::Achievements, QuickRow::FetchArt]
     );
 }
 

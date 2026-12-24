@@ -728,3 +728,31 @@ fn a_refused_double_tap_in_the_menu_with_no_states_stays_on_a_shown_row() {
     assert!(matches!(a.phase(), Phase::Playing { .. }));
     cursor_on_a_shown_row(&a);
 }
+
+/// Achievements in the in-game menu, for a game whose set is on the card,
+/// opens the set's printout over the paused game; B puts it away, back to the menu.
+#[test]
+fn achievements_shows_the_sets_printout_only_for_a_game_with_a_set() {
+    let (d, mut a) = playing();
+    assert!(
+        a.in_game_hidden().contains(&QuickRow::AchievementList),
+        "no set on the card: no row"
+    );
+    let rom = d.path().join("Games/GBA/Emerald.gba");
+    a.set_achievement_sets(std::sync::Arc::new([rom].into_iter().collect()));
+    go_to(&mut a, QuickRow::AchievementList);
+    assert!(a.set_print().is_none());
+    press(&mut a, Btn::A);
+    assert!(a.set_print().is_some(), "the printout comes up");
+    assert_eq!(
+        a.in_game_menu(),
+        Some(QuickRow::AchievementList),
+        "over the menu"
+    );
+    press(&mut a, Btn::B);
+    assert_eq!(
+        a.in_game_menu(),
+        Some(QuickRow::AchievementList),
+        "B is the printout's, not the menu's"
+    );
+}

@@ -21,12 +21,15 @@ mod guide;
 mod hud;
 mod icon;
 mod keyboard;
+pub mod lang;
 mod link_art;
 mod network_menu;
 mod plate;
 mod polaroids;
 mod power_menu;
+pub mod printout;
 mod quick_menu;
+pub mod readable;
 mod rebuild;
 mod receipt;
 mod refusal;
@@ -90,7 +93,10 @@ pub use clock::{
 };
 pub use draw::{Canvas, Draw, TexId, OUT_H, OUT_W};
 pub use edit_text::{heading_text_face, stack_name_face};
-pub use footer::{draw_corners, draw_footer, draw_wifi_icon, footer_y, Printed, FOOTER_Y};
+pub use footer::{
+    draw_corners, draw_footer, draw_footer_sync, draw_wifi_icon, footer_y, sync_icon_face,
+    trophy_spot, Printed, SyncIndicator, FOOTER_Y, SYNC_PX, TROPHY_PX,
+};
 pub use guide::{
     cell, fitting_zoom, guide_help_face, mono_font, page_box, Guide, GuideGlyphs, GuideView,
     GUIDE_COLUMNS, GUIDE_HELP_HINT, GUIDE_HELP_TITLE, GUIDE_HINTS, GUIDE_ZOOMS, PAN_COLS,
@@ -99,7 +105,10 @@ pub use hud::{
     badge_at, ff_badge, footer_ink, FfState, Hud, HudKind, LinkBadge, Millis, ALARM_BAND_H,
     HUD_ICON_PX, HUD_INK, HUD_MS, LINK_HOST_INK, LINK_JOIN_INK, PLATE_H,
 };
-pub use icon::{badge_face, heart_face, icon_box, icon_face, warm_fonts, Badge, Icon};
+pub use icon::{
+    achievement_icon_face, badge_face, heart_face, icon_box, icon_face, ra_trophy_face, warm_fonts,
+    Badge, Icon,
+};
 pub use keyboard::{
     draw_keyboard, draw_keyboard_legends, key_rect, keyboard_cap_faces, keyboard_faces,
     keyboard_help_columns, keyboard_help_face, keyboard_text_face, Cap, KeyTex, Keyboard,
@@ -130,9 +139,10 @@ pub use quick_menu::{
     fetch_choice_legends, fetch_legends, fetch_skip_legend, link_button_legends,
     picking_legend_faces, print_stop_legend, prompt_legends, quick_description_face,
     quick_label_face, quick_legend_faces, quick_pointer_face, quick_row_top, quick_row_top_at,
-    quick_scroll, quick_value_face, quick_warning_value_face, quick_window, repair_legends,
-    studio_legend, update_legends, visible_rows, MenuGround, QuickMenu, QuickMenuFaces, QuickRow,
-    QuickScroll, QuickValue, StudioGlyph, QUICK_EDGE, QUICK_LABEL_X, QUICK_PITCH, QUICK_VISIBLE,
+    quick_scroll, quick_value_face, quick_warning_value_face, quick_window, ra_refresh_legend,
+    repair_legends, studio_legend, update_legends, visible_rows, MenuGround, QuickMenu,
+    QuickMenuFaces, QuickRow, QuickScroll, QuickValue, StudioGlyph, QUICK_EDGE, QUICK_LABEL_X,
+    QUICK_PITCH, QUICK_VISIBLE,
 };
 pub use rebuild::{headline_face, rebuild_count_face, rebuild_title_face, RebuildScreen};
 pub use receipt::{receipt_blank, receipt_blank_at, receipt_face, receipt_face_at, ReceiptText};

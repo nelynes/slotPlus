@@ -11,6 +11,7 @@ use crate::core::{c_path, AvInfo, ButtonMask, CoreError, RetroCore, GBA_H, GBA_W
 use crate::ffi::*;
 use crate::link::Link;
 use crate::rumble::Rumble;
+use crate::{AchievementMemory, ACHIEVEMENT_RAM_SIZE};
 
 static LIVE: AtomicBool = AtomicBool::new(false);
 
@@ -61,6 +62,8 @@ struct Host {
     options: std::collections::HashMap<String, std::ffi::CString>,
     options_dirty: bool,
     declared: std::collections::HashMap<String, Vec<String>>,
+    /// The core's memory map (SET_MEMORY_MAPS), for RetroAchievements.
+    memory: Vec<MemoryDescriptor>,
 }
 
 thread_local! {
@@ -237,6 +240,25 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
             }
             let cb = std::ptr::read(data as *const AudioBufferStatusCallback);
             with_host(|h| h.audio_status = cb.callback).is_some()
+        }
+        SET_MEMORY_MAPS => {
+            if data.is_null() {
+                return false;
+            }
+            let map = &*(data as *const MemoryMap);
+            if map.num_descriptors > 1024 || (map.num_descriptors > 0 && map.descriptors.is_null())
+            {
+                return false;
+            }
+            with_host(|h| {
+                h.memory = if map.num_descriptors == 0 {
+                    Vec::new()
+                } else {
+                    std::slice::from_raw_parts(map.descriptors, map.num_descriptors as usize)
+                        .to_vec()
+                };
+            })
+            .is_some()
         }
         SET_NETPACKET_INTERFACE => {
             if data.is_null() {
@@ -651,6 +673,7 @@ impl LibretroCore {
                 .collect(),
             options_dirty: false,
             declared: std::collections::HashMap::new(),
+            memory: Vec::new(),
         });
         unsafe {
             let _a = Active::bind(&mut host);
@@ -726,6 +749,83 @@ impl Drop for LibretroCore {
 }
 
 impl RetroCore for LibretroCore {
+    fn achievement_memory(&self, console: u32, ram: &mut [u8]) -> AchievementMemory {
+        let mut valid = AchievementMemory::default();
+        if !self.loaded || ram.len() < ACHIEVEMENT_RAM_SIZE {
+            return valid;
+        }
+        // The other systems' cores hand over their RAM whole, laid out as
+        // RetroAchievements numbers it (`plain_spans`). A console it doesn't know, with no
+        // memory map, still gets the WonderSwan's layout, as before consoles were passed in.
+        let spans = plain_spans(console).or(self.host.memory.is_empty().then_some(WS_SPANS));
+        if let Some(spans) = spans {
+            let system = self.memory(MEMORY_SYSTEM_RAM);
+            let save = self.memory(MEMORY_SAVE_RAM);
+            return plain_layout(spans, system, save, ram);
+        }
+        let game_boy = self.host.memory.iter().any(|d| d.start == 0xc000);
+        // rcheevos consoleinfo.c: GB/GBC use native addresses plus fixed banks;
+        // GBA uses IWRAM, EWRAM, then SRAM. Echo RAM aliases the fixed WRAM banks.
+        // From Prashant Vaibhav's slot fork (pvaibhav/slot), GPL-3.0.
+        let regions: &[(usize, usize, usize)] = if game_boy {
+            &[
+                (0x0000, 0x0000, 0x4000),
+                (0x4000, 0x4000, 0x4000),
+                (0x8000, 0x8000, 0x2000),
+                (0xa000, 0xa000, 0x2000),
+                (0xc000, 0xc000, 0x1000),
+                (0xd000, 0xd000, 0x1000),
+                (0xc000, 0xe000, 0x1000),
+                (0xd000, 0xf000, 0x0e00),
+                (0xfe00, 0xfe00, 0x00a0),
+                (0xff00, 0xff00, 0x0080),
+                (0xff80, 0xff80, 0x007f),
+                (0xffff, 0xffff, 0x0001),
+                (0x10000, 0x10000, 0x6000),
+                (0x16000, 0x16000, 0x1e000),
+            ]
+        } else {
+            &[
+                (0x03000000, 0, 0x8000),
+                (0x02000000, 0x8000, 0x40000),
+                (0x0e000000, 0x48000, 0x10000),
+            ]
+        };
+        for &(physical, offset, size) in regions {
+            if let Some(d) =
+                self.host.memory.iter().find(|d| {
+                    d.start == physical && d.disconnect == 0 && !d.ptr.is_null() && d.len > 0
+                })
+            {
+                let n = d.len.min(size);
+                // The core owns the descriptors' memory until unload and no core function
+                // runs concurrently. `offset` is the libretro offset from ptr to the region.
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        (d.ptr as *const u8).add(d.offset),
+                        ram[offset..].as_mut_ptr(),
+                        n,
+                    );
+                }
+                valid.push(offset..offset + n);
+            } else if !game_boy && physical == 0x0e000000 {
+                let p = unsafe { (self.api.get_memory_data)(MEMORY_SAVE_RAM) };
+                let n = unsafe { (self.api.get_memory_size)(MEMORY_SAVE_RAM) }.min(size);
+                if !p.is_null() && n > 0 {
+                    unsafe {
+                        std::ptr::copy_nonoverlapping(
+                            p as *const u8,
+                            ram[offset..].as_mut_ptr(),
+                            n,
+                        );
+                    }
+                    valid.push(offset..offset + n);
+                }
+            }
+        }
+        valid
+    }
+
     fn set_option(&mut self, key: &str, value: &str) {
         LibretroCore::set_option(self, key, value);
     }
@@ -904,6 +1004,46 @@ impl RetroCore for LibretroCore {
     }
 }
 
+/// Where a core's system RAM and save RAM go in RetroAchievements' numbering, as
+/// (address, most bytes) for each, from rcheevos consoleinfo.c. `None` for save RAM means
+/// achievements never read it.
+type Spans = [(usize, usize); 2];
+
+const WS_SPANS: Spans = [(0, 0x10000), (0x10000, ACHIEVEMENT_RAM_SIZE - 0x10000)];
+
+fn plain_spans(console: u32) -> Option<Spans> {
+    Some(match console {
+        // Atari Lynx: 64 KB of RAM at 0x0000.
+        13 => [(0, 0x10000), (0, 0)],
+        // WonderSwan: internal RAM, then the cart's save RAM or EEPROM from 0x10000.
+        53 => WS_SPANS,
+        // Game Gear: 8 KB of RAM (0xc000 on the console), then the cart's RAM from 0x2000.
+        15 => [(0, 0x2000), (0x2000, 0x8000)],
+        // NeoGeo Pocket: the 16 KB of RAM at 0x4000 on the console.
+        14 => [(0, 0x4000), (0, 0)],
+        // PC Engine: the 8 KB of RAM (0x1f0000 on the console). HuCards save nothing it reads.
+        8 => [(0, 0x2000), (0, 0)],
+        _ => return None,
+    })
+}
+
+fn plain_layout(
+    spans: Spans,
+    system: Option<&[u8]>,
+    save: Option<&[u8]>,
+    ram: &mut [u8],
+) -> AchievementMemory {
+    let mut valid = AchievementMemory::default();
+    for (src, (offset, size)) in [system, save].into_iter().zip(spans) {
+        if let Some(src) = src {
+            let n = src.len().min(size);
+            ram[offset..offset + n].copy_from_slice(&src[..n]);
+            valid.push(offset..offset + n);
+        }
+    }
+    valid
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -933,7 +1073,51 @@ mod tests {
             options,
             options_dirty,
             declared: HashMap::new(),
+            memory: Vec::new(),
         })
+    }
+
+    #[test]
+    fn a_core_without_a_memory_map_lays_out_system_then_save_ram() {
+        let mut ram = vec![0u8; crate::ACHIEVEMENT_RAM_SIZE];
+        let system = vec![1u8; 0x4000];
+        let save = vec![2u8; 0x8000];
+        let valid = super::plain_layout(super::WS_SPANS, Some(&system), Some(&save), &mut ram);
+        let spans: Vec<_> = valid.regions().iter().map(|r| (r.start, r.len)).collect();
+        assert_eq!(spans, [(0, 0x4000), (0x10000, 0x8000)]);
+        assert_eq!((ram[0x3fff], ram[0x4000], ram[0x10000]), (1, 0, 2));
+        // The Lynx: 64 KB of RAM and nothing else.
+        let lynx = vec![3u8; 0x10000];
+        let valid =
+            super::plain_layout(super::plain_spans(13).unwrap(), Some(&lynx), None, &mut ram);
+        assert_eq!(valid.regions().len(), 1);
+        assert_eq!(valid.regions()[0].len, 0x10000);
+    }
+
+    #[test]
+    fn each_plain_console_lays_its_ram_out_as_retroachievements_numbers_it() {
+        let spans = |console, system: usize, save: usize| {
+            let mut ram = vec![0u8; crate::ACHIEVEMENT_RAM_SIZE];
+            let (a, b) = (vec![1u8; system], vec![2u8; save]);
+            let valid = super::plain_layout(
+                super::plain_spans(console).unwrap(),
+                Some(&a),
+                (save > 0).then_some(&b[..]),
+                &mut ram,
+            );
+            valid
+                .regions()
+                .iter()
+                .map(|r| (r.start, r.len))
+                .collect::<Vec<_>>()
+        };
+        // Game Gear: Gearsystem's 8 KB, then 32 KB of cart RAM at 0x2000.
+        assert_eq!(spans(15, 0x2000, 0x8000), [(0, 0x2000), (0x2000, 0x8000)]);
+        // NeoGeo Pocket: beetle-ngp's 16 KB and no save RAM.
+        assert_eq!(spans(14, 0x4000, 0), [(0, 0x4000)]);
+        // PC Engine: the 8 KB of RAM; the 2 KB of CD backup RAM is left out.
+        assert_eq!(spans(8, 0x2000, 0x800), [(0, 0x2000)]);
+        assert!(super::plain_spans(4).is_none());
     }
 
     /// What the game is shown and sees with its picture turned `rotation` quarters: a frame 3 wide

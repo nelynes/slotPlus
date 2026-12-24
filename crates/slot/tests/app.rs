@@ -2305,3 +2305,90 @@ fn the_shelf_name_is_set_at_the_letters_size_on_its_baseline() {
         "the shelf name left the title's baseline"
     );
 }
+
+#[test]
+fn select_on_the_opened_cart_prints_its_achievement_set_only_when_it_has_one() {
+    let (d, mut app) = on_shelf(&["Emerald", "Zzz"]);
+    fake_picker_faces(&mut app);
+    app.apply(Action::GbaDown(Btn::Start));
+    // With the cart open the gestures treat SELECT as a menu press, not a shelf tap.
+    assert_eq!(app.input_context(), slot_input::Context::Menu);
+    app.apply(Action::GbaDown(Btn::Select));
+    assert!(
+        app.set_print().is_none(),
+        "no set on the card, nothing to print"
+    );
+
+    let rom = d.path().join("Games/GBA/Emerald.gba");
+    app.set_achievement_sets(std::sync::Arc::new([rom].into_iter().collect()));
+    app.apply(Action::GbaDown(Btn::Select));
+    assert!(app.set_print().is_some(), "SELECT starts the printer");
+    // This card has no set after all: the printer gives up, and the cart stays open.
+    for _ in 0..400 {
+        app.update(0.05);
+        if app.set_print().is_none() {
+            break;
+        }
+        // The list is read on a worker.
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(app.set_print().is_none());
+    assert!(app.core_picker().is_some(), "back to the opened cart");
+}
+
+#[test]
+fn the_printer_takes_the_buttons_while_it_prints() {
+    let (d, mut app) = on_shelf(&["Emerald", "Zzz"]);
+    fake_picker_faces(&mut app);
+    app.apply(Action::GbaDown(Btn::Start));
+    let list = slot_ui::printout::PrintList {
+        game: "Emerald".into(),
+        printed: "16 NOV 2026".into(),
+        rows: Vec::new(),
+    };
+    app.print_set_with(slot_ui::printout::Printout::new(&list));
+    app.apply(Action::GbaDown(Btn::Right));
+    app.apply(Action::GbaDown(Btn::A));
+    app.apply(Action::GbaDown(Btn::B));
+    for _ in 0..200 {
+        app.update(0.05);
+    }
+    assert!(app.set_print().is_none(), "B put the print away");
+    assert!(app.core_picker().is_some(), "and left the cart open");
+    assert_eq!(
+        slot_store::core_for_platform(d.path(), "Emerald", Platform::Gba, Core::Mgba),
+        Core::Mgba,
+        "the presses went to the printer, not the chip"
+    );
+}
+
+/// Y on a laid-down achievement list brings up the readable list, and Y
+/// again takes it away; B from there puts it all away.
+#[test]
+fn y_on_an_achievement_list_brings_up_the_readable_list() {
+    let (_d, mut app) = on_shelf(&["Emerald", "Zzz"]);
+    fake_picker_faces(&mut app);
+    app.apply(Action::GbaDown(Btn::Start));
+    let list = slot_ui::printout::PrintList {
+        game: "Emerald".into(),
+        printed: "16 NOV 2026".into(),
+        rows: Vec::new(),
+    };
+    let readable = slot_ui::readable::Readable::new(&list);
+    app.print_set_with(slot_ui::printout::Printout::new(&list).larger(readable));
+    for _ in 0..200 {
+        app.update(0.05);
+        // The frontend puts each sheet on the paper; the printer waits for the first.
+        app.set_print_mut().unwrap().take_sheet();
+    }
+    app.apply(Action::GbaDown(Btn::Y));
+    assert!(app.set_print().unwrap().easy_on());
+    app.apply(Action::GbaDown(Btn::Y));
+    assert!(!app.set_print().unwrap().easy_on());
+    app.apply(Action::GbaDown(Btn::Y));
+    app.apply(Action::GbaDown(Btn::B));
+    for _ in 0..200 {
+        app.update(0.05);
+    }
+    assert!(app.set_print().is_none(), "B put it all away");
+}

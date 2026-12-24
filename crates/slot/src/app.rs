@@ -12,6 +12,7 @@ use slot_store::{
     SlotState, StateEntry, StateRing, Stretch, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX,
     BRIGHTNESS_MAX, DIM_MAX, RING_MAX, SUNLIGHT_MAX, VOLUME_MAX,
 };
+use slot_ui::lang::{t, tf};
 use slot_ui::{
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
     grown, lid_at, lid_from_shaped, lift_of, repeat_gap, seats, shelf_cart_shaped, BezelArt,
@@ -82,6 +83,9 @@ struct BindCapture {
     first: Option<Device>,
 }
 
+/// How long the connection has to be back before Download Achievement Sets picks up again
+/// after losing it.
+const RA_SCAN_RESUME_MS: Millis = 10_000;
 pub const INSERT_S: f32 = 0.73;
 const INSERT_HOLD_S: f32 = 0.28;
 
@@ -479,6 +483,8 @@ pub enum KeyboardFor {
     NetworkName,
     RommServer,
     RommPort,
+    AchievementsUser,
+    AchievementsPassword,
 }
 
 pub struct NetLegends {
@@ -489,6 +495,16 @@ pub struct NetLegends {
     pub retry: [(TexId, u32); 2],
     pub disconnect: [(TexId, u32); 2],
     pub forget: [(TexId, u32); 2],
+}
+
+/// What Download Achievement Sets asks of the achievements worker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RaScanCommand {
+    /// Sets for games without one on the card.
+    Start,
+    /// Every set again (X, Refresh All).
+    Refresh,
+    Stop,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -862,6 +878,30 @@ pub struct App {
     fetch_tex: Vec<(Platform, String, FetchTex)>,
     fetch_example_tex: Option<[(TexId, u32, u32); 2]>,
     fetch_legends: Option<[[(TexId, u32); 5]; 2]>,
+    /// The RetroAchievements sync mark beside the shelf's clock.
+    achievement_sync: Option<slot_ui::SyncIndicator>,
+    /// Download Achievement Sets: the worker's last report, whether it has been asked to
+    /// start, and what to ask it next.
+    ra_scan: slot_achievements::ScanReport,
+    ra_scan_started: bool,
+    ra_scan_command: Option<RaScanCommand>,
+    /// When this visit's scan ended with the connection lost while it is up again, so it
+    /// picks up again by itself after `RA_SCAN_RESUME_MS`.
+    ra_scan_lost_at: Option<Millis>,
+    /// What earlier runs this visit downloaded (new sets, badges), so the counts carry on
+    /// across a pick-up rather than starting again from 0.
+    ra_scan_carry: (usize, usize),
+    /// X "Refresh All", in footer ink for dark and light shelves.
+    ra_refresh_legend: Option<[(TexId, u32); 2]>,
+    /// The ROMs with a downloaded set, and the gold trophy shown over them.
+    achievement_sets: std::sync::Arc<std::collections::HashSet<PathBuf>>,
+    trophy_face: Option<(TexId, u32, u32)>,
+    /// The RetroAchievements page's view of the card's settings.
+    achievement_settings: slot_achievements::Settings,
+    achievements_changed: bool,
+    quick_achievement_faces: [Option<[(TexId, u32, u32); 2]>; 8],
+    /// A game's achievement set coming out of the printer.
+    set_print: Option<crate::set_print::SetPrint>,
     fetch_text: Vec<(TexId, u32, u32)>,
     fetch_paper: Option<TexId>,
     update: Option<UpdateState>,
@@ -1092,6 +1132,19 @@ impl App {
             fetch_tex: Vec::new(),
             fetch_example_tex: None,
             fetch_legends: None,
+            achievement_sync: None,
+            ra_scan: slot_achievements::ScanReport::default(),
+            ra_scan_started: false,
+            ra_scan_command: None,
+            ra_scan_lost_at: None,
+            ra_scan_carry: (0, 0),
+            ra_refresh_legend: None,
+            achievement_sets: Default::default(),
+            trophy_face: None,
+            achievement_settings: slot_achievements::Settings::default(),
+            achievements_changed: false,
+            quick_achievement_faces: [None; 8],
+            set_print: None,
             fetch_text: Vec::new(),
             fetch_paper: None,
             update: None,
@@ -2660,6 +2713,9 @@ impl App {
         if !self.has_guide || self.link_active() {
             hidden.push(QuickRow::Guide);
         }
+        if !self.playing_has_set() || self.link_active() {
+            hidden.push(QuickRow::AchievementList);
+        }
         let offer = match self.undo_available(self.now()) {
             true => self.pending.as_ref().map(|(what, _)| what),
             false => None,
@@ -2800,6 +2856,7 @@ impl App {
                 QuickValue::Dark
             }),
             QuickRow::WifiPower => Some(QuickValue::flag(!self.state.wifi_off)),
+            QuickRow::RaEncore => Some(QuickValue::flag(self.achievement_settings.encore)),
             QuickRow::RommProtocol => Some(match self.romm.protocol {
                 crate::romm::Protocol::Https => QuickValue::Https,
                 crate::romm::Protocol::Http => QuickValue::Http,
@@ -2878,6 +2935,17 @@ impl App {
             | QuickRow::Controls
             | QuickRow::ControlsShelf
             | QuickRow::ControlsCollections
+            | QuickRow::Achievements
+            | QuickRow::RaUsername
+            | QuickRow::RaPassword
+            | QuickRow::RaMode
+            | QuickRow::RaDownload
+            | QuickRow::RaSetsStatus
+            | QuickRow::RaSetsSystems
+            | QuickRow::RaSetsFound
+            | QuickRow::RaSetsNone
+            | QuickRow::RaSetsBadges
+            | QuickRow::AchievementList
             | QuickRow::ControlsInGame => None,
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => None,
@@ -3345,6 +3413,8 @@ impl App {
         if !cfg!(feature = "romm") {
             hidden.push(QuickRow::Romm);
         }
+        // Badges are fetched as a game is played, not with the sets.
+        hidden.push(QuickRow::RaSetsBadges);
         match self.romm.paired() {
             true => hidden.extend(QuickRow::ROMM_SETUP),
             false => hidden.extend(QuickRow::ROMM_PAIRED),
@@ -4633,6 +4703,9 @@ impl App {
         if self.server.is_some() {
             return self.server_input(action);
         }
+        if self.set_print.is_some() {
+            return self.set_print_input(action);
+        }
         if self.update.is_some() {
             return self.update_input(action);
         }
@@ -4841,6 +4914,9 @@ impl App {
     }
 
     fn quick_menu_input(&mut self, row: QuickRow, action: Action) {
+        if row.page() == QuickRow::ACHIEVEMENT_SETS {
+            return self.ra_scan_input(action);
+        }
         if row.binds() {
             match action {
                 Action::GbaDown(Btn::A) => return self.start_capture(row),
@@ -4960,6 +5036,7 @@ impl App {
             QuickRow::States => self.open_states(),
             QuickRow::Screenshots => self.open_shots(),
             QuickRow::Guide => self.open_guide(),
+            QuickRow::AchievementList => self.view_playing_set(),
             QuickRow::ExitGame => self.eject(),
             _ => {
                 if let Some(child) = row.child() {
@@ -5080,6 +5157,41 @@ impl App {
             QuickRow::Server => self.open_server(),
             QuickRow::WifiPower => self.set_wifi_off(!self.state.wifi_off),
             QuickRow::Networks => self.open_networks(),
+            // Nothing to open while RetroAchievements is switched off in this build.
+            QuickRow::Achievements if !crate::ACHIEVEMENTS => {}
+            QuickRow::Achievements => {
+                self.achievement_settings = self.read_achievement_settings();
+                self.phase = Phase::QuickMenu {
+                    row: QuickRow::ACHIEVEMENTS[0],
+                };
+            }
+            QuickRow::RaUsername => {
+                let name = self.achievement_settings.username.clone();
+                self.open_keyboard(
+                    t("RetroAchievements Username"),
+                    None,
+                    KeyboardFor::AchievementsUser,
+                    slot_ui::Layout::General,
+                    &name,
+                );
+            }
+            QuickRow::RaPassword => self.open_keyboard(
+                t("RetroAchievements Password"),
+                Some(&self.achievement_settings.username.clone())
+                    .filter(|n| !n.is_empty())
+                    .map(String::as_str),
+                KeyboardFor::AchievementsPassword,
+                slot_ui::Layout::General,
+                "",
+            ),
+            QuickRow::RaEncore => self.set_encore(!self.achievement_settings.encore),
+            QuickRow::RaMode => {}
+            QuickRow::RaDownload => self.open_ra_scan(),
+            QuickRow::RaSetsStatus
+            | QuickRow::RaSetsSystems
+            | QuickRow::RaSetsFound
+            | QuickRow::RaSetsNone
+            | QuickRow::RaSetsBadges => {}
             QuickRow::Apps => self.open_apps(),
             QuickRow::RommProtocol | QuickRow::RommSelfSigned => self.change_setting(row, true),
             QuickRow::RommServer => {
@@ -5147,6 +5259,7 @@ impl App {
             | QuickRow::States
             | QuickRow::Screenshots
             | QuickRow::Guide
+            | QuickRow::AchievementList
             | QuickRow::Settings
             | QuickRow::ExitGame
             | QuickRow::Shader
@@ -5208,6 +5321,9 @@ impl App {
         }
         if row == QuickRow::WifiPower {
             return self.set_wifi_off(!self.state.wifi_off);
+        }
+        if row == QuickRow::RaEncore {
+            return self.set_encore(!self.achievement_settings.encore);
         }
         if row == QuickRow::Overlay {
             self.cycle_overlay(self.playing_platform(), right);
@@ -5368,6 +5484,18 @@ impl App {
             | QuickRow::RommStatus
             | QuickRow::RommPairedServer
             | QuickRow::RommDisconnect
+            | QuickRow::Achievements
+            | QuickRow::RaUsername
+            | QuickRow::RaPassword
+            | QuickRow::RaMode
+            | QuickRow::RaDownload
+            | QuickRow::RaSetsStatus
+            | QuickRow::RaSetsSystems
+            | QuickRow::RaSetsFound
+            | QuickRow::RaSetsNone
+            | QuickRow::RaSetsBadges
+            | QuickRow::AchievementList
+            | QuickRow::RaEncore
             | QuickRow::Server => return,
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => return,
@@ -5935,7 +6063,9 @@ impl App {
     }
 
     fn timers(&mut self) {
+        self.step_ra_scan();
         self.step_server();
+        self.step_set_print();
         self.apps.poll();
         self.rescan_tick();
         self.take_art_events();
@@ -6742,6 +6872,7 @@ impl App {
                     bound: Some(&self.bound_faces()),
                     description: self.description(*row),
                     values: QuickRow::ALL.map(|r| self.quick_value(r)),
+                    achievements: self.quick_achievement_faces,
                     clock: self.quick_clock_faces,
                     wallpaper: self.quick_wallpaper_faces,
                     networks: self.quick_network_faces,
@@ -6828,6 +6959,12 @@ impl App {
                     if self.wifi_up() {
                         slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
                     }
+                    if let Some(icon) = self.achievement_sync {
+                        slot_ui::draw_footer_sync(self.canvas(), self.shelf_clock, icon, out);
+                    }
+                }
+                if self.core_picker_shown().is_none() {
+                    self.draw_trophy(out);
                 }
                 if let Some(picker) = self.core_picker_shown() {
                     let lift = lift_of(picker.openness(self.now()));
@@ -6935,6 +7072,7 @@ impl App {
                 description: self.description(row),
                 hidden: &hidden,
                 values: QuickRow::ALL.map(|r| self.quick_value(r)),
+                achievements: [None; 8],
                 clock: None,
                 wallpaper: None,
                 networks: None,
@@ -7143,11 +7281,31 @@ impl App {
             self.draw_spread_legends(&legends, y, 1.0, out);
             return;
         }
+        if row.page() == QuickRow::ACHIEVEMENT_SETS {
+            // While it runs, B stops it; after, B goes back. Nothing to open or change.
+            let stop = self
+                .fetch_legends
+                .map(|l| l[usize::from(self.light())][2])
+                .filter(|_| self.ra_scan_running());
+            self.draw_side_legend(stop.unwrap_or(back), false, y, out);
+            if let Some(refresh) = self
+                .ra_refresh_legend
+                .map(|l| l[usize::from(self.light())])
+                .filter(|_| self.ra_can_refresh())
+            {
+                self.draw_side_legend(refresh, true, y, out);
+            }
+            return;
+        }
         let left = match row.page() == QuickRow::PLAY {
             true => resume,
             false => back,
         };
         self.draw_side_legend(left, false, y, out);
+        // Cheevo Mode has only Casual, so there is nothing to change.
+        if row == QuickRow::RaMode {
+            return;
+        }
         let right = if row.opens() { open } else { change };
         self.draw_side_legend(right, true, y, out);
     }
@@ -8796,8 +8954,13 @@ impl App {
         }
 
         let legends = &self.core_legend_faces[self.light() as usize];
-        if !legends.is_empty() {
-            self.draw_spread_legends(legends, self.legend_y(), lift, out);
+        // Cancel, Swap and Choose, then SELECT Print when the game's set is on the card.
+        let shown = match self.can_print_set() {
+            true => legends.len(),
+            false => legends.len().min(3),
+        };
+        if shown > 0 {
+            self.draw_spread_legends(&legends[..shown], self.legend_y(), lift, out);
         }
     }
 
@@ -9231,6 +9394,10 @@ impl App {
     }
 
     fn core_picker_input(&mut self, action: Action) {
+        // The opened cart is a menu to the gestures, which send SELECT there as a plain press.
+        if matches!(action, Action::SelectTap | Action::GbaDown(Btn::Select)) {
+            return self.print_set();
+        }
         let press = match action {
             Action::GbaDown(Btn::Left) | Action::ShelfLeft => Press::Left,
             Action::GbaDown(Btn::Right) | Action::ShelfRight => Press::Right,
@@ -11030,6 +11197,382 @@ impl App {
         self.fetch_example_tex.is_some()
     }
 
+    pub fn set_achievement_sync(&mut self, icon: Option<slot_ui::SyncIndicator>) {
+        self.achievement_sync = icon;
+    }
+
+    pub fn set_achievement_sets(
+        &mut self,
+        sets: std::sync::Arc<std::collections::HashSet<PathBuf>>,
+    ) {
+        self.achievement_sets = sets;
+    }
+
+    pub fn set_trophy_face(&mut self, face: (TexId, u32, u32)) {
+        self.trophy_face = Some(face);
+    }
+
+    /// The cart under the shelf's pointer has a downloaded set.
+    fn selected_has_set(&self) -> bool {
+        crate::ACHIEVEMENTS
+            && self
+                .shelf()
+                .carts
+                .get(self.shelf().index)
+                .is_some_and(|c| self.achievement_sets.contains(&c.rom))
+    }
+
+    /// The gold trophy, at the left over the wallpaper, just above the slot.
+    fn draw_trophy(&self, out: &mut Vec<Draw>) {
+        let Some((tex, w, h)) = self.trophy_face.filter(|_| self.selected_has_set()) else {
+            return;
+        };
+        let (x, y) = slot_ui::trophy_spot(self.canvas(), w, h);
+        out.push(Draw::Tex {
+            x,
+            y,
+            w: w as f32,
+            h: h as f32,
+            tex,
+            alpha: 1.0,
+        });
+    }
+
+    /// Download Achievement Sets is on screen.
+    fn ra_scan_open(&self) -> bool {
+        matches!(self.phase, Phase::QuickMenu { row } if row.page() == QuickRow::ACHIEVEMENT_SETS)
+    }
+
+    pub fn set_ra_scan_report(&mut self, report: slot_achievements::ScanReport) {
+        self.ra_scan = report;
+    }
+
+    /// This visit to Download Achievement Sets has asked the worker to start, so
+    /// its report is this run's and not one left from before.
+    pub fn ra_scan_started(&self) -> bool {
+        self.ra_scan_started
+    }
+
+    /// Start (true) or stop (false) Download Achievement Sets, for the session.
+    pub fn take_ra_scan_command(&mut self) -> Option<RaScanCommand> {
+        self.ra_scan_command.take()
+    }
+
+    pub fn set_ra_refresh_legend(&mut self, legend: [(TexId, u32); 2]) {
+        self.ra_refresh_legend = Some(legend);
+    }
+
+    fn ra_scan_running(&self) -> bool {
+        self.ra_scan.state.running()
+            || matches!(
+                self.ra_scan_command,
+                Some(RaScanCommand::Start | RaScanCommand::Refresh)
+            )
+    }
+
+    /// X asks for every set again; only once a run has been asked for (Wi-Fi is up) and none
+    /// is going.
+    fn ra_can_refresh(&self) -> bool {
+        self.ra_scan_started && !self.ra_scan_running()
+    }
+
+    /// Starts once Wi-Fi is up, and stops if the page is left any other way. A
+    /// run that lost the connection picks up again by itself once Wi-Fi has been back for
+    /// `RA_SCAN_RESUME_MS`: sets already saved count as already, so it carries on where it
+    /// stopped.
+    fn step_ra_scan(&mut self) {
+        let open = self.ra_scan_open();
+        if open && !self.ra_scan_started && self.wifi_up() {
+            self.ra_scan_started = true;
+            self.ra_scan_command = Some(RaScanCommand::Start);
+        }
+        if !open && self.ra_scan_running() {
+            self.ra_scan_command = Some(RaScanCommand::Stop);
+        }
+        let lost = open
+            && self.ra_scan_started
+            && self.ra_scan_command.is_none()
+            && self.ra_scan.state == slot_achievements::ScanState::Offline;
+        if !lost || !self.wifi_up() {
+            self.ra_scan_lost_at = None;
+            return;
+        }
+        let now = self.now();
+        let since = *self.ra_scan_lost_at.get_or_insert(now);
+        if now.saturating_sub(since) < RA_SCAN_RESUME_MS {
+            return;
+        }
+        self.ra_scan_lost_at = None;
+        let r = &self.ra_scan;
+        self.ra_scan_carry.0 += if r.refresh { 0 } else { r.new };
+        self.ra_scan_carry.1 += r.badges;
+        let refresh = r.refresh;
+        self.ra_scan = slot_achievements::ScanReport {
+            refresh,
+            ..Default::default()
+        };
+        self.ra_scan_command = Some(match refresh {
+            true => RaScanCommand::Refresh,
+            false => RaScanCommand::Start,
+        });
+    }
+
+    fn open_ra_scan(&mut self) {
+        self.ra_scan = slot_achievements::ScanReport::default();
+        self.ra_scan_started = false;
+        self.ra_scan_command = None;
+        self.ra_scan_lost_at = None;
+        self.ra_scan_carry = (0, 0);
+        self.phase = Phase::QuickMenu {
+            row: QuickRow::ACHIEVEMENT_SETS[0],
+        };
+    }
+
+    fn ra_scan_input(&mut self, action: Action) {
+        if action == Action::GbaDown(Btn::X) && self.ra_can_refresh() {
+            self.ra_scan = slot_achievements::ScanReport {
+                refresh: true,
+                ..Default::default()
+            };
+            self.ra_scan_carry = (0, 0);
+            self.ra_scan_command = Some(RaScanCommand::Refresh);
+            return;
+        }
+        if !matches!(action, Action::GbaDown(Btn::B) | Action::QuickMenu) {
+            return;
+        }
+        if self.ra_scan_running() {
+            // B stops it; the counts stay up so the player sees what was saved.
+            self.ra_scan_command = Some(RaScanCommand::Stop);
+            return;
+        }
+        self.phase = Phase::QuickMenu {
+            row: QuickRow::RaDownload,
+        };
+    }
+
+    /// The Download Achievement Sets values: Status, Systems, Sets, No Achievements, Badges.
+    fn ra_scan_values(&self) -> [String; 5] {
+        use slot_achievements::ScanState;
+        let r = &self.ra_scan;
+        let (new_before, badges_before) = self.ra_scan_carry;
+        let status = match r.state {
+            ScanState::Idle if !self.ra_scan_started => {
+                match self.on_android || self.state.wifi_off || !self.wifi_configured() {
+                    true if self.on_android => t("Not Connected").into(),
+                    true => t("Wi-Fi Is Off").into(),
+                    false => t("Connecting to Wi-Fi").into(),
+                }
+            }
+            ScanState::Idle | ScanState::SigningIn => t("Signing In").into(),
+            ScanState::Running => {
+                let name = slot_ui::clean_label(&r.game);
+                match name.chars().count() > 26 {
+                    true => format!("{}…", name.chars().take(25).collect::<String>().trim_end()),
+                    false => name,
+                }
+            }
+            ScanState::Done => t("All Done").into(),
+            ScanState::Stopped => t("Stopped").into(),
+            ScanState::Offline if self.ra_scan_lost_at.is_some() => t("Trying Again Soon").into(),
+            ScanState::Offline => t("Connection Lost").into(),
+            ScanState::SignInFailed => t("Check Username and Password").into(),
+            ScanState::NoAccount => t("Sign In First").into(),
+            ScanState::CardError => t("Card Can't Be Written").into(),
+        };
+        let systems = match r.systems {
+            0 if r.state == ScanState::Done => t("None on Card").into(),
+            0 => "-".into(),
+            n => tf(
+                "{n} of {all}",
+                &[
+                    ("n", &r.system.max(1).min(n).to_string()),
+                    ("all", &n.to_string()),
+                ],
+            ),
+        };
+        [
+            status,
+            systems,
+            // Sets an earlier run this visit saved count as already in a pick-up's report.
+            match r.refresh {
+                true => tf(
+                    "{new} new, {old} refreshed",
+                    &[
+                        ("new", &r.new.to_string()),
+                        ("old", &r.refreshed.to_string()),
+                    ],
+                ),
+                false => tf(
+                    "{new} new, {old} already",
+                    &[
+                        ("new", &(r.new + new_before).to_string()),
+                        ("old", &r.already.saturating_sub(new_before).to_string()),
+                    ],
+                ),
+            },
+            r.none.to_string(),
+            tf("{n} new", &[("n", &(r.badges + badges_before).to_string())]),
+        ]
+    }
+
+    fn read_achievement_settings(&self) -> slot_achievements::Settings {
+        self.root
+            .as_deref()
+            .map(slot_achievements::Settings::read)
+            .unwrap_or_default()
+    }
+
+    /// Write a RetroAchievements change to the card, then have the service start again
+    /// with it.
+    fn save_achievements(&mut self, change: slot_achievements::Change) {
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        // A card that can't be written raises Slot's own card alarm.
+        if slot_achievements::save(&root, change).is_err() {
+            eprintln!("slot: could not write the RetroAchievements settings");
+            return;
+        }
+        self.achievement_settings = slot_achievements::Settings::read(&root);
+        self.achievements_changed = true;
+    }
+
+    fn set_encore(&mut self, on: bool) {
+        self.save_achievements(slot_achievements::Change::Encore(on));
+    }
+
+    /// The RetroAchievements page's Username, Password and Cheevo Mode values, then Download
+    /// Achievement Sets' five.
+    pub fn achievements_values(&self) -> [String; 8] {
+        let s = &self.achievement_settings;
+        let name = match s.username.is_empty() {
+            true => t("Not Set").to_string(),
+            false => s.username.clone(),
+        };
+        let password = match (s.has_password, s.has_token) {
+            (true, _) => t("Set"),
+            (false, true) => t("Token"),
+            (false, false) => t("Not Set"),
+        };
+        let [status, systems, sets, none, badges] = self.ra_scan_values();
+        [
+            name,
+            password.into(),
+            t("Casual").into(),
+            status,
+            systems,
+            sets,
+            none,
+            badges,
+        ]
+    }
+
+    pub fn set_quick_achievement_faces(&mut self, faces: [Option<[(TexId, u32, u32); 2]>; 8]) {
+        self.quick_achievement_faces = faces;
+    }
+
+    /// Settings changed the RetroAchievements file since last asked.
+    pub fn take_achievements_changed(&mut self) -> bool {
+        std::mem::take(&mut self.achievements_changed)
+    }
+
+    fn can_print_set(&self) -> bool {
+        crate::ACHIEVEMENTS
+            && self.selected_has_set()
+            && self.core_faces_ready()
+            && self.root.is_some()
+            && self.set_print.is_none()
+            && self.server.is_none()
+    }
+
+    /// The game being played has its achievement set on the card.
+    fn playing_has_set(&self) -> bool {
+        crate::ACHIEVEMENTS
+            && self
+                .seated_cart()
+                .is_some_and(|c| self.achievement_sets.contains(&c.rom))
+    }
+
+    /// Achievements in the in-game menu: the set's printout over the paused
+    /// game, Up and Down to read it, B back to the menu. Earned this session counts, as the
+    /// unlocks are on the card. It's only looked at, so not kept as a picture.
+    fn view_playing_set(&mut self) {
+        if !self.playing_has_set() || self.set_print.is_some() || self.server.is_some() {
+            return;
+        }
+        let (Some(root), Some(cart)) = (self.root.clone(), self.seated_cart().cloned()) else {
+            return;
+        };
+        let now = self.now();
+        self.set_print = Some(crate::set_print::SetPrint::view(
+            root,
+            cart,
+            self.state.zone,
+            now,
+        ));
+    }
+
+    /// SELECT on the opened cart prints its achievement set.
+    fn print_set(&mut self) {
+        if !self.can_print_set() {
+            return;
+        }
+        let (Some(root), Some(cart)) = (self.root.clone(), self.selected_cart().cloned()) else {
+            return;
+        };
+        let now = self.now();
+        self.set_print = Some(crate::set_print::SetPrint::open(
+            root,
+            cart,
+            self.state.zone,
+            now,
+        ));
+    }
+
+    /// For tests: print a printout already laid out.
+    pub fn print_set_with(&mut self, printout: slot_ui::printout::Printout) {
+        let now = self.now();
+        self.set_print = Some(crate::set_print::SetPrint::with(printout, now));
+    }
+
+    fn set_print_input(&mut self, action: Action) {
+        let now = self.now();
+        let Some(print) = &mut self.set_print else {
+            return;
+        };
+        match action {
+            Action::GbaDown(Btn::B) => print.stop(now),
+            Action::GbaDown(Btn::A) => print.skip(now),
+            // Y swaps an achievement list's paper for the readable list.
+            Action::GbaDown(Btn::Y) => print.toggle_easy(now),
+            Action::GbaDown(Btn::Up) => print.hold(Some(-1.0), now),
+            Action::GbaDown(Btn::Down) => print.hold(Some(1.0), now),
+            Action::GbaUp(Btn::Up | Btn::Down) => print.hold(None, now),
+            _ => {}
+        }
+    }
+
+    fn step_set_print(&mut self) {
+        let now = self.now();
+        let Some(print) = &mut self.set_print else {
+            return;
+        };
+        print.poll(now);
+        self.print_cues.extend(print.take_cues());
+        if print.finished(now) {
+            self.set_print = None;
+        }
+    }
+
+    pub fn set_print(&self) -> Option<&crate::set_print::SetPrint> {
+        self.set_print.as_ref()
+    }
+
+    pub fn set_print_mut(&mut self) -> Option<&mut crate::set_print::SetPrint> {
+        self.set_print.as_mut()
+    }
+
     pub fn set_fetch_legends(&mut self, legends: [[(TexId, u32); 5]; 2]) {
         self.fetch_legends = Some(legends);
     }
@@ -11749,9 +12292,13 @@ impl App {
     }
 
     fn server_frame(&self) -> Option<(PrintFrame, PrintTextures)> {
-        match self.shutting_down() {
-            true => None,
-            false => self.server.as_ref()?.frame(self.now()),
+        if self.shutting_down() {
+            return None;
+        }
+        match &self.server {
+            Some(server) => server.frame(self.now()),
+            // The achievement printout uses the same printer.
+            None => self.set_print.as_ref()?.frame(self.now()),
         }
     }
 
@@ -11761,6 +12308,16 @@ impl App {
             return print_draws(frame, tex, self.canvas(), out);
         }
         print_draws(frame, tex, self.canvas(), out);
+        // The readable achievement list, over the paper.
+        if self.server.is_none() {
+            let alpha = self
+                .set_print
+                .as_ref()
+                .map_or(0.0, |p| p.easy_alpha(self.now()));
+            if alpha > 0.0 {
+                out.push(tex.easy_draw(self.canvas(), alpha));
+            }
+        }
         self.hud.draw(self.canvas(), self.now(), out);
     }
 
@@ -12412,6 +12969,19 @@ impl App {
                 }
                 self.keyboard = None;
                 self.join_network(ssid, text, hidden);
+            }
+            KeyboardFor::AchievementsUser => {
+                self.keyboard = None;
+                let name = text.trim().to_string();
+                if !name.is_empty() && name != self.achievement_settings.username {
+                    self.save_achievements(slot_achievements::Change::Username(name));
+                }
+            }
+            KeyboardFor::AchievementsPassword => {
+                self.keyboard = None;
+                if !text.is_empty() {
+                    self.save_achievements(slot_achievements::Change::Password(text));
+                }
             }
         }
     }
