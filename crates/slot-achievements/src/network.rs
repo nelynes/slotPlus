@@ -25,8 +25,10 @@ pub(crate) struct Prepared {
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Failure {
+    /// Nothing that answers, or nothing it could say for now: worth trying again.
     Network,
     Rejected,
+    /// The login token or password isn't taken (any more).
     Authentication,
     Invalid,
 }
@@ -38,10 +40,14 @@ pub(crate) trait Transport {
     }
 }
 
-pub(crate) struct Http(ureq::Agent);
+pub(crate) struct Http(ureq::Agent, String);
 
 impl Http {
     pub(crate) fn new() -> Self {
+        Self::at(API)
+    }
+
+    fn at(api: &str) -> Self {
         Self(
             ureq::Agent::config_builder()
                 .timeout_global(Some(Duration::from_secs(5)))
@@ -53,6 +59,7 @@ impl Http {
                 ))
                 .build()
                 .into(),
+            api.into(),
         )
     }
 }
@@ -76,15 +83,32 @@ impl Transport for Http {
         let form: Vec<_> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
         let mut response = self
             .0
-            .post(API)
+            .post(&self.1)
+            .config()
+            .http_status_as_error(false)
+            .build()
             .send_form(form)
             .map_err(|_| Failure::Network)?;
+        // slotPlus 3.4.3: RetroAchievements turns a request down with an HTTP status as well as
+        // in its JSON. A login it won't take (401) used to pass for no network, so a token
+        // made void by a new password was sent again and again.
+        let status = response.status();
+        if status == 401 {
+            return Err(Failure::Authentication);
+        }
+        if status == 429 || status.is_server_error() {
+            return Err(Failure::Network);
+        }
         response
             .body_mut()
             .with_config()
             .limit(8 * 1024 * 1024)
             .read_json()
-            .map_err(|_| Failure::Invalid)
+            .map_err(|_| match status.is_success() {
+                true => Failure::Invalid,
+                // Not RetroAchievements' own words: something in between.
+                false => Failure::Network,
+            })
     }
 }
 
@@ -141,6 +165,7 @@ pub(crate) fn login(
     remembered: Option<&Auth>,
 ) -> Result<Auth, Failure> {
     let mut fields = vec![("r", "login2".into()), ("u", config.username.clone())];
+    let by_password = config.token.is_empty() && remembered.is_none();
     if !config.token.is_empty() {
         fields.push(("t", config.token.clone()));
     } else if let Some(auth) = remembered {
@@ -149,8 +174,10 @@ pub(crate) fn login(
         fields.push(("p", config.password.clone()));
     }
     let response = match http.call(&fields).and_then(success) {
-        Err(Failure::Rejected) if config.token.is_empty() && !config.password.is_empty() => {
-            // A remembered token can expire. An explicitly supplied password can renew it.
+        Err(Failure::Rejected | Failure::Authentication)
+            if !by_password && config.token.is_empty() && !config.password.is_empty() =>
+        {
+            // A remembered token can expire, or go with the old password. An explicitly supplied password can renew it.
             success(http.call(&[
                 ("r", "login2".into()),
                 ("u", config.username.clone()),
@@ -498,15 +525,20 @@ pub(crate) fn run(
                 next_attempt = Instant::now() + Duration::from_secs(1);
             }
             Err(error) => {
+                // A token that ran out since signing in: the next try signs in again, with
+                // the password if need be, and says so if that isn't taken either.
+                let expired = error == Failure::Authentication && verified && !warned;
                 status.set(if error == Failure::Network {
                     SyncStatus::Offline
+                } else if expired {
+                    SyncStatus::Syncing
                 } else {
                     SyncStatus::Attention
                 });
                 // Reauthenticate after errors. No rejected or malformed response consumes an award.
                 verified = false;
                 let quiet_offline = error == Failure::Network && auth.is_some();
-                if !warned && !quiet_offline {
+                if !warned && !quiet_offline && !(expired && delay == 30) {
                     let title = match error {
                         Failure::Network => "Achievements need internet once",
                         Failure::Rejected => "Achievement sync needs attention",
@@ -585,6 +617,104 @@ mod tests {
             };
             assert_eq!(award(&mut http, &auth, &unlock, 50), Err(Failure::Rejected));
             assert!(!http.fields.iter().any(|(k, _)| k == "o"));
+        }
+    }
+
+    /// A server on this machine that answers each request in turn with a status and a body,
+    /// and passes on the form it was sent.
+    fn server(answers: Vec<(u16, &'static str)>) -> (Http, mpsc::Receiver<String>) {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let http = Http::at(&format!("http://{}/", listener.local_addr().unwrap()));
+        let (forms, sent) = mpsc::channel();
+        std::thread::spawn(move || {
+            for (status, body) in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut length = 0;
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    let line = line.trim().to_lowercase();
+                    if let Some(n) = line.strip_prefix("content-length:") {
+                        length = n.trim().parse().unwrap();
+                    }
+                    if line.is_empty() {
+                        break;
+                    }
+                }
+                let mut form = vec![0; length];
+                reader.read_exact(&mut form).unwrap();
+                let _ = forms.send(String::from_utf8(form).unwrap());
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\n\
+                     WWW-Authenticate: Bearer\r\nContent-Length: {}\r\n\
+                     Connection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (http, sent)
+    }
+
+    const NOT_TAKEN: &str = r#"{"Success":false,"Status":401,"Code":"invalid_credentials"}"#;
+    const TAKEN: &str = r#"{"Success":true,"User":"Player","Token":"new-token"}"#;
+
+    fn account(password: &str) -> (Config, Auth) {
+        let config = Config {
+            enabled: true,
+            username: "Player".into(),
+            password: password.into(),
+            ..Config::default()
+        };
+        let old = Auth {
+            username: "Player".into(),
+            token: "old-token".into(),
+        };
+        (config, old)
+    }
+
+    /// A user's report, 2026-12: after a new password on the website, sign-in never got past
+    /// the old token.
+    #[test]
+    fn a_new_password_signs_in_when_the_old_token_is_void() {
+        let (mut http, sent) = server(vec![(401, NOT_TAKEN), (200, TAKEN)]);
+        let (config, old) = account("new-pass");
+        let auth = login(&mut http, &config, Some(&old)).ok().unwrap();
+        assert_eq!(auth.token, "new-token");
+        assert!(sent.recv().unwrap().contains("t=old-token"));
+        assert!(sent.recv().unwrap().contains("p=new-pass"));
+    }
+
+    #[test]
+    fn a_wrong_password_is_not_taken_for_no_network() {
+        let (mut http, sent) = server(vec![(401, NOT_TAKEN), (401, NOT_TAKEN)]);
+        let (config, old) = account("old-pass");
+        let failed = login(&mut http, &config, Some(&old)).err();
+        assert_eq!(failed, Some(Failure::Authentication));
+        assert_eq!(sent.iter().count(), 2);
+        // With no token to try first, the password goes once.
+        let (mut http, sent) = server(vec![(401, NOT_TAKEN)]);
+        let failed = login(&mut http, &config, None).err();
+        assert_eq!(failed, Some(Failure::Authentication));
+        assert_eq!(sent.iter().count(), 1);
+    }
+
+    #[test]
+    fn a_server_in_trouble_is_tried_again_and_a_refusal_is_read() {
+        let refused = r#"{"Success":false,"Status":404,"Error":"Unknown game."}"#;
+        for (status, body, want) in [
+            (500, "{}", Failure::Network),
+            (503, "<html>", Failure::Network),
+            (429, "{}", Failure::Network),
+            (403, "<html>", Failure::Network),
+            (404, refused, Failure::Rejected),
+            (200, "<html>", Failure::Invalid),
+        ] {
+            let (mut http, _sent) = server(vec![(status, body)]);
+            let got = http.call(&[("r", "patch".into())]).and_then(success);
+            assert_eq!(got.err(), Some(want), "{status} {body}");
         }
     }
 }
