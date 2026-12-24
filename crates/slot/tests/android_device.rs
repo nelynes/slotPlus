@@ -13,6 +13,7 @@ fn device(manufacturer: &str, brand: &str, model: &str) -> (Maker, String) {
 fn the_pocket_advance_keeps_its_konkr_plate() {
     assert_eq!(device("AYANEO", "KONKR", "Pocket ADVANCE").0, Maker::Konkr);
     assert_eq!(device("KONKR", "KONKR", "KPA").0, Maker::Konkr);
+    assert_eq!(device("ARBOR", "ARBOR", "GT78-VN").0, Maker::Konkr);
 }
 
 #[test]
@@ -66,6 +67,7 @@ fn only_the_handhelds_slot_knows_have_a_way_to_be_turned() {
         })
     };
     assert_eq!(hold("Pocket ADVANCE"), Some(Hold::Left));
+    assert_eq!(hold("GT78-VN"), Some(Hold::Left));
     assert_eq!(hold("One 35"), Some(Hold::Right));
     assert_eq!(hold("GP-1"), None);
 }

@@ -44,6 +44,9 @@ pub fn hold_of(device: &Device) -> Option<Hold> {
     }
 }
 
+/// The Pocket Advance's firmware says it is an "ARBOR" "GT78-VN", and nothing about KONKR.
+const POCKET_ADVANCE_MODEL: &str = "gt78vn";
+
 enum Known {
     PocketAdvance,
     One35,
@@ -52,7 +55,10 @@ enum Known {
 fn known(device: &Device) -> Option<Known> {
     let said = format!("{} {} {}", device.manufacturer, device.brand, device.model).to_lowercase();
     let packed: String = said.chars().filter(|c| c.is_alphanumeric()).collect();
-    if packed.contains("konkr") || packed.contains("pocketadvance") {
+    if ["konkr", "pocketadvance", POCKET_ADVANCE_MODEL]
+        .iter()
+        .any(|name| packed.contains(name))
+    {
         return Some(Known::PocketAdvance);
     }
     packed.contains("one35").then_some(Known::One35)

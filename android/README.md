@@ -16,6 +16,8 @@ close to it so new upstream work can be merged.
 - **WonderSwan:** `.ws` and `.wsc` games go in `WS`, beside `GBA`, `GB` and `GBC`. No BIOS is
   needed. Games made to be held sideways start that way; SELECT turns the picture upright. The core
   is Beetle Cygne, built from `cores/cygne`.
+- **Telling them apart:** the Pocket Advance calls itself an "ARBOR GT78-VN". A handheld slot does not
+  recognise is named in the log; add it to `crates/slot/src/android_device.rs`.
 - **Sideways games** (WonderSwan and Lynx) are laid out for how each handheld is turned, whichever
   way the game was made to be held:
 

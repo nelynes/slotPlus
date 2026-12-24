@@ -316,7 +316,14 @@ fn android_main(app: AndroidApp) {
     eprintln!("slot: android root {}", root.display());
     let device = device();
     eprintln!("slot: {device:?}, panel {}x{}", window.0, window.1);
+    eprintln!(
+        "slot: device {:?}, name {:?}, board {:?}",
+        property(c"ro.product.device"),
+        property(c"ro.product.name"),
+        property(c"ro.product.board")
+    );
     slot::android_device::set_device(device);
+    eprintln!("slot: sideways games: {:?}", slot::android_device::hold());
     install_web(&app, &root);
     let mut platform = AndroidPlatform::new(root.clone(), PathBuf::from(SYSFS));
     if let Some(reader) = access::battery_reader(&app) {
