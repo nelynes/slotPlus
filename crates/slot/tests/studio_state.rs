@@ -60,10 +60,14 @@ fn nes_and_snes_games_choose_their_cart_shape_but_disks_and_packs_do_not() {
     n.rom = "Games/NES/Probe (Japan).nes".into();
     let mut s = Studio::new(n.clone(), false);
     to_row(&mut s, Row::Shape);
-    // Back from Automatic to the last of the NES's six: Tengen's cart, Bandai's cassette,
-    // Konami's, Namco's, then the Famicom's own.
+    // Back from Automatic to the last of the NES's eight: Camerica's and Tengen's carts,
+    // Bandai's two cassettes, Konami's, Namco's, then the Famicom's own.
+    s.press(Btn::Left);
+    assert_eq!(s.current_shell().outline, Outline::Camerica);
     s.press(Btn::Left);
     assert_eq!(s.current_shell().outline, Outline::Tengen);
+    s.press(Btn::Left);
+    assert_eq!(s.current_shell().outline, Outline::FamicomBandaiTall);
     s.press(Btn::Left);
     assert_eq!(s.current_shell().outline, Outline::FamicomBandai);
     s.press(Btn::Left);

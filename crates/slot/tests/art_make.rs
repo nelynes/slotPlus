@@ -195,3 +195,43 @@ fn a_bandai_label_keeps_its_top_and_foot() {
         }
     }
 }
+
+/// slotPlus (GKD): Camerica's labels and the Family Trainers' are pulled back to their own
+/// shapes, and the cart's ribs cut from under Linus Spacehead's.
+#[test]
+fn camerica_and_family_trainer_labels_come_back_to_shape() {
+    // Red for the label's top tenth and green for its last tenth, blue between, and white
+    // below `foot`, where the cart shows.
+    let made = |stem: &str, w: u32, h: u32, foot: u32| {
+        let c = cart(Platform::Nes, stem, &format!("Games/NES/{stem}.nes"));
+        let px: Vec<u8> = (0..w * h)
+            .flat_map(|i| match i / w {
+                y if y >= foot => [255, 255, 255, 255],
+                y if y < foot / 10 => [220, 0, 0, 255],
+                y if y >= foot - foot / 10 => [0, 220, 0, 255],
+                _ => [0, 0, 220, 255],
+            })
+            .collect();
+        let png = real_label(&encode(w, h, &px), &c).unwrap();
+        let (rgba, lw, lh) = slot_ui::decode_png_bytes(&png).unwrap();
+        let at = |y: u32| {
+            let i = ((y * lw + lw / 2) * 4) as usize;
+            [rgba[i], rgba[i + 1], rgba[i + 2]]
+        };
+        assert!(at(2)[0] > 180, "{stem}: the top is {:?}", at(2));
+        let low = at(lh - 3);
+        assert!(low[1] > 180 && low[0] < 60, "{stem}: the foot is {low:?}");
+        lw as f32 / lh as f32
+    };
+    let camerica = 160.0 / 190.0;
+    for (stem, h, foot) in [
+        ("Fire Hawk (USA) (Unl)", 600, 600),
+        ("MiG 29 - Soviet Fighter (USA, Europe) (Unl)", 468, 468),
+        ("Linus Spacehead's Cosmic Crusade (USA) (Unl)", 600, 455),
+    ] {
+        let shape = made(stem, 365, h, foot);
+        assert!((shape - camerica).abs() < 0.02, "{stem}: {shape}");
+    }
+    let shape = made("Family Trainer 2 - Running Stadium (Japan)", 600, 288, 288);
+    assert!((shape - 212.0 / 139.0).abs() < 0.02, "{shape}");
+}

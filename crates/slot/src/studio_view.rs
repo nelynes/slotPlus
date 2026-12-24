@@ -255,7 +255,9 @@ fn row_choice(s: &Studio, row: Row) -> Option<(&'static str, usize, usize)> {
                 Outline::SegaCard => t("Sega Card"),
                 Outline::GameGear => "Game Gear",
                 Outline::GameGearCodemasters => "Codemasters",
+                Outline::FamicomBandaiTall => "Famicom (Bandai, tall)",
                 Outline::Tengen => "Tengen",
+                Outline::Camerica => "Camerica",
             };
             let order = s.shape_order();
             let at = order.iter().position(|o| *o == shell.outline).unwrap_or(0);

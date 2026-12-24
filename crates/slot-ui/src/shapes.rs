@@ -1,6 +1,7 @@
 //! slotPlus (GKD): which games came in a maker's own cart shape: Namco's, Konami's and Bandai's
 //! Famicom cassettes, EA's, Accolade's and Codemasters' Genesis carts, Virtua Racing's and Sonic &
-//! Knuckles', Japan's Master System cart, Codemasters' Game Gear cart and Tengen's NES cart.
+//! Knuckles', Japan's Master System cart, Codemasters' Game Gear cart, and Tengen's and
+//! Camerica's NES carts.
 //!
 //! The lists are slot. for Android's (Baggio94/slot-for-android, GPL-3; read there from
 //! ScreenScraper's cart pictures): `famicom_shapes.tsv` is title key, colour, shape, and
@@ -135,13 +136,17 @@ pub fn squeezed_scan(stem: &str) -> bool {
     matches!(title_key(stem).as_str(), "klax" | "rbibaseball2")
 }
 
+/// Whether the art set's scan of a Camerica game's label takes in the cart's ribs below it.
+pub fn ribs_in_scan(stem: &str) -> bool {
+    title_key(stem) == "linusspaceheadscosmiccrusade"
+}
+
 /// The Famicom games that came in Bandai's own cassette (the user's photograph, 2026-12-24).
 /// slot. for Android's list has the three shapes above and puts most of these in Namco's; the
-/// first Kitarou and the other Family Trainers it has in Nintendo's. Told apart by their labels
-/// in the art set: the carts Bandai made have a wide label with rounded corners and neither
-/// Nintendo's mark nor a part code, which the ones Nintendo made for it have ("SHI-2G").
-/// Family Trainer 7 and 10 have no scan and go with the rest of their series.
-const BANDAI: [&str; 38] = [
+/// first Kitarou it has in Nintendo's. Told apart by their labels in the art set: the carts
+/// Bandai made have a wide label with rounded corners and neither Nintendo's mark nor a part
+/// code, which the ones Nintendo made for it have ("SHI-2G").
+const BANDAI: [&str; 28] = [
     "akumakunmakainowana",
     "crayonshinchanoratopoipoi",
     "dragonball3gokuuden",
@@ -151,16 +156,6 @@ const BANDAI: [&str; 38] = [
     "dragonballziigekishinfreeza",
     "dragonballziiiressenjinzouningen",
     "dragonballzkyoushuusaiyajin",
-    "familytrainer10rairaikyonsees",
-    "familytrainer1athleticworld",
-    "familytrainer2runningstadium",
-    "familytrainer3aerobicsstudio",
-    "familytrainer4joggingrace",
-    "familytrainer5meirodaisakusen",
-    "familytrainer6manhattanpolice",
-    "familytrainer7daiundoukai",
-    "familytrainer8totsugekifuuuntakeshijou",
-    "familytrainer9fuuuntakeshijou2",
     "gegegenokitarou2youkaigundannochousen",
     "gegegenokitarouyoukaidaimakyou",
     "kamenriderclub",
@@ -182,6 +177,43 @@ const BANDAI: [&str; 38] = [
     "spaceshadow",
 ];
 
+/// The ones in Bandai's tall cassette, with the series' name moulded in it.
+const FAMILY_TRAINER: &str = "familytrainer";
+
+/// The NES games Camerica sold in its own plated cart (their labels in the art set are its
+/// label, with Camerica's name on them). Codemasters' European carts are another shape, and
+/// the ones on Aladdin's small cards another again.
+const CAMERICA: [&str; 15] = [
+    "bee52",
+    "bignosefreaksout",
+    "bignosethecaveman",
+    "fantasticadventuresofdizzy",
+    "fantasticadventuresofdizzythe",
+    "firehawk",
+    "linusspaceheadscosmiccrusade",
+    "micromachines",
+    "mig29sovietfighter",
+    "quattroadventure",
+    "quattroarcade",
+    "quattrosports",
+    "stuntkids",
+    "ultimatestuntman",
+    "ultimatestuntmanthe",
+];
+
+/// Whether an NES game (not a Famicom one) came in Camerica's own cart.
+fn camerica(stem: &str, key: &str) -> bool {
+    let lower = stem.to_ascii_lowercase();
+    let europes = lower.contains("europe") && !usa(stem);
+    CAMERICA.contains(&key) && !europes && !lower.contains("aladdin")
+}
+
+/// Whether Camerica's cart of this game is drawn silver: the two the user photographed so.
+/// They were gold first and silver later, and which games were which isn't recorded.
+pub(crate) fn silver_camerica(stem: &str) -> bool {
+    matches!(title_key(stem).as_str(), "firehawk" | "mig29sovietfighter")
+}
+
 fn hex(word: &str) -> Option<[u8; 3]> {
     if word.len() != 6 || !word.is_ascii() {
         return None;
@@ -200,6 +232,7 @@ fn famicom() -> &'static HashMap<&'static str, ([u8; 3], Option<Mould>)> {
                 let (key, colour, shape) = (cols.next()?, cols.next()?, cols.next()?);
                 let mould = match shape.trim() {
                     _ if BANDAI.contains(&key) => Some(Mould::FcBandai),
+                    _ if key.starts_with(FAMILY_TRAINER) => Some(Mould::FcTall),
                     "konami" => Some(Mould::FcKonami),
                     "namco" => Some(Mould::FcNamco),
                     _ => None,
@@ -270,6 +303,7 @@ pub fn own_colour(mould: Mould, stem: &str) -> Option<([u8; 3], bool)> {
         | Mould::FcNamco
         | Mould::FcKonami
         | Mould::FcBandai
+        | Mould::FcTall
         | Mould::Nes
         | Mould::Tengen
         | Mould::Snes
@@ -292,7 +326,11 @@ pub fn own_colour(mould: Mould, stem: &str) -> Option<([u8; 3], bool)> {
     }
     let key = title_key(stem);
     let found = match mould {
-        Mould::Fc | Mould::FcNamco | Mould::FcKonami | Mould::FcBandai => famicom()
+        Mould::Fc
+        | Mould::FcNamco
+        | Mould::FcKonami
+        | Mould::FcBandai
+        | Mould::FcTall => famicom()
             .get(key.as_str())
             .map(|&(colour, _)| (colour, false)),
         // Killer Instinct's black cart, which the lists leave to the code.
@@ -344,6 +382,7 @@ pub fn own_shape(
     let key = title_key(stem);
     let found = match platform {
         Platform::Nes if famicom_game => famicom().get(key.as_str()).and_then(|&(_, mould)| mould),
+        Platform::Nes if camerica(stem, &key) => Some(Mould::Camerica),
         Platform::Nes => tengen(stem, &key).then_some(Mould::Tengen),
         Platform::Md if !japanese => listed(
             &[

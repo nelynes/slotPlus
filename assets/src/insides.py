@@ -782,8 +782,17 @@ def nes(choice="a"):
 
 def tengen(choice="a"):
     """Tengen's cart, open: the NES board turned over, contacts in the narrow top."""
+    return turned_pak(K.tengen_body)
+
+
+def camerica(choice="a"):
+    """Camerica's cart, open: as Tengen's, in its own shell."""
+    return turned_pak(K.camerica_body)
+
+
+def turned_pak(shape):
     c = Canvas(K.TENGEN_W, K.TENGEN_H)
-    body = K.tengen_body(c)
+    body = shape(c)
     rgb, alpha = nes_pcb(Canvas(K.NES_W, K.NES_H), turned=True)
     below = ((0, (K.TENGEN_H - K.NES_H) * S), (0, 0))
     rgb, alpha = np.pad(rgb, below + ((0, 0),)), np.pad(alpha, below)
@@ -871,6 +880,22 @@ def fc_bandai():
     hx, hy, hr = K.FC_HOLE
     return moulded(c, body, 198, wall=7.0, bosses=[(hx, hy + d, hr - 0.5)],
                    ribs=[((w / 2, 4), (w / 2, 12), 1.6)],
+                   pins=[(60, 130 + d, 2.4), (214, 130 + d, 2.4)],
+                   board=alpha, soft_wall=True, deep=True)
+
+
+def fc_tall():
+    """Bandai's tall cassette, open: the Famicom board at its foot, plain shell above."""
+    c = Canvas(K.TALL_W, K.TALL_H)
+    body = K.tall_body(c)
+    d = K.TALL_H - K.FC_H
+    _, alpha = fc_pcb(Canvas(K.FC_W, K.FC_H))
+    alpha = np.pad(alpha, ((d * S, 0), (0, 0))) * body
+    w = K.TALL_W
+    hx, hy, hr = K.FC_HOLE
+    return moulded(c, body, 222, wall=7.0, bosses=[(hx, hy + d, hr - 0.5), (w / 2, 34, 7.0)],
+                   ribs=[((w / 2, 7), (w / 2, 26), 1.6), ((60, 7), (60, 60), 1.6),
+                         ((w - 60, 7), (w - 60, 60), 1.6)],
                    pins=[(60, 130 + d, 2.4), (214, 130 + d, 2.4)],
                    board=alpha, soft_wall=True, deep=True)
 

@@ -69,7 +69,7 @@ fn tengens_games_come_in_its_own_black_cart_unless_they_were_licensed() {
         "Ms. Pac-Man (USA).nes",
         "R.B.I. Baseball (USA).nes",
         "Tetris (USA).nes",
-        "Micro Machines (USA) (Unl).nes",
+        "Bible Adventures (USA) (Unl).nes",
     ] {
         assert_eq!(mould_of(&nes(name)), Mould::Nes, "{name}");
     }
@@ -98,7 +98,6 @@ fn bandais_famicom_games_come_in_its_own_cassette() {
         "Akuma-kun - Makai no Wana (Japan).nes",
         "SD Gundam Gaiden - Knight Gundam Monogatari 2 - Hikari no Knight (Japan).nes",
         "Gegege no Kitarou - Youkai Daimakyou (Japan).nes",
-        "Family Trainer 1 - Athletic World (Japan).nes",
         "Dragon Ball Z II - Gekishin Freeza!! (Japan) (Rev 1).nes",
     ] {
         assert_eq!(mould_of(&nes(name)), Mould::FcBandai, "{name}");
@@ -128,6 +127,64 @@ fn bandais_famicom_games_come_in_its_own_cassette() {
     let mut c = nes("Kamen Rider Club (Japan).nes");
     c.shell = ShellChoice::parse("famicom 1a1a1a solid");
     assert_eq!(mould_of(&c), Mould::Fc);
+}
+
+/// slotPlus (GKD): the Family Trainers came in Bandai's tall cassette.
+#[test]
+fn the_family_trainers_come_in_bandais_tall_cassette() {
+    let nes = |n: &str| cart(Platform::Nes, "NES", n);
+    for name in [
+        "Family Trainer 1 - Athletic World (Japan).nes",
+        "Family Trainer 3 - Aerobics Studio (Japan).nes",
+        "Family Trainer 10 - Rairai Kyonsees (Japan).nes",
+    ] {
+        assert_eq!(mould_of(&nes(name)), Mould::FcTall, "{name}");
+        assert!(slot_ui::is_cassette(mould_of(&nes(name))));
+    }
+    // Running Stadium's is teal, and the first one's green isn't the tenth's black.
+    let colour = |n: &str| slot_ui::shell_for(&nes(n)).colour;
+    assert_eq!(colour("Family Trainer 2 - Running Stadium (Japan).nes"), [0x1f, 0x94, 0x98]);
+    assert_eq!(colour("Family Trainer 10 - Rairai Kyonsees (Japan).nes"), [0x10, 0x10, 0x10]);
+    let mut c = nes("Rockman 2 - Dr. Wily no Nazo (Japan).nes");
+    assert!(shape_choices(&c).unwrap().contains(&Outline::FamicomBandaiTall));
+    c.shell = ShellChoice::parse("famicombandaitall 1a1a1a solid");
+    assert_eq!(mould_of(&c), Mould::FcTall);
+    assert!(c.shell.unwrap().to_value().starts_with("famicombandaitall"));
+}
+
+/// slotPlus (GKD): Camerica's games came in its own plated cart, which turns over to go in.
+#[test]
+fn camericas_games_come_in_its_own_gold_or_silver_cart() {
+    let nes = |n: &str| cart(Platform::Nes, "NES", n);
+    for name in [
+        "Big Nose the Caveman (USA) (Unl).nes",
+        "Big Nose Freaks Out (USA, Europe) (Unl).nes",
+        "Ultimate Stuntman, The (USA) (Unl).nes",
+        "Micro Machines (USA) (Unl).nes",
+        "Quattro Sports (USA) (Unl).nes",
+    ] {
+        let c = nes(name);
+        assert_eq!(mould_of(&c), Mould::Camerica, "{name}");
+        assert_eq!(slot_ui::shell_for(&c), slot_ui::CAMERICA_GOLD_SHELL, "{name}");
+        assert!(slot_ui::inserts_turned(&c), "{name}");
+    }
+    for name in ["Fire Hawk (USA) (Unl).nes", "MiG 29 - Soviet Fighter (USA, Europe) (Unl).nes"] {
+        assert_eq!(slot_ui::shell_for(&nes(name)), slot_ui::CAMERICA_SILVER_SHELL, "{name}");
+    }
+    // Codemasters' own European carts and Aladdin's cards were other shapes.
+    for name in [
+        "Micro Machines (Europe) (Unl).nes",
+        "Fire Hawk (Europe) (Unl).nes",
+        "Dizzy the Adventurer (USA) (Aladdin Compact Cartridge) (Unl).nes",
+        "Quattro Sports (USA) (Aladdin Compact Cartridge) (Unl).nes",
+    ] {
+        assert_eq!(mould_of(&nes(name)), Mould::Nes, "{name}");
+    }
+    let mut c = nes("Contra (USA).nes");
+    assert!(shape_choices(&c).unwrap().contains(&Outline::Camerica));
+    c.shell = ShellChoice::parse("camerica 1a1a1a solid");
+    assert_eq!(mould_of(&c), Mould::Camerica);
+    assert!(c.shell.unwrap().to_value().starts_with("camerica"));
 }
 
 #[test]
@@ -167,6 +224,18 @@ fn each_shape_stands_in_its_systems_box_with_a_label_on_it() {
             "NES",
             "Kamen Rider Club (Japan).nes",
             Mould::FcBandai,
+        ),
+        (
+            Platform::Nes,
+            "NES",
+            "Bee 52 (USA) (Unl).nes",
+            Mould::Camerica,
+        ),
+        (
+            Platform::Nes,
+            "NES",
+            "Family Trainer 2 - Running Stadium (Japan).nes",
+            Mould::FcTall,
         ),
         (
             Platform::Md,

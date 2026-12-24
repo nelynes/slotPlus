@@ -69,6 +69,12 @@ pub fn real_label(scan: &[u8], cart: &Cart) -> Option<Vec<u8>> {
     let scan = as_png(scan)?;
     let scan = match slot_ui::is_tengen(cart) {
         true => tengen_scan(&scan, &cart.stem, size).map_or(scan, Cow::Owned),
+        false if slot_ui::is_camerica(cart) => {
+            camerica_scan(&scan, &cart.stem, size).map_or(scan, Cow::Owned)
+        }
+        false if slot_ui::is_bandai_tall(cart) => {
+            squeezed_back(&scan, size, 1.0..1.45).map_or(scan, Cow::Owned)
+        }
         false if slot_ui::is_bandai(cart) => bandai_scan(&scan, size).map_or(scan, Cow::Owned),
         false => scan,
     };
@@ -85,6 +91,46 @@ fn bandai_scan(scan: &[u8], (lw, lh): (u32, u32)) -> Option<Vec<u8>> {
         return None;
     }
     encoded(wide, h, png::ColorType::Rgba, &pull_wide(&rgba, w, h, wide))
+}
+
+/// slotPlus (GKD): a scan the art set saved at another cart's proportions, pulled back to the
+/// label's own. `off` is how many times too wide (or, under 1, too narrow) it may be: outside
+/// that it is some other picture and left alone, as is one already the label's shape.
+fn squeezed_back(
+    scan: &[u8],
+    (lw, lh): (u32, u32),
+    off: std::ops::Range<f32>,
+) -> Option<Vec<u8>> {
+    let (rgba, w, h) = slot_ui::decode_png_bytes(scan)?;
+    pulled_back(&rgba, (w, h), (lw, lh), off)
+}
+
+fn pulled_back(
+    rgba: &[u8],
+    (w, h): (u32, u32),
+    (lw, lh): (u32, u32),
+    off: std::ops::Range<f32>,
+) -> Option<Vec<u8>> {
+    let wide = (h as f32 * lw as f32 / lh as f32).round() as u32;
+    // A picture of a whole cart has clear corners; a label's scan has none.
+    let cart = rgba.get(3).is_none_or(|&a| a < 32);
+    if cart || wide.abs_diff(w) < 4 || !off.contains(&(w as f32 / wide as f32)) {
+        return None;
+    }
+    encoded(wide, h, png::ColorType::Rgba, &pull_wide(rgba, w, h, wide))
+}
+
+/// slotPlus (GKD): a scan of Camerica's label, pulled back to its shape: the art set has some
+/// squeezed to a Game Pak label's. Linus Spacehead's has the cart's ribs under the label, which
+/// are cut off.
+fn camerica_scan(scan: &[u8], stem: &str, size: (u32, u32)) -> Option<Vec<u8>> {
+    let (mut rgba, w, h) = slot_ui::decode_png_bytes(scan)?;
+    let mut rows = h;
+    if slot_ui::ribs_in_scan(stem) && w * 10 < h * 7 {
+        rows = h * 455 / 600;
+        rgba.truncate((w * rows * 4) as usize);
+    }
+    pulled_back(&rgba, (w, rows), size, 0.6..1.2)
 }
 
 /// Where the label is in a picture of a whole Tengen cart, as shares of its size: left, top,

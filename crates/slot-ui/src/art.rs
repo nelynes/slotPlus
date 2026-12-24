@@ -71,18 +71,22 @@ pub fn fit_mid(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
 
 /// Whether a picture is near enough to a box's shape to be pulled to it: within 18%, which
 /// takes a scan of Bandai's 2.33 to 1 label saved at 2.03 or 2.08 to 1.
-pub fn near_shape((sw, sh): (u32, u32), (w, h): (u32, u32)) -> bool {
+pub fn near_shape(size: (u32, u32), box_: (u32, u32)) -> bool {
+    within_shape(size, box_, 1.18)
+}
+
+fn within_shape((sw, sh): (u32, u32), (w, h): (u32, u32), times: f32) -> bool {
     sw > 0 && sh > 0 && {
         let off = (sw as f32 / sh as f32) / (w as f32 / h as f32);
-        off.ln().abs() < 1.18f32.ln()
+        off.ln().abs() < times.ln()
     }
 }
 
 /// slotPlus (GKD): the whole picture pulled to the box where it is nearly its shape
-/// (`near_shape`), and otherwise whole in the middle of it.
-pub fn fill_near(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
+/// (no more than `times` too wide or too narrow), and otherwise whole in the middle of it.
+pub fn fill_near(path: &Path, w: u32, h: u32, times: f32) -> Option<Vec<u8>> {
     let (src, sw, sh) = decode(path)?;
-    if !near_shape((sw, sh), (w, h)) {
+    if !within_shape((sw, sh), (w, h), times) {
         return fit_at_rgba(&src, sw, sh, w, h, 0.5);
     }
     let (kx, ky) = (sw as f32 / w as f32, sh as f32 / h as f32);

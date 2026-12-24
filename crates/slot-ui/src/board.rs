@@ -255,6 +255,7 @@ pub fn board_face(cart: &Cart) -> CartFace {
                     | bitmaps::Mould::FcNamco
                     | bitmaps::Mould::FcKonami
                     | bitmaps::Mould::FcBandai
+                    | bitmaps::Mould::FcTall
             ) =>
         {
             Some((
@@ -262,9 +263,9 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 (FC_ROM_X, FC_ROM_Y, FC_ROM_W, FC_ROM_H),
             ))
         }
-        slot_store::Platform::Nes if crate::cart::mould_of(cart) == bitmaps::Mould::Tengen => {
+        slot_store::Platform::Nes if crate::cart::reads_turned(crate::cart::mould_of(cart)) => {
             Some((
-                bitmaps::Mould::Tengen,
+                crate::cart::mould_of(cart),
                 (TENGEN_ROM_X, TENGEN_ROM_Y, NES_ROM_W, NES_ROM_H),
             ))
         }
@@ -331,6 +332,8 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::FcNamco
                 | bitmaps::Mould::FcKonami
                 | bitmaps::Mould::FcBandai
+                | bitmaps::Mould::FcTall
+                | bitmaps::Mould::Camerica
                 | bitmaps::Mould::Tengen
                 | bitmaps::Mould::Disk
                 | bitmaps::Mould::Snes

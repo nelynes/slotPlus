@@ -126,7 +126,9 @@ fn each_cart_has_its_own_mould() {
             Mould::SmsJp,
             Mould::GgCodemasters,
             Mould::Tengen,
-            Mould::FcBandai
+            Mould::FcBandai,
+            Mould::Camerica,
+            Mould::FcTall
         ]
     );
     assert_eq!(mould_for(Platform::Snes), Mould::Snes);

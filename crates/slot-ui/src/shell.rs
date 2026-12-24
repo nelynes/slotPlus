@@ -208,6 +208,9 @@ fn n64_shell_for(rom: &Path) -> Shell {
 pub const NES_SHELL: Shell = shell([0x8c, 0x8c, 0x8e], Finish::Solid);
 /// Tengen's own cart: black, as slot. for Android's list has its games.
 pub const TENGEN_SHELL: Shell = shell([0x29, 0x2c, 0x30], Finish::Solid);
+/// Camerica's plated carts, gold at first and silver later (the user's photographs).
+pub const CAMERICA_GOLD_SHELL: Shell = shell([0xc4, 0xae, 0x62], Finish::Solid);
+pub const CAMERICA_SILVER_SHELL: Shell = shell([0xa9, 0xab, 0xae], Finish::Solid);
 pub const NES_GOLD_SHELL: Shell = shell([0xc9, 0xa2, 0x3c], Finish::Solid);
 pub const FAMICOM_SHELL: Shell = shell([0xf2, 0xa9, 0x1c], Finish::Solid);
 pub const DISK_SHELL: Shell = shell([0xf0, 0xb4, 0x1e], Finish::Solid);
@@ -221,6 +224,12 @@ const FAMICOM_SHELLS: &[(&str, [u8; 3])] = &[
     ("air fortress", [0x1f, 0x6f, 0xd0]),
     // The yellow itself, which the lists have a darker orange.
     ("super mario bros. 3", [0xf2, 0xa9, 0x1c]),
+    // The user's photographs of 2 and 5 (2026-12-24); 1 and 3 from the plastic that shows at
+    // the corners of their labels' scans.
+    ("family trainer 1 ", [0x48, 0xb8, 0x58]),
+    ("family trainer 2 ", [0x1f, 0x94, 0x98]),
+    ("family trainer 3 ", [0xee, 0xa4, 0xbe]),
+    ("family trainer 5 ", [0xde, 0xdc, 0x60]),
 ];
 
 fn famicom_shell_for(rom: &Path) -> Option<Shell> {
@@ -260,6 +269,10 @@ fn nes_shell_for(cart: &Cart, mould: crate::bitmaps::Mould) -> Shell {
         Mould::Nes if slot_store::nes::gold_pak(rom) => NES_GOLD_SHELL,
         Mould::Nes => listed_shell(cart, mould).unwrap_or(NES_SHELL),
         Mould::Disk => disk_shell_for(rom),
+        Mould::Camerica => match crate::shapes::silver_camerica(&cart.stem) {
+            true => CAMERICA_SILVER_SHELL,
+            false => CAMERICA_GOLD_SHELL,
+        },
         Mould::Tengen => listed_shell(cart, mould).unwrap_or(TENGEN_SHELL),
         // The cassettes photographed first, then the lists', then the yellow.
         _ => famicom_shell_for(rom)
@@ -470,6 +483,8 @@ pub fn shell_presets() -> Vec<(&'static str, Shell)> {
         ("Advance charcoal", DEFAULT_SHELL),
         ("Advance Video grey", FAMILY[0].1),
         ("Famicom Mini red and white", FAMICOM_MINI_SHELL),
+        ("Camerica gold", CAMERICA_GOLD_SHELL),
+        ("Camerica silver", CAMERICA_SILVER_SHELL),
     ];
     out.extend(
         GBA.iter()
