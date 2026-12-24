@@ -57,25 +57,21 @@ fn l2_and_r2_reach_an_n64_game_and_not_rewind_or_fast_forward() {
 
     s.feed([RawEvent::Down(Btn::L2)], 1000);
     assert_ne!(pad(&s) & ButtonMask::L2, 0, "L2 (Z) did not reach the game");
+    // R2 only reaches the game in its pairs, which press the C buttons.
     s.feed([RawEvent::Down(Btn::R2)], 1050);
-    assert_ne!(
-        pad(&s) & ButtonMask::R2,
-        0,
-        "R2 (the C buttons) did not reach the game"
-    );
     s.feed([RawEvent::Down(Btn::A)], 1060);
     assert_ne!(
-        pad(&s) & ButtonMask::A,
+        pad(&s) & ButtonMask::C_RIGHT,
         0,
-        "a face button under R2 did not reach the game"
+        "R2 + A did not press C Right"
     );
     s.feed([RawEvent::Up(Btn::A)], 1070);
     s.feed([RawEvent::Up(Btn::R2)], 1100);
     s.feed([RawEvent::Up(Btn::L2)], 1150);
     assert_eq!(
-        pad(&s) & (ButtonMask::L2 | ButtonMask::R2),
+        pad(&s) & (ButtonMask::L2 | ButtonMask::C_RIGHT),
         0,
-        "a trigger stayed down"
+        "a button stayed down"
     );
     assert_eq!(s.app().ff_badge(), None, "R2 fast forwarded as well");
 

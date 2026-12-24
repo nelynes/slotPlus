@@ -619,6 +619,7 @@ fn game_boy_page_on(panel: (u32, u32)) -> Option<(Vec<u8>, Vec<QuickRow>)> {
     let surface = HeadlessSurface::new().ok()?;
     let mut c = Compositor::new(&surface).ok()?;
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    common::write_gb_cart(&d, "Tetris", "TETRIS");
     clocked(d.path());
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
@@ -632,17 +633,9 @@ fn game_boy_page_on(panel: (u32, u32)) -> Option<(Vec<u8>, Vec<QuickRow>)> {
         f.advance(&mut input);
     };
     f.compose(&mut c);
-    tap(&mut f, Btn::Menu);
-    for _ in 0..QuickRow::Screen.position(&f.app().hidden_rows()) {
-        tap(&mut f, Btn::Down);
-    }
-    tap(&mut f, Btn::A);
-    for _ in 0..QuickRow::ScreenGb.position(&f.app().hidden_rows()) {
-        tap(&mut f, Btn::Down);
-    }
-    tap(&mut f, Btn::A);
+    common::open_menu_at(f.app_mut(), QuickRow::GbShader);
     let hidden = f.app().hidden_rows();
-    let last = *QuickRow::ScreenGb.child()?.shown(&hidden).last()?;
+    let last = *QuickRow::GbShader.shown(&hidden).last()?;
     while f.app().quick_menu() != Some(last) {
         tap(&mut f, Btn::Down);
     }
@@ -886,14 +879,10 @@ fn long_menu_values_keep_clear_of_their_labels_on_a_4_by_3_panel() {
     };
     let mut input = Script(VecDeque::new());
     let mut f = open(&mut c);
-    tap(&mut f, &mut input, Btn::Menu);
-    down_to(&mut f, &mut input, QuickRow::Screen);
-    tap(&mut f, &mut input, Btn::A);
-    down_to(&mut f, &mut input, QuickRow::ScreenGba);
-    tap(&mut f, &mut input, Btn::A);
+    common::open_menu_at(f.app_mut(), QuickRow::GbaShader);
     check(&mut f, &mut c, &mut input, QuickRow::GbaBlending);
     let mut f = open(&mut c);
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     down_to(&mut f, &mut input, QuickRow::Controls);
     tap(&mut f, &mut input, Btn::A);
     down_to(&mut f, &mut input, QuickRow::Shortcuts);

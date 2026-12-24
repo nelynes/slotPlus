@@ -238,7 +238,7 @@ fn an_ota_check_leaves_the_radio_held() {
     a.set_update_jobs(Box::new(jobs.clone()));
     join_home(&mut a);
     assert!(a.wifi_up());
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     for row in [QuickRow::Online, QuickRow::CheckUpdates] {
         for _ in 0..12 {
             if a.quick_menu() == Some(row) {
@@ -468,7 +468,7 @@ fn with_network_time(on: bool) -> (TempDir, App, common::Clock) {
 }
 
 fn open_clock(a: &mut App) {
-    a.apply(Action::QuickMenu);
+    common::open_settings(a);
     for _ in 0..QuickRow::System.position(&[]) {
         a.apply(Action::GbaDown(Btn::Down));
     }

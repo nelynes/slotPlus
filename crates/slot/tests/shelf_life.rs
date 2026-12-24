@@ -372,20 +372,7 @@ fn press(a: &mut App, btn: Btn) {
 
 /// Open Settings at `row`, walking down from the top of the menu.
 fn open_at(a: &mut App, row: slot_ui::QuickRow) {
-    a.apply(Action::QuickMenu);
-    let mut path = vec![row];
-    while let Some(parent) = path.last().and_then(|r| r.parent()) {
-        path.push(parent);
-    }
-    for (depth, step) in path.iter().rev().enumerate() {
-        if depth > 0 {
-            press(a, Btn::A);
-        }
-        for _ in 0..step.position(&a.hidden_rows()) {
-            press(a, Btn::Down);
-        }
-    }
-    assert_eq!(a.quick_menu(), Some(row), "the bar never reached {row:?}");
+    common::open_menu_at(a, row);
 }
 
 /// Emerald dusty and worn, Fusion never played (so sealed), at Clean All Carts' prompt.

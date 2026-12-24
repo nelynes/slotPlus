@@ -40,6 +40,10 @@ fn home_modifier() -> bool {
 }
 
 impl Device {
+    fn is_shoulder(self) -> bool {
+        matches!(self, Device::L1 | Device::R1 | Device::L2 | Device::R2)
+    }
+
     pub fn leads(self) -> bool {
         // slotPlus (GKD): Home leads its chords, as SELECT does.
         matches!(self, Device::Select | Device::Start | Device::Home)
@@ -183,6 +187,13 @@ impl Binding {
                 modifier: None,
                 button,
             }) => button.label().to_string(),
+            // The shoulder button of a pair is the one held, so it's said first.
+            Some(Binding {
+                modifier: Some(Modifier::Button(first)),
+                button,
+            }) if button.is_shoulder() && !first.is_shoulder() && !first.leads() => {
+                format!("{}+{}", button.label(), first.label())
+            }
             Some(Binding {
                 modifier: Some(m),
                 button,
@@ -234,9 +245,24 @@ pub enum GameButton {
     R,
     TurboA,
     TurboB,
+    /// slotPlus 4.0: the Nintendo 64's Z, and the two C buttons with no face button of their
+    /// own (C Down and C Left are `A` and `TurboA`, see `name`).
+    Z,
+    CUp,
+    CRight,
+    /// slotPlus 4.0: the WonderSwan's Y pad, a button at a time. L and R held turn the D-pad
+    /// and the face buttons into it anyway, so these start with nothing.
+    YUp,
+    YRight,
+    YDown,
+    YLeft,
 }
 
+/// slotPlus 4.0: how many buttons there are in all, `GameButton::ALL` and the systems' own.
+const GAME_BUTTONS: usize = 19;
+
 impl GameButton {
+    /// The buttons every system was set by together, before 4.0.
     pub const ALL: [GameButton; 12] = [
         GameButton::Up,
         GameButton::Down,
@@ -252,72 +278,124 @@ impl GameButton {
         GameButton::TurboB,
     ];
 
-    const GAME_BOY: [GameButton; 10] = [
-        GameButton::Up,
-        GameButton::Down,
-        GameButton::Left,
-        GameButton::Right,
-        GameButton::A,
-        GameButton::B,
-        GameButton::Select,
-        GameButton::Start,
-        GameButton::TurboA,
-        GameButton::TurboB,
+    const OWN: [GameButton; 7] = [
+        GameButton::Z,
+        GameButton::CUp,
+        GameButton::CRight,
+        GameButton::YUp,
+        GameButton::YRight,
+        GameButton::YDown,
+        GameButton::YLeft,
     ];
 
-    /// The Pokémon mini: A, B and C (R), Power (Select) and Shake (L). No Start.
-    const POKEMON_MINI: [GameButton; 11] = [
-        GameButton::Up,
-        GameButton::Down,
-        GameButton::Left,
-        GameButton::Right,
-        GameButton::A,
-        GameButton::B,
-        GameButton::R,
-        GameButton::L,
-        GameButton::Select,
-        GameButton::TurboA,
-        GameButton::TurboB,
-    ];
+    fn every() -> impl Iterator<Item = GameButton> {
+        GameButton::ALL.into_iter().chain(GameButton::OWN)
+    }
 
+    /// The buttons a system's games have, in the order its Controls page lists them: the face
+    /// buttons as the system names them, then the D-pad.
     pub fn of(platform: Platform) -> &'static [GameButton] {
+        use GameButton::*;
         match platform {
-            // The Lynx uses L1 and R1 for its Options, and the WonderSwan uses
-            // X, Y, L1 and R1 for its second pad, so both keep every button,
-            // as the DS does: its X and Y are the Turbo A and B rows' buttons.
             // slotPlus (GKD): FCEUmm turns a Disk System disk over on L and ejects it on R.
+            // PokeDaisy takes X (its companion) and Y (its quick menu) from the turbo buttons.
             Platform::Gba
             | Platform::Gbav
-            | Platform::Ws
+            | Platform::Nes
             | Platform::Lynx
-            | Platform::Nds
-            | Platform::Nes => &GameButton::ALL,
-            // slotPlus (GKD): the SNES pad's X and Y are the Turbo A and B rows' buttons, as
-            // the DS's are (named X Button and Y Button in game); L and R are the game's.
-            Platform::Snes => &GameButton::ALL,
-            // slotPlus (GKD): the N64's L, R and Z are L1, R1 and L2, and R2 turns the face
-            // buttons into the C buttons, so every button is the game's.
-            Platform::N64 => &GameButton::ALL,
-            // slotPlus (GKD): a six-button Genesis pad: A, B and C on the face's bottom row
-            // (PicoDrive's Y, B and A), X and Z on L1 and R1, Y on X, Mode on SELECT.
-            Platform::Md | Platform::Sega32x => &GameButton::ALL,
-            // slotPlus (GKD): the Master System's buttons 1 and 2, and Start (the console's Pause);
-            // L1 and R1 stay slot's, as the Game Gear's.
-            Platform::Sms => &GameButton::GAME_BOY,
-            // The Game Gear, NeoGeo Pocket and TurboGrafx-16 have no L or R, so
-            // L1 and R1 stay slot's, to stretch the picture.
-            Platform::Gb | Platform::Gbc | Platform::Gg | Platform::Ngp | Platform::Tg16 => {
-                &GameButton::GAME_BOY
+            | Platform::PdGba
+            | Platform::PdGb
+            | Platform::PdGbc => &[
+                A, B, L, R, Select, Start, TurboA, TurboB, Up, Down, Left, Right,
+            ],
+            // The pad's X and Y are the turbo buttons'.
+            Platform::Snes | Platform::Nds | Platform::PdNds => &[
+                A, B, TurboA, TurboB, L, R, Select, Start, Up, Down, Left, Right,
+            ],
+            // arqN64 has A and B on the pad's B and Y, and C Down and C Left on its A and X.
+            Platform::N64 => &[
+                B, TurboB, Z, CUp, A, TurboA, CRight, L, R, Start, Up, Down, Left, Right,
+            ],
+            // A six-button Genesis pad: A, B and C on the face's bottom row (PicoDrive's Y, B
+            // and A), X and Z on L1 and R1, Y on X, Mode on SELECT.
+            Platform::Md | Platform::Sega32x => &[
+                TurboB, B, A, L, TurboA, R, Start, Select, Up, Down, Left, Right,
+            ],
+            // L and R held turn the D-pad and the face buttons into the Y pad.
+            Platform::Ws => &[
+                A, B, TurboA, TurboB, L, R, YUp, YDown, YLeft, YRight, Select, Start, Up, Down,
+                Left, Right,
+            ],
+            // These have no L or R, so L1 and R1 stay slot's, to stretch the picture.
+            Platform::Gb | Platform::Gbc | Platform::Tg16 | Platform::Pico8 => {
+                &[A, B, Select, Start, TurboA, TurboB, Up, Down, Left, Right]
             }
-            Platform::Pm => &GameButton::POKEMON_MINI,
-            // PICO-8's d-pad, O (B), X (A) and pause (Start); L1 and R1 stay slot's.
-            Platform::Pico8 => &GameButton::GAME_BOY,
-            // PokeDaisy takes X (its companion) and Y (its quick menu) from the turbo buttons.
-            // Its DS core takes them too (and L2, the companion; R2, the layout).
-            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => {
-                &GameButton::ALL
+            // Their first button is the pad's B, and none has a Select.
+            Platform::Gg | Platform::Ngp | Platform::Sms => {
+                &[B, A, Start, TurboB, TurboA, Up, Down, Left, Right]
             }
+            // The Pokémon mini: A, B and C (R), Power (Select) and Shake (L). No Start.
+            Platform::Pm => &[A, B, R, L, Select, TurboA, TurboB, Up, Down, Left, Right],
         }
+    }
+
+    /// slotPlus 4.0: what the button is called on the system itself, in English.
+    pub fn name(self, platform: Platform) -> &'static str {
+        use GameButton::*;
+        match (platform, self) {
+            (Platform::Snes | Platform::Nds | Platform::PdNds | Platform::Ws, TurboA) => "X Button",
+            (Platform::Snes | Platform::Nds | Platform::PdNds | Platform::Ws, TurboB) => "Y Button",
+            (Platform::PdGba | Platform::PdGb | Platform::PdGbc, TurboA) => "Companion",
+            (Platform::PdGba | Platform::PdGb | Platform::PdGbc, TurboB) => "Quick Menu",
+            (Platform::N64, B) => "A Button",
+            (Platform::N64, TurboB) => "B Button",
+            (Platform::N64, A) => "C Down",
+            (Platform::N64, TurboA) => "C Left",
+            (Platform::Md | Platform::Sega32x, TurboB) => "A Button",
+            (Platform::Md | Platform::Sega32x, A) => "C Button",
+            (Platform::Md | Platform::Sega32x, L) => "X Button",
+            (Platform::Md | Platform::Sega32x, TurboA) => "Y Button",
+            (Platform::Md | Platform::Sega32x, R) => "Z Button",
+            (Platform::Md | Platform::Sega32x, Select) => "Mode",
+            (Platform::Ngp, B) => "A Button",
+            (Platform::Ngp, A) => "B Button",
+            (Platform::Ngp, TurboB) => "Turbo A",
+            (Platform::Ngp, TurboA) => "Turbo B",
+            (Platform::Ngp, Start) => "Option",
+            (Platform::Gg | Platform::Sms, B) => "Button 1",
+            (Platform::Gg | Platform::Sms, A) => "Button 2",
+            (Platform::Gg | Platform::Sms, TurboB) => "Turbo 1",
+            (Platform::Gg | Platform::Sms, TurboA) => "Turbo 2",
+            (Platform::Sms, Start) => "Pause",
+            (Platform::Tg16, A) => "Button I",
+            (Platform::Tg16, B) => "Button II",
+            (Platform::Tg16, TurboA) => "Turbo I",
+            (Platform::Tg16, TurboB) => "Turbo II",
+            (Platform::Tg16, Start) => "Run",
+            (Platform::Lynx, L) => "Option 1",
+            (Platform::Lynx, R) => "Option 2",
+            (Platform::Lynx, Start) => "Pause",
+            (Platform::Lynx | Platform::Ws, Select) => "Turn Picture",
+            (Platform::Ws, L) => "Y Pad (D-Pad)",
+            (Platform::Ws, R) => "Y Pad (Buttons)",
+            (Platform::Nes, L) => "Flip Disk",
+            (Platform::Nes, R) => "Eject Disk",
+            (Platform::Pm, L) => "Shake",
+            (Platform::Pm, R) => "C Button",
+            (Platform::Pm, Select) => "Power",
+            (Platform::Pico8, A) => "X Button",
+            (Platform::Pico8, B) => "O Button",
+            (Platform::Pico8, TurboA) => "Turbo X",
+            (Platform::Pico8, TurboB) => "Turbo O",
+            (Platform::Pico8, Start) => "Pause",
+            _ => self.label(),
+        }
+    }
+
+    /// slotPlus 4.0: a turbo button: it presses another over and over. False where the
+    /// system's own X and Y are in its place.
+    pub fn is_turbo(self, platform: Platform) -> bool {
+        self.name(platform).starts_with("Turbo ")
     }
 
     pub fn label(self) -> &'static str {
@@ -334,6 +412,13 @@ impl GameButton {
             GameButton::R => "R Button",
             GameButton::TurboA => "Turbo A",
             GameButton::TurboB => "Turbo B",
+            GameButton::Z => "Z Trigger",
+            GameButton::CUp => "C Up",
+            GameButton::CRight => "C Right",
+            GameButton::YUp => "Y Up",
+            GameButton::YRight => "Y Right",
+            GameButton::YDown => "Y Down",
+            GameButton::YLeft => "Y Left",
         }
     }
 
@@ -351,11 +436,18 @@ impl GameButton {
             GameButton::R => "r",
             GameButton::TurboA => "turbo_a",
             GameButton::TurboB => "turbo_b",
+            GameButton::Z => "z",
+            GameButton::CUp => "c_up",
+            GameButton::CRight => "c_right",
+            GameButton::YUp => "y_up",
+            GameButton::YRight => "y_right",
+            GameButton::YDown => "y_down",
+            GameButton::YLeft => "y_left",
         }
     }
 
-    fn default_device(self) -> Device {
-        match self {
+    fn default_binding(self) -> Option<Binding> {
+        let device = match self {
             GameButton::Up => Device::Up,
             GameButton::Down => Device::Down,
             GameButton::Left => Device::Left,
@@ -368,7 +460,15 @@ impl GameButton {
             GameButton::R => Device::R1,
             GameButton::TurboA => Device::X,
             GameButton::TurboB => Device::Y,
-        }
+            GameButton::Z => Device::L2,
+            // As arqN64 has them: R2 held makes the face buttons the C buttons in their places.
+            GameButton::CUp => return Binding::pair(Device::R2, Device::X),
+            GameButton::CRight => return Binding::pair(Device::R2, Device::A),
+            GameButton::YUp | GameButton::YRight | GameButton::YDown | GameButton::YLeft => {
+                return None
+            }
+        };
+        Binding::plain(device)
     }
 
     fn index(self) -> usize {
@@ -518,20 +618,34 @@ impl Shortcut {
     }
 }
 
+/// Which of the handheld's buttons press one system's.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct Controls {
-    game: [Option<Binding>; 12],
+    game: [Option<Binding>; GAME_BUTTONS],
 }
 
 impl Default for Controls {
     fn default() -> Self {
-        Controls {
-            game: GameButton::ALL.map(|g| Binding::plain(g.default_device())),
-        }
+        Controls::of(&GameButton::ALL)
     }
 }
 
 impl Controls {
+    fn of(buttons: &[GameButton]) -> Controls {
+        let mut c = Controls {
+            game: [None; GAME_BUTTONS],
+        };
+        for g in buttons {
+            c.set_game(*g, g.default_binding());
+        }
+        c
+    }
+
+    /// slotPlus 4.0: the layout a system starts with.
+    pub fn default_for(platform: Platform) -> Controls {
+        Controls::of(GameButton::of(platform))
+    }
+
     pub fn game(&self, button: GameButton) -> Option<Binding> {
         self.game[button.index()]
     }
@@ -540,24 +654,137 @@ impl Controls {
         self.game[button.index()] = binding;
     }
 
-    fn text(&self) -> String {
-        GameButton::ALL
+    /// slotPlus 4.0: whether `device` is held to change what the others press.
+    pub fn holds(&self, device: Device) -> bool {
+        self.game.iter().flatten().any(|b| match b.modifier {
+            Some(Modifier::Button(d)) => d == device || b.button == device,
+            Some(Modifier::Select) => device == Device::Select || b.button == device,
+            _ => false,
+        })
+    }
+
+    /// The game's button a binding presses.
+    pub fn pressed_by(&self, binding: Option<Binding>) -> Option<GameButton> {
+        let binding = Some(binding?);
+        GameButton::every().find(|g| self.game(*g) == binding)
+    }
+
+    /// Whether `device` presses one of the game's buttons by itself.
+    pub fn presses(&self, device: Device) -> bool {
+        self.game.contains(&Binding::plain(device))
+    }
+
+    /// The layout every system shared before 4.0, as this one plays by it.
+    fn carried_to(&self, platform: Platform) -> Controls {
+        let mut c = Controls::default_for(platform);
+        for g in GameButton::of(platform) {
+            if !GameButton::ALL.contains(g) {
+                continue;
+            }
+            // Turbo switched off, where it's a button the system can't do without.
+            let missing = self.game(*g).is_none()
+                && matches!(g, GameButton::TurboA | GameButton::TurboB)
+                && !g.is_turbo(platform);
+            let binding = match (missing, g.default_binding()) {
+                (true, Some(own)) if !self.presses(own.button) => Some(own),
+                _ => self.game(*g),
+            };
+            c.set_game(*g, binding);
+        }
+        c
+    }
+
+    fn text(&self, buttons: &[GameButton], before: &str) -> String {
+        buttons
             .iter()
-            .map(|g| format!("{}={}\n", g.key(), Binding::key(self.game(*g))))
+            .map(|g| format!("{before}{}={}\n", g.key(), Binding::key(self.game(*g))))
             .collect()
     }
 
-    fn parse(text: &str) -> Controls {
-        let mut c = Controls::default();
-        for (key, value) in text.lines().filter_map(|l| l.split_once('=')) {
-            let game = GameButton::ALL
-                .into_iter()
-                .find(|g| g.key().eq_ignore_ascii_case(key.trim()));
-            if let (Some(g), Some(binding)) = (game, Binding::parse(value)) {
-                c.set_game(g, binding);
-            }
+    fn take(&mut self, key: &str, value: &str) {
+        let game = GameButton::every().find(|g| g.key().eq_ignore_ascii_case(key.trim()));
+        if let (Some(g), Some(binding)) = (game, Binding::parse(value)) {
+            self.set_game(g, binding);
         }
-        c
+    }
+}
+
+/// slotPlus 4.0: every system's buttons. A system not set yet plays by the layout they all
+/// shared before, so a card's own changes carry over; `controls.txt` still opens with it, and
+/// each system set since follows with its name before each button (`snes.a=b`).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct ControlSet {
+    shared: Controls,
+    own: Vec<(Platform, Controls)>,
+}
+
+impl From<Controls> for ControlSet {
+    fn from(shared: Controls) -> ControlSet {
+        ControlSet {
+            shared,
+            own: Vec::new(),
+        }
+    }
+}
+
+impl ControlSet {
+    pub fn system(&self, platform: Platform) -> Controls {
+        self.own
+            .iter()
+            .find(|(p, _)| *p == platform)
+            .map_or_else(|| self.shared.carried_to(platform), |(_, c)| *c)
+    }
+
+    pub fn set_system(&mut self, platform: Platform, controls: Controls) {
+        match self.own.iter_mut().find(|(p, _)| *p == platform) {
+            Some((_, c)) => *c = controls,
+            None => self.own.push((platform, controls)),
+        }
+    }
+
+    /// Turbo A and Turbo B set to nothing in the layout the systems shared, for a card that
+    /// had turbo switched off.
+    pub fn unbind_turbo(&mut self) {
+        self.shared.set_game(GameButton::TurboA, None);
+        self.shared.set_game(GameButton::TurboB, None);
+    }
+
+    /// The layout the systems share until they're set, for what no one system's buttons press
+    /// (the music player).
+    pub fn shared(&self) -> Controls {
+        self.shared
+    }
+
+    fn text(&self) -> String {
+        let mut text = self.shared.text(&GameButton::ALL, "");
+        for (p, c) in &self.own {
+            text.push_str(&c.text(GameButton::of(*p), &format!("{}.", p.key())));
+        }
+        text
+    }
+
+    fn parse(text: &str) -> ControlSet {
+        let mut set = ControlSet::default();
+        for (key, value) in text.lines().filter_map(|l| l.split_once('=')) {
+            let Some((system, button)) = key.split_once('.') else {
+                set.shared.take(key, value);
+                continue;
+            };
+            let system = system.trim();
+            let Some(p) = Platform::ALL
+                .into_iter()
+                .find(|p| p.key().eq_ignore_ascii_case(system))
+            else {
+                continue;
+            };
+            let mut c = match set.own.iter().find(|(q, _)| *q == p) {
+                Some((_, c)) => *c,
+                None => Controls::default_for(p),
+            };
+            c.take(button, value);
+            set.set_system(p, c);
+        }
+        set
     }
 }
 
@@ -629,12 +856,12 @@ fn write(path: &Path, text: &str) -> std::io::Result<()> {
     atomic_write(path, text.as_bytes())
 }
 
-pub fn read_controls(root: &Path) -> Controls {
+pub fn read_controls(root: &Path) -> ControlSet {
     std::fs::read_to_string(root.join("Config").join(CONTROLS_FILE))
-        .map_or_else(|_| Controls::default(), |text| Controls::parse(&text))
+        .map_or_else(|_| ControlSet::default(), |text| ControlSet::parse(&text))
 }
 
-pub fn write_controls(root: &Path, c: &Controls) -> std::io::Result<()> {
+pub fn write_controls(root: &Path, c: &ControlSet) -> std::io::Result<()> {
     write(&root.join("Config").join(CONTROLS_FILE), &c.text())
 }
 

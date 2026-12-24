@@ -25,6 +25,25 @@ impl ButtonMask {
     pub const R: u16 = 1 << 11;
     pub const L2: u16 = 1 << 12;
     pub const R2: u16 = 1 << 13;
+    /// slotPlus 4.0: the N64's C Up and C Right, which a core reads from the right stick: they
+    /// have no button of the pad's (see `right_stick`).
+    pub const C_UP: u16 = 1 << 14;
+    pub const C_RIGHT: u16 = 1 << 15;
+
+    /// slotPlus 4.0: the right stick's x or y (`axis` 0 or 1), pushed all the way by the C
+    /// buttons above.
+    pub fn right_stick(self, axis: u32) -> i16 {
+        match axis {
+            0 if self.0 & Self::C_RIGHT != 0 => i16::MAX,
+            1 if self.0 & Self::C_UP != 0 => i16::MIN,
+            _ => 0,
+        }
+    }
+
+    /// The pad's own buttons, without the C buttons.
+    pub fn pad(self) -> ButtonMask {
+        ButtonMask(self.0 & !(Self::C_UP | Self::C_RIGHT))
+    }
 
     /// The Lynx's Option 1 on L1 and Option 2 on R1. Beetle Lynx has them the other way round,
     /// whatever it calls them.

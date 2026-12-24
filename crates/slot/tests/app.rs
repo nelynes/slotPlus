@@ -745,7 +745,7 @@ fn both_b_and_menu_take_the_about_screen_back_to_the_quick_menu() {
         slot_input::Action::QuickMenu,
     ] {
         let (mut s, _motor) = common::session_with_platform(d.path());
-        s.app_mut().apply(slot_input::Action::QuickMenu);
+        common::open_settings(s.app_mut());
         for _ in 0..slot_ui::QuickRow::System.position(&[]) {
             s.app_mut()
                 .apply(slot_input::Action::GbaDown(slot_input::Btn::Down));

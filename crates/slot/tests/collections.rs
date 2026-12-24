@@ -249,7 +249,7 @@ fn row(a: &mut App) -> Vec<String> {
 }
 
 fn open_shelf_mode(a: &mut App) {
-    a.apply(Action::QuickMenu);
+    common::open_settings(a);
     for _ in 0..QuickRow::Network.position(&[]) {
         press(a, Btn::Down);
     }

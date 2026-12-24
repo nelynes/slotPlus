@@ -41,21 +41,16 @@ fn the_stick_is_turned_off_from_gameplay_and_saved() {
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     let mut a = boot(d.path(), true);
     assert!(a.left_stick_dpad());
-    a.apply(Action::QuickMenu);
-    for _ in 0..QuickRow::Game.position(&[]) {
-        press(&mut a, Btn::Down);
-    }
-    press(&mut a, Btn::A);
-    for _ in 0..QuickRow::LeftStick.position(&a.hidden_rows()) {
-        press(&mut a, Btn::Down);
-    }
+    common::open_menu_at(&mut a, QuickRow::LeftStick);
     assert_eq!(a.quick_menu(), Some(QuickRow::LeftStick));
     assert_eq!(a.quick_value(QuickRow::LeftStick), Some(QuickValue::On));
     press(&mut a, Btn::Right);
     assert_eq!(a.quick_value(QuickRow::LeftStick), Some(QuickValue::Off));
     assert!(!a.left_stick_dpad());
     assert!(
-        !read_slot_state(d.path()).left_stick_dpad,
+        !read_slot_state(d.path())
+            .play_for(slot_store::Platform::Gba)
+            .left_stick_dpad,
         "the choice was not saved"
     );
 }

@@ -98,7 +98,7 @@ fn on_updates() -> (TempDir, App, FakeJobs) {
     a.set_update_jobs(Box::new(jobs.clone()));
     assert!(matches!(a.phase(), Phase::Shelf), "{:?}", a.phase());
     connect(&mut a);
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     while a.quick_menu() != Some(QuickRow::Online) {
         press(&mut a, Btn::Down);
     }
@@ -433,7 +433,7 @@ fn session_on_about(wifi: bool) -> (TempDir, slot::session::Session) {
     }
     let (mut s, _motor) = common::session_with_platform(d.path());
     s.app_mut().set_update_jobs(Box::new(FakeJobs::default()));
-    s.app_mut().apply(Action::QuickMenu);
+    common::open_settings(s.app_mut());
     s.app_mut().apply(Action::GbaDown(Btn::Up));
     s.app_mut().apply(Action::GbaUp(Btn::Up));
     s.app_mut().apply(Action::GbaDown(Btn::A));
@@ -790,7 +790,7 @@ fn the_shelf_looks_for_a_newer_version_once_a_day_and_says_so() {
     assert_eq!(jobs.asked(), [UpdateJob::Check], "once a day");
 
     // Opening Check for Updates takes the dot away (and looks again, as ever).
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     while a.quick_menu() != Some(QuickRow::Online) {
         press(&mut a, Btn::Down);
     }

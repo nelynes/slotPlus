@@ -16,9 +16,27 @@ impl QuickRow {
             // Settings, the top level.
             QuickRow::General => "Theme, wallpaper, cart slot and shelf life.",
             QuickRow::Network => "How games are arranged, and how games and art arrive.",
-            QuickRow::Game => "Fast forward, rewind, rumble and resuming games.",
-            QuickRow::Screen => "Brightness, color, and how each system's games look.",
-            QuickRow::Controls => "Shelf buttons, in-game shortcuts and game buttons.",
+            QuickRow::AllSettings => "Settings for the shelf, every system and the handheld.",
+            // Written for the system, see `system_menu::help`.
+            QuickRow::ShelfScreen | QuickRow::ShelfPlay | QuickRow::ShelfControls => "",
+            QuickRow::Button1
+            | QuickRow::Button2
+            | QuickRow::Button3
+            | QuickRow::Button4
+            | QuickRow::Button5
+            | QuickRow::Button6
+            | QuickRow::Button7
+            | QuickRow::Button8
+            | QuickRow::Button9
+            | QuickRow::Button10
+            | QuickRow::Button11
+            | QuickRow::Button12
+            | QuickRow::Button13
+            | QuickRow::Button14
+            | QuickRow::Button15
+            | QuickRow::Button16 => "",
+            QuickRow::Screen => "Brightness and color for the whole screen.",
+            QuickRow::Controls => "Shelf buttons and in-game shortcuts.",
             QuickRow::Online => "Wi-Fi, RetroAchievements and updates.",
             QuickRow::System => "Kid Mode, clock, nickname, power and battery.",
 
@@ -29,43 +47,7 @@ impl QuickRow {
             QuickRow::CartSlot => "Bespoke shows each system's own handheld at the slot.",
             QuickRow::ShowTitles => "Writes each game's name under its cart.",
             QuickRow::ShelfLife => "Shrink wrap, dust and wear that carts pick up over time.",
-            QuickRow::DefaultCores => "One core for every game of a system, now and later.",
             QuickRow::SysDefaultCore => "One core for every game of this system, now and later.",
-            QuickRow::PlaySysGba
-            | QuickRow::PlaySysGbav
-            | QuickRow::PlaySysGbc
-            | QuickRow::PlaySysGb
-            | QuickRow::PlaySysWs
-            | QuickRow::PlaySysLynx
-            | QuickRow::PlaySysGg
-            | QuickRow::PlaySysNgp
-            | QuickRow::PlaySysTg16
-            | QuickRow::PlaySysNes
-            | QuickRow::PlaySysSnes
-            | QuickRow::PlaySysN64
-            | QuickRow::PlaySysSms
-            | QuickRow::PlaySysMd
-            | QuickRow::PlaySysSega32x
-            | QuickRow::PlaySysNds
-            | QuickRow::PlaySysPm
-            | QuickRow::PlaySysPdGba
-            | QuickRow::PlaySysPdGb
-            | QuickRow::PlaySysPdGbc
-            | QuickRow::PlaySysPico8 => {
-                "Fast forward, rewind and resume for this system."
-            }
-            QuickRow::SysFastForward => QuickRow::FastForward.help(),
-            QuickRow::SysRewind => QuickRow::Rewind.help(),
-            QuickRow::SysRumble => QuickRow::Rumble.help(),
-            QuickRow::SysLeftStick => QuickRow::LeftStick.help(),
-            QuickRow::SysResume => QuickRow::ResumeInsert.help(),
-            QuickRow::DefaultCoreGba
-            | QuickRow::DefaultCoreGbav
-            | QuickRow::DefaultCoreGb
-            | QuickRow::DefaultCoreGbc
-            | QuickRow::DefaultCorePico8 => {
-                "Every cart of this system, now and later, plays on it."
-            }
             QuickRow::ShrinkWrap => "Unplayed games stay shrink-wrapped, price sticker on.",
             QuickRow::ShelfLifeSwitch => "Shrink wrap, dust and wear that carts pick up over time.",
             QuickRow::Dust => "Carts you haven't played in a while slowly gather dust.",
@@ -105,7 +87,6 @@ impl QuickRow {
             QuickRow::ResumePowerOn => "Puts the last game back in when the handheld starts.",
 
             // Screen.
-            QuickRow::ScreenGeneral => "Brightness and color for the whole screen.",
             QuickRow::PlayScreen => "This game's picture: filter, frame, colors and size.",
             QuickRow::Brightness | QuickRow::PlayBrightness => "How bright the screen is.",
             QuickRow::BlueLight | QuickRow::PlayBlueLight => {
@@ -113,23 +94,6 @@ impl QuickRow {
             }
             QuickRow::Saturation | QuickRow::PlaySaturation => "Makes colors more vivid.",
             QuickRow::Contrast | QuickRow::PlayContrast => "Deepens darks and brightens lights.",
-            QuickRow::ScreenGba => "How Game Boy Advance games look.",
-            QuickRow::ScreenGbc => "How Game Boy Color games look.",
-            QuickRow::ScreenGb => "How Game Boy games look.",
-            QuickRow::ScreenWs => "How WonderSwan games look.",
-            QuickRow::ScreenLynx => "How Atari Lynx games look.",
-            QuickRow::ScreenGg => "How Game Gear games look.",
-            QuickRow::ScreenNgp => "How NeoGeo Pocket games look.",
-            QuickRow::ScreenTg16 => "How TurboGrafx-16 games look.",
-            QuickRow::ScreenNds => "How Nintendo DS games look.",
-            QuickRow::ScreenPm => "How Pokémon mini games look.",
-            QuickRow::ScreenPico8 => "How PICO-8 games look.",
-            QuickRow::ScreenNes => "How NES, Famicom and Disk System games look.",
-            QuickRow::ScreenSnes => "How SNES, Super Famicom and Satellaview games look.",
-            QuickRow::ScreenN64 => "How Nintendo 64 games look.",
-            QuickRow::ScreenSms => "How Master System and Mark III games look.",
-            QuickRow::ScreenMd => "How Genesis and Mega Drive games look.",
-            QuickRow::ScreenSega32x => "How 32X games look.",
             QuickRow::Pico8Shader => "Shimmerless keeps pixels even when L1 fills the screen.",
             QuickRow::NesShader
             | QuickRow::SnesShader
@@ -206,25 +170,12 @@ impl QuickRow {
             QuickRow::PadSwap => "For a controller whose A button is at the bottom.",
             QuickRow::ControlsCollections => "Buttons for changing collections.",
             QuickRow::Shortcuts => "Combos for saves, fast forward, screenshots and more.",
-            QuickRow::ControlsInGame => "Which handheld button presses each game button.",
             QuickRow::ShelfPrev => "The button that moves to the previous shelf.",
             QuickRow::ShelfNext => "The button that moves to the next shelf.",
             QuickRow::ShelfFavorite => "The button that marks a game as a favorite.",
             QuickRow::ShelfForget => "The button that takes a game off the Recents shelf.",
             QuickRow::CollPrev => "The button that moves to the previous collection.",
             QuickRow::CollNext => "The button that moves to the next collection.",
-            QuickRow::GameUp => "The handheld button that presses Up in games.",
-            QuickRow::GameDown => "The handheld button that presses Down in games.",
-            QuickRow::GameLeft => "The handheld button that presses Left in games.",
-            QuickRow::GameRight => "The handheld button that presses Right in games.",
-            QuickRow::GameA => "The handheld button that presses A in games.",
-            QuickRow::GameB => "The handheld button that presses B in games.",
-            QuickRow::GameSelect => "The handheld button that presses Select in games.",
-            QuickRow::GameStart => "The handheld button that presses Start in games.",
-            QuickRow::GameL => "The handheld button that presses L in games.",
-            QuickRow::GameR => "The handheld button that presses R in games.",
-            QuickRow::GameTurboA => "Presses A over and over while you hold it.",
-            QuickRow::GameTurboB => "Presses B over and over while you hold it.",
             QuickRow::ScSave => "Saves the game as it is right now, to a save state.",
             QuickRow::ScLoad => "Loads your last save state.",
             QuickRow::ScReset => "Restarts the game from the beginning.",
@@ -315,9 +266,7 @@ impl QuickRow {
         match self {
             QuickRow::General => "How your carts age on the shelf.",
             QuickRow::Network => "Downloads label art for your games.",
-            QuickRow::Game => "Fast forward and rewind.",
-            QuickRow::Screen => "Brightness, and how each system's games look.",
-            QuickRow::Controls => "Which handheld button presses each game button.",
+            QuickRow::Screen => "How bright the screen is.",
             QuickRow::Online => "Wi-Fi and updates.",
             QuickRow::System => "Kid Mode, clock, nickname and more.",
             QuickRow::FastForward => "Hold R2 in a game to run it at 4×.",

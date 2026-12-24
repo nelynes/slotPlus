@@ -1,4 +1,4 @@
-use slot_store::{parse_stamp, Zone, FF_SPEEDS};
+use slot_store::{parse_stamp, Platform, Zone, FF_SPEEDS};
 use slot_ui::{
     date_time_text, quick_label_face, quick_value_face, ClockPicker, ClockRow, QuickRow,
     QuickValue, UndoFace, MENU_PAD,
@@ -82,7 +82,11 @@ fn the_fast_forward_row_offers_off_a_slow_speed_and_the_four_ceilings() {
 fn the_rows_run_in_the_order_the_user_chose() {
     assert_eq!(
         QuickRow::MAIN.map(QuickRow::label),
-        ["Look", "Library", "Play", "Screen", "Controls", "Online", "System"]
+        ["Look", "Library", "Screen", "Controls", "Online", "System"]
+    );
+    assert_eq!(
+        QuickRow::SHELF_MENU.map(QuickRow::label),
+        ["Screen", "Play", "Controls", "All Settings"]
     );
     assert_eq!(
         QuickRow::GENERAL.map(QuickRow::label),
@@ -135,40 +139,11 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     assert_eq!(
         QuickRow::CONTROL_PAGES.map(QuickRow::label),
-        [
-            "Shelf",
-            "Collections",
-            "Shortcuts",
-            "In-Game",
-            "Swap A/B and X/Y"
-        ]
+        ["Shelf", "Collections", "Shortcuts", "Swap A/B and X/Y"]
     );
     assert_eq!(
         QuickRow::SHELF_KEYS.map(QuickRow::label),
         ["Previous Shelf", "Next Shelf", "Favorite", "Remove Recent"]
-    );
-    assert_eq!(
-        QuickRow::SCREEN.map(QuickRow::label),
-        [
-            "General",
-            "Game Boy Advance",
-            "Game Boy Color",
-            "Game Boy",
-            "WonderSwan",
-            "Atari Lynx",
-            "Game Gear",
-            "NeoGeo Pocket",
-            "TurboGrafx-16",
-            "Nintendo DS",
-            "Pokémon mini",
-            "PICO-8",
-            "NES",
-            "SNES",
-            "Nintendo 64",
-            "Master System",
-            "Genesis",
-            "32X"
-        ]
     );
     assert_eq!(
         QuickRow::SCREEN_PICO8.map(QuickRow::label),
@@ -206,12 +181,10 @@ fn the_rows_run_in_the_order_the_user_chose() {
         QuickRow::SCREEN_TG16.map(QuickRow::label),
         ["Shader", "Bezel", "Scale"]
     );
-    assert_eq!(QuickRow::ScreenTg16.label(), "TurboGrafx-16");
     assert_eq!(
         QuickRow::SCREEN_NDS.map(QuickRow::label),
         ["Shader", "Bezel"]
     );
-    assert_eq!(QuickRow::ScreenNds.label(), "Nintendo DS");
     assert_eq!(
         QuickRow::SCREEN_GENERAL.map(QuickRow::label),
         [
@@ -258,10 +231,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Stretch"
         ]
     );
-    // slotPlus (GKD): the systems follow, for the GKD's Play by system.
-    assert_eq!(QuickRow::GAME[6..].len(), 21);
     assert_eq!(
-        QuickRow::PLAY_SYSTEM.map(QuickRow::label),
+        QuickRow::GAME.map(QuickRow::label),
         [
             "Fast Forward",
             "Rewind",
@@ -273,17 +244,6 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Frame Skip"
         ]
     );
-    assert_eq!(
-        [0, 1, 2, 3, 4, 5].map(|i| QuickRow::GAME[i].label()),
-        [
-            "Fast Forward",
-            "Rewind",
-            "Rumble",
-            "Left Stick as D-Pad",
-            "Resume",
-            "Default Cores"
-        ]
-    );
     let opens: Vec<QuickRow> = QuickRow::ALL.into_iter().filter(|r| r.opens()).collect();
     assert_eq!(
         opens,
@@ -291,7 +251,10 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::Screen,
             QuickRow::DateTime,
             QuickRow::About,
-            QuickRow::Game,
+            QuickRow::ShelfScreen,
+            QuickRow::ShelfPlay,
+            QuickRow::ShelfControls,
+            QuickRow::AllSettings,
             QuickRow::Resume,
             QuickRow::States,
             QuickRow::Screenshots,
@@ -300,23 +263,6 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::UndoReset,
             QuickRow::PlayScreen,
             QuickRow::PlayGameplay,
-            QuickRow::ScreenGba,
-            QuickRow::ScreenGbc,
-            QuickRow::ScreenGb,
-            QuickRow::ScreenWs,
-            QuickRow::ScreenLynx,
-            QuickRow::ScreenGg,
-            QuickRow::ScreenNgp,
-            QuickRow::ScreenTg16,
-            QuickRow::ScreenNds,
-            QuickRow::ScreenPm,
-            QuickRow::ScreenPico8,
-            QuickRow::ScreenNes,
-            QuickRow::ScreenSnes,
-            QuickRow::ScreenN64,
-            QuickRow::ScreenSms,
-            QuickRow::ScreenMd,
-            QuickRow::ScreenSega32x,
             QuickRow::General,
             QuickRow::PlayControls,
             QuickRow::Shortcuts,
@@ -326,8 +272,6 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::Controls,
             QuickRow::ControlsShelf,
             QuickRow::ControlsCollections,
-            QuickRow::ControlsInGame,
-            QuickRow::ScreenGeneral,
             QuickRow::UndoSave,
             QuickRow::UndoLoad,
             QuickRow::Guide,
@@ -352,28 +296,6 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::CleanAllCarts,
             QuickRow::Online,
             QuickRow::Kid,
-            QuickRow::DefaultCores,
-            QuickRow::PlaySysGba,
-            QuickRow::PlaySysGbav,
-            QuickRow::PlaySysGbc,
-            QuickRow::PlaySysGb,
-            QuickRow::PlaySysWs,
-            QuickRow::PlaySysLynx,
-            QuickRow::PlaySysGg,
-            QuickRow::PlaySysNgp,
-            QuickRow::PlaySysTg16,
-            QuickRow::PlaySysNes,
-            QuickRow::PlaySysSnes,
-            QuickRow::PlaySysN64,
-            QuickRow::PlaySysSms,
-            QuickRow::PlaySysMd,
-            QuickRow::PlaySysSega32x,
-            QuickRow::PlaySysNds,
-            QuickRow::PlaySysPm,
-            QuickRow::PlaySysPdGba,
-            QuickRow::PlaySysPdGb,
-            QuickRow::PlaySysPdGbc,
-            QuickRow::PlaySysPico8,
             QuickRow::RetroShelf,
             QuickRow::ShelfLink,
             QuickRow::ShelfUnlink,
@@ -381,7 +303,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     for page in [
         &QuickRow::MAIN[..],
-        &QuickRow::SCREEN[..],
+        &QuickRow::SHELF_MENU[..],
+        &QuickRow::CONTROLS[..],
         &QuickRow::SCREEN_GENERAL[..],
         &QuickRow::GAME[..],
         &QuickRow::GENERAL[..],
@@ -711,11 +634,36 @@ fn the_in_game_pages_hold_their_rows_in_order() {
         QuickRow::SETTINGS.map(QuickRow::label),
         ["Screen", "Gameplay", "Controls"]
     );
+    let named = |system| {
+        QuickRow::CONTROLS
+            .into_iter()
+            .filter_map(|r| slot_ui::system_menu::button_label(r, system))
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
-        QuickRow::CONTROLS.map(QuickRow::label),
+        named(Platform::Gba),
         [
-            "Up", "Down", "Left", "Right", "A Button", "B Button", "Select", "Start", "L Button",
-            "R Button", "Turbo A", "Turbo B"
+            "A Button", "B Button", "L Button", "R Button", "Select", "Start", "Turbo A",
+            "Turbo B", "Up", "Down", "Left", "Right"
+        ]
+    );
+    assert_eq!(
+        named(Platform::N64),
+        [
+            "A Button",
+            "B Button",
+            "Z Trigger",
+            "C Up",
+            "C Down",
+            "C Left",
+            "C Right",
+            "L Button",
+            "R Button",
+            "Start",
+            "Up",
+            "Down",
+            "Left",
+            "Right"
         ]
     );
     assert_eq!(
@@ -762,7 +710,7 @@ fn in_game_pages_climb_back_through_settings() {
         QuickRow::Rumble.parent_in_game(),
         Some(QuickRow::PlayGameplay)
     );
-    assert_eq!(QuickRow::Rumble.parent(), Some(QuickRow::Game));
+    assert_eq!(QuickRow::Rumble.parent(), Some(QuickRow::ShelfPlay));
 }
 
 #[test]
@@ -918,7 +866,7 @@ fn a_scroll_bar_shows_only_on_a_page_with_rows_out_of_sight() {
         ),
         None
     );
-    assert!(slot_ui::quick_scroll(slot_ui::Canvas::FRAMED, QuickRow::GameUp, &[]).is_some());
+    assert!(slot_ui::quick_scroll(slot_ui::Canvas::FRAMED, QuickRow::Button9, &[]).is_some());
 }
 
 #[test]
@@ -936,32 +884,24 @@ fn the_thumb_reaches_the_bottom_only_on_the_last_row() {
 }
 
 #[test]
-fn screen_opens_a_page_per_console_and_each_backs_out_to_its_console() {
-    assert_eq!(QuickRow::Screen.child(), Some(QuickRow::ScreenGeneral));
-    assert_eq!(QuickRow::ScreenGeneral.child(), Some(QuickRow::Brightness));
-    assert!(QuickRow::ScreenGeneral.opens());
-    assert!(QuickRow::ScreenGeneral.centred());
+fn screen_holds_the_whole_screen_and_each_systems_page_backs_out_to_its_shelf() {
+    assert_eq!(QuickRow::Screen.child(), Some(QuickRow::Brightness));
+    assert_eq!(QuickRow::Brightness.parent(), Some(QuickRow::Screen));
     assert!(!QuickRow::Brightness.centred());
     assert!(!QuickRow::Brightness.opens());
-    for (console, page) in [
-        (QuickRow::ScreenGeneral, &QuickRow::SCREEN_GENERAL[..]),
-        (QuickRow::ScreenGba, &QuickRow::SCREEN_GBA[..]),
-        (QuickRow::ScreenGbc, &QuickRow::SCREEN_GBC[..]),
-        (QuickRow::ScreenGb, &QuickRow::SCREEN_GB[..]),
-        (QuickRow::ScreenWs, &QuickRow::SCREEN_WS[..]),
-        (QuickRow::ScreenLynx, &QuickRow::SCREEN_LYNX[..]),
-        (QuickRow::ScreenGg, &QuickRow::SCREEN_GG[..]),
-        (QuickRow::ScreenNgp, &QuickRow::SCREEN_NGP[..]),
-        (QuickRow::ScreenTg16, &QuickRow::SCREEN_TG16[..]),
-    ] {
-        assert_eq!(console.parent(), Some(QuickRow::Screen));
-        assert_eq!(console.child(), Some(page[0]));
-        for &row in page {
-            assert_eq!(row.parent(), Some(console), "{row:?}");
+    for system in Platform::ALL {
+        let Some(first) = QuickRow::screen_of(system) else {
+            continue;
+        };
+        for &row in first.page() {
+            assert_eq!(row.parent(), Some(QuickRow::ShelfScreen), "{row:?}");
+            assert!(!row.centred(), "{row:?}");
         }
     }
-    assert!(QuickRow::ScreenGb.centred());
-    assert!(!QuickRow::GbShader.centred());
+    for row in QuickRow::SHELF_MENU {
+        assert!(row.opens() && row.centred(), "{row:?}");
+        assert_eq!(row.parent(), None, "{row:?}");
+    }
 }
 
 #[test]
@@ -1085,7 +1025,7 @@ fn server_sits_on_the_library_page() {
     assert_eq!(QuickRow::Network.child(), Some(QuickRow::ShelfMode));
     assert!(!QuickRow::MAIN.contains(&QuickRow::Server));
     assert_eq!(QuickRow::Server.parent(), Some(QuickRow::Network));
-    assert_eq!(QuickRow::MAIN.len(), 7);
+    assert_eq!(QuickRow::MAIN.len(), 6);
     assert_eq!(QuickRow::NETWORK.len(), tools_labels().len());
     assert_eq!(QuickRow::Server.label(), "Gamebit");
     assert!(QuickRow::Server.opens());
@@ -1132,7 +1072,6 @@ fn collections_sits_after_shelf_in_controls() {
             QuickRow::ControlsShelf,
             QuickRow::ControlsCollections,
             QuickRow::Shortcuts,
-            QuickRow::ControlsInGame,
             QuickRow::PadSwap,
         ]
     );

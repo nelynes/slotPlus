@@ -454,7 +454,7 @@ fn clock_screen(way: Way) -> (TempDir, App, Clock) {
     }
     let (mut a, clock) = app_booting_at(d.path(), AT);
     if let Way::QuickMenu = way {
-        a.apply(Action::QuickMenu);
+        common::open_settings(&mut a);
         for _ in 0..QuickRow::System.position(&[]) {
             a.apply(Action::GbaDown(Btn::Down));
         }

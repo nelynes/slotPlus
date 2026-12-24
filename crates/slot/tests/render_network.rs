@@ -70,7 +70,7 @@ fn count_in(frame: &[u8], [x, y, w, h]: [f32; 4], test: fn([u8; 3]) -> bool) -> 
 }
 
 fn open_networks(f: &mut Frontend) {
-    f.app_mut().apply(Action::QuickMenu);
+    common::open_settings(f.app_mut());
     for row in [QuickRow::System, QuickRow::Wifi, QuickRow::Networks] {
         for _ in 0..12 {
             if f.app().quick_menu() == Some(row) {
@@ -369,7 +369,7 @@ fn the_list_says_it_is_scanning_until_results_arrive_then_offers_other() {
         };
         f.app_mut().set_panel(panel);
         let canvas = f.app().canvas();
-        f.app_mut().apply(Action::QuickMenu);
+        common::open_settings(f.app_mut());
         for row in [QuickRow::System, QuickRow::Wifi, QuickRow::Networks] {
             while f.app().quick_menu() != Some(row) {
                 press(&mut f, Btn::Down);
@@ -531,7 +531,7 @@ mod romm_pages {
     }
 
     fn open_row(f: &mut Frontend, row: QuickRow) {
-        f.app_mut().apply(Action::QuickMenu);
+        common::open_settings(f.app_mut());
         let mut path = vec![row];
         while let Some(parent) = path.last().and_then(|r| r.parent()) {
             path.push(parent);
@@ -728,7 +728,7 @@ fn the_no_network_notice_fits_the_screen() {
         settle(&mut f);
         assert!(!f.app().wifi_up());
         let canvas = f.app().canvas();
-        f.app_mut().apply(Action::QuickMenu);
+        common::open_settings(f.app_mut());
         while f.app().quick_menu() != Some(QuickRow::Network) {
             press(&mut f, Btn::Down);
         }

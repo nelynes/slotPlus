@@ -85,7 +85,7 @@ fn the_gkd_checks_for_basedos_and_restarts_into_it() {
     // Past the minute the shelf waits before its own look, which is for slotPlus's releases.
     advance(&mut a, 61_000);
     assert!(jobs.asked().is_empty(), "the shelf looked");
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     for want in [QuickRow::Online, QuickRow::CheckUpdates] {
         for _ in 0..12 {
             if a.quick_menu() == Some(want) {

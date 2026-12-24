@@ -801,6 +801,8 @@ pub struct CabinetView<'a> {
     pub held: Option<(usize, f32)>,
     /// The held one's whole picture and what goes over its screen, once they're ready.
     pub full: Option<(Tex, Option<Tex>)>,
+    /// Whether the chosen one's name is under the shelves: not behind a menu.
+    pub captions: bool,
 }
 
 /// How far a shelf still has to rise into place when its system is `p` of the way there.
@@ -841,7 +843,7 @@ impl CabinetView<'_> {
             self.in_hand(item, p, out);
         }
         let named = (1.0 - p * 3.0).max(0.0);
-        if named > 0.0 {
+        if named > 0.0 && self.captions {
             for (item, glow) in self.items.iter().zip(self.glow) {
                 let (tex, w, h) = item.name;
                 let a = named * (glow * 2.0 - 1.0).max(0.0);

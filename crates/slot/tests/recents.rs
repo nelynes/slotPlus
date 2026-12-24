@@ -71,7 +71,7 @@ fn press(a: &mut App, btn: Btn) {
 }
 
 fn flip_recents(a: &mut App) {
-    a.apply(Action::QuickMenu);
+    common::open_settings(a);
     for _ in 0..QuickRow::Network.position(&[]) {
         press(a, Btn::Down);
     }

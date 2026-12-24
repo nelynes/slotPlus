@@ -641,6 +641,7 @@ unsafe extern "C" fn input_state(port: c_uint, device: c_uint, index: c_uint, id
     if device == DEVICE_ANALOG {
         return with_host(|h| match (port, index, id) {
             (0, 0, 0 | 1) => h.analog[id as usize],
+            (0, 1, _) => ButtonMask(h.inputs[0]).right_stick(id),
             _ => 0,
         })
         .unwrap_or(0);
@@ -664,7 +665,7 @@ unsafe extern "C" fn input_state(port: c_uint, device: c_uint, index: c_uint, id
         let Some(&input) = h.inputs.get(port as usize) else {
             return 0;
         };
-        let input = held_pad(h, input);
+        let input = held_pad(h, ButtonMask(input).pad().0);
         match id {
             JOYPAD_MASK => input as i16,
             _ if id < 16 => ((input >> id) & 1) as i16,

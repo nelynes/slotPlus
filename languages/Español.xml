@@ -565,7 +565,7 @@
   <string en="Rename">Renombrar</string>
   <string en="Keep">Conservar</string>
   <string en="Delete {name}?">¿Borrar {name}?</string>
-  <string en="Supports single button and MENU+button.">Admite un botón solo y MENU+botón.</string>
+  <string en="Supports one button, two together, or MENU+button.">Admite un botón, dos a la vez o MENU+botón.</string>
   <string en="Supports single button and two button chords.">Admite un botón solo y combinaciones de dos botones.</string>
   <!-- slotPlus 3.4: Add Game to PokeDaisy -->
   <string en="Add Game to PokeDaisy">Añadir juego a PokeDaisy</string>
@@ -951,5 +951,57 @@
   <string en="Cartridge">Cartucho</string>
   <string en="Japan">Japón</string>
   <string en="Sega Card">Sega Card</string>
+
+  <!-- slotPlus 4.0: the menus by system -->
+  <string en="All Settings">Todos los Ajustes</string>
+  <string en="Settings for the shelf, every system and the handheld.">Ajustes del estante, los sistemas y la consola.</string>
+  <string en="Shelf buttons and in-game shortcuts.">Botones del estante y atajos en el juego.</string>
+  <string en="{system} Screen">Pantalla: {system}</string>
+  <string en="{system} Play">Play: {system}</string>
+  <string en="{system} Controls">Controles: {system}</string>
+  <string en="How {system} games look.">Cómo se ven los juegos de {system}.</string>
+  <string en="Which button presses what in {system}.">Qué pulsa cada botón en {system}.</string>
+  <string en="The handheld button that presses {button}.">El botón de la consola que pulsa {button}.</string>
+  <string en="Presses {button} over and over while you hold it.">Pulsa {button} una y otra vez mientras lo mantienes.</string>
+  <string en="Hold it to use the D-pad as the Y pad.">Mantenlo para usar la cruceta como cruceta Y.</string>
+  <string en="Hold it to use A, B, X and Y as the Y pad.">Mantenlo para usar A, B, X e Y como cruceta Y.</string>
+  <string en="Turns the picture, for games held upright.">Gira la imagen, para juegos en vertical.</string>
+  <string en="Opens PokeDaisy's companion.">Abre el compañero de PokeDaisy.</string>
+  <string en="Opens PokeDaisy's quick menu.">Abre el menú rápido de PokeDaisy.</string>
+  <string en="Turns a Disk System disk over.">Da la vuelta a un disco de Disk System.</string>
+  <string en="Takes a Disk System disk out or in.">Saca o mete un disco de Disk System.</string>
+  <string en="Button 1">Botón 1</string>
+  <string en="Button 2">Botón 2</string>
+  <string en="Button I">Botón I</string>
+  <string en="Button II">Botón II</string>
+  <string en="O Button">Botón O</string>
+  <string en="Z Button">Botón Z</string>
+  <string en="Z Trigger">Gatillo Z</string>
+  <string en="C Up">C Arriba</string>
+  <string en="C Down">C Abajo</string>
+  <string en="C Left">C Izquierda</string>
+  <string en="C Right">C Derecha</string>
+  <string en="Y Up">Y Arriba</string>
+  <string en="Y Down">Y Abajo</string>
+  <string en="Y Left">Y Izquierda</string>
+  <string en="Y Right">Y Derecha</string>
+  <string en="Y Pad (D-Pad)">Cruceta Y (Cruz)</string>
+  <string en="Y Pad (Buttons)">Cruceta Y (Botones)</string>
+  <string en="Option">Opción</string>
+  <string en="Option 1">Opción 1</string>
+  <string en="Option 2">Opción 2</string>
+  <string en="Pause">Pausa</string>
+  <string en="Run">Run</string>
+  <string en="Turn Picture">Girar Imagen</string>
+  <string en="Flip Disk">Voltear Disco</string>
+  <string en="Eject Disk">Sacar Disco</string>
+  <string en="Companion">Compañero</string>
+  <string en="Quick Menu">Menú Rápido</string>
+  <string en="Turbo X">Turbo X</string>
+  <string en="Turbo O">Turbo O</string>
+  <string en="Turbo 1">Turbo 1</string>
+  <string en="Turbo 2">Turbo 2</string>
+  <string en="Turbo I">Turbo I</string>
+  <string en="Turbo II">Turbo II</string>
 
 </language>

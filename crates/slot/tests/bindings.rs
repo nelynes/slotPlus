@@ -8,7 +8,8 @@ use slot::session::Session;
 use slot_input::{Action, Btn, Millis, RawEvent};
 use slot_store::{
     read_carousel, read_controls, read_shortcuts, write_carousel, write_shortcuts, Binding,
-    CarouselAction, CarouselKeys, Controls, Device, GameButton, Modifier, Shortcut, ShortcutKeys,
+    CarouselAction, CarouselKeys, ControlSet, Controls, Device, GameButton, Modifier, Platform,
+    Shortcut, ShortcutKeys,
 };
 use slot_ui::{QuickRow, Toast};
 use tempfile::TempDir;
@@ -48,6 +49,12 @@ fn bind(a: &mut App, presses: &[RawEvent]) {
     for ev in presses {
         a.capture_input(*ev);
     }
+    // A game's button waits for the release, so that holding two buttons can bind the pair.
+    for ev in presses {
+        if let (true, RawEvent::Down(b)) = (a.capturing(), ev) {
+            a.capture_input(RawEvent::Up(*b));
+        }
+    }
     assert!(!a.capturing(), "still waiting after {presses:?}");
 }
 
@@ -60,16 +67,16 @@ fn playing(stem: &str) -> (TempDir, App) {
 #[test]
 fn a_console_button_binds_to_the_next_press_and_stays_on_its_row() {
     let (_d, mut a) = playing("Emerald");
-    in_game_at(&mut a, QuickRow::GameA);
+    in_game_at(&mut a, QuickRow::Button1);
     bind(&mut a, &[RawEvent::Down(Btn::X)]);
     assert_eq!(a.controls().game(GameButton::A), Binding::plain(Device::X));
-    assert_eq!(a.in_game_menu(), Some(QuickRow::GameA));
+    assert_eq!(a.in_game_menu(), Some(QuickRow::Button1));
 }
 
 #[test]
 fn holding_menu_binds_menu_and_the_button() {
     let (_d, mut a) = playing("Emerald");
-    in_game_at(&mut a, QuickRow::GameB);
+    in_game_at(&mut a, QuickRow::Button2);
     bind(&mut a, &[RawEvent::Down(Btn::Menu), RawEvent::Down(Btn::Y)]);
     assert_eq!(
         a.controls().game(GameButton::B),
@@ -80,7 +87,7 @@ fn holding_menu_binds_menu_and_the_button() {
 #[test]
 fn select_is_a_plain_button_on_controls() {
     let (_d, mut a) = playing("Emerald");
-    in_game_at(&mut a, QuickRow::GameStart);
+    in_game_at(&mut a, QuickRow::Button6);
     bind(&mut a, &[RawEvent::Down(Btn::Select)]);
     assert_eq!(
         a.controls().game(GameButton::Start),
@@ -91,7 +98,7 @@ fn select_is_a_plain_button_on_controls() {
 #[test]
 fn x_clears_a_row_and_left_and_right_do_nothing() {
     let (_d, mut a) = playing("Emerald");
-    in_game_at(&mut a, QuickRow::GameA);
+    in_game_at(&mut a, QuickRow::Button1);
     press(&mut a, Btn::Right);
     press(&mut a, Btn::Left);
     assert_eq!(a.controls(), Controls::default());
@@ -102,18 +109,20 @@ fn x_clears_a_row_and_left_and_right_do_nothing() {
 #[test]
 fn y_asks_before_resetting_the_buttons_and_b_keeps_them() {
     let (d, mut a) = playing("Emerald");
-    in_game_at(&mut a, QuickRow::GameA);
+    in_game_at(&mut a, QuickRow::Button1);
     bind(&mut a, &[RawEvent::Down(Btn::X)]);
-    in_game_at(&mut a, QuickRow::GameA);
+    in_game_at(&mut a, QuickRow::Button1);
     press(&mut a, Btn::Y);
     assert!(a.reset_prompt());
     press(&mut a, Btn::Down);
     press(&mut a, Btn::B);
     assert!(!a.reset_prompt());
-    assert_eq!(a.in_game_menu(), Some(QuickRow::GameA));
+    assert_eq!(a.in_game_menu(), Some(QuickRow::Button1));
     assert_eq!(a.controls().game(GameButton::A), Binding::plain(Device::X));
     assert_eq!(
-        read_controls(d.path()).game(GameButton::A),
+        read_controls(d.path())
+            .system(Platform::Gba)
+            .game(GameButton::A),
         Binding::plain(Device::X)
     );
 }
@@ -121,29 +130,32 @@ fn y_asks_before_resetting_the_buttons_and_b_keeps_them() {
 #[test]
 fn y_does_nothing_while_the_buttons_are_the_defaults() {
     let (_d, mut a) = playing("Emerald");
-    in_game_at(&mut a, QuickRow::GameA);
+    in_game_at(&mut a, QuickRow::Button1);
     press(&mut a, Btn::Y);
     assert!(!a.reset_prompt());
-    assert_eq!(a.in_game_menu(), Some(QuickRow::GameA));
+    assert_eq!(a.in_game_menu(), Some(QuickRow::Button1));
 }
 
 #[test]
 fn a_on_the_reset_prompt_resets_every_button_and_nothing_else() {
     let (d, mut a) = playing("Emerald");
-    in_game_at(&mut a, QuickRow::GameA);
+    in_game_at(&mut a, QuickRow::Button1);
     bind(&mut a, &[RawEvent::Down(Btn::X)]);
-    in_game_at(&mut a, QuickRow::GameR);
+    in_game_at(&mut a, QuickRow::Button4);
     press(&mut a, Btn::X);
     let mut keys = ShortcutKeys::default();
     keys.set(Shortcut::SaveState, None);
     write_shortcuts(d.path(), &keys).expect("write shortcuts");
-    in_game_at(&mut a, QuickRow::GameA);
+    in_game_at(&mut a, QuickRow::Button1);
     press(&mut a, Btn::Y);
     press(&mut a, Btn::A);
     assert!(!a.reset_prompt());
-    assert_eq!(a.in_game_menu(), Some(QuickRow::GameA));
+    assert_eq!(a.in_game_menu(), Some(QuickRow::Button1));
     assert_eq!(a.controls(), Controls::default());
-    assert_eq!(read_controls(d.path()), Controls::default());
+    assert_eq!(
+        read_controls(d.path()).system(Platform::Gba),
+        ControlSet::default().system(Platform::Gba)
+    );
     assert_eq!(read_shortcuts(d.path()), keys);
 }
 
@@ -151,7 +163,7 @@ fn a_on_the_reset_prompt_resets_every_button_and_nothing_else() {
 fn reset_all_on_the_shortcut_and_shelf_pages_resets_only_that_page() {
     let d = shelf_card();
     let (mut s, mut now) = on_shelf(d.path());
-    tap(&mut s, &mut now, Btn::Menu);
+    all_settings(&mut s, &mut now);
     for _ in 0..QuickRow::Controls.position(&[]) {
         tap(&mut s, &mut now, Btn::Down);
     }
@@ -190,21 +202,23 @@ fn reset_all_on_the_shortcut_and_shelf_pages_resets_only_that_page() {
 }
 
 #[test]
-fn a_change_in_game_is_saved_at_once_for_every_game() {
+fn a_change_in_game_is_saved_at_once_for_every_game_of_its_system() {
     let (d, mut a) = playing("Emerald");
-    in_game_at(&mut a, QuickRow::GameA);
+    in_game_at(&mut a, QuickRow::Button1);
     bind(&mut a, &[RawEvent::Down(Btn::X)]);
     assert_eq!(
-        read_controls(d.path()).game(GameButton::A),
+        read_controls(d.path())
+            .system(Platform::Gba)
+            .game(GameButton::A),
         Binding::plain(Device::X)
     );
     write_gb_cart(&d, "Tetris", "TETRIS");
-    for stem in ["Fusion", "Tetris"] {
+    for (stem, want) in [("Fusion", Device::X), ("Tetris", Device::A)] {
         assert_eq!(
             app_playing_in(d.path(), stem)
                 .controls()
                 .game(GameButton::A),
-            Binding::plain(Device::X),
+            Binding::plain(want),
             "{stem}"
         );
     }
@@ -228,8 +242,12 @@ fn a_game_boy_has_no_l_or_r_rows() {
     write_gb_cart(&d, "Tetris", "TETRIS");
     let a = app_playing_in(d.path(), "Tetris");
     let hidden = a.in_game_hidden();
-    assert!(hidden.contains(&QuickRow::GameL));
-    assert!(hidden.contains(&QuickRow::GameR));
+    let shown = QuickRow::CONTROLS
+        .into_iter()
+        .filter(|r| !hidden.contains(r));
+    let buttons: Vec<_> = shown.filter_map(|r| r.button(Platform::Gb)).collect();
+    assert_eq!(buttons, GameButton::of(Platform::Gb));
+    assert!(!buttons.contains(&GameButton::L) && !buttons.contains(&GameButton::R));
 }
 
 const FRAME: Millis = 16;
@@ -271,7 +289,7 @@ fn on_shelf(root: &Path) -> (Session, Millis) {
 fn the_controls_shelf_page_rebinds_shelf_switching_and_saves_at_once() {
     let d = shelf_card();
     let (mut s, mut now) = on_shelf(d.path());
-    tap(&mut s, &mut now, Btn::Menu);
+    all_settings(&mut s, &mut now);
     for _ in 0..QuickRow::Controls.position(&[]) {
         tap(&mut s, &mut now, Btn::Down);
     }
@@ -292,6 +310,7 @@ fn the_controls_shelf_page_rebinds_shelf_switching_and_saves_at_once() {
     assert_eq!(s.app().quick_menu(), Some(QuickRow::ControlsShelf));
     tap(&mut s, &mut now, Btn::B);
     assert_eq!(s.app().quick_menu(), Some(QuickRow::Controls));
+    tap(&mut s, &mut now, Btn::B);
     tap(&mut s, &mut now, Btn::B);
     assert!(matches!(s.app().phase(), Phase::Shelf));
     let before = s.app().shelf_platform_name().map(str::to_string);
@@ -344,7 +363,7 @@ fn a_menu_chord_on_the_shelf_switches_shelves_without_opening_the_menu() {
 fn shortcuts_are_set_from_the_main_menu_and_saved_for_every_game_at_once() {
     let d = shelf_card();
     let (mut s, mut now) = on_shelf(d.path());
-    tap(&mut s, &mut now, Btn::Menu);
+    all_settings(&mut s, &mut now);
     for _ in 0..QuickRow::Controls.position(&[]) {
         tap(&mut s, &mut now, Btn::Down);
     }
@@ -395,69 +414,76 @@ fn the_in_game_settings_have_no_shortcuts_page() {
 }
 
 #[test]
-fn in_game_buttons_are_set_from_the_main_menu_and_reach_a_game() {
+fn game_buttons_are_set_on_their_systems_shelf_and_reach_its_games() {
     let d = shelf_card();
     let (mut s, mut now) = on_shelf(d.path());
+    assert_eq!(s.app().selected_cart().unwrap().platform, Platform::Gba);
     tap(&mut s, &mut now, Btn::Menu);
-    for _ in 0..QuickRow::Controls.position(&[]) {
+    for _ in 0..QuickRow::ShelfControls.position(&s.app().hidden_rows()) {
         tap(&mut s, &mut now, Btn::Down);
     }
+    assert_eq!(s.app().quick_menu(), Some(QuickRow::ShelfControls));
     tap(&mut s, &mut now, Btn::A);
-    tap(&mut s, &mut now, Btn::Up);
-    assert_eq!(s.app().quick_menu(), Some(QuickRow::ControlsInGame));
-    tap(&mut s, &mut now, Btn::A);
-    assert_eq!(s.app().quick_menu(), Some(QuickRow::GameUp));
-    assert_eq!(
-        QuickRow::GameUp.shown(&s.app().hidden_rows()),
-        QuickRow::CONTROLS
-    );
-    for _ in 0..QuickRow::GameA.position(&[]) {
-        tap(&mut s, &mut now, Btn::Down);
-    }
+    assert_eq!(s.app().quick_menu(), Some(QuickRow::Button1));
     tap(&mut s, &mut now, Btn::A);
     tap(&mut s, &mut now, Btn::Y);
     assert!(!s.app().capturing());
     assert_eq!(
-        read_controls(d.path()).game(GameButton::A),
-        Binding::plain(Device::Y)
-    );
-    tap(&mut s, &mut now, Btn::B);
-    assert_eq!(s.app().quick_menu(), Some(QuickRow::ControlsInGame));
-    assert_eq!(
-        app_playing_in(d.path(), "Tetris")
-            .controls()
+        read_controls(d.path())
+            .system(Platform::Gba)
             .game(GameButton::A),
         Binding::plain(Device::Y)
     );
+    tap(&mut s, &mut now, Btn::B);
+    assert_eq!(s.app().quick_menu(), Some(QuickRow::ShelfControls));
+    for (stem, want) in [("Emerald", Device::Y), ("Tetris", Device::A)] {
+        assert_eq!(
+            app_playing_in(d.path(), stem)
+                .controls()
+                .game(GameButton::A),
+            Binding::plain(want),
+            "{stem}"
+        );
+    }
 }
 
 #[test]
-fn turbo_b_moves_off_y_from_the_in_game_page() {
+fn turbo_b_moves_off_y_from_the_shelfs_controls_page() {
     let d = shelf_card();
     let (mut s, mut now) = on_shelf(d.path());
     tap(&mut s, &mut now, Btn::Menu);
-    for _ in 0..QuickRow::Controls.position(&[]) {
+    for _ in 0..QuickRow::ShelfControls.position(&s.app().hidden_rows()) {
         tap(&mut s, &mut now, Btn::Down);
     }
     tap(&mut s, &mut now, Btn::A);
-    tap(&mut s, &mut now, Btn::Up);
-    tap(&mut s, &mut now, Btn::A);
-    for _ in 0..QuickRow::GameTurboB.position(&[]) {
+    for _ in 0..QuickRow::Button8.position(&[]) {
         tap(&mut s, &mut now, Btn::Down);
     }
-    assert_eq!(s.app().quick_menu(), Some(QuickRow::GameTurboB));
+    assert_eq!(s.app().quick_menu(), Some(QuickRow::Button8));
     tap(&mut s, &mut now, Btn::A);
     assert!(s.app().capturing());
     tap(&mut s, &mut now, Btn::L2);
     assert!(!s.app().capturing());
     assert_eq!(
-        read_controls(d.path()).game(GameButton::TurboB),
+        read_controls(d.path())
+            .system(Platform::Gba)
+            .game(GameButton::TurboB),
         Binding::plain(Device::L2)
     );
 }
 
-fn to_shortcuts(s: &mut Session, now: &mut Millis) {
+/// MENU on the shelf, and down past the system's own to All Settings.
+fn all_settings(s: &mut Session, now: &mut Millis) {
     tap(s, now, Btn::Menu);
+    for _ in 0..QuickRow::AllSettings.position(&s.app().hidden_rows()) {
+        tap(s, now, Btn::Down);
+    }
+    assert_eq!(s.app().quick_menu(), Some(QuickRow::AllSettings));
+    tap(s, now, Btn::A);
+}
+
+fn to_shortcuts(s: &mut Session, now: &mut Millis) {
+    all_settings(s, now);
     for _ in 0..QuickRow::Controls.position(&[]) {
         tap(s, now, Btn::Down);
     }
@@ -511,14 +537,26 @@ fn a_shortcut_binds_one_button_on_its_release() {
     );
 }
 
+/// slotPlus 4.0: holding two buttons binds the pair to a game's button.
 #[test]
-fn a_console_button_still_binds_on_the_press() {
+fn a_console_button_binds_a_pair_or_one_button_on_its_release() {
     let (_d, mut a) = playing("Emerald");
-    in_game_at(&mut a, QuickRow::GameA);
+    in_game_at(&mut a, QuickRow::Button1);
     press(&mut a, Btn::A);
     a.capture_input(RawEvent::Down(Btn::L1));
-    assert!(!a.capturing(), "a console button waited for a second press");
+    assert!(a.capturing(), "it didn't wait for a second button");
+    a.capture_input(RawEvent::Up(Btn::L1));
+    assert!(!a.capturing());
     assert_eq!(a.controls().game(GameButton::A), Binding::plain(Device::L1));
+
+    press(&mut a, Btn::A);
+    a.capture_input(RawEvent::Down(Btn::R2));
+    a.capture_input(RawEvent::Down(Btn::X));
+    assert!(!a.capturing());
+    assert_eq!(
+        a.controls().game(GameButton::A),
+        Binding::pair(Device::R2, Device::X)
+    );
 }
 
 #[test]
@@ -556,7 +594,12 @@ fn a_shelf_key_pair_switches_shelves_only_with_both_held() {
 fn a_shortcut_pair_reaches_the_gestures_as_a_pair() {
     let mut keys = ShortcutKeys::default();
     keys.set(Shortcut::SaveState, Binding::pair(Device::R1, Device::L1));
-    let table = slot::input::Table::new(&Controls::default(), &keys, &CarouselKeys::default());
+    let table = slot::input::Table::new(
+        Platform::Gba,
+        &Controls::default(),
+        &keys,
+        &CarouselKeys::default(),
+    );
     assert!(table.entries().iter().any(|e| e.chord
         == slot_input::Chord {
             modifier: Some(slot_input::Mod::Button(Btn::L1)),
@@ -580,11 +623,9 @@ fn bind_save_state(presses: &[RawEvent]) -> (TempDir, Session) {
 #[test]
 fn a_shortcut_on_a_console_button_names_it() {
     let (_d, s) = bind_save_state(&[RawEvent::Down(Btn::A), RawEvent::Up(Btn::A)]);
-    assert_eq!(s.app().toast(), Some(Toast::Duplicate(QuickRow::GameA)));
-    assert_eq!(
-        Toast::Duplicate(QuickRow::GameA).text(),
-        "Same as Console A Button"
-    );
+    let toast = s.app().toast().expect("a clash");
+    assert!(matches!(toast, Toast::SameButton(_)));
+    assert_eq!(toast.text(), "Same as Console A Button");
 }
 
 #[test]
@@ -600,7 +641,12 @@ fn a_start_pair_clashes_only_with_a_single_on_start() {
     );
     keys.set(Shortcut::FastForward, Binding::plain(Device::L2));
     keys.set(Shortcut::Rewind, Binding::plain(Device::R2));
-    let table = slot::input::Table::new(&Controls::default(), &keys, &CarouselKeys::default());
+    let table = slot::input::Table::new(
+        Platform::Gba,
+        &Controls::default(),
+        &keys,
+        &CarouselKeys::default(),
+    );
     for row in [
         QuickRow::ScPaletteBack,
         QuickRow::ScPaletteNext,
@@ -614,7 +660,12 @@ fn a_start_pair_clashes_only_with_a_single_on_start() {
         );
     }
     keys.set(Shortcut::Rewind, Binding::plain(Device::Start));
-    let table = slot::input::Table::new(&Controls::default(), &keys, &CarouselKeys::default());
+    let table = slot::input::Table::new(
+        Platform::Gba,
+        &Controls::default(),
+        &keys,
+        &CarouselKeys::default(),
+    );
     assert!(
         table.clash(QuickRow::ScRewind).is_some(),
         "START alone does block a START pair"
@@ -626,7 +677,12 @@ fn an_unordered_pair_still_clashes_with_a_single_on_either_button() {
     let mut keys = ShortcutKeys::default();
     keys.set(Shortcut::SaveState, Binding::pair(Device::L1, Device::R1));
     keys.set(Shortcut::Rewind, Binding::plain(Device::R1));
-    let table = slot::input::Table::new(&Controls::default(), &keys, &CarouselKeys::default());
+    let table = slot::input::Table::new(
+        Platform::Gba,
+        &Controls::default(),
+        &keys,
+        &CarouselKeys::default(),
+    );
     assert_eq!(table.clash(QuickRow::ScSave), Some(QuickRow::ScRewind));
 }
 
@@ -672,7 +728,7 @@ fn the_default_bindings_flag_nothing() {
 fn a_shelf_key_is_only_checked_against_shelf_keys() {
     let d = shelf_card();
     let (mut s, mut now) = on_shelf(d.path());
-    tap(&mut s, &mut now, Btn::Menu);
+    all_settings(&mut s, &mut now);
     for _ in 0..QuickRow::Controls.position(&[]) {
         tap(&mut s, &mut now, Btn::Down);
     }
@@ -707,7 +763,12 @@ fn a_shelf_key_led_by_start_needs_start_first() {
         CarouselAction::Favorite,
         Binding::pair(Device::Start, Device::A),
     );
-    let table = slot::input::Table::new(&Controls::default(), &ShortcutKeys::default(), &keys);
+    let table = slot::input::Table::new(
+        Platform::Gba,
+        &Controls::default(),
+        &ShortcutKeys::default(),
+        &keys,
+    );
     let shelf = || {
         let mut g = slot_input::Gestures::new();
         g.set_entries(table.entries());
@@ -837,12 +898,12 @@ fn a_card_with_turbo_off_unbinds_both_turbo_buttons_once() {
     let (s, _) = on_shelf(d.path());
     for g in [GameButton::TurboA, GameButton::TurboB] {
         assert_eq!(
-            read_controls(d.path()).game(g),
+            read_controls(d.path()).system(Platform::Gba).game(g),
             None,
             "{g:?} still bound on the card"
         );
     }
-    for row in [QuickRow::GameTurboA, QuickRow::GameTurboB] {
+    for row in [QuickRow::Button7, QuickRow::Button8] {
         assert!(!s.app().hidden_rows().contains(&row), "{row:?} is hidden");
         assert_eq!(s.app().clash(row), None);
     }
@@ -855,11 +916,15 @@ fn a_card_with_turbo_off_unbinds_both_turbo_buttons_once() {
     drop(s);
 
     let mut controls = read_controls(d.path());
-    controls.set_game(GameButton::TurboA, Binding::plain(Device::L2));
+    let mut gba = controls.system(Platform::Gba);
+    gba.set_game(GameButton::TurboA, Binding::plain(Device::L2));
+    controls.set_system(Platform::Gba, gba);
     slot_store::write_controls(d.path(), &controls).expect("write controls");
     let (_s, _) = on_shelf(d.path());
     assert_eq!(
-        read_controls(d.path()).game(GameButton::TurboA),
+        read_controls(d.path())
+            .system(Platform::Gba)
+            .game(GameButton::TurboA),
         Binding::plain(Device::L2),
         "a later boot undid the player's own turbo binding"
     );
@@ -873,11 +938,15 @@ fn a_card_with_turbo_on_keeps_turbo_on_x_and_y() {
     std::fs::write(&state_file, format!("{text}turbo=1\n")).expect("write slot.state");
     let (_s, _) = on_shelf(d.path());
     assert_eq!(
-        read_controls(d.path()).game(GameButton::TurboA),
+        read_controls(d.path())
+            .system(Platform::Gba)
+            .game(GameButton::TurboA),
         Binding::plain(Device::X)
     );
     assert_eq!(
-        read_controls(d.path()).game(GameButton::TurboB),
+        read_controls(d.path())
+            .system(Platform::Gba)
+            .game(GameButton::TurboB),
         Binding::plain(Device::Y)
     );
 }
@@ -885,6 +954,7 @@ fn a_card_with_turbo_on_keeps_turbo_on_x_and_y() {
 #[test]
 fn select_x_in_game_is_the_screenshot_action() {
     let table = slot::input::Table::new(
+        Platform::Gba,
         &Controls::default(),
         &ShortcutKeys::default(),
         &CarouselKeys::default(),
@@ -964,7 +1034,7 @@ fn reset_all_on_the_collections_page_leaves_the_shelf_page_alone() {
     keys.set(CarouselAction::NextCollection, Binding::plain(Device::Y));
     write_carousel(d.path(), &keys).expect("write carousel");
     let (mut s, mut now) = on_shelf(d.path());
-    tap(&mut s, &mut now, Btn::Menu);
+    all_settings(&mut s, &mut now);
     for _ in 0..QuickRow::Controls.position(&[]) {
         tap(&mut s, &mut now, Btn::Down);
     }

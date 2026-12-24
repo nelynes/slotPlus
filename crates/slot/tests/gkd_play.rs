@@ -1,5 +1,4 @@
-//! slotPlus (GKD): Settings → Play lists the systems with games, and each system has its own
-//! Play settings. `BASEOS_TARGET` is read once per process, so this file sets it before
+//! slotPlus (GKD): each system's shelf has its own Play settings, under MENU → Play. `BASEOS_TARGET` is read once per process, so this file sets it before
 //! anything asks, and keeps to one test.
 mod common;
 
@@ -14,12 +13,14 @@ fn press(a: &mut App, btn: Btn) {
     a.apply(Action::GbaUp(btn));
 }
 
-/// Settings → Play.
-fn open_play(a: &mut App) {
+/// A system's shelf, MENU, Play.
+fn open_play(a: &mut App, system: Platform) {
     a.apply(Action::QuickMenu);
-    for _ in 0..QuickRow::Game.position(&a.hidden_rows()) {
-        press(a, Btn::Down);
+    if a.quick_menu().is_some() {
+        a.apply(Action::QuickMenu);
     }
+    common::stand_at(a, system);
+    common::open_menu_at(a, QuickRow::ShelfPlay);
     press(a, Btn::A);
 }
 
@@ -39,7 +40,7 @@ fn shown(a: &App) -> Vec<QuickRow> {
 }
 
 #[test]
-fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
+fn each_systems_shelf_keeps_its_own_play_settings() {
     std::env::set_var("BASEOS_TARGET", "gkd350hultra");
     slot_store::set_home_consoles(true);
     let d = tmp_root_with_carts(&["Emerald"]);
@@ -65,27 +66,15 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
     let (mut a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
     a.set_left_stick(true);
 
-    open_play(&mut a);
-    assert_eq!(
-        shown(&a),
-        [
-            QuickRow::PlaySysGba,
-            QuickRow::PlaySysSnes,
-            QuickRow::PlaySysN64,
-            QuickRow::PlaySysNds,
-        ],
-        "the systems with games, and nothing else"
-    );
-
     // The N64's page: no rewind (its states are too big) and no left stick (the game has
     // it); Overclock moved here from Screen; one core, so no Default Core.
-    open_row(&mut a, QuickRow::PlaySysN64);
+    open_play(&mut a, Platform::N64);
     assert_eq!(
         shown(&a),
         [
-            QuickRow::SysFastForward,
-            QuickRow::SysRumble,
-            QuickRow::SysResume,
+            QuickRow::FastForward,
+            QuickRow::Rumble,
+            QuickRow::ResumeInsert,
             QuickRow::N64Overclock,
             QuickRow::N64FrameSkip,
         ]
@@ -101,52 +90,51 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
         Some(QuickValue::Auto)
     );
     assert!(read_slot_state(d.path()).frameskip_n64);
-    while a.quick_menu() != Some(QuickRow::SysFastForward) {
+    while a.quick_menu() != Some(QuickRow::FastForward) {
         press(&mut a, Btn::Up);
     }
     // It starts where the card was.
     assert_eq!(
-        a.quick_value(QuickRow::SysFastForward),
+        a.quick_value(QuickRow::FastForward),
         Some(QuickValue::Speed2)
     );
     press(&mut a, Btn::Left);
     // The step below 2× is 1.5× with sound, as on the card-wide row.
     assert_eq!(
-        a.quick_value(QuickRow::SysFastForward),
+        a.quick_value(QuickRow::FastForward),
         Some(QuickValue::Speed1_5Sound)
     );
     press(&mut a, Btn::B);
     assert_eq!(
         a.quick_menu(),
-        Some(QuickRow::PlaySysN64),
+        Some(QuickRow::ShelfPlay),
         "Back lands on its row"
     );
 
     // The SNES's page: rewind and the stick, its two cores, no rumble or overclock; its fast
     // forward is still the card's.
-    press(&mut a, Btn::Up);
-    press(&mut a, Btn::A);
+    open_play(&mut a, Platform::Snes);
     assert_eq!(
         shown(&a),
         [
-            QuickRow::SysFastForward,
-            QuickRow::SysRewind,
-            QuickRow::SysLeftStick,
-            QuickRow::SysResume,
+            QuickRow::FastForward,
+            QuickRow::Rewind,
+            QuickRow::LeftStick,
+            QuickRow::ResumeInsert,
             QuickRow::SysDefaultCore,
         ]
     );
     assert_eq!(
-        a.quick_value(QuickRow::SysFastForward),
+        a.quick_value(QuickRow::FastForward),
         Some(QuickValue::Speed2)
     );
     assert_eq!(
         a.quick_value(QuickRow::SysDefaultCore),
         Some(QuickValue::CoreSnes9x)
     );
-    open_row(&mut a, QuickRow::SysRewind);
+    open_row(&mut a, QuickRow::Rewind);
     press(&mut a, Btn::Right);
-    assert_eq!(a.quick_value(QuickRow::SysRewind), Some(QuickValue::Off));
+    assert_eq!(a.quick_value(QuickRow::Rewind), Some(QuickValue::Off));
     press(&mut a, Btn::Down);
     press(&mut a, Btn::Down);
     press(&mut a, Btn::Down);
@@ -166,30 +154,26 @@ fn play_lists_the_systems_with_games_and_each_keeps_its_own_settings() {
 
     // The DS's page: no rewind; Rumble (DSperate's Rumble Pak), off though the card's is on,
     // as the pak slows games that poll slot 2.
-    press(&mut a, Btn::B);
-    press(&mut a, Btn::Down);
-    press(&mut a, Btn::Down);
-    assert_eq!(a.quick_menu(), Some(QuickRow::PlaySysNds));
-    press(&mut a, Btn::A);
+    open_play(&mut a, Platform::Nds);
     assert_eq!(
         shown(&a),
         [
-            QuickRow::SysFastForward,
-            QuickRow::SysRumble,
-            QuickRow::SysLeftStick,
-            QuickRow::SysResume,
+            QuickRow::FastForward,
+            QuickRow::Rumble,
+            QuickRow::LeftStick,
+            QuickRow::ResumeInsert,
         ]
     );
-    assert_eq!(a.quick_value(QuickRow::SysRumble), Some(QuickValue::Off));
+    assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::Off));
     assert_eq!(
-        a.quick_value(QuickRow::SysFastForward),
+        a.quick_value(QuickRow::FastForward),
         Some(QuickValue::Speed2)
     );
-    open_row(&mut a, QuickRow::SysRumble);
+    open_row(&mut a, QuickRow::Rumble);
     press(&mut a, Btn::Right);
     assert!(read_slot_state(d.path()).play_for(Platform::Nds).rumble);
 
-    // Screen → Nintendo 64 keeps only how it looks.
+    // The N64's Screen page keeps only how it looks.
     assert_eq!(
         QuickRow::SCREEN_N64,
         [QuickRow::N64Shader, QuickRow::N64Scale]

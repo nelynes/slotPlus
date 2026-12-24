@@ -1,6 +1,6 @@
 use slot_input::{Action, Btn};
 use slot_retro::ButtonMask;
-use slot_store::{Controls, GameButton, Modifier};
+use slot_store::{Binding, Controls, GameButton, Modifier, Platform};
 
 use super::bind::device_btn;
 
@@ -25,27 +25,86 @@ impl Pad {
         }
     }
 
-    pub fn mask(&self, controls: &Controls) -> ButtonMask {
-        let bits = GameButton::ALL
-            .into_iter()
-            .filter(|g| {
-                controls.game(*g).is_some_and(|binding| {
-                    let b = device_btn(binding.button);
-                    match binding.modifier {
-                        None => self.held.contains(&b),
-                        Some(Modifier::Menu) => self.chorded.contains(&b),
-                        Some(Modifier::Select | Modifier::Button(_)) => false,
-                    }
-                })
+    /// Whether the button, or both of a pair, is held. MENU's are told apart by the gestures.
+    fn pressed(&self, binding: Binding) -> bool {
+        let b = device_btn(binding.button);
+        match binding.modifier {
+            None => self.held.contains(&b),
+            Some(Modifier::Menu) => self.chorded.contains(&b),
+            Some(Modifier::Select) => self.holds(Btn::Select) && self.holds(b),
+            Some(Modifier::Button(first)) => self.holds(device_btn(first)) && self.holds(b),
+        }
+    }
+
+    /// slotPlus 4.0: the system's buttons held down. A pair held presses only what it's set to,
+    /// not what either of its buttons presses alone.
+    pub fn buttons(&self, system: Platform, controls: &Controls) -> Vec<GameButton> {
+        let bound = || {
+            GameButton::of(system)
+                .iter()
+                .filter_map(|g| Some((*g, controls.game(*g)?)))
+        };
+        let paired: Vec<Btn> = bound()
+            .filter(|(_, b)| self.pressed(*b))
+            .flat_map(|(_, b)| match b.modifier {
+                Some(Modifier::Select) => vec![Btn::Select, device_btn(b.button)],
+                Some(Modifier::Button(first)) => vec![device_btn(first), device_btn(b.button)],
+                _ => Vec::new(),
             })
+            .collect();
+        bound()
+            .filter(|(_, b)| {
+                self.pressed(*b)
+                    && (b.modifier.is_some() || !paired.contains(&device_btn(b.button)))
+            })
+            .map(|(g, _)| g)
+            .collect()
+    }
+
+    pub fn mask(&self, system: Platform, controls: &Controls) -> ButtonMask {
+        let mut bits = self
+            .buttons(system, controls)
+            .into_iter()
             .fold(0, |bits, g| bits | bit(g));
+        // arqN64 held R2 to make the face buttons the C buttons in their places. C Up and C
+        // Right still start there, and while they stay, B and Y beside them do too.
+        let stock = |g| controls.game(g) == Controls::default_for(system).game(g);
+        if system == Platform::N64
+            && self.holds(Btn::R2)
+            && stock(GameButton::CUp)
+            && stock(GameButton::CRight)
+        {
+            for (from, to) in [
+                (ButtonMask::B, ButtonMask::A),
+                (ButtonMask::Y, ButtonMask::X),
+            ] {
+                if bits & from != 0 {
+                    bits = bits & !from | to;
+                }
+            }
+        }
         ButtonMask(bits)
     }
 
-    /// slotPlus: `mask` for a core with X and Y buttons of its own (PokeDaisy, the DS). There X
-    /// and Y are the game's own buttons, so the handheld's X and Y press them even when the
-    /// card has unbound the turbo buttons they press elsewhere, unless they're bound to
-    /// another of the game's buttons.
+    /// slotPlus 4.0: the WonderSwan's Y pad set to buttons of its own, as Cygne reads it (see
+    /// `ButtonMask::wonderswan`).
+    pub fn y_pad(&self, controls: &Controls) -> u16 {
+        self.buttons(Platform::Ws, controls)
+            .into_iter()
+            .fold(0, |bits, g| {
+                bits | match g {
+                    GameButton::YUp => ButtonMask::R2,
+                    GameButton::YRight => ButtonMask::R,
+                    GameButton::YDown => ButtonMask::L2,
+                    GameButton::YLeft => ButtonMask::L,
+                    _ => 0,
+                }
+            })
+    }
+
+    /// slotPlus: `mask` for the music player, whose X and Y are its own: the handheld's X and Y
+    /// press them even when the card has unbound the turbo buttons they press in games, unless
+    /// they're bound to another button.
     pub fn mask_with_own_xy(&self, controls: &Controls) -> ButtonMask {
         let bound = |b: Btn| {
             GameButton::ALL.into_iter().any(|g| {
@@ -58,17 +117,7 @@ impl Pad {
             .into_iter()
             .filter(|(b, _)| self.held.contains(b) && !bound(*b))
             .fold(0, |bits, (_, bit)| bits | bit);
-        ButtonMask(self.mask(controls).0 | own)
-    }
-
-    /// slotPlus (GKD): `mask_with_own_xy` for a core that also takes L2 and R2 as its own
-    /// buttons (arqN64: Z, and the C buttons on the face buttons while held).
-    pub fn mask_with_own_xy_and_triggers(&self, controls: &Controls) -> ButtonMask {
-        let triggers = [(Btn::L2, ButtonMask::L2), (Btn::R2, ButtonMask::R2)]
-            .into_iter()
-            .filter(|(b, _)| self.held.contains(b))
-            .fold(0, |bits, (_, bit)| bits | bit);
-        ButtonMask(self.mask_with_own_xy(controls).0 | triggers)
+        ButtonMask(self.mask(Platform::Gba, controls).0 | own)
     }
 
     /// Whether `b` is held, for a core's own button no game button names (PokeDaisy DS's L2).
@@ -96,5 +145,10 @@ fn bit(g: GameButton) -> u16 {
         GameButton::R => ButtonMask::R,
         GameButton::TurboA => ButtonMask::X,
         GameButton::TurboB => ButtonMask::Y,
+        GameButton::Z => ButtonMask::L2,
+        GameButton::CUp => ButtonMask::C_UP,
+        GameButton::CRight => ButtonMask::C_RIGHT,
+        // Only once the pad is laid out for the game (`y_pad`).
+        GameButton::YUp | GameButton::YRight | GameButton::YDown | GameButton::YLeft => 0,
     }
 }

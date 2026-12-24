@@ -59,20 +59,7 @@ fn on_shelf(d: &TempDir) -> App {
 }
 
 fn open_at(a: &mut App, row: QuickRow) {
-    a.apply(Action::QuickMenu);
-    let mut path = vec![row];
-    while let Some(parent) = path.last().and_then(|r| r.parent()) {
-        path.push(parent);
-    }
-    for (depth, step) in path.iter().rev().enumerate() {
-        if depth > 0 {
-            press(a, Btn::A);
-        }
-        for _ in 0..step.position(&a.hidden_rows()) {
-            press(a, Btn::Down);
-        }
-        assert_eq!(a.quick_menu(), Some(*step), "never reached {step:?}");
-    }
+    common::open_menu_at(a, row);
 }
 
 #[test]

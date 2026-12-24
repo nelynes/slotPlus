@@ -1,5 +1,6 @@
 use slot::input::HostInput;
 use slot_input::{Btn, InputSource, RawEvent};
+use slot_store::Platform;
 use winit::event::WindowEvent;
 use winit::keyboard::KeyCode;
 
@@ -120,25 +121,29 @@ fn the_pad_presses_the_console_buttons_bound_to_what_is_held() {
     let mut pad = Pad::default();
     pad.apply(Action::GbaDown(Btn::X));
     assert_eq!(
-        pad.mask(&c).0,
+        pad.mask(Platform::Gba, &c).0,
         0,
         "X reached the game with nothing bound to it"
     );
     c.set_game(GameButton::A, Binding::plain(Device::X));
-    assert_eq!(pad.mask(&c).0, ButtonMask::A);
+    assert_eq!(pad.mask(Platform::Gba, &c).0, ButtonMask::A);
     pad.apply(Action::GbaDown(Btn::A));
     assert_eq!(
-        pad.mask(&c).0,
+        pad.mask(Platform::Gba, &c).0,
         ButtonMask::A,
         "A still pressed A after A moved to X"
     );
     pad.apply(Action::GbaUp(Btn::X));
-    assert_eq!(pad.mask(&c).0, 0);
+    assert_eq!(pad.mask(Platform::Gba, &c).0, 0);
     c.set_game(GameButton::B, Binding::with(Modifier::Menu, Device::Y));
     pad.apply(Action::GbaDown(Btn::Y));
-    assert_eq!(pad.mask(&c).0, 0, "plain Y pressed a MENU+Y binding");
+    assert_eq!(
+        pad.mask(Platform::Gba, &c).0,
+        0,
+        "plain Y pressed a MENU+Y binding"
+    );
     pad.apply(Action::MenuChordDown(Btn::Y));
-    assert_eq!(pad.mask(&c).0, ButtonMask::B);
+    assert_eq!(pad.mask(Platform::Gba, &c).0, ButtonMask::B);
 }
 
 #[test]
@@ -150,18 +155,22 @@ fn turbo_a_and_b_fire_from_whatever_they_are_bound_to() {
     let mut c = Controls::default();
     let mut pad = Pad::default();
     pad.apply(Action::GbaDown(Btn::X));
-    assert_eq!(pad.mask(&c).turbo(0).0, ButtonMask::A);
-    assert_eq!(pad.mask(&c).turbo(3).0, 0);
-    assert_eq!(pad.mask(&c).without_turbo().0, 0);
+    assert_eq!(pad.mask(Platform::Gba, &c).turbo(0).0, ButtonMask::A);
+    assert_eq!(pad.mask(Platform::Gba, &c).turbo(3).0, 0);
+    assert_eq!(pad.mask(Platform::Gba, &c).without_turbo().0, 0);
     pad.apply(Action::GbaUp(Btn::X));
     pad.apply(Action::GbaDown(Btn::Y));
-    assert_eq!(pad.mask(&c).turbo(0).0, ButtonMask::B);
+    assert_eq!(pad.mask(Platform::Gba, &c).turbo(0).0, ButtonMask::B);
     pad.apply(Action::GbaUp(Btn::Y));
     c.set_game(GameButton::TurboA, Binding::plain(Device::L2));
     pad.apply(Action::GbaDown(Btn::X));
-    assert_eq!(pad.mask(&c).turbo(0).0, 0, "X kept turbo A after it moved");
+    assert_eq!(
+        pad.mask(Platform::Gba, &c).turbo(0).0,
+        0,
+        "X kept turbo A after it moved"
+    );
     pad.apply(Action::GbaDown(Btn::L2));
-    assert_eq!(pad.mask(&c).turbo(0).0, ButtonMask::A);
+    assert_eq!(pad.mask(Platform::Gba, &c).turbo(0).0, ButtonMask::A);
 }
 
 /// slotPlus: PokeDaisy's companion and quick menu, and the DS's X and Y, are the game's own
@@ -177,7 +186,11 @@ fn a_core_with_its_own_x_and_y_gets_them_with_the_turbo_buttons_unbound() {
     c.set_game(GameButton::TurboB, None);
     let mut pad = Pad::default();
     pad.apply(Action::GbaDown(Btn::X));
-    assert_eq!(pad.mask(&c).0, 0, "elsewhere, X still presses nothing");
+    assert_eq!(
+        pad.mask(Platform::Gba, &c).0,
+        0,
+        "elsewhere, X still presses nothing"
+    );
     assert_eq!(pad.mask_with_own_xy(&c).0, ButtonMask::X);
     pad.apply(Action::GbaDown(Btn::Y));
     assert_eq!(pad.mask_with_own_xy(&c).0, ButtonMask::X | ButtonMask::Y);

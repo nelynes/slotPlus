@@ -93,8 +93,18 @@ fn b_climbs_the_in_game_pages_and_never_the_shelf_ones() {
 #[test]
 fn screen_shows_the_palette_only_when_palettes_are_live() {
     let (_d, mut a) = playing();
-    // slotPlus (GKD): the Play list and a system's Play page, never shown in a game here.
-    let play: Vec<QuickRow> = [&QuickRow::GAME[6..], &QuickRow::PLAY_SYSTEM[..]].concat();
+    // The Controls page's rows past the GBA's twelve buttons, and the Play page's rows for
+    // other systems and for the shelf.
+    let play = [
+        QuickRow::Button13,
+        QuickRow::Button14,
+        QuickRow::Button15,
+        QuickRow::Button16,
+        QuickRow::LeftStick,
+        QuickRow::SysDefaultCore,
+        QuickRow::N64Overclock,
+        QuickRow::N64FrameSkip,
+    ];
     // slotPlus 3.4: Swap Cart too, with no other recent game to swap to.
     let empty = [
         QuickRow::States,
@@ -117,7 +127,6 @@ fn screen_shows_the_palette_only_when_palettes_are_live() {
                 QuickRow::Scale,
                 QuickRow::Aspect,
                 QuickRow::Stretch,
-                QuickRow::LeftStick
             ][..],
             &empty
         ]
@@ -134,7 +143,6 @@ fn screen_shows_the_palette_only_when_palettes_are_live() {
                 QuickRow::Scale,
                 QuickRow::Aspect,
                 QuickRow::Stretch,
-                QuickRow::LeftStick
             ][..],
             &empty
         ]
@@ -565,7 +573,7 @@ fn the_shelf_menu_still_opens_from_the_shelf() {
     }
     assert!(matches!(a.phase(), Phase::Shelf), "{:?}", a.phase());
     a.apply(Action::QuickMenu);
-    assert_eq!(a.quick_menu(), Some(QuickRow::MAIN[0]));
+    assert_eq!(a.quick_menu(), Some(QuickRow::SHELF_MENU[0]));
     assert_eq!(a.in_game_menu(), None);
 }
 
@@ -645,30 +653,6 @@ fn menu_faces(a: &mut App) {
         labels: (0..QuickRow::ALL.len())
             .map(|i| [(id(100 + i), 80, 40), (id(130 + i), 80, 40)])
             .collect(),
-        pm_labels: [
-            [
-                (TexId::from_raw(3100), 200, 40),
-                (TexId::from_raw(3101), 200, 40),
-            ],
-            [
-                (TexId::from_raw(3102), 200, 40),
-                (TexId::from_raw(3103), 200, 40),
-            ],
-            [
-                (TexId::from_raw(3104), 200, 40),
-                (TexId::from_raw(3105), 200, 40),
-            ],
-        ],
-        ws_turbo_labels: [
-            [
-                (TexId::from_raw(3000), 200, 40),
-                (TexId::from_raw(3001), 200, 40),
-            ],
-            [
-                (TexId::from_raw(3002), 200, 40),
-                (TexId::from_raw(3003), 200, 40),
-            ],
-        ],
         pointer: (id(700), 16, 40),
         new_dot: (id(750), 10, 40),
         values: Vec::new(),
@@ -859,21 +843,8 @@ fn drawn(a: &App, id: usize) -> bool {
         .any(|d| matches!(*d, Draw::Tex { tex, .. } if tex == TexId::from_raw(id)))
 }
 
-fn at_turbo_a(a: &mut App) {
-    go_to(a, QuickRow::PlayControls);
-    press(a, Btn::A);
-    for _ in 0..12 {
-        if a.in_game_menu() == Some(QuickRow::GameTurboA) {
-            break;
-        }
-        press(a, Btn::Down);
-    }
-    assert_eq!(a.in_game_menu(), Some(QuickRow::GameTurboA));
-    frames(a, 30);
-}
-
 #[test]
-fn a_wonderswan_game_names_the_turbo_rows_after_x_and_y() {
+fn a_wonderswan_games_controls_page_has_its_own_buttons() {
     let d = tmp_root_with_carts(&["Emerald"]);
     let ws = d.path().join("Games/WS");
     std::fs::create_dir_all(&ws).unwrap();
@@ -895,23 +866,37 @@ fn a_wonderswan_game_names_the_turbo_rows_after_x_and_y() {
         a.update(1.0 / 60.0);
     }
     assert_eq!(a.playing_platform(), Platform::Ws);
-    assert!(a.ws_buttons());
-    menu_faces(&mut a);
-    at_turbo_a(&mut a);
-    let turbo_a = QuickRow::GameTurboA.index();
-    assert!(drawn(&a, 3001), "X Button, lit, is drawn");
-    assert!(drawn(&a, 3002), "Y Button is drawn");
-    assert!(!drawn(&a, 130 + turbo_a), "Turbo A is not");
+    go_to(&mut a, QuickRow::PlayControls);
+    press(&mut a, Btn::A);
+    let words = labels(&a);
+    for name in ["WonderSwan Controls", "A Button", "Turn Picture"] {
+        assert!(words.contains(&name.to_string()), "{name}: {words:?}");
+    }
+    assert!(!words
+        .iter()
+        .any(|w| w.starts_with("Turbo") || w == "L Button"));
+}
+
+/// The words the open page needs drawn: its title and its buttons' names.
+fn labels(a: &App) -> Vec<String> {
+    a.menu_words()
+        .into_iter()
+        .filter_map(|w| match w {
+            slot::app::MenuWords::Label(text) => Some(text),
+            _ => None,
+        })
+        .collect()
 }
 
 #[test]
 fn a_game_boy_advance_game_keeps_turbo_a_and_turbo_b() {
     let (_d, mut a) = playing();
-    assert!(!a.ws_buttons());
-    menu_faces(&mut a);
-    at_turbo_a(&mut a);
-    assert!(drawn(&a, 130 + QuickRow::GameTurboA.index()));
-    assert!(!drawn(&a, 3001) && !drawn(&a, 3002));
+    go_to(&mut a, QuickRow::PlayControls);
+    press(&mut a, Btn::A);
+    let words = labels(&a);
+    for name in ["Game Boy Advance Controls", "Turbo A", "Turbo B"] {
+        assert!(words.contains(&name.to_string()), "{name}: {words:?}");
+    }
 }
 
 fn cursor_on_a_shown_row(a: &App) {

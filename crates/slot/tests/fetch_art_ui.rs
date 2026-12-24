@@ -24,7 +24,7 @@ fn booted(wifi: bool) -> (TempDir, App) {
 }
 
 fn open_network(a: &mut App) {
-    a.apply(Action::QuickMenu);
+    common::open_settings(a);
     while a.quick_menu() != Some(QuickRow::Network) {
         press(a, Btn::Down);
     }

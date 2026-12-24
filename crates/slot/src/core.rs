@@ -883,7 +883,9 @@ pub fn apply_core_options(
         core.set_option("arq_n64_rsp_thread", "disabled");
         core.set_option("arq_n64_rdp_threads", "auto");
         core.set_option("arq_n64_frameskip", "disabled");
-        core.set_option("arq_n64_face_c", "enabled");
+        // slotPlus 4.0: slot has the C buttons on R2 and the face buttons itself, so they can
+        // be set (`Pad::mask`).
+        core.set_option("arq_n64_face_c", "disabled");
         // No Control Swap, and no Start + D-pad hotkeys for it: held, START would hold the d-pad
         // back and reach the game only as a short press.
         core.set_option("arq_n64_control_swap", "disabled");

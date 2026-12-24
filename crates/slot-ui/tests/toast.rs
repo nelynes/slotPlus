@@ -102,14 +102,16 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
         GbColors::all().map(Toast::Palette).collect::<Vec<_>>()[..],
         "the palette banners do not follow the fixed ones in palette order"
     );
-    let duplicates = QuickRow::ALL.into_iter().filter(|r| r.binds()).count();
-    assert_eq!(
-        all[48 + palettes..48 + palettes + duplicates],
+    // A game's buttons are warned about by name, after the rest.
+    let bound = || {
         QuickRow::ALL
             .into_iter()
-            .filter(|r| r.binds())
-            .map(Toast::Duplicate)
-            .collect::<Vec<_>>()[..],
+            .filter(|r| r.binds() && !r.is_button())
+    };
+    let duplicates = bound().count();
+    assert_eq!(
+        all[48 + palettes..48 + palettes + duplicates],
+        bound().map(Toast::Duplicate).collect::<Vec<_>>()[..],
         "the duplicate warnings do not follow the palettes in row order"
     );
     assert_eq!(
@@ -118,9 +120,15 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
         "the DS layouts follow, in the order SELECT + L2 steps them"
     );
     assert_eq!(
-        all[53 + palettes + duplicates..],
+        all[53 + palettes + duplicates..65 + palettes + duplicates],
         (0..12).map(Toast::Turbo).collect::<Vec<_>>()[..],
-        "the turbo rates come last"
+        "then the turbo rates"
+    );
+    let buttons = slot_ui::system_menu::BUTTON_NAMES.len() as u8;
+    assert_eq!(
+        all[65 + palettes + duplicates..],
+        (0..buttons).map(Toast::SameButton).collect::<Vec<_>>()[..],
+        "a game's buttons come last, by name"
     );
     for (i, t) in all.iter().enumerate() {
         assert_eq!(t.index(), i, "{t:?} does not answer to its own place");
@@ -153,13 +161,23 @@ fn no_toast_is_shrunk_to_fit_its_box() {
         (first, last)
     };
     let (top, bottom) = rows(Toast::StateSaved);
+    let mut off = Vec::new();
     for t in Toast::all().into_iter().filter(|t| !t.alarm()) {
         let (a, b) = rows(t);
-        assert!(
-            a.abs_diff(top) <= 1 && b.abs_diff(bottom) <= 1,
-            "{t:?} sits on rows {a}..{b} where the others sit on {top}..{bottom}, so it was shrunk to fit"
-        );
+        // Some of the buttons' names have a letter that hangs below the line (Quick Menu).
+        let hangs = if matches!(t, Toast::SameButton(_)) {
+            4
+        } else {
+            0
+        };
+        if a.abs_diff(top) > 1 || b.abs_diff(bottom) > 1 + hangs {
+            off.push(format!("{:?} sits on rows {a}..{b}", t.text()));
+        }
     }
+    assert!(
+        off.is_empty(),
+        "the others sit on {top}..{bottom}, so these were shrunk to fit: {off:#?}"
+    );
 }
 
 #[test]

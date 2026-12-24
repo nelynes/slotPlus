@@ -1170,8 +1170,6 @@ impl Frontend {
             .into_iter()
             .map(|l| l.map(&mut up))
             .collect();
-        let ws_turbo_labels = faces.ws_turbo_labels.map(|l| l.map(&mut up));
-        let pm_labels = faces.pm_labels.map(|l| l.map(&mut up));
         let pointer = up(faces.quick_pointer);
         let new_dot = up(faces.quick_new_dot);
         let values = faces
@@ -1247,8 +1245,6 @@ impl Frontend {
         app.set_delete_shot_faces(delete_shot);
         app.set_quick_menu_faces(QuickMenuFaces {
             labels,
-            ws_turbo_labels,
-            pm_labels,
             pointer,
             new_dot,
             values,
@@ -1873,8 +1869,6 @@ struct UiFaces {
     link_badges: Vec<CartFace>,
     shutdown: Vec<UndoFace>,
     quick_labels: Vec<[UndoFace; 2]>,
-    ws_turbo_labels: [[UndoFace; 2]; 2],
-    pm_labels: [[UndoFace; 2]; 3],
     quick_pointer: UndoFace,
     quick_new_dot: UndoFace,
     quick_values: Vec<[UndoFace; 2]>,
@@ -1936,8 +1930,6 @@ impl UiFaces {
                 .iter()
                 .map(|r| [false, true].map(|lit| quick_label_face(*r, lit)))
                 .collect(),
-            ws_turbo_labels: slot_ui::ws_turbo_label_faces(),
-            pm_labels: slot_ui::pm_button_label_faces(),
             quick_pointer: quick_pointer_face(),
             quick_new_dot: quick_new_dot_face(),
             quick_values: QuickValue::ALL
@@ -1948,7 +1940,7 @@ impl UiFaces {
             quick_legend_light: quick_legend_faces(footer_ink(true)),
             descriptions: [
                 quick_description_face(&[slot_ui::lang::t(
-                    "Supports single button and MENU+button.",
+                    "Supports one button, two together, or MENU+button.",
                 )]),
                 quick_description_face(&[slot_ui::lang::t(
                     "Supports single button and two button chords.",
@@ -2332,6 +2324,20 @@ fn sync_binding_faces(app: &mut App, compositor: &mut Compositor) {
             (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h)
         });
         app.add_binding_face(text, faces);
+    }
+    // slotPlus 4.0: and what depends on the system the menu is about.
+    for words in app.menu_words() {
+        if app.has_menu_words(&words) {
+            continue;
+        }
+        let faces = [false, true].map(|lit| {
+            let f = match &words {
+                crate::app::MenuWords::Label(text) => quick_value_face(text, lit),
+                crate::app::MenuWords::Help(text) => slot_ui::quick_description_face(&[text]),
+            };
+            (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h)
+        });
+        app.add_menu_words(words, faces);
     }
 }
 

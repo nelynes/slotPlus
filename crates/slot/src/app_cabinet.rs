@@ -1,7 +1,8 @@
 //! slotPlus 4.0: the shelf picker. Hold MENU on a shelf (or SELECT + L1 or R1, as before) and
 //! step back from it: every system with a game stands on a cabinet as itself, with Recents,
 //! Favorites and the collections beside them. Left, Right, Up and Down choose, A picks the
-//! system up and its shelf comes in under it, and B puts back the one you came from.
+//! system up and its shelf comes in under it, B puts back the one you came from, and MENU opens
+//! All Settings over it.
 //! How the cabinet looks is `slot_ui::cabinet`'s.
 
 use slot_input::{Action, Btn};
@@ -20,6 +21,8 @@ const GLOW_MS: f32 = 140.0;
 const SLIDE: f32 = 16.0;
 /// A system chosen this long has the picture for its screen looked for.
 const SETTLE_MS: Millis = 90;
+/// How dark the cabinet is behind All Settings.
+const BEHIND_DIM: f32 = 0.72;
 
 /// One thing on the cabinet, as the frontend needs it to draw its plate and name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,6 +58,8 @@ pub(super) struct Cabinet {
     camera: f32,
     glow: Vec<f32>,
     ticked: Millis,
+    /// All Settings is open over it.
+    behind: bool,
 }
 
 impl Cabinet {
@@ -197,10 +202,12 @@ impl App {
         }
     }
 
-    pub(super) fn open_shelf_picker(&mut self) {
+    /// The cabinet as the card fills it now, on the shelf the carousel is on. None with nothing
+    /// to put on it.
+    fn stock_cabinet(&self) -> Option<Cabinet> {
         let (shelves, [first, hand, consoles, last]) = self.cabinet_shelves();
         if shelves.is_empty() {
-            return self.refuse();
+            return None;
         }
         let here = self.shelf_at;
         let home = shelves
@@ -212,9 +219,6 @@ impl App {
                     .position(|&s| self.row_seat(s) == self.row_seat(here))
             })
             .unwrap_or(0);
-        self.shelf_mut().release_hold();
-        self.play_held = None;
-        self.press = None;
         let now = self.now();
         let mut open = Cabinet {
             exhibits: shelves.iter().map(|&s| self.exhibit(s)).collect(),
@@ -227,12 +231,69 @@ impl App {
             glow: vec![0.0; shelves.len()],
             shelves,
             ticked: now,
+            behind: false,
         };
-        open.at = open.cell_of(home);
-        open.glow[home] = 1.0;
-        open.camera = self.cabinet_camera(&open);
+        self.stand_at(&mut open, home);
+        Some(open)
+    }
+
+    /// Choose an item at once, lit and in view.
+    fn stand_at(&self, open: &mut Cabinet, item: usize) {
+        open.at = open.cell_of(item);
+        open.glow.fill(0.0);
+        open.glow[item] = 1.0;
+        open.camera = self.cabinet_camera(open);
+    }
+
+    pub(super) fn open_shelf_picker(&mut self) {
+        let Some(open) = self.stock_cabinet() else {
+            return self.refuse();
+        };
+        self.shelf_mut().release_hold();
+        self.play_held = None;
+        self.press = None;
         self.cabinet_art.screen = None;
         self.cabinet = Some(open);
+    }
+
+    /// Back on the shelf's side of All Settings: the cabinet it was opened from is there again,
+    /// as the settings have left it, with the same one chosen.
+    pub(super) fn back_to_cabinet(&mut self) {
+        if !matches!(self.phase, Phase::Shelf) {
+            return;
+        }
+        let Some(before) = self.cabinet.take_if(|c| c.behind) else {
+            return;
+        };
+        if self.kid_locked() {
+            return;
+        }
+        let was = &before.exhibits[before.chosen()];
+        self.cabinet = self.stock_cabinet().map(|mut open| {
+            open.step = Step::Choosing;
+            let same = |e: &Exhibit| e.piece == was.piece && e.name == was.name;
+            if let Some(item) = open.exhibits.iter().position(same) {
+                self.stand_at(&mut open, item);
+            }
+            open
+        });
+    }
+
+    /// The cabinet behind All Settings, dimmed. Whether there is one.
+    pub(super) fn draw_cabinet_behind(&self, out: &mut Vec<Draw>) -> bool {
+        if !self.cabinet_ready() || !self.cabinet.as_ref().is_some_and(|c| c.behind) {
+            return false;
+        }
+        self.draw_furniture(false, out);
+        let canvas = self.canvas();
+        out.push(Draw::Rect {
+            x: 0.0,
+            y: 0.0,
+            w: canvas.w,
+            h: canvas.h,
+            colour: [0.0, 0.0, 0.0, BEHIND_DIM],
+        });
+        true
     }
 
     fn cabinet_camera(&self, open: &Cabinet) -> f32 {
@@ -243,7 +304,7 @@ impl App {
     pub fn shelf_picker_open(&self) -> bool {
         self.cabinet
             .as_ref()
-            .is_some_and(|c| !matches!(c.step, Step::Leaving(..)))
+            .is_some_and(|c| !c.behind && !matches!(c.step, Step::Leaving(..)))
     }
 
     /// The name on the plate of the chosen one.
@@ -288,7 +349,12 @@ impl App {
                 let item = open.chosen();
                 return self.leave_cabinet(item);
             }
-            Action::GbaDown(Btn::B) | Action::ShelfPicker | Action::QuickMenu => {
+            Action::QuickMenu => {
+                open.step = Step::Choosing;
+                open.behind = true;
+                return self.open_all_settings();
+            }
+            Action::GbaDown(Btn::B) | Action::ShelfPicker => {
                 let home = open.home;
                 open.at = open.cell_of(home);
                 return self.leave_cabinet(home);
@@ -314,9 +380,9 @@ impl App {
     /// A press while a system is on its way to its shelf: it's there, and the press is the
     /// shelf's.
     pub(super) fn hurry_cabinet(&mut self, action: Action) {
+        let leaving = |c: &Cabinet| matches!(c.step, Step::Leaving(..));
         if matches!(action, Action::GbaDown(_) | Action::QuickMenu)
-            && self.cabinet.is_some()
-            && !self.shelf_picker_open()
+            && self.cabinet.as_ref().is_some_and(leaving)
         {
             self.cabinet = None;
         }
@@ -330,6 +396,16 @@ impl App {
         };
         let camera = self.cabinet_camera(open);
         let shelf = matches!(self.phase, Phase::Shelf);
+        let settings = matches!(
+            self.phase,
+            Phase::QuickMenu { .. }
+                | Phase::About
+                | Phase::SetClock { .. }
+                | Phase::Networks { .. }
+                | Phase::NetworkScan { .. }
+                | Phase::NetworkPage { .. }
+                | Phase::RommPair
+        );
         let Some(open) = &mut self.cabinet else {
             return;
         };
@@ -348,6 +424,7 @@ impl App {
             true => camera,
             false => open.camera + left * (1.0 - (-dt / 1000.0 * SLIDE).exp()),
         };
+        let behind = open.behind;
         match open.step {
             Step::Opening(None) if ready => open.step = Step::Opening(Some(now)),
             Step::Opening(Some(since)) if now.saturating_sub(since) >= CARRY_MS => {
@@ -356,8 +433,12 @@ impl App {
             Step::Leaving(_, since) if now.saturating_sub(since) >= CARRY_MS => self.cabinet = None,
             _ => {}
         }
-        if !shelf {
-            self.cabinet = None;
+        match (shelf, behind) {
+            // However the menu was left.
+            (true, true) => self.back_to_cabinet(),
+            (false, true) if settings => {}
+            (false, _) => self.cabinet = None,
+            (true, false) => {}
         }
     }
 
@@ -412,7 +493,7 @@ impl App {
     /// Whose screen wants a picture, once the choice has settled on it, and since when it's
     /// been chosen: asked for once each time.
     pub fn cabinet_screen_turn(&self) -> Option<(usize, Millis)> {
-        let open = self.cabinet.as_ref()?;
+        let open = self.cabinet.as_ref().filter(|c| !c.behind)?;
         let settled = match open.step {
             Step::Opening(_) => true,
             Step::Choosing => self.now().saturating_sub(open.since) >= SETTLE_MS,
@@ -463,12 +544,18 @@ impl App {
     }
 
     pub(super) fn draw_cabinet(&self, out: &mut Vec<Draw>) {
-        let (Some(open), Some(faces)) = (&self.cabinet, &self.cabinet_art.room) else {
-            return;
-        };
         if !self.cabinet_ready() {
             return;
         }
+        self.draw_furniture(true, out);
+        slot_ui::draw_empty_slot(self.canvas(), self.slot_now(), out);
+        self.draw_shelf_foot(out);
+    }
+
+    fn draw_furniture(&self, captions: bool, out: &mut Vec<Draw>) {
+        let (Some(open), Some(faces)) = (&self.cabinet, &self.cabinet_art.room) else {
+            return;
+        };
         let held = open.held(self.now());
         let in_hand = held.map_or(open.chosen(), |(i, _)| i);
         let piece = open.exhibits[in_hand].piece;
@@ -491,9 +578,8 @@ impl App {
                 .full
                 .filter(|(p, ..)| *p == piece)
                 .map(|(_, off, lit)| (off, lit)),
+            captions,
         }
         .draw(out);
-        slot_ui::draw_empty_slot(self.canvas(), self.slot_now(), out);
-        self.draw_shelf_foot(out);
     }
 }

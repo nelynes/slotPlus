@@ -293,16 +293,16 @@ fn the_controls_page_renders() {
     );
     tap(&mut f, &mut input, Btn::A);
     run_for(&mut f, &mut input, 0.3);
-    assert_eq!(f.app().in_game_menu(), Some(QuickRow::GameUp));
+    assert_eq!(f.app().in_game_menu(), Some(QuickRow::Button9));
     composed(&mut f, &mut c, "controls");
     common::reach(
         &mut f,
-        QuickRow::GameStart,
+        QuickRow::Button6,
         |f| f.app().in_game_menu(),
         |f| tap(f, &mut input, Btn::Down),
     );
     run_for(&mut f, &mut input, 0.2);
-    assert_eq!(f.app().in_game_menu(), Some(QuickRow::GameStart));
+    assert_eq!(f.app().in_game_menu(), Some(QuickRow::Button6));
     composed(&mut f, &mut c, "controls-scrolled");
     tap(&mut f, &mut input, Btn::A);
     run_for(&mut f, &mut input, 0.2);

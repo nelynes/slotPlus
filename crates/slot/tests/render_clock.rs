@@ -149,7 +149,7 @@ fn network_time_on_draws_three_rows_with_the_pointer_on_the_first() {
     let mut input = Script(VecDeque::new());
     f.advance(&mut input);
     f.app_mut().set_wifi(Wifi::inline(Box::new(Fake::joined())));
-    f.app_mut().apply(Action::QuickMenu);
+    common::open_settings(f.app_mut());
     for _ in 0..QuickRow::System.position(&[]) {
         f.app_mut().apply(Action::GbaDown(Btn::Down));
     }

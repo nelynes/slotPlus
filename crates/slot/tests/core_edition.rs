@@ -8,7 +8,7 @@ use slot::app::App;
 use slot_input::{Action, Btn};
 use slot_store::{
     read_controls, read_shortcuts, read_slot_state, write_slot_state, Appearance, BatteryDisplay,
-    KidMode, Shader, Shortcut, SlotState, WallpaperTint,
+    KidMode, Platform, Shader, Shortcut, SlotState, WallpaperTint,
 };
 use slot_ui::{QuickRow, QuickValue};
 use tempfile::TempDir;
@@ -65,20 +65,7 @@ fn press(a: &mut App, btn: Btn) {
 }
 
 fn open_at(a: &mut App, row: QuickRow) {
-    a.apply(Action::QuickMenu);
-    let mut path = vec![row];
-    while let Some(parent) = path.last().and_then(|r| r.parent()) {
-        path.push(parent);
-    }
-    for (depth, step) in path.iter().rev().enumerate() {
-        if depth > 0 {
-            press(a, Btn::A);
-        }
-        for _ in 0..step.position(&a.hidden_rows()) {
-            press(a, Btn::Down);
-        }
-    }
-    assert_eq!(a.quick_menu(), Some(row), "the bar never reached {row:?}");
+    common::open_menu_at(a, row);
 }
 
 fn shown(a: &App, page: QuickRow) -> Vec<QuickRow> {
@@ -96,31 +83,40 @@ fn core_shows_only_the_rows_it_keeps() {
             .into_iter()
             .filter(|r| !hidden.contains(r))
             .collect::<Vec<_>>(),
-        QuickRow::MAIN,
-        "every top-level page has something on it"
+        [
+            QuickRow::General,
+            QuickRow::Network,
+            QuickRow::Screen,
+            QuickRow::Online,
+            QuickRow::System
+        ],
+        "All Settings has no Controls, whose pages are all left out"
     );
     assert_eq!(shown(&a, QuickRow::General), [QuickRow::ShelfLifeSwitch]);
     assert_eq!(shown(&a, QuickRow::Network), [QuickRow::FetchArt]);
     assert_eq!(
-        shown(&a, QuickRow::Game),
+        shown(&a, QuickRow::ShelfPlay),
         [QuickRow::FastForward, QuickRow::Rewind]
     );
-    assert_eq!(shown(&a, QuickRow::ScreenGeneral), [QuickRow::Brightness]);
+    assert_eq!(shown(&a, QuickRow::Screen), [QuickRow::Brightness]);
+    let screen = |system| {
+        let first = QuickRow::screen_of(system).unwrap();
+        first.shown(&a.hidden_rows())
+    };
     assert_eq!(
-        shown(&a, QuickRow::ScreenGba),
+        screen(Platform::Gba),
         [QuickRow::GbaShader, QuickRow::GbaColourCorrection]
     );
     assert_eq!(
-        shown(&a, QuickRow::ScreenGbc),
+        screen(Platform::Gbc),
         [QuickRow::GbcShader, QuickRow::GbcColourCorrection]
     );
     assert_eq!(
-        shown(&a, QuickRow::ScreenGb),
+        screen(Platform::Gb),
         [QuickRow::GbShader, QuickRow::GbPalette]
     );
-    assert_eq!(shown(&a, QuickRow::ScreenPm), [QuickRow::PmShader]);
-    assert_eq!(shown(&a, QuickRow::ScreenNds), [QuickRow::NdsShader]);
-    assert_eq!(shown(&a, QuickRow::Controls), [QuickRow::ControlsInGame]);
+    assert_eq!(screen(Platform::Pm), [QuickRow::PmShader]);
+    assert_eq!(screen(Platform::Nds), [QuickRow::NdsShader]);
     assert_eq!(
         shown(&a, QuickRow::Online),
         [QuickRow::Wifi, QuickRow::CheckUpdates]
@@ -204,7 +200,7 @@ fn a_card_from_ultra_starts_on_cores_own_settings() {
     ] {
         assert_eq!(keys.get(gone), None, "{gone:?}");
     }
-    assert_eq!(read_controls(d.path()), slot_store::Controls::default());
+    assert_eq!(read_controls(d.path()), slot_store::ControlSet::default());
     assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Retro));
 }
 
@@ -236,9 +232,16 @@ fn fast_forward_is_on_at_four_times_or_off() {
     assert_eq!(a.quick_value(QuickRow::FastForward), Some(QuickValue::On));
     press(&mut a, Btn::Right);
     assert_eq!(a.quick_value(QuickRow::FastForward), Some(QuickValue::Off));
-    assert_eq!(read_slot_state(d.path()).ff_speed, 0);
+    assert_eq!(
+        read_slot_state(d.path()).play_for(Platform::Gba).ff_speed,
+        0
+    );
     press(&mut a, Btn::Left);
-    assert_eq!(read_slot_state(d.path()).ff_speed, 16, "4×");
+    assert_eq!(
+        read_slot_state(d.path()).play_for(Platform::Gba).ff_speed,
+        16,
+        "4×"
+    );
 }
 
 #[test]
@@ -283,8 +286,9 @@ fn shelf_life_is_one_switch_and_kid_mode_is_one_shelf_or_off() {
     press(&mut a, Btn::Right);
     let s = read_slot_state(d.path());
     assert!(s.shrink_wrap && s.dust && s.wear);
-    press(&mut a, Btn::B);
-    press(&mut a, Btn::B);
+    for _ in 0..3 {
+        press(&mut a, Btn::B);
+    }
     open_at(&mut a, QuickRow::KidMode);
     press(&mut a, Btn::Left);
     assert_eq!(
@@ -307,7 +311,10 @@ fn ultra_marks_the_card_and_starts_nothing_fresh() {
         std::fs::read_to_string(d.path().join("Config/edition.txt")).unwrap(),
         "ultra"
     );
-    assert_eq!(read_slot_state(d.path()).ff_speed, 8);
+    assert_eq!(
+        read_slot_state(d.path()).play_for(Platform::Gba).ff_speed,
+        8
+    );
     assert!(a.hidden_rows().contains(&QuickRow::ShelfLifeSwitch));
     assert!(!a.hidden_rows().contains(&QuickRow::ShelfLife));
 }

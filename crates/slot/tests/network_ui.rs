@@ -57,7 +57,7 @@ fn logged(log: &Log, line: &str) -> bool {
 }
 
 fn open_networks(a: &mut App) {
-    a.apply(Action::QuickMenu);
+    common::open_settings(a);
     for row in [QuickRow::Online, QuickRow::Wifi, QuickRow::Networks] {
         for _ in 0..12 {
             if a.quick_menu() == Some(row) {
@@ -647,7 +647,7 @@ fn networks_holds_the_radio_without_a_wifi_conf() {
     open_scan(&mut a);
     assert!(a.wifi().held);
     assert!(labels(&a).contains(&"Home".to_string()));
-    for _ in 0..5 {
+    for _ in 0..6 {
         press(&mut a, Btn::B);
     }
     assert!(matches!(a.phase(), Phase::Shelf));
@@ -682,7 +682,7 @@ fn leaving_networks_with_nothing_saved_releases_the_radio() {
     open_networks(&mut a);
     assert!(a.wifi().held);
     std::fs::write(d.path().join("Config/wifi.conf"), b"update_config=1\n").unwrap();
-    for _ in 0..4 {
+    for _ in 0..5 {
         press(&mut a, Btn::B);
     }
     assert!(matches!(a.phase(), Phase::Shelf));
@@ -702,7 +702,7 @@ fn forgetting_the_only_network_releases_the_radio_on_the_shelf() {
     press(&mut a, Btn::A);
     settle(&mut a);
     assert!(a.wifi().saved.is_empty());
-    for _ in 0..4 {
+    for _ in 0..5 {
         press(&mut a, Btn::B);
     }
     assert!(matches!(a.phase(), Phase::Shelf));
@@ -717,7 +717,7 @@ fn the_tools_page_opens_offline_and_its_rows_wait_for_wifi() {
     let (_d, mut a, _log) = booted(Fake::demo());
     assert!(!a.wifi_up());
     assert!(!a.hidden_rows().contains(&QuickRow::Networks));
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     for _ in 0..12 {
         if a.quick_menu() == Some(QuickRow::Network) {
             break;
@@ -747,7 +747,7 @@ fn losing_the_connection_leaves_the_pointer_on_its_tool() {
     let _g = serial();
     let (_d, mut a, _log) = booted(Fake::demo());
     join(&mut a, "CoffeeShop Guest", "");
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     for _ in 0..12 {
         if a.quick_menu() == Some(QuickRow::Network) {
             break;
@@ -1088,7 +1088,7 @@ fn download_achievement_sets_starts_once_wifi_is_up_and_x_refreshes_all() {
     }
     let _g = serial();
     let (_d, mut a, _log) = booted(Fake::joined());
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     let mut path = vec![QuickRow::RaDownload];
     while let Some(parent) = path.last().and_then(|r| r.parent()) {
         path.push(parent);
@@ -1143,7 +1143,7 @@ fn download_achievement_sets_picks_up_again_after_losing_the_connection() {
     }
     let _g = serial();
     let (_d, mut a, _log) = booted(Fake::joined());
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     let mut path = vec![QuickRow::RaDownload];
     while let Some(parent) = path.last().and_then(|r| r.parent()) {
         path.push(parent);
@@ -1189,7 +1189,7 @@ fn download_achievement_sets_picks_up_again_after_losing_the_connection() {
 }
 
 fn open_nickname(a: &mut App) {
-    a.apply(Action::QuickMenu);
+    common::open_settings(a);
     for row in [QuickRow::System, QuickRow::Nickname] {
         for _ in 0..12 {
             if a.quick_menu() == Some(row) {

@@ -3,6 +3,7 @@ use slot_store::GbColors;
 
 use crate::hud::{HUD_INK, PLATE_H};
 use crate::icon::{haloed, haloed_with, icon_coverage, Icon, HALO_PX, WARNING_INK};
+use crate::system_menu::BUTTON_NAMES;
 use crate::text;
 use crate::{CartFace, QuickRow};
 
@@ -65,6 +66,9 @@ pub enum Toast {
     PaletteNextStart,
     Palette(GbColors),
     Duplicate(QuickRow),
+    /// slotPlus 4.0: a button that already presses one of the system's own, by its name's place
+    /// in `BUTTON_NAMES`.
+    SameButton(u8),
     /// A DS game's new layout, by its place in `DS_LAYOUTS`.
     DsLayout(u8),
     /// slotPlus: the Turbo shortcut is waiting for the button to change.
@@ -157,6 +161,7 @@ impl Toast {
             .chain(bound_rows().map(Toast::Duplicate))
             .chain((0..DS_LAYOUTS.len() as u8).map(Toast::DsLayout))
             .chain((0..TURBO_TEXTS.len() as u8).map(Toast::Turbo))
+            .chain((0..BUTTON_NAMES.len() as u8).map(Toast::SameButton))
             .collect()
     }
 
@@ -181,13 +186,21 @@ impl Toast {
                     + DS_LAYOUTS.len()
                     + usize::from(i).min(TURBO_TEXTS.len() - 1)
             }
+            Toast::SameButton(i) => {
+                Self::FIXED.len()
+                    + GbColors::all().count()
+                    + bound_rows().count()
+                    + DS_LAYOUTS.len()
+                    + TURBO_TEXTS.len()
+                    + usize::from(i).min(BUTTON_NAMES.len() - 1)
+            }
             fixed => Self::FIXED.iter().position(|t| *t == fixed).unwrap_or(0),
         }
     }
 
     pub fn icon(self) -> Option<Icon> {
         match self {
-            Toast::Duplicate(_) | Toast::ShotFailed => Some(Icon::Alert),
+            Toast::Duplicate(_) | Toast::SameButton(_) | Toast::ShotFailed => Some(Icon::Alert),
             Toast::ShotCaptured => Some(Icon::Camera),
             _ => None,
         }
@@ -207,6 +220,7 @@ impl Toast {
             | Toast::UpdateRolledBack
             | Toast::UpdateAvailable => REPAIR_HOLD_MS,
             Toast::Duplicate(_)
+            | Toast::SameButton(_)
             | Toast::KidUnlocked
             | Toast::KidTimeLow
             | Toast::KidTimeUp
@@ -234,10 +248,16 @@ impl Toast {
 
     /// The toast, in the chosen language (`crate::lang`).
     pub fn text(self) -> String {
-        use crate::lang::{t, tf};
+        use crate::lang::{t, tf, to_translate};
         match self {
-            Toast::Duplicate(row) if row.game_button().is_some() => {
-                tf("Same as Console {name}", &[("name", row.label())])
+            Toast::SameButton(i) => {
+                let name = BUTTON_NAMES.get(usize::from(i)).copied().unwrap_or("");
+                // The long ones (Turn Picture, Eject Disk) are no button of the handheld's.
+                let words = match name.len() > 9 {
+                    true => to_translate("Same as {name}"),
+                    false => to_translate("Same as Console {name}"),
+                };
+                tf(words, &[("name", t(name))])
             }
             Toast::Duplicate(row) => tf("Same as {name}", &[("name", row.label())]),
             other => t(other.fixed_text()).to_string(),
@@ -294,7 +314,7 @@ impl Toast {
             Toast::PadUnplugged => "Controller Unplugged",
             Toast::PaletteNextStart => "Shows on the next start",
             Toast::Palette(p) => p.label(),
-            Toast::Duplicate(_) => "",
+            Toast::Duplicate(_) | Toast::SameButton(_) => "",
             Toast::DsLayout(i) => DS_LAYOUTS[usize::from(i).min(DS_LAYOUTS.len() - 1)],
             Toast::TurboPick => "Turbo: Press a Button",
             Toast::Turbo(i) => TURBO_TEXTS[usize::from(i).min(TURBO_TEXTS.len() - 1)],
@@ -303,7 +323,9 @@ impl Toast {
 }
 
 fn bound_rows() -> impl Iterator<Item = QuickRow> {
-    QuickRow::ALL.into_iter().filter(|r| r.binds())
+    QuickRow::ALL
+        .into_iter()
+        .filter(|r| r.binds() && !r.is_button())
 }
 
 const REPAIR_HOLD_MS: crate::hud::Millis = 6_000;

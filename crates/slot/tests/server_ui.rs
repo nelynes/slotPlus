@@ -65,7 +65,7 @@ fn press(a: &mut App, btn: Btn) {
 }
 
 fn open(a: &mut App) {
-    a.apply(Action::QuickMenu);
+    common::open_settings(a);
     for _ in 0..QuickRow::Network.position(&a.hidden_rows()) {
         press(a, Btn::Down);
     }

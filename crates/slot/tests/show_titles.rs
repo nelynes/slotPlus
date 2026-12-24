@@ -79,7 +79,7 @@ fn show_titles_is_flipped_from_the_shelf_page_and_saved() {
     let d = card();
     let mut a = boot(d.path(), false);
     tick(&mut a, 3.0);
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     for _ in 0..QuickRow::General.position(&[]) {
         press(&mut a, Btn::Down);
     }

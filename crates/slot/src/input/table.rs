@@ -1,6 +1,7 @@
 use slot_input::{anywhere, Action, Contexts, Entry};
 use slot_store::{
-    Binding, CarouselAction, CarouselKeys, Controls, Device, KidMode, Modifier, ShortcutKeys,
+    Binding, CarouselAction, CarouselKeys, Controls, Device, KidMode, Modifier, Platform,
+    ShortcutKeys,
 };
 use slot_ui::QuickRow;
 
@@ -16,14 +17,29 @@ struct Row {
 
 pub struct Table {
     rows: Vec<Row>,
+    /// L2 or R2, where the game takes it ahead of the shortcuts (see `claims`).
+    claimed: Vec<Device>,
+}
+
+/// slotPlus 4.0: whether a system's own controls take `device`, ahead of the shortcut on it. Only
+/// L2 and R2, whose shortcuts (rewind, fast forward) are one press: where one of them starts a
+/// pair of the game's, and on the N64, which has a Z trigger, where it presses anything.
+pub fn claims(system: Platform, controls: &Controls, device: Device) -> bool {
+    matches!(device, Device::L2 | Device::R2)
+        && (controls.holds(device) || system == Platform::N64 && controls.presses(device))
 }
 
 impl Table {
-    pub fn new(controls: &Controls, shortcuts: &ShortcutKeys, carousel: &CarouselKeys) -> Table {
+    pub fn new(
+        system: Platform,
+        controls: &Controls,
+        shortcuts: &ShortcutKeys,
+        carousel: &CarouselKeys,
+    ) -> Table {
         let rows = QuickRow::ALL
             .into_iter()
             .filter_map(|row| {
-                if let Some(g) = row.game_button() {
+                if let Some(g) = row.button(system) {
                     return controls.game(g).map(|binding| Row {
                         row,
                         binding,
@@ -53,17 +69,22 @@ impl Table {
                 })
             })
             .collect();
-        Table { rows }
+        let claimed = [Device::L2, Device::R2]
+            .into_iter()
+            .filter(|d| claims(system, controls, *d))
+            .collect();
+        Table { rows, claimed }
     }
 
     pub fn kid(
+        system: Platform,
         controls: &Controls,
         shortcuts: &ShortcutKeys,
         carousel: &CarouselKeys,
         mode: KidMode,
     ) -> Table {
-        let mut rows: Vec<Row> = Table::new(controls, shortcuts, carousel)
-            .rows
+        let Table { rows, claimed } = Table::new(system, controls, shortcuts, carousel);
+        let mut rows: Vec<Row> = rows
             .into_iter()
             .filter(|r| match (r.action, r.contexts == Contexts::SHELF) {
                 (None, _) => true,
@@ -87,9 +108,10 @@ impl Table {
             let Some(binding) = Binding::plain(button) else {
                 continue;
             };
-            let taken = rows
-                .iter()
-                .any(|r| r.action.is_none() && r.binding == binding);
+            let taken = claimed.contains(&button)
+                || rows
+                    .iter()
+                    .any(|r| r.action.is_none() && r.binding == binding);
             if !taken {
                 rows.push(Row {
                     row,
@@ -102,7 +124,7 @@ impl Table {
                 });
             }
         }
-        Table { rows }
+        Table { rows, claimed }
     }
 
     pub fn entries(&self) -> Vec<Entry> {
@@ -124,6 +146,12 @@ impl Table {
         self.rows
             .iter()
             .filter(|r| r.row != row && r.contexts.meets(mine.contexts))
+            // The game has it, and the shortcut waits for a game that doesn't.
+            .filter(|r| {
+                console(r) == console(mine)
+                    || mine.binding.modifier.is_some()
+                    || !self.claimed.contains(&mine.binding.button)
+            })
             .find(|r| {
                 r.binding == mine.binding
                     || (!console(mine)

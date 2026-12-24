@@ -1,12 +1,12 @@
 use crate::bitmaps::{button_legend, ButtonLegend};
 use crate::draw::{Canvas, Draw, TexId, OUT_H, OUT_W};
 use crate::icon::{Icon, WARNING_INK};
-use crate::lang::{t, to_translate};
+use crate::lang::t;
 use crate::plate::{blit, word_face, word_ink, UndoFace, CAP_GAP, HINT_EDGE};
 use crate::power_menu::{MENU_H, MENU_INK, MENU_PAD, MENU_PX};
 use crate::slot_chrome::{opening, MOUTH_H};
 use crate::text;
-use slot_store::{CarouselAction, GameButton, Shortcut};
+use slot_store::{CarouselAction, GameButton, Platform, Shortcut};
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum QuickRow {
@@ -22,7 +22,11 @@ pub enum QuickRow {
     GbShader,
     GbaColourCorrection,
     GbColourCorrection,
-    Game,
+    /// slotPlus 4.0: MENU on a system's shelf: its Screen, Play and Controls, then everything.
+    ShelfScreen,
+    ShelfPlay,
+    ShelfControls,
+    AllSettings,
     ResumePowerOn,
     Rewind,
     GbPalette,
@@ -48,45 +52,28 @@ pub enum QuickRow {
     Shader,
     ColourCorrection,
     Palette,
-    ScreenGba,
     GbBezel,
     GbcBezel,
     Bezel,
     GbaBezel,
-    ScreenGbc,
-    ScreenGb,
-    ScreenWs,
-    ScreenLynx,
     WsShader,
     LynxShader,
     WsBezel,
     LynxBezel,
-    ScreenGg,
     GgShader,
     GgBezel,
-    ScreenNgp,
     NgpShader,
     NgpBezel,
-    ScreenTg16,
     Tg16Shader,
     Tg16Bezel,
-    ScreenNds,
     NdsShader,
     NdsBezel,
-    ScreenPm,
     PmShader,
     PmBezel,
     PmFullScreen,
     /// slotPlus 3.3: PICO-8's page under Screen, its Shader alone.
-    ScreenPico8,
-    ScreenNes,
     /// slotPlus (GKD): the SNES shelf's page under Screen.
-    ScreenSnes,
     /// slotPlus (GKD): the Nintendo 64 shelf's page under Screen.
-    ScreenN64,
-    ScreenSms,
-    ScreenMd,
-    ScreenSega32x,
     Pico8Shader,
     NesShader,
     SnesShader,
@@ -105,18 +92,24 @@ pub enum QuickRow {
     CollNext,
     PlayControls,
     Shortcuts,
-    GameUp,
-    GameDown,
-    GameLeft,
-    GameRight,
-    GameA,
-    GameB,
-    GameSelect,
-    GameStart,
-    GameL,
-    GameR,
-    GameTurboA,
-    GameTurboB,
+    /// slotPlus 4.0: a system's Controls page, each row one of its buttons in turn (see
+    /// `button`).
+    Button1,
+    Button2,
+    Button3,
+    Button4,
+    Button5,
+    Button6,
+    Button7,
+    Button8,
+    Button9,
+    Button10,
+    Button11,
+    Button12,
+    Button13,
+    Button14,
+    Button15,
+    Button16,
     ScSave,
     ScLoad,
     ScScreenshot,
@@ -142,9 +135,7 @@ pub enum QuickRow {
     Controls,
     ControlsShelf,
     ControlsCollections,
-    ControlsInGame,
     LeftStick,
-    ScreenGeneral,
     Brightness,
     BlueLight,
     Saturation,
@@ -252,42 +243,7 @@ pub enum QuickRow {
     /// slotPlus Core: one switch for all of Shelf Life (shrink wrap, dust and wear), in place
     /// of its page.
     ShelfLifeSwitch,
-    /// slotPlus 3.3: Play → Default Cores: one core for a whole system, a row for each system
-    /// with games and a choice of cores.
-    DefaultCores,
-    DefaultCoreGba,
-    DefaultCoreGbav,
-    DefaultCoreGb,
-    DefaultCoreGbc,
-    DefaultCorePico8,
-    /// slotPlus (GKD): Settings → Play lists the systems with games; each opens its page.
-    PlaySysGba,
-    PlaySysGbav,
-    PlaySysGbc,
-    PlaySysGb,
-    PlaySysWs,
-    PlaySysLynx,
-    PlaySysGg,
-    PlaySysNgp,
-    PlaySysTg16,
-    PlaySysNes,
-    PlaySysSnes,
-    PlaySysN64,
-    PlaySysSms,
-    PlaySysMd,
-    PlaySysSega32x,
-    PlaySysNds,
-    PlaySysPm,
-    PlaySysPdGba,
-    PlaySysPdGb,
-    PlaySysPdGbc,
-    PlaySysPico8,
-    /// slotPlus (GKD): a system's Play page: these rows act on the system it was opened for.
-    SysFastForward,
-    SysRewind,
-    SysRumble,
-    SysLeftStick,
-    SysResume,
+    /// slotPlus: a system's Play page: one core for all its games.
     SysDefaultCore,
     /// slotPlus 3.4: Kid Mode's volume limit, bedtime and wake-up.
     KidVolumeCap,
@@ -310,7 +266,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 262 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 218 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -322,7 +278,10 @@ impl QuickRow {
         QuickRow::GbShader,
         QuickRow::GbaColourCorrection,
         QuickRow::GbColourCorrection,
-        QuickRow::Game,
+        QuickRow::ShelfScreen,
+        QuickRow::ShelfPlay,
+        QuickRow::ShelfControls,
+        QuickRow::AllSettings,
         QuickRow::ResumePowerOn,
         QuickRow::Rewind,
         QuickRow::GbPalette,
@@ -348,42 +307,25 @@ impl QuickRow {
         QuickRow::Shader,
         QuickRow::ColourCorrection,
         QuickRow::Palette,
-        QuickRow::ScreenGba,
         QuickRow::GbBezel,
         QuickRow::GbcBezel,
         QuickRow::Bezel,
         QuickRow::GbaBezel,
-        QuickRow::ScreenGbc,
-        QuickRow::ScreenGb,
-        QuickRow::ScreenWs,
-        QuickRow::ScreenLynx,
         QuickRow::WsShader,
         QuickRow::LynxShader,
         QuickRow::WsBezel,
         QuickRow::LynxBezel,
-        QuickRow::ScreenGg,
         QuickRow::GgShader,
         QuickRow::GgBezel,
-        QuickRow::ScreenNgp,
         QuickRow::NgpShader,
         QuickRow::NgpBezel,
-        QuickRow::ScreenTg16,
         QuickRow::Tg16Shader,
         QuickRow::Tg16Bezel,
-        QuickRow::ScreenNds,
         QuickRow::NdsShader,
         QuickRow::NdsBezel,
-        QuickRow::ScreenPm,
         QuickRow::PmShader,
         QuickRow::PmBezel,
         QuickRow::PmFullScreen,
-        QuickRow::ScreenPico8,
-        QuickRow::ScreenNes,
-        QuickRow::ScreenSnes,
-        QuickRow::ScreenN64,
-        QuickRow::ScreenSms,
-        QuickRow::ScreenMd,
-        QuickRow::ScreenSega32x,
         QuickRow::Pico8Shader,
         QuickRow::NesShader,
         QuickRow::SnesShader,
@@ -401,18 +343,22 @@ impl QuickRow {
         QuickRow::CollNext,
         QuickRow::PlayControls,
         QuickRow::Shortcuts,
-        QuickRow::GameUp,
-        QuickRow::GameDown,
-        QuickRow::GameLeft,
-        QuickRow::GameRight,
-        QuickRow::GameA,
-        QuickRow::GameB,
-        QuickRow::GameSelect,
-        QuickRow::GameStart,
-        QuickRow::GameL,
-        QuickRow::GameR,
-        QuickRow::GameTurboA,
-        QuickRow::GameTurboB,
+        QuickRow::Button1,
+        QuickRow::Button2,
+        QuickRow::Button3,
+        QuickRow::Button4,
+        QuickRow::Button5,
+        QuickRow::Button6,
+        QuickRow::Button7,
+        QuickRow::Button8,
+        QuickRow::Button9,
+        QuickRow::Button10,
+        QuickRow::Button11,
+        QuickRow::Button12,
+        QuickRow::Button13,
+        QuickRow::Button14,
+        QuickRow::Button15,
+        QuickRow::Button16,
         QuickRow::ScSave,
         QuickRow::ScLoad,
         QuickRow::ScScreenshot,
@@ -438,9 +384,7 @@ impl QuickRow {
         QuickRow::Controls,
         QuickRow::ControlsShelf,
         QuickRow::ControlsCollections,
-        QuickRow::ControlsInGame,
         QuickRow::LeftStick,
-        QuickRow::ScreenGeneral,
         QuickRow::Brightness,
         QuickRow::BlueLight,
         QuickRow::Saturation,
@@ -530,38 +474,6 @@ impl QuickRow {
         QuickRow::Online,
         QuickRow::Kid,
         QuickRow::ShelfLifeSwitch,
-        QuickRow::DefaultCores,
-        QuickRow::DefaultCoreGba,
-        QuickRow::DefaultCoreGbav,
-        QuickRow::DefaultCoreGb,
-        QuickRow::DefaultCoreGbc,
-        QuickRow::DefaultCorePico8,
-        QuickRow::PlaySysGba,
-        QuickRow::PlaySysGbav,
-        QuickRow::PlaySysGbc,
-        QuickRow::PlaySysGb,
-        QuickRow::PlaySysWs,
-        QuickRow::PlaySysLynx,
-        QuickRow::PlaySysGg,
-        QuickRow::PlaySysNgp,
-        QuickRow::PlaySysTg16,
-        QuickRow::PlaySysNes,
-        QuickRow::PlaySysSnes,
-        QuickRow::PlaySysN64,
-        QuickRow::PlaySysSms,
-        QuickRow::PlaySysMd,
-        QuickRow::PlaySysSega32x,
-        QuickRow::PlaySysNds,
-        QuickRow::PlaySysPm,
-        QuickRow::PlaySysPdGba,
-        QuickRow::PlaySysPdGb,
-        QuickRow::PlaySysPdGbc,
-        QuickRow::PlaySysPico8,
-        QuickRow::SysFastForward,
-        QuickRow::SysRewind,
-        QuickRow::SysRumble,
-        QuickRow::SysLeftStick,
-        QuickRow::SysResume,
         QuickRow::SysDefaultCore,
         QuickRow::KidVolumeCap,
         QuickRow::KidBedtime,
@@ -577,13 +489,20 @@ impl QuickRow {
         QuickRow::ScDoubleTap,
     ];
 
-    /// slotPlus 3.1: grouped by what someone is trying to do. Look is how the shelf looks
-    /// (`General`), Library how games arrive and are arranged (`Network`), Play how they play
-    /// (`Game`), Online whatever needs the network, and System the handheld itself.
-    pub const MAIN: [QuickRow; 7] = [
+    /// slotPlus 4.0: MENU on a shelf: the settings of the chosen cart's system.
+    pub const SHELF_MENU: [QuickRow; 4] = [
+        QuickRow::ShelfScreen,
+        QuickRow::ShelfPlay,
+        QuickRow::ShelfControls,
+        QuickRow::AllSettings,
+    ];
+
+    /// All Settings: everything that isn't one system's. Grouped by what someone is trying to
+    /// do. Look is how the shelf looks (`General`), Library how games arrive and are arranged
+    /// (`Network`), Online whatever needs the network, and System the handheld itself.
+    pub const MAIN: [QuickRow; 6] = [
         QuickRow::General,
         QuickRow::Network,
-        QuickRow::Game,
         QuickRow::Screen,
         QuickRow::Controls,
         QuickRow::Online,
@@ -707,11 +626,10 @@ impl QuickRow {
         QuickRow::RommDisconnect,
     ];
 
-    pub const CONTROL_PAGES: [QuickRow; 5] = [
+    pub const CONTROL_PAGES: [QuickRow; 4] = [
         QuickRow::ControlsShelf,
         QuickRow::ControlsCollections,
         QuickRow::Shortcuts,
-        QuickRow::ControlsInGame,
         QuickRow::PadSwap,
     ];
 
@@ -724,19 +642,23 @@ impl QuickRow {
 
     pub const COLLECTION_KEYS: [QuickRow; 2] = [QuickRow::CollPrev, QuickRow::CollNext];
 
-    pub const CONTROLS: [QuickRow; 12] = [
-        QuickRow::GameUp,
-        QuickRow::GameDown,
-        QuickRow::GameLeft,
-        QuickRow::GameRight,
-        QuickRow::GameA,
-        QuickRow::GameB,
-        QuickRow::GameSelect,
-        QuickRow::GameStart,
-        QuickRow::GameL,
-        QuickRow::GameR,
-        QuickRow::GameTurboA,
-        QuickRow::GameTurboB,
+    pub const CONTROLS: [QuickRow; 16] = [
+        QuickRow::Button1,
+        QuickRow::Button2,
+        QuickRow::Button3,
+        QuickRow::Button4,
+        QuickRow::Button5,
+        QuickRow::Button6,
+        QuickRow::Button7,
+        QuickRow::Button8,
+        QuickRow::Button9,
+        QuickRow::Button10,
+        QuickRow::Button11,
+        QuickRow::Button12,
+        QuickRow::Button13,
+        QuickRow::Button14,
+        QuickRow::Button15,
+        QuickRow::Button16,
     ];
 
     pub const SHORTCUTS: [QuickRow; 21] = [
@@ -761,27 +683,6 @@ impl QuickRow {
         QuickRow::ScShaderNext,
         QuickRow::ScSunlightDown,
         QuickRow::ScSunlightUp,
-    ];
-
-    pub const SCREEN: [QuickRow; 18] = [
-        QuickRow::ScreenGeneral,
-        QuickRow::ScreenGba,
-        QuickRow::ScreenGbc,
-        QuickRow::ScreenGb,
-        QuickRow::ScreenWs,
-        QuickRow::ScreenLynx,
-        QuickRow::ScreenGg,
-        QuickRow::ScreenNgp,
-        QuickRow::ScreenTg16,
-        QuickRow::ScreenNds,
-        QuickRow::ScreenPm,
-        QuickRow::ScreenPico8,
-        QuickRow::ScreenNes,
-        QuickRow::ScreenSnes,
-        QuickRow::ScreenN64,
-        QuickRow::ScreenSms,
-        QuickRow::ScreenMd,
-        QuickRow::ScreenSega32x,
     ];
 
     pub const SCREEN_GENERAL: [QuickRow; 5] = [
@@ -869,111 +770,18 @@ impl QuickRow {
         QuickRow::GbStretch,
     ];
 
-    /// Play. Fast Forward's speed carries its sound, and one Resume row covers a cart going
-    /// in and the handheld starting up.
-    /// Settings → Play. slotPlus (GKD): the systems with games instead, each opening its own
-    /// page (`PLAY_SYSTEM`); the first six rows are hidden there, the systems elsewhere.
-    pub const GAME: [QuickRow; 27] = [
+    /// Play: a system's own, the rows that apply to it shown. Fast Forward's speed carries its
+    /// sound, and one Resume row covers a cart going in and the handheld starting up.
+    pub const GAME: [QuickRow; 8] = [
         QuickRow::FastForward,
         QuickRow::Rewind,
         QuickRow::Rumble,
         QuickRow::LeftStick,
         QuickRow::ResumeInsert,
-        QuickRow::DefaultCores,
-        QuickRow::PlaySysGba,
-        QuickRow::PlaySysGbav,
-        QuickRow::PlaySysGbc,
-        QuickRow::PlaySysGb,
-        QuickRow::PlaySysWs,
-        QuickRow::PlaySysLynx,
-        QuickRow::PlaySysGg,
-        QuickRow::PlaySysNgp,
-        QuickRow::PlaySysTg16,
-        QuickRow::PlaySysNes,
-        QuickRow::PlaySysSnes,
-        QuickRow::PlaySysN64,
-        QuickRow::PlaySysSms,
-        QuickRow::PlaySysMd,
-        QuickRow::PlaySysSega32x,
-        QuickRow::PlaySysNds,
-        QuickRow::PlaySysPm,
-        QuickRow::PlaySysPdGba,
-        QuickRow::PlaySysPdGb,
-        QuickRow::PlaySysPdGbc,
-        QuickRow::PlaySysPico8,
-    ];
-
-    /// slotPlus (GKD): a system's Play page, the rows that apply to it shown.
-    pub const PLAY_SYSTEM: [QuickRow; 8] = [
-        QuickRow::SysFastForward,
-        QuickRow::SysRewind,
-        QuickRow::SysRumble,
-        QuickRow::SysLeftStick,
-        QuickRow::SysResume,
         QuickRow::SysDefaultCore,
         QuickRow::N64Overclock,
         QuickRow::N64FrameSkip,
     ];
-
-    /// slotPlus (GKD): the system a Play list row opens.
-    pub fn play_system(self) -> Option<slot_store::Platform> {
-        use slot_store::Platform;
-        Some(match self {
-            QuickRow::PlaySysGba => Platform::Gba,
-            QuickRow::PlaySysGbav => Platform::Gbav,
-            QuickRow::PlaySysGbc => Platform::Gbc,
-            QuickRow::PlaySysGb => Platform::Gb,
-            QuickRow::PlaySysWs => Platform::Ws,
-            QuickRow::PlaySysLynx => Platform::Lynx,
-            QuickRow::PlaySysGg => Platform::Gg,
-            QuickRow::PlaySysNgp => Platform::Ngp,
-            QuickRow::PlaySysTg16 => Platform::Tg16,
-            QuickRow::PlaySysNes => Platform::Nes,
-            QuickRow::PlaySysSnes => Platform::Snes,
-            QuickRow::PlaySysN64 => Platform::N64,
-            QuickRow::PlaySysSms => Platform::Sms,
-            QuickRow::PlaySysMd => Platform::Md,
-            QuickRow::PlaySysSega32x => Platform::Sega32x,
-            QuickRow::PlaySysNds => Platform::Nds,
-            QuickRow::PlaySysPm => Platform::Pm,
-            QuickRow::PlaySysPdGba => Platform::PdGba,
-            QuickRow::PlaySysPdGb => Platform::PdGb,
-            QuickRow::PlaySysPdGbc => Platform::PdGbc,
-            QuickRow::PlaySysPico8 => Platform::Pico8,
-            _ => return None,
-        })
-    }
-
-    /// slotPlus (GKD): the Play list row for a system.
-    pub fn play_row(system: slot_store::Platform) -> QuickRow {
-        QuickRow::GAME[6..]
-            .iter()
-            .copied()
-            .find(|r| r.play_system() == Some(system))
-            .unwrap_or(QuickRow::GAME[6])
-    }
-
-    /// slotPlus 3.3: Play → Default Cores, each system's row shown when it has games.
-    pub const DEFAULT_CORES: [QuickRow; 5] = [
-        QuickRow::DefaultCoreGba,
-        QuickRow::DefaultCoreGbav,
-        QuickRow::DefaultCoreGb,
-        QuickRow::DefaultCoreGbc,
-        QuickRow::DefaultCorePico8,
-    ];
-
-    /// slotPlus 3.3: the system a Default Cores row sets.
-    pub fn default_core_system(self) -> Option<slot_store::Platform> {
-        use slot_store::Platform;
-        Some(match self {
-            QuickRow::DefaultCoreGba => Platform::Gba,
-            QuickRow::DefaultCoreGbav => Platform::Gbav,
-            QuickRow::DefaultCoreGb => Platform::Gb,
-            QuickRow::DefaultCoreGbc => Platform::Gbc,
-            QuickRow::DefaultCorePico8 => Platform::Pico8,
-            _ => return None,
-        })
-    }
 
     pub const PLAY: [QuickRow; 11] = [
         QuickRow::Resume,
@@ -1017,24 +825,6 @@ impl QuickRow {
 
     pub fn page(self) -> &'static [QuickRow] {
         match self {
-            QuickRow::ScreenGeneral
-            | QuickRow::ScreenGba
-            | QuickRow::ScreenGbc
-            | QuickRow::ScreenGb
-            | QuickRow::ScreenWs
-            | QuickRow::ScreenLynx
-            | QuickRow::ScreenGg
-            | QuickRow::ScreenNgp
-            | QuickRow::ScreenTg16
-            | QuickRow::ScreenNds
-            | QuickRow::ScreenPm
-            | QuickRow::ScreenPico8 => &QuickRow::SCREEN,
-            QuickRow::ScreenNes
-            | QuickRow::ScreenSnes
-            | QuickRow::ScreenN64
-            | QuickRow::ScreenSms
-            | QuickRow::ScreenMd
-            | QuickRow::ScreenSega32x => &QuickRow::SCREEN,
             QuickRow::Brightness
             | QuickRow::BlueLight
             | QuickRow::Saturation
@@ -1091,42 +881,10 @@ impl QuickRow {
             | QuickRow::Rumble
             | QuickRow::LeftStick
             | QuickRow::ResumeInsert
-            | QuickRow::DefaultCores
-            | QuickRow::ResumePowerOn => &QuickRow::GAME,
-            QuickRow::PlaySysGba
-            | QuickRow::PlaySysGbav
-            | QuickRow::PlaySysGbc
-            | QuickRow::PlaySysGb
-            | QuickRow::PlaySysWs
-            | QuickRow::PlaySysLynx
-            | QuickRow::PlaySysGg
-            | QuickRow::PlaySysNgp
-            | QuickRow::PlaySysTg16
-            | QuickRow::PlaySysNes
-            | QuickRow::PlaySysSnes
-            | QuickRow::PlaySysN64
-            | QuickRow::PlaySysSms
-            | QuickRow::PlaySysMd
-            | QuickRow::PlaySysSega32x
-            | QuickRow::PlaySysNds
-            | QuickRow::PlaySysPm
-            | QuickRow::PlaySysPdGba
-            | QuickRow::PlaySysPdGb
-            | QuickRow::PlaySysPdGbc
-            | QuickRow::PlaySysPico8 => &QuickRow::GAME,
-            QuickRow::SysFastForward
-            | QuickRow::SysRewind
-            | QuickRow::SysRumble
-            | QuickRow::SysLeftStick
-            | QuickRow::SysResume
+            | QuickRow::ResumePowerOn
             | QuickRow::SysDefaultCore
             | QuickRow::N64Overclock
-            | QuickRow::N64FrameSkip => &QuickRow::PLAY_SYSTEM,
-            QuickRow::DefaultCoreGba
-            | QuickRow::DefaultCoreGbav
-            | QuickRow::DefaultCoreGb
-            | QuickRow::DefaultCoreGbc
-            | QuickRow::DefaultCorePico8 => &QuickRow::DEFAULT_CORES,
+            | QuickRow::N64FrameSkip => &QuickRow::GAME,
             QuickRow::Wallpaper
             | QuickRow::WallpaperTint
             | QuickRow::Theme
@@ -1194,7 +952,6 @@ impl QuickRow {
             QuickRow::ControlsShelf
             | QuickRow::ControlsCollections
             | QuickRow::Shortcuts
-            | QuickRow::ControlsInGame
             | QuickRow::PadSwap => &QuickRow::CONTROL_PAGES,
             QuickRow::Resume
             | QuickRow::UndoSave
@@ -1211,7 +968,11 @@ impl QuickRow {
             QuickRow::PlayScreen | QuickRow::PlayGameplay | QuickRow::PlayControls => {
                 &QuickRow::SETTINGS
             }
-            r if r.game_button().is_some() => &QuickRow::CONTROLS,
+            QuickRow::ShelfScreen
+            | QuickRow::ShelfPlay
+            | QuickRow::ShelfControls
+            | QuickRow::AllSettings => &QuickRow::SHELF_MENU,
+            r if r.is_button() => &QuickRow::CONTROLS,
             r if r.shortcut().is_some() => &QuickRow::SHORTCUTS,
             QuickRow::CollPrev | QuickRow::CollNext => &QuickRow::COLLECTION_KEYS,
             r if r.carousel_action().is_some() => &QuickRow::SHELF_KEYS,
@@ -1230,31 +991,13 @@ impl QuickRow {
 
     pub fn parent(self) -> Option<QuickRow> {
         match self.page()[0] {
-            QuickRow::ScreenGeneral => Some(QuickRow::Screen),
-            QuickRow::Brightness => Some(QuickRow::ScreenGeneral),
-            QuickRow::GbaShader => Some(QuickRow::ScreenGba),
-            QuickRow::GbcShader => Some(QuickRow::ScreenGbc),
-            QuickRow::GbShader => Some(QuickRow::ScreenGb),
-            QuickRow::WsShader => Some(QuickRow::ScreenWs),
-            QuickRow::LynxShader => Some(QuickRow::ScreenLynx),
-            QuickRow::GgShader => Some(QuickRow::ScreenGg),
-            QuickRow::NgpShader => Some(QuickRow::ScreenNgp),
-            QuickRow::Tg16Shader => Some(QuickRow::ScreenTg16),
-            QuickRow::NdsShader => Some(QuickRow::ScreenNds),
-            QuickRow::PmShader => Some(QuickRow::ScreenPm),
-            QuickRow::Pico8Shader | QuickRow::Pico8Fill => Some(QuickRow::ScreenPico8),
-            QuickRow::NesShader => Some(QuickRow::ScreenNes),
-            QuickRow::SnesShader => Some(QuickRow::ScreenSnes),
-            QuickRow::N64Shader => Some(QuickRow::ScreenN64),
-            QuickRow::SmsShader => Some(QuickRow::ScreenSms),
-            QuickRow::MdShader => Some(QuickRow::ScreenMd),
-            QuickRow::Sega32xShader => Some(QuickRow::ScreenSega32x),
-            QuickRow::FastForward => Some(QuickRow::Game),
-            // slotPlus (GKD): a system's Play page goes back to its row (see App).
-            QuickRow::SysFastForward => Some(QuickRow::Game),
+            QuickRow::Brightness => Some(QuickRow::Screen),
+            // slotPlus 4.0: a system's own Screen page, from its shelf's menu.
+            r if r.on_system_screen() => Some(QuickRow::ShelfScreen),
+            QuickRow::FastForward => Some(QuickRow::ShelfPlay),
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
-            QuickRow::GameUp => Some(QuickRow::ControlsInGame),
+            QuickRow::Button1 => Some(QuickRow::ShelfControls),
             QuickRow::ScDoubleTap => Some(QuickRow::Shortcuts),
             QuickRow::Theme => Some(QuickRow::General),
             QuickRow::Kid => Some(QuickRow::System),
@@ -1266,7 +1009,6 @@ impl QuickRow {
             QuickRow::RaUsername => Some(QuickRow::Achievements),
             QuickRow::ShelfLink => Some(QuickRow::RetroShelf),
             QuickRow::ShrinkWrap => Some(QuickRow::ShelfLife),
-            QuickRow::DefaultCoreGba => Some(QuickRow::DefaultCores),
             QuickRow::RaSetsStatus => Some(QuickRow::RaDownload),
             QuickRow::ControlsShelf => Some(QuickRow::Controls),
             QuickRow::ShelfPrev => Some(QuickRow::ControlsShelf),
@@ -1278,8 +1020,8 @@ impl QuickRow {
 
     pub fn parent_in_game(self) -> Option<QuickRow> {
         match self.parent() {
-            Some(QuickRow::Game) => Some(QuickRow::PlayGameplay),
-            Some(QuickRow::ControlsInGame) => Some(QuickRow::PlayControls),
+            Some(QuickRow::ShelfPlay) => Some(QuickRow::PlayGameplay),
+            Some(QuickRow::ShelfControls) => Some(QuickRow::PlayControls),
             parent => parent,
         }
     }
@@ -1289,7 +1031,7 @@ impl QuickRow {
             &QuickRow::MAIN[..],
             &QuickRow::PLAY,
             &QuickRow::SETTINGS,
-            &QuickRow::SCREEN,
+            &QuickRow::SHELF_MENU,
             &QuickRow::ONLINE,
             &QuickRow::CONTROL_PAGES,
         ]
@@ -1298,8 +1040,9 @@ impl QuickRow {
 
     pub fn child(self) -> Option<QuickRow> {
         match self {
-            QuickRow::Screen => Some(QuickRow::SCREEN[0]),
-            QuickRow::Game => Some(QuickRow::GAME[0]),
+            QuickRow::Screen => Some(QuickRow::SCREEN_GENERAL[0]),
+            QuickRow::ShelfPlay => Some(QuickRow::GAME[0]),
+            QuickRow::AllSettings => Some(QuickRow::MAIN[0]),
             QuickRow::Settings => Some(QuickRow::SETTINGS[0]),
             QuickRow::PlayScreen => Some(QuickRow::PLAY_SCREEN[0]),
             QuickRow::PlayGameplay => Some(QuickRow::GAME[0]),
@@ -1307,28 +1050,6 @@ impl QuickRow {
             QuickRow::Shortcuts => Some(QuickRow::SHORTCUTS[0]),
             QuickRow::General => Some(QuickRow::GENERAL[0]),
             QuickRow::ShelfLife => Some(QuickRow::SHELF_LIFE[0]),
-            QuickRow::DefaultCores => Some(QuickRow::DEFAULT_CORES[0]),
-            QuickRow::PlaySysGba
-            | QuickRow::PlaySysGbav
-            | QuickRow::PlaySysGbc
-            | QuickRow::PlaySysGb
-            | QuickRow::PlaySysWs
-            | QuickRow::PlaySysLynx
-            | QuickRow::PlaySysGg
-            | QuickRow::PlaySysNgp
-            | QuickRow::PlaySysTg16
-            | QuickRow::PlaySysNes
-            | QuickRow::PlaySysSnes
-            | QuickRow::PlaySysN64
-            | QuickRow::PlaySysSms
-            | QuickRow::PlaySysMd
-            | QuickRow::PlaySysSega32x
-            | QuickRow::PlaySysNds
-            | QuickRow::PlaySysPm
-            | QuickRow::PlaySysPdGba
-            | QuickRow::PlaySysPdGb
-            | QuickRow::PlaySysPdGbc
-            | QuickRow::PlaySysPico8 => Some(QuickRow::PLAY_SYSTEM[0]),
             QuickRow::System => Some(QuickRow::SYSTEM[0]),
             QuickRow::Online => Some(QuickRow::ONLINE[0]),
             QuickRow::Kid => Some(QuickRow::KID[0]),
@@ -1341,25 +1062,7 @@ impl QuickRow {
             QuickRow::Controls => Some(QuickRow::CONTROL_PAGES[0]),
             QuickRow::ControlsShelf => Some(QuickRow::SHELF_KEYS[0]),
             QuickRow::ControlsCollections => Some(QuickRow::COLLECTION_KEYS[0]),
-            QuickRow::ControlsInGame => Some(QuickRow::CONTROLS[0]),
-            QuickRow::ScreenGeneral => Some(QuickRow::SCREEN_GENERAL[0]),
-            QuickRow::ScreenGba => Some(QuickRow::SCREEN_GBA[0]),
-            QuickRow::ScreenGbc => Some(QuickRow::SCREEN_GBC[0]),
-            QuickRow::ScreenGb => Some(QuickRow::SCREEN_GB[0]),
-            QuickRow::ScreenWs => Some(QuickRow::SCREEN_WS[0]),
-            QuickRow::ScreenLynx => Some(QuickRow::SCREEN_LYNX[0]),
-            QuickRow::ScreenGg => Some(QuickRow::SCREEN_GG[0]),
-            QuickRow::ScreenNgp => Some(QuickRow::SCREEN_NGP[0]),
-            QuickRow::ScreenTg16 => Some(QuickRow::SCREEN_TG16[0]),
-            QuickRow::ScreenNds => Some(QuickRow::SCREEN_NDS[0]),
-            QuickRow::ScreenPm => Some(QuickRow::SCREEN_PM[0]),
-            QuickRow::ScreenPico8 => Some(QuickRow::SCREEN_PICO8[0]),
-            QuickRow::ScreenNes => Some(QuickRow::SCREEN_NES[0]),
-            QuickRow::ScreenSnes => Some(QuickRow::SCREEN_SNES[0]),
-            QuickRow::ScreenN64 => Some(QuickRow::SCREEN_N64[0]),
-            QuickRow::ScreenSms => Some(QuickRow::SCREEN_SMS[0]),
-            QuickRow::ScreenMd => Some(QuickRow::SCREEN_MD[0]),
-            QuickRow::ScreenSega32x => Some(QuickRow::SCREEN_32X[0]),
+            QuickRow::ShelfControls => Some(QuickRow::CONTROLS[0]),
             _ => None,
         }
     }
@@ -1440,39 +1143,13 @@ impl QuickRow {
     /// The row's name in English.
     pub fn english(self) -> &'static str {
         match self {
-            QuickRow::FastForward | QuickRow::SysFastForward => "Fast Forward",
-            QuickRow::PlaySysGba => "Game Boy Advance",
-            QuickRow::PlaySysGbav => "Game Boy Advance Video",
-            QuickRow::PlaySysGbc => "Game Boy Color",
-            QuickRow::PlaySysGb => "Game Boy",
-            QuickRow::PlaySysWs => "WonderSwan",
-            QuickRow::PlaySysLynx => "Atari Lynx",
-            QuickRow::PlaySysGg => "Game Gear",
-            QuickRow::PlaySysNgp => "NeoGeo Pocket",
-            QuickRow::PlaySysTg16 => "TurboGrafx-16",
-            QuickRow::PlaySysNes => "NES",
-            QuickRow::PlaySysSnes => "SNES",
-            QuickRow::PlaySysN64 => "Nintendo 64",
-            QuickRow::PlaySysSms => "Master System",
-            QuickRow::PlaySysMd => "Genesis",
-            QuickRow::PlaySysSega32x => "32X",
-            QuickRow::PlaySysNds => "Nintendo DS",
-            QuickRow::PlaySysPm => "Pokémon mini",
-            QuickRow::PlaySysPdGba => "PokeDaisy (GBA)",
-            QuickRow::PlaySysPdGb => "PokeDaisy (GB)",
-            QuickRow::PlaySysPdGbc => "PokeDaisy (GBC)",
-            QuickRow::PlaySysPico8 => "PICO-8",
-            QuickRow::SysRewind => "Rewind",
-            QuickRow::SysRumble => "Rumble",
-            QuickRow::SysLeftStick => "Left Stick as D-Pad",
-            QuickRow::SysResume => "Resume",
+            QuickRow::FastForward => "Fast Forward",
             QuickRow::SysDefaultCore => "Default Core",
             QuickRow::FastForwardSound => "Fast Forward Sound",
             QuickRow::Screen => "Screen",
             QuickRow::Rumble => "Rumble",
             QuickRow::MatchRefresh => "Match Refresh Rate",
             QuickRow::LeftStick => "Left Stick as D-Pad",
-            QuickRow::ScreenGeneral => "General",
             QuickRow::Brightness | QuickRow::PlayBrightness => "Brightness",
             QuickRow::BlueLight | QuickRow::PlayBlueLight => "Blue Light",
             QuickRow::Saturation | QuickRow::PlaySaturation => "Saturation",
@@ -1485,7 +1162,10 @@ impl QuickRow {
             QuickRow::GbaColourCorrection => "Color Correction",
             QuickRow::GbColourCorrection => "Color Correction",
             QuickRow::GbcColourCorrection => "Color Correction",
-            QuickRow::Game => "Play",
+            QuickRow::ShelfScreen => "Screen",
+            QuickRow::ShelfPlay => "Play",
+            QuickRow::ShelfControls => "Controls",
+            QuickRow::AllSettings => "All Settings",
             QuickRow::ResumeInsert => "Resume",
             QuickRow::ResumePowerOn => "Resume on Power On",
             QuickRow::Rewind => "Rewind",
@@ -1529,12 +1209,6 @@ impl QuickRow {
             QuickRow::Kid => "Kid Mode",
             QuickRow::Online => "Online",
             QuickRow::ShelfLife | QuickRow::ShelfLifeSwitch => "Shelf Life",
-            QuickRow::DefaultCores => "Default Cores",
-            QuickRow::DefaultCoreGba => "Game Boy Advance",
-            QuickRow::DefaultCoreGbav => "GBA Video",
-            QuickRow::DefaultCoreGb => "Game Boy",
-            QuickRow::DefaultCoreGbc => "Game Boy Color",
-            QuickRow::DefaultCorePico8 => "PICO-8",
             QuickRow::ShrinkWrap => "Shrink Wrap",
             QuickRow::Dust => "Dust",
             QuickRow::Wear => "Wear",
@@ -1575,22 +1249,26 @@ impl QuickRow {
             QuickRow::Controls => "Controls",
             QuickRow::ControlsShelf => "Shelf",
             QuickRow::ControlsCollections => "Collections",
-            QuickRow::ControlsInGame => "In-Game",
             QuickRow::PadSwap => "Swap A/B and X/Y",
             QuickRow::PlayControls => "Controls",
             QuickRow::Shortcuts => "Shortcuts",
-            QuickRow::GameUp
-            | QuickRow::GameDown
-            | QuickRow::GameLeft
-            | QuickRow::GameRight
-            | QuickRow::GameA
-            | QuickRow::GameB
-            | QuickRow::GameSelect
-            | QuickRow::GameStart
-            | QuickRow::GameL
-            | QuickRow::GameR
-            | QuickRow::GameTurboA
-            | QuickRow::GameTurboB => self.game_button().map_or("", GameButton::label),
+            // Named after the system's own button, see `system_menu`.
+            QuickRow::Button1
+            | QuickRow::Button2
+            | QuickRow::Button3
+            | QuickRow::Button4
+            | QuickRow::Button5
+            | QuickRow::Button6
+            | QuickRow::Button7
+            | QuickRow::Button8
+            | QuickRow::Button9
+            | QuickRow::Button10
+            | QuickRow::Button11
+            | QuickRow::Button12
+            | QuickRow::Button13
+            | QuickRow::Button14
+            | QuickRow::Button15
+            | QuickRow::Button16 => "",
             QuickRow::ScSave
             | QuickRow::ScLoad
             | QuickRow::ScScreenshot
@@ -1622,9 +1300,6 @@ impl QuickRow {
             QuickRow::Shader => "Shader",
             QuickRow::ColourCorrection => "Color Correction",
             QuickRow::Palette => "Palette",
-            QuickRow::ScreenGba => "Game Boy Advance",
-            QuickRow::ScreenGbc => "Game Boy Color",
-            QuickRow::ScreenGb => "Game Boy",
             QuickRow::GbBezel => "Bezel",
             QuickRow::GbcBezel => "Bezel",
             QuickRow::GbaScale
@@ -1651,35 +1326,21 @@ impl QuickRow {
             | QuickRow::Blending => "Frame Blending",
             QuickRow::GbaBezel => "Bezel",
             QuickRow::Bezel => "Bezel",
-            QuickRow::ScreenWs => "WonderSwan",
-            QuickRow::ScreenLynx => "Atari Lynx",
             QuickRow::WsShader => "Shader",
             QuickRow::LynxShader => "Shader",
             QuickRow::WsBezel => "Bezel",
             QuickRow::LynxBezel => "Bezel",
-            QuickRow::ScreenGg => "Game Gear",
             QuickRow::GgShader => "Shader",
             QuickRow::GgBezel => "Bezel",
-            QuickRow::ScreenNgp => "NeoGeo Pocket",
             QuickRow::NgpShader => "Shader",
             QuickRow::NgpBezel => "Bezel",
-            QuickRow::ScreenTg16 => "TurboGrafx-16",
             QuickRow::Tg16Shader => "Shader",
             QuickRow::Tg16Bezel => "Bezel",
-            QuickRow::ScreenNds => "Nintendo DS",
             QuickRow::NdsShader => "Shader",
             QuickRow::NdsBezel => "Bezel",
-            QuickRow::ScreenPm => "Pokémon mini",
             QuickRow::PmShader => "Shader",
             QuickRow::PmBezel => "Bezel",
             QuickRow::PmFullScreen => "Full Screen",
-            QuickRow::ScreenPico8 => "PICO-8",
-            QuickRow::ScreenNes => "NES",
-            QuickRow::ScreenSnes => "SNES",
-            QuickRow::ScreenN64 => "Nintendo 64",
-            QuickRow::ScreenSms => "Master System",
-            QuickRow::ScreenMd => "Genesis",
-            QuickRow::ScreenSega32x => "32X",
             QuickRow::Pico8Shader => "Shader",
             QuickRow::NesShader
             | QuickRow::SnesShader
@@ -1706,7 +1367,10 @@ impl QuickRow {
                 | QuickRow::FetchArt
                 | QuickRow::About
                 | QuickRow::Screen
-                | QuickRow::Game
+                | QuickRow::ShelfScreen
+                | QuickRow::ShelfPlay
+                | QuickRow::ShelfControls
+                | QuickRow::AllSettings
                 | QuickRow::Resume
                 | QuickRow::UndoSave
                 | QuickRow::UndoLoad
@@ -1721,28 +1385,6 @@ impl QuickRow {
                 | QuickRow::PlayGameplay
                 | QuickRow::General
                 | QuickRow::ShelfLife
-                | QuickRow::DefaultCores
-                | QuickRow::PlaySysGba
-                | QuickRow::PlaySysGbav
-                | QuickRow::PlaySysGbc
-                | QuickRow::PlaySysGb
-                | QuickRow::PlaySysWs
-                | QuickRow::PlaySysLynx
-                | QuickRow::PlaySysGg
-                | QuickRow::PlaySysNgp
-                | QuickRow::PlaySysTg16
-                | QuickRow::PlaySysNes
-                | QuickRow::PlaySysSnes
-                | QuickRow::PlaySysN64
-                | QuickRow::PlaySysSms
-                | QuickRow::PlaySysMd
-                | QuickRow::PlaySysSega32x
-                | QuickRow::PlaySysNds
-                | QuickRow::PlaySysPm
-                | QuickRow::PlaySysPdGba
-                | QuickRow::PlaySysPdGb
-                | QuickRow::PlaySysPdGbc
-                | QuickRow::PlaySysPico8
                 | QuickRow::CleanAllCarts
                 | QuickRow::System
                 | QuickRow::Online
@@ -1750,27 +1392,8 @@ impl QuickRow {
                 | QuickRow::Controls
                 | QuickRow::ControlsShelf
                 | QuickRow::ControlsCollections
-                | QuickRow::ControlsInGame
                 | QuickRow::PlayControls
                 | QuickRow::Shortcuts
-                | QuickRow::ScreenGba
-                | QuickRow::ScreenGbc
-                | QuickRow::ScreenGb
-                | QuickRow::ScreenWs
-                | QuickRow::ScreenLynx
-                | QuickRow::ScreenGg
-                | QuickRow::ScreenNgp
-                | QuickRow::ScreenTg16
-                | QuickRow::ScreenNds
-                | QuickRow::ScreenPm
-                | QuickRow::ScreenPico8
-                | QuickRow::ScreenNes
-                | QuickRow::ScreenSnes
-                | QuickRow::ScreenN64
-                | QuickRow::ScreenSms
-                | QuickRow::ScreenMd
-                | QuickRow::ScreenSega32x
-                | QuickRow::ScreenGeneral
                 | QuickRow::Network
                 | QuickRow::Wifi
                 | QuickRow::Networks
@@ -1792,22 +1415,68 @@ impl QuickRow {
         )
     }
 
-    pub fn game_button(self) -> Option<GameButton> {
-        Some(match self {
-            QuickRow::GameUp => GameButton::Up,
-            QuickRow::GameDown => GameButton::Down,
-            QuickRow::GameLeft => GameButton::Left,
-            QuickRow::GameRight => GameButton::Right,
-            QuickRow::GameA => GameButton::A,
-            QuickRow::GameB => GameButton::B,
-            QuickRow::GameSelect => GameButton::Select,
-            QuickRow::GameStart => GameButton::Start,
-            QuickRow::GameL => GameButton::L,
-            QuickRow::GameR => GameButton::R,
-            QuickRow::GameTurboA => GameButton::TurboA,
-            QuickRow::GameTurboB => GameButton::TurboB,
-            _ => return None,
-        })
+    /// slotPlus 4.0: whether this is a row of a system's Controls page.
+    pub fn is_button(self) -> bool {
+        QuickRow::CONTROLS.contains(&self)
+    }
+
+    /// slotPlus 4.0: which of `system`'s buttons this row sets. None past its last.
+    pub fn button(self, system: Platform) -> Option<GameButton> {
+        let at = QuickRow::CONTROLS.iter().position(|r| *r == self)?;
+        GameButton::of(system).get(at).copied()
+    }
+
+    /// slotPlus 4.0: the row that sets `button` on `system`'s Controls page.
+    pub fn of_button(system: Platform, button: GameButton) -> Option<QuickRow> {
+        let at = GameButton::of(system).iter().position(|g| *g == button)?;
+        QuickRow::CONTROLS.get(at).copied()
+    }
+
+    /// slotPlus 4.0: a system's own Screen page, its first row. None for one with nothing to
+    /// set (PokeDaisy draws its own picture).
+    pub fn screen_of(system: Platform) -> Option<QuickRow> {
+        let page: &[QuickRow] = match system {
+            Platform::Gba | Platform::Gbav => &QuickRow::SCREEN_GBA,
+            Platform::Gbc => &QuickRow::SCREEN_GBC,
+            Platform::Gb => &QuickRow::SCREEN_GB,
+            Platform::Ws => &QuickRow::SCREEN_WS,
+            Platform::Lynx => &QuickRow::SCREEN_LYNX,
+            Platform::Gg => &QuickRow::SCREEN_GG,
+            Platform::Ngp => &QuickRow::SCREEN_NGP,
+            Platform::Tg16 => &QuickRow::SCREEN_TG16,
+            Platform::Nds => &QuickRow::SCREEN_NDS,
+            Platform::Pm => &QuickRow::SCREEN_PM,
+            Platform::Pico8 => &QuickRow::SCREEN_PICO8,
+            Platform::Nes => &QuickRow::SCREEN_NES,
+            Platform::Snes => &QuickRow::SCREEN_SNES,
+            Platform::N64 => &QuickRow::SCREEN_N64,
+            Platform::Sms => &QuickRow::SCREEN_SMS,
+            Platform::Md => &QuickRow::SCREEN_MD,
+            Platform::Sega32x => &QuickRow::SCREEN_32X,
+            Platform::PdGba | Platform::PdGb | Platform::PdGbc | Platform::PdNds => return None,
+        };
+        page.first().copied()
+    }
+
+    /// slotPlus 4.0: whether this row is on one of the systems' Screen pages.
+    pub fn on_system_screen(self) -> bool {
+        let first = self.page().first();
+        Platform::ALL
+            .into_iter()
+            .filter_map(QuickRow::screen_of)
+            .any(|r| first == Some(&r))
+    }
+
+    /// slotPlus 4.0: whether the row's page has a title over it (`system_menu::title`).
+    pub fn titled(self) -> bool {
+        [
+            &QuickRow::SHELF_MENU[..],
+            &QuickRow::MAIN,
+            &QuickRow::GAME,
+            &QuickRow::CONTROLS,
+        ]
+        .contains(&self.page())
+            || self.on_system_screen()
     }
 
     pub fn shortcut(self) -> Option<Shortcut> {
@@ -1849,9 +1518,7 @@ impl QuickRow {
     }
 
     pub fn binds(self) -> bool {
-        self.game_button().is_some()
-            || self.shortcut().is_some()
-            || self.carousel_action().is_some()
+        self.is_button() || self.shortcut().is_some() || self.carousel_action().is_some()
     }
 
     pub fn up(self, hidden: &[QuickRow]) -> QuickRow {
@@ -2730,31 +2397,17 @@ const DESCRIPTION_GAP: f32 = 8.0;
 /// slotPlus: the room the help line takes above the slot, its gap included.
 const HELP_H: f32 = 23.0 + DESCRIPTION_GAP; // a line of DESCRIPTION_PX * 1.4, rounded up
 const PANEL_GAP: f32 = 12.0;
+/// slotPlus 4.0: a page's title sits this far over its first row, which comes down a little to
+/// keep the two in the middle, and as far as `TITLED_TOP` where the rows fill the screen.
+const TITLE_RISE: f32 = 68.0;
+const TITLE_SHIFT: f32 = 20.0;
+const TITLED_TOP: f32 = 76.0;
+const TITLE_TOP: f32 = 30.0;
 const WARNING_PX: f32 = 22.0;
 const WARNING_GAP: u32 = 10;
 
 pub fn quick_label_face(row: QuickRow, lit: bool) -> UndoFace {
     quick_text_face(row.label(), if lit { MENU_INK } else { DIM_INK })
-}
-
-/// What the Turbo A and Turbo B rows are called while a WonderSwan game is
-/// playing. Its X and Y are also the Y pad with R1 held and the X pad in
-/// vertical games, so they are named as buttons, not as turbo.
-pub const WS_TURBO_LABELS: [&str; 2] = [to_translate("X Button"), to_translate("Y Button")];
-
-pub fn ws_turbo_label_faces() -> [[UndoFace; 2]; 2] {
-    WS_TURBO_LABELS.map(|l| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t(l), ink)))
-}
-
-/// The Pokémon mini's own names for the L, R and Select rows on the In-Game controls page.
-pub const PM_BUTTON_LABELS: [&str; 3] = [
-    to_translate("Shake"),
-    to_translate("C Button"),
-    to_translate("Power"),
-];
-
-pub fn pm_button_label_faces() -> [[UndoFace; 2]; 3] {
-    PM_BUTTON_LABELS.map(|l| [DIM_INK, MENU_INK].map(|ink| quick_text_face(t(l), ink)))
 }
 
 fn cap_centre(label: &fontdue::Font, h: u32) -> f32 {
@@ -3024,9 +2677,10 @@ pub fn quick_description_face(lines: &[&str]) -> UndoFace {
         .iter()
         .map(|line| {
             let layout = text::fit(font, line, OUT_W as f32, 1, DESCRIPTION_PX, DESCRIPTION_PX);
-            let w = text::line_width(font, &layout.lines[0], layout.px, layout.tracking).ceil()
-                as u32
-                + 2;
+            // A row whose help is written for each system has none of its own.
+            let w = layout.lines.first().map_or(0, |l| {
+                text::line_width(font, l, layout.px, layout.tracking).ceil() as u32
+            }) + 2;
             let mut rgba = vec![0u8; (w * line_h * 4) as usize];
             text::draw_centred(&mut rgba, w, line_h, &layout, DIM_INK);
             (rgba, w)
@@ -3455,10 +3109,6 @@ pub type FacePair = [(TexId, u32, u32); 2];
 
 pub struct QuickMenuFaces {
     pub labels: Vec<[(TexId, u32, u32); 2]>,
-    /// The Turbo A and Turbo B labels for a WonderSwan game, see `WS_TURBO_LABELS`.
-    pub ws_turbo_labels: [FacePair; 2],
-    /// The L, R and Select labels for a Pokémon mini game, see `PM_BUTTON_LABELS`.
-    pub pm_labels: [FacePair; 3],
     pub pointer: (TexId, u32, u32),
     /// slotPlus: the blue dot beside a row that's new in this version, see `quick_new_dot_face`.
     pub new_dot: (TexId, u32, u32),
@@ -3480,10 +3130,10 @@ pub struct QuickMenu<'a> {
     pub alert: &'a [QuickRow],
     /// slotPlus: rows shown greyed out, which can be reached but not opened.
     pub disabled: &'a [QuickRow],
-    /// A WonderSwan game is playing, so the turbo rows are named X and Y.
-    pub ws_buttons: bool,
-    /// A Pokémon mini game is in the slot: L, R and Select take its own names.
-    pub pm_buttons: bool,
+    /// slotPlus 4.0: a system's own button names, by `QuickRow::index` (see `system_menu`).
+    pub button_labels: Option<&'a [Option<FacePair>]>,
+    /// slotPlus 4.0: what's written over the rows of a `QuickRow::titled` page.
+    pub title: Option<(TexId, u32, u32)>,
     pub values: [Option<QuickValue>; QuickRow::ALL.len()],
     pub clock: Option<[(TexId, u32, u32); 2]>,
     pub wallpaper: Option<[(TexId, u32, u32); 2]>,
@@ -3499,6 +3149,8 @@ pub struct QuickMenu<'a> {
     pub language: Option<[(TexId, u32, u32); 2]>,
     pub faces: Option<&'a QuickMenuFaces>,
     pub ground: Option<MenuGround>,
+    /// slotPlus 4.0: what's behind the menu is drawn already (the cabinet), in place of `ground`.
+    pub backed: bool,
     pub palette: Option<[(TexId, u32, u32); 2]>,
     pub gba_bezel: Option<[(TexId, u32, u32); 2]>,
     pub gb_bezel: Option<[(TexId, u32, u32); 2]>,
@@ -3522,6 +3174,7 @@ pub struct QuickMenu<'a> {
 impl QuickMenu<'_> {
     pub fn draw(&self, out: &mut Vec<Draw>) {
         match (self.over_game, self.row.page() == QuickRow::PLAY_SCREEN) {
+            (false, _) if self.backed => {}
             (false, _) => draw_menu_ground(self.canvas, self.ground, out),
             (true, panel) => {
                 let y = match panel {
@@ -3541,13 +3194,9 @@ impl QuickMenu<'_> {
         let Some(faces) = self.faces else {
             return;
         };
-        let label = |row: QuickRow| match (self.ws_buttons, self.pm_buttons, row) {
-            (true, _, QuickRow::GameTurboA) => Some(&faces.ws_turbo_labels[0]),
-            (true, _, QuickRow::GameTurboB) => Some(&faces.ws_turbo_labels[1]),
-            (_, true, QuickRow::GameL) => Some(&faces.pm_labels[0]),
-            (_, true, QuickRow::GameR) => Some(&faces.pm_labels[1]),
-            (_, true, QuickRow::GameSelect) => Some(&faces.pm_labels[2]),
-            _ => faces.labels.get(row.index()),
+        let label = |row: QuickRow| match row.is_button() {
+            true => self.button_labels?.get(row.index())?.as_ref(),
+            false => faces.labels.get(row.index()),
         };
         let (right, pad) = (self.canvas.w - QUICK_EDGE, MENU_PAD as f32);
         let main_w = self
@@ -3560,6 +3209,10 @@ impl QuickMenu<'_> {
             .unwrap_or(0);
         let shown = self.row.shown(self.hidden);
         let (start, len) = quick_window(self.canvas, self.row, self.hidden);
+        if let Some((tex, w, h)) = self.title.filter(|_| self.row.titled()) {
+            let y = quick_title_top(self.canvas, self.row, self.hidden) + TYPE_DROP;
+            push(out, tex, self.canvas.centred(w as f32), y, w, h);
+        }
         for row in shown.into_iter().skip(start).take(len) {
             let y = quick_row_top_at(self.canvas, row, self.row, self.hidden) + TYPE_DROP;
             // slotPlus: Download Achievement Sets is read out, not chosen from: all lit, no
@@ -3762,8 +3415,6 @@ fn scrolls(page: &[QuickRow]) -> bool {
         &QuickRow::SHORTCUTS,
         &QuickRow::GENERAL,
         &QuickRow::PLAY_SCREEN,
-        // General and eight consoles are more rows than fit above the legend.
-        &QuickRow::SCREEN,
         &QuickRow::SYSTEM,
     ]
     .contains(&page)
@@ -3796,7 +3447,9 @@ pub fn quick_window(canvas: Canvas, selected: QuickRow, hidden: &[QuickRow]) -> 
     let count = selected.shown(hidden).len();
     let fits = visible(canvas, selected.page());
     let page = selected.page();
-    if !(scrolls(page) && count > fits || overflows(page, count, fits)) {
+    // slotPlus 4.0: a title takes the room for the one row over.
+    let scrolls = scrolls(page) || selected.titled();
+    if !(scrolls && count > fits || overflows(page, count, fits)) {
         return (0, count);
     }
     let at = selected.position(hidden);
@@ -3838,12 +3491,26 @@ pub fn quick_row_top_at(
         false => len,
     };
     let rows = QUICK_PITCH * held as f32;
+    let centred = (legend_y(canvas) - rows) / 2.0;
     let top = match row.page() == QuickRow::PLAY_SCREEN {
         // slotPlus: above the help line, which sits just over the slot.
         true => canvas.h - MOUTH_H - HELP_H - PANEL_GAP - rows,
-        false => (legend_y(canvas) - rows) / 2.0,
+        false if row.titled() => (centred + TITLE_SHIFT).max(TITLED_TOP),
+        false => centred,
     };
     top + QUICK_PITCH * (row.position(hidden) as f32 - start as f32)
+}
+
+/// slotPlus 4.0: where a page's title goes: a gap over its first row, and never under the clock
+/// and battery.
+pub fn quick_title_top(canvas: Canvas, selected: QuickRow, hidden: &[QuickRow]) -> f32 {
+    let (start, _) = quick_window(canvas, selected, hidden);
+    let first = selected
+        .shown(hidden)
+        .get(start)
+        .copied()
+        .unwrap_or(selected);
+    (quick_row_top_at(canvas, first, selected, hidden) - TITLE_RISE).max(TITLE_TOP)
 }
 
 pub fn quick_row_top(canvas: Canvas, row: QuickRow, hidden: &[QuickRow]) -> f32 {
@@ -3869,9 +3536,9 @@ mod layout_tests {
     /// clock and battery and above a one-line help, on the RG SP's 640x480 and the TV's.
     #[test]
     fn every_page_keeps_its_rows_between_the_status_bar_and_the_help_line() {
-        let pages: [&[QuickRow]; 36] = [
+        let pages: [&[QuickRow]; 35] = [
             &QuickRow::MAIN,
-            &QuickRow::DEFAULT_CORES,
+            &QuickRow::SHELF_MENU,
             &QuickRow::ONLINE,
             &QuickRow::KID,
             &QuickRow::ACHIEVEMENTS,
@@ -3887,7 +3554,6 @@ mod layout_tests {
             &QuickRow::COLLECTION_KEYS,
             &QuickRow::CONTROLS,
             &QuickRow::SHORTCUTS,
-            &QuickRow::SCREEN,
             &QuickRow::SCREEN_GENERAL,
             &QuickRow::SCREEN_WS,
             &QuickRow::SCREEN_LYNX,
@@ -3919,6 +3585,15 @@ mod layout_tests {
             const LABEL_H: f32 = MENU_PX;
             for page in pages {
                 for &chosen in page.iter() {
+                    if chosen.titled() {
+                        let top = quick_title_top(canvas, chosen, &[]) + TYPE_DROP;
+                        let first = chosen.shown(&[])[quick_window(canvas, chosen, &[]).0];
+                        let row = quick_row_top_at(canvas, first, chosen, &[]) + TYPE_DROP;
+                        assert!(
+                            top >= status && top + LABEL_H < row,
+                            "{chosen:?}'s title at {top}, status to {status}, rows from {row}"
+                        );
+                    }
                     let (start, len) = quick_window(canvas, chosen, &[]);
                     for &row in &chosen.shown(&[])[start..start + len] {
                         let top = quick_row_top_at(canvas, row, chosen, &[]) + TYPE_DROP;
@@ -3933,20 +3608,6 @@ mod layout_tests {
                     }
                 }
             }
-        }
-    }
-
-    #[test]
-    fn the_screen_page_scrolls_its_general_row_and_eight_consoles_above_the_legend() {
-        assert!(scrolls(&QuickRow::SCREEN));
-        assert!(QuickRow::SCREEN.len() > QUICK_VISIBLE);
-        // Whichever row is chosen, it sits in a window that fits between the top and the legend.
-        for row in QuickRow::SCREEN {
-            let top = quick_row_top(slot_gfx::Canvas::FRAMED, row, &[]);
-            assert!(
-                top >= 0.0 && top + QUICK_PITCH <= LEGEND_Y,
-                "{row:?} at {top}"
-            );
         }
     }
 }

@@ -18,5 +18,5 @@ pub use device::DeviceInput;
 #[cfg(feature = "host")]
 pub use host::HostInput;
 pub use mask::Pad;
-pub use table::Table;
+pub use table::{claims, Table};
 pub use usb_pad::PadNotice;

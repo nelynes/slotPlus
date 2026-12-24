@@ -5,7 +5,7 @@ mod common;
 use slot::app::App;
 use slot::video_mode::{DsLayout, DsScreen, DsView};
 use slot_input::{Action, Btn};
-use slot_store::{Platform, Shader};
+use slot_store::{GameButton, Platform, Shader};
 
 fn playing_ds() -> (tempfile::TempDir, App) {
     playing_ds_with(Shader::Off)
@@ -196,10 +196,20 @@ fn opening_the_menu_puts_the_stylus_away() {
 }
 
 #[test]
-fn a_ds_game_records_no_rewind_and_keeps_x_and_y_as_buttons() {
+fn a_ds_game_records_no_rewind_and_has_x_and_y_on_its_controls_page() {
     let (_d, a) = playing_ds();
     assert!(!a.records_rewind());
-    assert!(a.ws_buttons(), "X and Y are the DS's own");
+    let buttons = GameButton::of(Platform::Nds);
+    let names: Vec<_> = buttons.iter().map(|b| b.name(Platform::Nds)).collect();
+    assert!(
+        names.contains(&"X Button") && names.contains(&"Y Button"),
+        "{names:?}"
+    );
+    let x = buttons[names.iter().position(|n| *n == "X Button").unwrap()];
+    assert_eq!(
+        a.controls().game(x),
+        slot_store::Binding::plain(slot_store::Device::X)
+    );
 }
 
 #[test]

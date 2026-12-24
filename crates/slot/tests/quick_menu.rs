@@ -66,33 +66,20 @@ fn press(a: &mut App, btn: Btn) {
 }
 
 fn open_at(a: &mut App, row: QuickRow) {
-    a.apply(Action::QuickMenu);
-    let mut path = vec![row];
-    while let Some(parent) = path.last().and_then(|r| r.parent()) {
-        path.push(parent);
-    }
-    for (depth, step) in path.iter().rev().enumerate() {
-        if depth > 0 {
-            press(a, Btn::A);
-        }
-        for _ in 0..step.position(&a.hidden_rows()) {
-            press(a, Btn::Down);
-        }
-    }
-    assert_eq!(a.quick_menu(), Some(row), "the bar never reached {row:?}");
+    common::open_menu_at(a, row);
 }
 
 #[test]
 fn menu_opens_the_quick_menu_with_its_top_row_selected_every_time() {
     let (_d, mut a, _) = on_carousel();
     a.apply(Action::QuickMenu);
-    assert_eq!(a.quick_menu(), Some(QuickRow::MAIN[0]));
+    assert_eq!(a.quick_menu(), Some(QuickRow::SHELF_MENU[0]));
     press(&mut a, Btn::Down);
     a.apply(Action::QuickMenu);
     a.apply(Action::QuickMenu);
     assert_eq!(
         a.quick_menu(),
-        Some(QuickRow::MAIN[0]),
+        Some(QuickRow::SHELF_MENU[0]),
         "the menu opened where it was last left"
     );
 }
@@ -248,7 +235,7 @@ fn theme_switches_between_dark_and_light_and_saves() {
 #[test]
 fn up_and_down_move_the_bar_and_wrap_at_the_ends() {
     let (_d, mut a, _) = on_carousel();
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     press(&mut a, Btn::Up);
     assert_eq!(
         a.quick_menu(),
@@ -258,7 +245,6 @@ fn up_and_down_move_the_bar_and_wrap_at_the_ends() {
     for want in [
         QuickRow::General,
         QuickRow::Network,
-        QuickRow::Game,
         QuickRow::Screen,
         QuickRow::Controls,
         QuickRow::Online,
@@ -276,7 +262,8 @@ fn fast_forward_steps_through_each_speed_then_with_sound_and_saves_each_one() {
     open_at(&mut a, QuickRow::FastForward);
     let card = |d: &TempDir| {
         let s = read_slot_state(d.path());
-        (s.ff_speed, s.ff_sound)
+        let p = s.play_for(Platform::Gba);
+        (p.ff_speed, p.ff_sound)
     };
     // From the default 6×, without sound.
     for (btn, want) in [
@@ -310,7 +297,8 @@ fn resume_is_one_row_for_a_cart_going_in_and_the_handheld_starting() {
     let (d, mut a, _) = on_carousel();
     let card = |d: &TempDir| {
         let s = read_slot_state(d.path());
-        (s.resume_insert, s.resume_power_on)
+        let p = s.play_for(Platform::Gba);
+        (p.resume_insert, p.resume_power_on)
     };
     open_at(&mut a, QuickRow::ResumeInsert);
     assert_eq!(
@@ -335,11 +323,11 @@ fn rumble_flips_on_either_arrow_and_saves() {
     let (d, mut a, _) = on_carousel();
     open_at(&mut a, QuickRow::Rumble);
     press(&mut a, Btn::Right);
-    assert!(!read_slot_state(d.path()).rumble);
+    assert!(!read_slot_state(d.path()).play_for(Platform::Gba).rumble);
     assert!(!a.rumble_enabled());
     assert_eq!(a.quick_value(QuickRow::Rumble), Some(QuickValue::Off));
     press(&mut a, Btn::Left);
-    assert!(read_slot_state(d.path()).rumble);
+    assert!(read_slot_state(d.path()).play_for(Platform::Gba).rumble);
 }
 
 #[test]
@@ -386,12 +374,12 @@ fn each_systems_colour_correction_flips_on_either_arrow_and_saves_alone() {
 fn the_play_page_flips_rewind_and_saves_it() {
     let (d, mut a, _) = on_carousel();
     open_at(&mut a, QuickRow::Rewind);
-    assert!(read_slot_state(d.path()).rewind);
+    assert!(read_slot_state(d.path()).play_for(Platform::Gba).rewind);
     press(&mut a, Btn::Right);
-    assert!(!read_slot_state(d.path()).rewind);
+    assert!(!read_slot_state(d.path()).play_for(Platform::Gba).rewind);
     assert!(!a.may_rewind(), "rewind still offered with it off");
     press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::Game));
+    assert_eq!(a.quick_menu(), Some(QuickRow::ShelfPlay));
 }
 
 #[test]
@@ -399,30 +387,18 @@ fn screen_opens_a_page_of_its_own_and_b_comes_back_to_it() {
     let (_d, mut a, _) = on_carousel();
     open_at(&mut a, QuickRow::Screen);
     press(&mut a, Btn::A);
-    assert_eq!(a.quick_menu(), Some(QuickRow::ScreenGeneral));
-    for want in [
-        QuickRow::ScreenGba,
-        QuickRow::ScreenGbc,
-        QuickRow::ScreenGb,
-        QuickRow::ScreenWs,
-        QuickRow::ScreenLynx,
-        QuickRow::ScreenGg,
-        QuickRow::ScreenNgp,
-        QuickRow::ScreenTg16,
-        QuickRow::ScreenNds,
-        QuickRow::ScreenPm,
-        QuickRow::ScreenGeneral,
-        QuickRow::ScreenGba,
-        QuickRow::ScreenGbc,
-        QuickRow::ScreenGb,
-    ] {
-        press(&mut a, Btn::Down);
-        assert_eq!(
-            a.quick_menu(),
-            Some(want),
-            "the page did not wrap on itself"
-        );
-    }
+    assert_eq!(a.quick_menu(), Some(QuickRow::Brightness));
+    press(&mut a, Btn::B);
+    assert_eq!(a.quick_menu(), Some(QuickRow::Screen));
+    press(&mut a, Btn::B);
+    assert_eq!(a.quick_menu(), Some(QuickRow::AllSettings));
+    press(&mut a, Btn::B);
+    assert_eq!(a.quick_menu(), None);
+
+    // A system's own is on its shelf.
+    common::stand_at(&mut a, Platform::Gb);
+    a.apply(Action::QuickMenu);
+    assert_eq!(a.quick_menu(), Some(QuickRow::ShelfScreen));
     press(&mut a, Btn::A);
     assert_eq!(a.quick_menu(), Some(QuickRow::GbShader));
     for want in [
@@ -442,9 +418,7 @@ fn screen_opens_a_page_of_its_own_and_b_comes_back_to_it() {
         );
     }
     press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::ScreenGb));
-    press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::Screen));
+    assert_eq!(a.quick_menu(), Some(QuickRow::ShelfScreen));
     press(&mut a, Btn::B);
     assert_eq!(a.quick_menu(), None);
 }
@@ -630,10 +604,10 @@ fn select_start_on_about_still_restarts() {
 }
 
 #[test]
-fn the_top_level_runs_look_library_play_screen_controls_online_system() {
+fn the_top_level_runs_look_library_screen_controls_online_system() {
     assert_eq!(
         QuickRow::MAIN.map(QuickRow::label),
-        ["Look", "Library", "Play", "Screen", "Controls", "Online", "System"]
+        ["Look", "Library", "Screen", "Controls", "Online", "System"]
     );
     assert_eq!(QuickRow::WIFI, [QuickRow::WifiPower, QuickRow::Networks]);
     // slotPlus: Shelf Life sits at the foot of the Look page.
@@ -936,30 +910,6 @@ fn fake_faces(a: &mut App) {
         labels: (0..QuickRow::ALL.len())
             .map(|i| [(id(1000 + i), 200, 40), (id(5000 + i), 200, 40)])
             .collect(),
-        pm_labels: [
-            [
-                (TexId::from_raw(3100), 200, 40),
-                (TexId::from_raw(3101), 200, 40),
-            ],
-            [
-                (TexId::from_raw(3102), 200, 40),
-                (TexId::from_raw(3103), 200, 40),
-            ],
-            [
-                (TexId::from_raw(3104), 200, 40),
-                (TexId::from_raw(3105), 200, 40),
-            ],
-        ],
-        ws_turbo_labels: [
-            [
-                (TexId::from_raw(3000), 200, 40),
-                (TexId::from_raw(3001), 200, 40),
-            ],
-            [
-                (TexId::from_raw(3002), 200, 40),
-                (TexId::from_raw(3003), 200, 40),
-            ],
-        ],
         pointer: (id(700), 32, 48),
         new_dot: (id(750), 10, 48),
         values: (0..QuickValue::ALL.len())
@@ -1092,7 +1042,7 @@ fn the_carousel_menu_keeps_the_empty_footer_where_the_shelf_left_it() {
     assert!(!drawn(&open, 403), "Resume is on the carousel menu");
     common::reach(
         &mut a,
-        QuickRow::Game,
+        QuickRow::ShelfPlay,
         |a| a.quick_menu(),
         |a| press(a, Btn::Down),
     );
@@ -1135,7 +1085,7 @@ fn legend_box(out: &[Draw], id: usize) -> (f32, f32, f32) {
 fn the_legend_says_change_on_a_value_row_and_open_on_a_row_that_opens() {
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     for row in QuickRow::MAIN {
         assert_eq!(a.quick_menu(), Some(row));
         let out = frame(&a);
@@ -1163,13 +1113,8 @@ fn only_the_selected_rows_value_is_lit() {
         "rewind's ON is not grey"
     );
     press(&mut a, Btn::B);
-    for _ in QuickRow::Game.position(&[])..QuickRow::System.position(&[]) {
-        press(&mut a, Btn::Down);
-    }
-    press(&mut a, Btn::A);
-    for _ in 0..QuickRow::Kid.position(&a.hidden_rows()) {
-        press(&mut a, Btn::Down);
-    }
+    press(&mut a, Btn::B);
+    open_at(&mut a, QuickRow::Kid);
     let out = frame(&a);
     assert!(drawn(&out, 500), "the date and time is not grey");
 
@@ -1183,7 +1128,7 @@ fn only_the_selected_rows_value_is_lit() {
 fn the_pointer_stands_left_of_the_selected_row_and_only_it_is_lit() {
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
-    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     for row in QuickRow::MAIN {
         let out = frame(&a);
         let pointers: Vec<_> = out
@@ -1424,30 +1369,6 @@ fn no_row_in_hand_runs_its_value_into_its_label() {
                 [(id(1000 + i), w, 40), (id(5000 + i), w, 40)]
             })
             .collect(),
-        pm_labels: [
-            [
-                (TexId::from_raw(3100), 200, 40),
-                (TexId::from_raw(3101), 200, 40),
-            ],
-            [
-                (TexId::from_raw(3102), 200, 40),
-                (TexId::from_raw(3103), 200, 40),
-            ],
-            [
-                (TexId::from_raw(3104), 200, 40),
-                (TexId::from_raw(3105), 200, 40),
-            ],
-        ],
-        ws_turbo_labels: [
-            [
-                (TexId::from_raw(3000), 200, 40),
-                (TexId::from_raw(3001), 200, 40),
-            ],
-            [
-                (TexId::from_raw(3002), 200, 40),
-                (TexId::from_raw(3003), 200, 40),
-            ],
-        ],
         pointer: (id(700), 32, 48),
         new_dot: (id(750), 10, 48),
         values: QuickValue::ALL
@@ -1877,7 +1798,7 @@ fn the_wonderswan_and_the_lynx_each_have_a_screen_page_with_their_own_shader() {
         "it did not wrap"
     );
     press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::ScreenWs));
+    assert_eq!(a.quick_menu(), Some(QuickRow::ShelfScreen));
 
     while a.quick_menu().is_some() {
         press(&mut a, Btn::B);
@@ -1942,7 +1863,7 @@ fn the_game_gear_has_a_screen_page_with_its_own_shader_and_no_transparent() {
         "the Game Gear row moved another console's shader"
     );
     press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::ScreenGg));
+    assert_eq!(a.quick_menu(), Some(QuickRow::ShelfScreen));
 }
 
 #[test]
@@ -1982,7 +1903,7 @@ fn the_neogeo_pocket_has_a_screen_page_with_its_own_shader_and_bezel() {
     );
     assert_eq!(read_slot_state(d.path()).shader_gg, Shader::Lcd3x);
     press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::ScreenNgp));
+    assert_eq!(a.quick_menu(), Some(QuickRow::ShelfScreen));
 
     let dir = d.path().join("Bezels").join("NGP");
     std::fs::create_dir_all(&dir).unwrap();
@@ -2021,7 +1942,7 @@ fn the_turbografx_16_has_a_screen_page_with_its_own_shader_and_bezel() {
     );
     assert_eq!(read_slot_state(d.path()).shader_ngp, Shader::Lcd3x);
     press(&mut a, Btn::B);
-    assert_eq!(a.quick_menu(), Some(QuickRow::ScreenTg16));
+    assert_eq!(a.quick_menu(), Some(QuickRow::ShelfScreen));
 
     let dir = d.path().join("Bezels").join("TG16");
     std::fs::create_dir_all(&dir).unwrap();
@@ -2573,6 +2494,9 @@ fn new_rows_and_the_way_to_them_wear_a_blue_dot() {
     let (_d, mut a, _) = on_carousel();
     fake_faces(&mut a);
     a.apply(Action::QuickMenu);
+    assert_eq!(dots(&frame(&a)).len(), 1, "All Settings leads to them");
+    a.apply(Action::QuickMenu);
+    common::open_settings(&mut a);
     let hidden = a.hidden_rows();
     let marked: Vec<_> = QuickRow::MAIN
         .into_iter()
@@ -2666,6 +2590,7 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
     press(&mut a, Btn::B);
     assert_eq!(new_dots(&a), 2, "System's dot is gone");
     press(&mut a, Btn::B);
+    press(&mut a, Btn::B);
     open_at(&mut a, QuickRow::Mono);
     assert_eq!(new_dots(&a), 1);
     press(&mut a, Btn::Right);
@@ -2678,14 +2603,18 @@ fn pressing_a_dotted_row_clears_its_dot_for_good() {
     assert_eq!(new_dots(&b), 0, "Mono's dot stays gone after a restart");
     let (mut b, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut b);
-    b.apply(Action::QuickMenu);
-    assert_eq!(new_dots(&b), 2, "Library and Controls, never pressed, keep theirs");
+    common::open_settings(&mut b);
+    assert_eq!(
+        new_dots(&b),
+        2,
+        "Library and Controls, never pressed, keep theirs"
+    );
 
     // A card whose cleared dots were for another version's list gets them all back.
     std::fs::write(d.path().join("Config/new-seen"), "3.3\nSystem\nMono\n").unwrap();
     let (mut c, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_faces(&mut c);
-    c.apply(Action::QuickMenu);
+    common::open_settings(&mut c);
     assert_eq!(new_dots(&c), 3);
 }
 
@@ -2709,7 +2638,7 @@ fn resting_on_a_dotted_row_for_five_seconds_clears_its_dot() {
 }
 
 #[test]
-fn screen_shows_a_page_only_for_systems_with_games_on_the_card() {
+fn shortcuts_show_only_what_the_cards_games_answer() {
     // Two GBA games, a GBA Video pak and a PokeDaisy Game Boy game.
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     for (dir, file) in [("GBAV", "Shrek.gba"), ("PokeDaisy", "Red.gb")] {
@@ -2721,11 +2650,6 @@ fn screen_shows_a_page_only_for_systems_with_games_on_the_card() {
     state.clock_set = true;
     write_slot_state(d.path(), &state).unwrap();
     let (a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
-    // PokeDaisy draws its own picture, so its Game Boy game shows no Game Boy page.
-    assert_eq!(
-        QuickRow::Screen.child().unwrap().shown(&a.hidden_rows()),
-        [QuickRow::ScreenGeneral, QuickRow::ScreenGba]
-    );
     // The GBA's shortcuts stay; the Game Boy's palettes go.
     let shortcuts = QuickRow::Shortcuts.child().unwrap().shown(&a.hidden_rows());
     for row in [
@@ -2751,10 +2675,6 @@ fn a_card_with_no_game_boy_family_games_shows_none_of_their_settings() {
     write_slot_state(d.path(), &state).unwrap();
     let (a, _clock) = app_booting_at(d.path(), CLOCK_IS_SET);
     let hidden = a.hidden_rows();
-    assert_eq!(
-        QuickRow::Screen.child().unwrap().shown(&hidden),
-        [QuickRow::ScreenGeneral, QuickRow::ScreenWs]
-    );
     let shortcuts = QuickRow::Shortcuts.child().unwrap().shown(&hidden);
     for row in [
         QuickRow::ScPaletteBack,
@@ -2780,27 +2700,33 @@ fn kid_mode_has_its_own_page_under_system() {
     assert_eq!(a.quick_menu(), Some(QuickRow::System));
 }
 
-/// slotPlus 3.3: Play → Default Cores lists each system with games and a choice of cores. A
-/// change asks first; A moves every cart of the system, and B leaves things as they were.
+/// A shelf's Play → Default Core, for a system with a choice of cores. A change asks first; A moves every cart of the system, and B leaves things as they were.
 #[test]
-fn default_cores_asks_then_moves_every_cart_of_a_system() {
+fn default_core_asks_then_moves_every_cart_of_a_system() {
     let (d, mut a, _clock) = on_carousel();
     use slot_store::Core;
-    let hidden = a.hidden_rows();
-    for (row, shown) in [
-        (QuickRow::DefaultCoreGba, true),
-        (QuickRow::DefaultCoreGb, true),
-        (QuickRow::DefaultCoreGbc, true),
-        (QuickRow::DefaultCoreGbav, false),
-        (QuickRow::DefaultCorePico8, false),
+    for (system, shown) in [
+        (Platform::Gba, true),
+        (Platform::Gb, true),
+        (Platform::Gbc, true),
+        (Platform::Lynx, false),
     ] {
-        assert_eq!(!hidden.contains(&row), shown, "{row:?}");
+        common::stand_at(&mut a, system);
+        a.apply(Action::QuickMenu);
+        let hidden = a.hidden_rows();
+        assert_eq!(
+            !hidden.contains(&QuickRow::SysDefaultCore),
+            shown,
+            "{system:?}"
+        );
+        a.apply(Action::QuickMenu);
     }
+    common::stand_at(&mut a, Platform::Gba);
     slot_store::write_selected_core(d.path(), Platform::Gba, "Emerald", Core::Gpsp).unwrap();
 
-    open_at(&mut a, QuickRow::DefaultCoreGba);
+    open_at(&mut a, QuickRow::SysDefaultCore);
     assert_eq!(
-        a.quick_value(QuickRow::DefaultCoreGba),
+        a.quick_value(QuickRow::SysDefaultCore),
         Some(QuickValue::CoreMgba)
     );
     press(&mut a, Btn::Right);
@@ -2819,11 +2745,11 @@ fn default_cores_asks_then_moves_every_cart_of_a_system() {
     assert_eq!(a.default_core_lines(), None);
     assert_eq!(
         a.quick_menu(),
-        Some(QuickRow::DefaultCoreGba),
+        Some(QuickRow::SysDefaultCore),
         "A left the page"
     );
     assert_eq!(
-        a.quick_value(QuickRow::DefaultCoreGba),
+        a.quick_value(QuickRow::SysDefaultCore),
         Some(QuickValue::CoreArmgba)
     );
     for stem in ["Emerald", "Fusion"] {
@@ -2840,12 +2766,12 @@ fn default_cores_asks_then_moves_every_cart_of_a_system() {
     );
 }
 
-/// Default Cores is the shelf's: a running game keeps its core until it's out.
+/// Default Core is the shelf's: a running game keeps its core until it's out.
 #[test]
-fn default_cores_is_not_offered_in_a_game() {
+fn default_core_is_not_offered_in_a_game() {
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     let a = app_playing_in(d.path(), "Emerald");
-    assert!(a.hidden_rows().contains(&QuickRow::DefaultCores));
+    assert!(a.hidden_rows().contains(&QuickRow::SysDefaultCore));
 }
 
 /// slotPlus 3.4: PICO-8's page has Fill, how a game not yet sized with L1 or R1 starts.
@@ -2957,4 +2883,31 @@ fn rumble_has_strengths_with_a_pulsed_motor() {
     let kept = read_slot_state(d.path());
     assert!(kept.rumble);
     assert_eq!(kept.rumble_level, 0);
+}
+
+/// slotPlus 4.0: MENU on a system's shelf shows that system's Screen, Play and Controls, and
+/// All Settings with everything else, which B leaves for the shelf's menu again.
+#[test]
+fn a_shelfs_menu_is_about_its_system_and_all_settings_holds_the_rest() {
+    let (_d, mut a, _) = on_carousel();
+    for system in [Platform::Gba, Platform::Ws, Platform::Lynx] {
+        common::stand_at(&mut a, system);
+        a.apply(Action::QuickMenu);
+        assert_eq!(a.page_system(), system);
+        assert_eq!(
+            a.quick_menu().unwrap().shown(&a.hidden_rows()),
+            QuickRow::SHELF_MENU
+        );
+        press(&mut a, Btn::A);
+        assert_eq!(a.quick_menu(), QuickRow::screen_of(system), "{system:?}");
+        press(&mut a, Btn::B);
+        press(&mut a, Btn::B);
+        assert_eq!(a.quick_menu(), None);
+    }
+    common::open_settings(&mut a);
+    assert_eq!(a.quick_menu(), Some(QuickRow::General));
+    press(&mut a, Btn::B);
+    assert_eq!(a.quick_menu(), Some(QuickRow::AllSettings));
+    press(&mut a, Btn::B);
+    assert_eq!(a.quick_menu(), None);
 }

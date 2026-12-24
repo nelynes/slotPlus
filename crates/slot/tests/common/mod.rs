@@ -766,3 +766,71 @@ pub fn plain_wallpaper(root: &Path) {
     s.wallpaper = slot_store::WallpaperPick::None;
     write_slot_state(root, &s).unwrap();
 }
+
+fn press(a: &mut App, btn: slot_input::Btn) {
+    a.apply(slot_input::Action::GbaDown(btn));
+    a.apply(slot_input::Action::GbaUp(btn));
+}
+
+/// slotPlus 4.0: MENU on the shelf, then All Settings, past the selected system's own menu.
+pub fn open_settings(a: &mut App) {
+    use slot_ui::QuickRow;
+    a.apply(slot_input::Action::QuickMenu);
+    if a.quick_menu()
+        .is_some_and(|r| QuickRow::SHELF_MENU.contains(&r))
+    {
+        move_down_to(a, QuickRow::AllSettings);
+        press(a, slot_input::Btn::A);
+    }
+}
+
+fn move_down_to(a: &mut App, row: slot_ui::QuickRow) {
+    let hidden = a.hidden_rows();
+    let from = a.quick_menu().map_or(0, |r| r.position(&hidden));
+    for _ in from..row.position(&hidden) {
+        press(a, slot_input::Btn::Down);
+    }
+    assert_eq!(a.quick_menu(), Some(row), "the bar never reached {row:?}");
+}
+
+/// To the shelf of a system, by NextShelf.
+pub fn stand_at(a: &mut App, system: CartPlatform) {
+    for _ in 0..30 {
+        if a.selected_cart().is_some_and(|c| c.platform == system) {
+            return;
+        }
+        a.apply(slot_input::Action::NextShelf);
+        for _ in 0..40 {
+            a.update(1.0 / 60.0);
+        }
+    }
+    panic!("no {system:?} shelf on this card");
+}
+
+/// MENU on the shelf, then page by page to a row, on the system's own pages or All Settings'.
+pub fn open_menu_at(a: &mut App, row: slot_ui::QuickRow) {
+    let mut path = vec![row];
+    while let Some(parent) = path.last().and_then(|r| r.parent()) {
+        path.push(parent);
+    }
+    // A system's Screen page is on its own shelf.
+    let on_page = |p: &CartPlatform| {
+        slot_ui::QuickRow::screen_of(*p).is_some_and(|first| first.page().contains(&row))
+    };
+    if row.on_system_screen() && !a.selected_cart().is_some_and(|c| on_page(&c.platform)) {
+        let system = CartPlatform::ALL.into_iter().find(on_page);
+        stand_at(a, system.expect("a system with this row"));
+    }
+    let top = path[path.len() - 1];
+    if slot_ui::QuickRow::SHELF_MENU.contains(&top) {
+        a.apply(slot_input::Action::QuickMenu);
+    } else {
+        open_settings(a);
+    }
+    for (depth, step) in path.iter().rev().enumerate() {
+        if depth > 0 {
+            press(a, slot_input::Btn::A);
+        }
+        move_down_to(a, *step);
+    }
+}

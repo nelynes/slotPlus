@@ -27,8 +27,8 @@ pub struct Session {
     lid_now: Millis,
     /// slotPlus (GKD): R2 went down as a DS game's SELECT + R2 (fast forward), so its release is no stylus.
     ds_chord_r2: bool,
-    /// slotPlus (GKD): L2 and R2 held as an N64 game's own buttons (see `n64_takes`).
-    n64_triggers: [bool; 2],
+    /// slotPlus (GKD): L2 and R2 held as an N64 game's own buttons (see `game_takes`).
+    own_triggers: [bool; 2],
     achievements: slot_achievements::Service,
     /// Slot's Wi-Fi was up last frame, so RetroAchievements hears when it comes back.
     wifi_up: bool,
@@ -87,7 +87,7 @@ impl Session {
             lid_down: [None; 4],
             lid_now: 0,
             ds_chord_r2: false,
-            n64_triggers: [false; 2],
+            own_triggers: [false; 2],
             achievements: crate::achievement_service(&root),
             wifi_up: false,
             achievement_sets_seen: None,
@@ -437,7 +437,7 @@ impl Session {
                 self.gestures.observe(ev);
                 continue;
             }
-            if self.n64_takes(ev, now, &mut actions) {
+            if self.game_takes(ev, now, &mut actions) {
                 self.gestures.observe(ev);
                 continue;
             }
@@ -561,31 +561,33 @@ impl Session {
         }
     }
 
-    /// slotPlus (GKD): an N64 game's own L2 and R2, ahead of slot's rewind and fast forward:
-    /// arqN64 takes L2 as Z, and R2 held turns the face buttons into the C buttons. SELECT + R2
+    /// slotPlus: L2 and R2 where the game's own controls need them (`App::game_claims`), ahead of
+    /// slot's rewind and fast forward: the N64's Z, and R2 held for its C buttons. SELECT + R2
     /// still switches fast forward on or off, as in a DS game. With MENU held they are left to
     /// the shortcuts.
-    fn n64_takes(&mut self, ev: RawEvent, now: Millis, actions: &mut Vec<Action>) -> bool {
+    fn game_takes(&mut self, ev: RawEvent, now: Millis, actions: &mut Vec<Action>) -> bool {
         let (RawEvent::Down(b) | RawEvent::Up(b)) = ev;
         let Some(i) = [Btn::L2, Btn::R2].iter().position(|x| *x == b) else {
             return false;
         };
         match ev {
             // Let go after the game was closed or a menu opened: the game still lets go.
-            RawEvent::Up(_) if std::mem::take(&mut self.n64_triggers[i]) => {
+            RawEvent::Up(_) if std::mem::take(&mut self.own_triggers[i]) => {
                 actions.push(Action::GbaUp(b));
                 true
             }
             RawEvent::Up(Btn::R2) if std::mem::take(&mut self.ds_chord_r2) => true,
-            _ if !self.app.stick_is_the_games() => false,
-            RawEvent::Down(Btn::R2) if self.gestures.take_select_chord(now) => {
+            _ if !self.app.game_claims(b) => false,
+            RawEvent::Down(Btn::R2)
+                if !self.app.game_has_select_r2() && self.gestures.take_select_chord(now) =>
+            {
                 self.ds_chord_r2 = true;
                 actions.extend(self.gestures.toggle_fast_forward());
                 true
             }
             RawEvent::Down(_) if self.gestures.menu_is_held() => false,
             RawEvent::Down(_) => {
-                self.n64_triggers[i] = true;
+                self.own_triggers[i] = true;
                 actions.push(Action::GbaDown(b));
                 true
             }
@@ -601,15 +603,8 @@ impl Session {
             let controls = self.app.controls();
             let mask = match self.app.core() {
                 // slotPlus: the music cart's X (More) and Y (play order), as Muse's.
-                Core::PokedaisyGba
-                | Core::PokedaisyGbc
-                | Core::PokedaisyNds
-                | Core::Dsperate
-                | Core::Music => self.pad.mask_with_own_xy(&controls),
-                // slotPlus (GKD): the N64's X and Y are C buttons, L2 its Z, and R2 held makes
-                // the face buttons the C buttons.
-                Core::ArqN64 => self.pad.mask_with_own_xy_and_triggers(&controls),
-                _ => self.pad.mask(&controls),
+                Core::Music => self.pad.mask_with_own_xy(&self.app.shared_controls()),
+                _ => self.pad.mask(self.app.playing_platform(), &controls),
             };
             // slotPlus 3.4: PokeDaisy DS's L2 (its companion) and R2 (the other screen).
             let mask = match self.app.core() {
@@ -626,7 +621,17 @@ impl Session {
                 _ => mask,
             };
             let mask = match self.app.core() {
-                Core::Cygne => mask.wonderswan_for(self.ws_layout()),
+                Core::Cygne => {
+                    let layout = self.ws_layout();
+                    let mask = mask.wonderswan_for(layout);
+                    match layout {
+                        WsLayout::Horizontal => {
+                            slot_retro::ButtonMask(mask.0 | self.pad.y_pad(&controls))
+                        }
+                        // Held upright, the whole pad is laid out anew.
+                        _ => mask,
+                    }
+                }
                 Core::Lynx if self.lynx_select => mask.lynx_options().without_select(),
                 Core::Lynx => mask.lynx_options(),
                 // Gearsystem takes SELECT as a console reset, which the Game

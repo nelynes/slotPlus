@@ -117,14 +117,13 @@ fn the_quick_menu_renders_full_screen() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
 
     let flat = [0x05, 0x05, 0x08];
     let mut bar_on = QuickRow::MAIN[0];
     let mut tips = Vec::new();
     for (name, selected) in [
         ("general", QuickRow::General),
-        ("game", QuickRow::Game),
         ("screen", QuickRow::Screen),
         ("network", QuickRow::Network),
         ("system", QuickRow::System),
@@ -234,10 +233,7 @@ fn every_fast_forward_speed_sits_on_the_rows_right_edge_and_clears_the_label() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
-    for _ in 0..QuickRow::Game.position(&[]) {
-        tap(&mut f, &mut input, Btn::Down);
-    }
+    common::open_menu_at(f.app_mut(), QuickRow::ShelfPlay);
     tap(&mut f, &mut input, Btn::A);
     tap(&mut f, &mut input, Btn::Left);
     tap(&mut f, &mut input, Btn::Left);
@@ -282,19 +278,12 @@ fn the_game_boy_page_shows_the_palette_by_name() {
         return;
     };
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    common::write_gb_cart(&d, "Tetris", "TETRIS");
     clocked(d.path());
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
-    for _ in 0..QuickRow::Screen.position(&[]) {
-        tap(&mut f, &mut input, Btn::Down);
-    }
-    tap(&mut f, &mut input, Btn::A);
-    for _ in 0..QuickRow::ScreenGb.position(&[]) {
-        tap(&mut f, &mut input, Btn::Down);
-    }
-    tap(&mut f, &mut input, Btn::A);
+    common::open_menu_at(f.app_mut(), QuickRow::GbShader);
     let hidden = [
         QuickRow::GbaOverlay,
         QuickRow::GbOverlay,
@@ -346,7 +335,7 @@ fn the_about_label_is_on_the_tinted_wallpaper() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     for _ in 0..QuickRow::System.position(&[]) {
         tap(&mut f, &mut input, Btn::Down);
     }
@@ -379,7 +368,7 @@ fn the_general_page_renders() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     for _ in 0..QuickRow::General.position(&[]) {
         tap(&mut f, &mut input, Btn::Down);
     }
@@ -407,13 +396,10 @@ fn the_general_screen_page_renders() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     for _ in 0..QuickRow::Screen.position(&[]) {
         tap(&mut f, &mut input, Btn::Down);
     }
-    tap(&mut f, &mut input, Btn::A);
-    assert_eq!(f.app().quick_menu(), Some(QuickRow::ScreenGeneral));
-    composed(&mut f, &mut c, "screen-pages");
     tap(&mut f, &mut input, Btn::A);
     assert_eq!(f.app().quick_menu(), Some(QuickRow::Brightness));
     let px = composed(&mut f, &mut c, "screen-general");
@@ -454,7 +440,7 @@ fn the_controls_pages_render() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     for _ in 0..QuickRow::Controls.position(&[]) {
         tap(&mut f, &mut input, Btn::Down);
     }
@@ -464,10 +450,10 @@ fn the_controls_pages_render() {
     tap(&mut f, &mut input, Btn::A);
     assert_eq!(f.app().quick_menu(), Some(QuickRow::ShelfPrev));
     composed(&mut f, &mut c, "controls-shelf");
-    tap(&mut f, &mut input, Btn::B);
-    tap(&mut f, &mut input, Btn::Up);
-    tap(&mut f, &mut input, Btn::A);
-    assert_eq!(f.app().quick_menu(), Some(QuickRow::GameUp));
+    for _ in 0..4 {
+        tap(&mut f, &mut input, Btn::B);
+    }
+    common::open_menu_at(f.app_mut(), QuickRow::Button1);
     composed(&mut f, &mut c, "controls-in-game");
     tap(&mut f, &mut input, Btn::Y);
     assert!(!f.app().reset_prompt());
@@ -476,11 +462,10 @@ fn the_controls_pages_render() {
     tap(&mut f, &mut input, Btn::Y);
     assert!(f.app().reset_prompt());
     composed(&mut f, &mut c, "controls-reset");
-    tap(&mut f, &mut input, Btn::B);
-    tap(&mut f, &mut input, Btn::B);
-    tap(&mut f, &mut input, Btn::Up);
-    tap(&mut f, &mut input, Btn::A);
-    assert_eq!(f.app().quick_menu(), Some(QuickRow::ScSave));
+    for _ in 0..3 {
+        tap(&mut f, &mut input, Btn::B);
+    }
+    common::open_menu_at(f.app_mut(), QuickRow::ScSave);
     composed(&mut f, &mut c, "controls-shortcuts");
     tap(&mut f, &mut input, Btn::X);
     tap(&mut f, &mut input, Btn::Y);
@@ -501,7 +486,7 @@ fn the_shortcuts_page_renders() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     for _ in 0..QuickRow::Controls.position(&[]) {
         tap(&mut f, &mut input, Btn::Down);
     }
@@ -548,10 +533,7 @@ fn the_left_stick_row_keeps_its_label_clear_of_its_value() {
     f.set_left_stick(true);
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
-    for _ in 0..QuickRow::Game.position(&[]) {
-        tap(&mut f, &mut input, Btn::Down);
-    }
+    common::open_menu_at(f.app_mut(), QuickRow::ShelfPlay);
     tap(&mut f, &mut input, Btn::A);
     let hidden = f.app().hidden_rows();
     for _ in 0..QuickRow::LeftStick.position(&hidden) {
@@ -582,10 +564,7 @@ fn resume_on_power_on_stays_clear_of_its_value() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
-    for _ in 0..QuickRow::Game.position(&[]) {
-        tap(&mut f, &mut input, Btn::Down);
-    }
+    common::open_menu_at(f.app_mut(), QuickRow::ShelfPlay);
     tap(&mut f, &mut input, Btn::A);
     let hidden = f.app().hidden_rows();
     for _ in 0..QuickRow::ResumePowerOn.position(&hidden) {
@@ -621,7 +600,7 @@ fn a_duplicate_binding_shows_a_warning_naming_the_other_row() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     for _ in 0..QuickRow::Controls.position(&[]) {
         tap(&mut f, &mut input, Btn::Down);
     }
@@ -636,11 +615,13 @@ fn a_duplicate_binding_shows_a_warning_naming_the_other_row() {
     assert!(!f.app().capturing());
     assert_eq!(
         f.app().toast(),
-        Some(slot_ui::Toast::Duplicate(QuickRow::GameA))
+        Some(slot_ui::Toast::Duplicate(QuickRow::Button1))
     );
     let px = composed(&mut f, &mut c, "duplicate-toast");
-    let (x, y, w, h) =
-        slot_ui::toast_rect(f.app().canvas(), slot_ui::Toast::Duplicate(QuickRow::GameA));
+    let (x, y, w, h) = slot_ui::toast_rect(
+        f.app().canvas(),
+        slot_ui::Toast::Duplicate(QuickRow::Button1),
+    );
     let ink: Vec<usize> = (x as usize..(x + w) as usize)
         .filter(|&px_x| {
             (y as usize..(y + h) as usize).any(|py| at(&px, px_x, py).iter().all(|c| *c > 0xc0))
@@ -856,7 +837,7 @@ fn about_shows_x_restart() {
     common::connect(f.app_mut());
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     for _ in 0..QuickRow::System.position(&[]) {
         tap(&mut f, &mut input, Btn::Down);
     }
@@ -929,7 +910,7 @@ fn the_baseos_update_scene_renders_beside_slot() {
     let say = |e| answers.0.lock().unwrap().push_back(e);
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     open_check_for_updates(&mut f, &mut input);
     say(slot::update::UpdateEvent::Available(vec![
         slot_release(),
@@ -975,7 +956,7 @@ fn the_update_scene_renders_each_moment() {
     let say = |e| answers.0.lock().unwrap().push_back(e);
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     open_system(&mut f, &mut input);
     for _ in 0..QuickRow::CheckUpdates.position(&f.app().hidden_rows()) {
         tap(&mut f, &mut input, Btn::Down);
@@ -1036,7 +1017,7 @@ fn a_cancelled_download_puts_the_carts_back_without_dropping_them() {
     let say = |e| answers.0.lock().unwrap().push_back(e);
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     open_check_for_updates(&mut f, &mut input);
     say(slot::update::UpdateEvent::Available(vec![
         slot_release(),
@@ -1084,7 +1065,7 @@ fn the_tools_page_opens_offline_and_its_rows_ask_for_wifi() {
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
     f.upload_faces(&mut c);
     let mut input = Script(VecDeque::new());
-    tap(&mut f, &mut input, Btn::Menu);
+    common::open_settings(f.app_mut());
     for _ in 0..QuickRow::Network.position(&[]) {
         tap(&mut f, &mut input, Btn::Down);
     }

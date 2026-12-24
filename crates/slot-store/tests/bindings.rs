@@ -1,7 +1,7 @@
 use slot_store::{
     read_carousel, read_controls, read_shortcuts, write_carousel, write_controls, write_shortcuts,
-    Binding, CarouselAction, CarouselKeys, Controls, Device, GameButton, Modifier, Platform,
-    Shortcut, ShortcutKeys,
+    Binding, CarouselAction, CarouselKeys, ControlSet, Controls, Device, GameButton, Modifier,
+    Platform, Shortcut, ShortcutKeys,
 };
 
 fn card() -> tempfile::TempDir {
@@ -75,13 +75,13 @@ fn a_binding_reads_short_enough_to_fit_a_4_by_3_row() {
 #[test]
 fn the_buttons_are_one_set_written_and_read_back() {
     let d = card();
-    assert_eq!(read_controls(d.path()), Controls::default());
+    assert_eq!(read_controls(d.path()), ControlSet::default());
     let mut c = Controls::default();
     c.set_game(GameButton::A, plain(Device::B));
     c.set_game(GameButton::Start, None);
     c.set_game(GameButton::L, with(Modifier::Menu, Device::X));
-    write_controls(d.path(), &c).unwrap();
-    assert_eq!(read_controls(d.path()), c);
+    write_controls(d.path(), &c.into()).unwrap();
+    assert_eq!(read_controls(d.path()), c.into());
     assert!(d.path().join("Config/controls.txt").is_file());
 }
 
@@ -94,7 +94,7 @@ fn a_hand_written_file_reads_spaces_any_case_and_skips_what_it_cannot() {
         "A = Menu+X\nstart=none\nb=nonsense\nnot_a_key=a\n",
     )
     .unwrap();
-    let c = read_controls(d.path());
+    let c = read_controls(d.path()).shared();
     assert_eq!(c.game(GameButton::A), with(Modifier::Menu, Device::X));
     assert_eq!(c.game(GameButton::Start), None);
     assert_eq!(c.game(GameButton::B), plain(Device::B));
@@ -349,4 +349,75 @@ fn collection_rows_round_trip() {
         with(Modifier::Select, Device::Left)
     );
     assert_eq!(back, keys);
+}
+
+#[test]
+fn a_system_is_set_by_itself_and_the_rest_keep_what_they_shared() {
+    let d = card();
+    std::fs::write(d.path().join("Config/controls.txt"), "a=b\nb=a\n").unwrap();
+    let mut set = read_controls(d.path());
+    let mut snes = set.system(Platform::Snes);
+    assert_eq!(snes.game(GameButton::A), plain(Device::B), "the card's own");
+    snes.set_game(GameButton::L, Binding::pair(Device::R2, Device::L1));
+    set.set_system(Platform::Snes, snes);
+    write_controls(d.path(), &set).unwrap();
+
+    let back = read_controls(d.path());
+    assert_eq!(back, set);
+    assert_eq!(back.system(Platform::Snes), snes);
+    assert_eq!(
+        back.system(Platform::Gba).game(GameButton::L),
+        plain(Device::L1)
+    );
+    // Slot from before 4.0 still finds the shared ones.
+    let text = std::fs::read_to_string(d.path().join("Config/controls.txt")).unwrap();
+    assert!(text.starts_with("up=up\n"), "{text}");
+    assert!(text.contains("\na=b\n"), "{text}");
+    assert!(text.contains("\nsnes.l=l1+r2\n"), "{text}");
+}
+
+#[test]
+fn the_n64_starts_with_z_on_l2_and_two_c_buttons_under_r2() {
+    let c = ControlSet::default().system(Platform::N64);
+    assert_eq!(c, Controls::default_for(Platform::N64));
+    assert_eq!(c.game(GameButton::Z), plain(Device::L2));
+    assert_eq!(
+        c.game(GameButton::CUp),
+        Binding::pair(Device::R2, Device::X)
+    );
+    assert!(c.holds(Device::R2));
+    assert!(!ControlSet::default()
+        .system(Platform::Snes)
+        .holds(Device::R2));
+}
+
+#[test]
+fn a_card_with_turbo_off_keeps_the_buttons_that_arent_turbo() {
+    let mut set = ControlSet::default();
+    set.unbind_turbo();
+    assert_eq!(set.system(Platform::Gba).game(GameButton::TurboA), None);
+    let snes = set.system(Platform::Snes);
+    assert_eq!(snes.game(GameButton::TurboA), plain(Device::X));
+    assert_eq!(snes.game(GameButton::TurboB), plain(Device::Y));
+}
+
+#[test]
+fn a_system_has_only_its_own_buttons() {
+    let md = ControlSet::default().system(Platform::Md);
+    assert_eq!(GameButton::TurboB.name(Platform::Md), "A Button");
+    assert_eq!(GameButton::L.name(Platform::Md), "X Button");
+    assert_eq!(md.game(GameButton::Z), None);
+    let gb = ControlSet::default().system(Platform::Gb);
+    assert_eq!(gb.game(GameButton::L), None, "L1 is slot's");
+}
+
+#[test]
+fn a_pair_is_named_by_its_shoulder_button_first() {
+    for (first, second, want) in [
+        (Device::X, Device::R2, "R2+X"),
+        (Device::L1, Device::R1, "L1+R1"),
+        (Device::R2, Device::Start, "START+R2"),
+    ] {
+        assert_eq!(Binding::text(Binding::pair(first, second)), want);
+    }
 }

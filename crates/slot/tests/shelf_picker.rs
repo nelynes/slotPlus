@@ -199,3 +199,35 @@ fn select_and_a_shoulder_button_open_it() {
         assert!(s.app().shelf_picker_open(), "{button:?}");
     }
 }
+
+/// MENU in the cabinet opens All Settings over it; B and MENU both come back to the cabinet,
+/// and MENU held still leaves it.
+#[test]
+fn menu_in_the_cabinet_opens_all_settings_and_comes_back_to_it() {
+    use slot_ui::QuickRow;
+    let d = card();
+    let (mut a, _clock) = open(d.path());
+    choose(&mut a, "WonderSwan");
+    for close in [Action::GbaDown(Btn::B), Action::QuickMenu] {
+        a.apply(Action::QuickMenu);
+        assert_eq!(a.quick_menu(), Some(QuickRow::General));
+        assert_eq!(
+            a.quick_menu().unwrap().shown(&a.hidden_rows()),
+            QuickRow::MAIN,
+            "everything, and no one system's pages"
+        );
+        a.apply(close);
+        a.update(1.0 / 60.0);
+        assert_eq!(a.quick_menu(), None, "{close:?}");
+        assert!(a.shelf_picker_open(), "{close:?} left the cabinet");
+        assert_eq!(a.shelf_picker_on(), Some("WonderSwan"), "{close:?}");
+    }
+    a.apply(Action::GbaDown(Btn::A));
+    for _ in 0..120 {
+        a.update(1.0 / 60.0);
+    }
+    assert!(!a.shelf_picker_open());
+    a.apply(Action::QuickMenu);
+    assert_eq!(a.quick_menu(), Some(QuickRow::ShelfScreen));
+    assert_eq!(a.page_system(), slot_store::Platform::Ws);
+}
