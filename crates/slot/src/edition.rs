@@ -12,9 +12,11 @@ pub const CORE: bool = cfg!(feature = "core");
 mod this {
     pub const KEY: &str = "ultra";
     pub const ZIP: &str = "slot-plusultra.zip";
+    pub const NEXT_ZIP: &str = "shelfmade-complete.zip";
     pub const NAME: &str = "slotPlus Ultra";
     pub const OTHER_KEY: &str = "core";
     pub const OTHER_ZIP: &str = "slot-core.zip";
+    pub const OTHER_NEXT_ZIP: &str = "shelfmade-core.zip";
     pub const OTHER_NAME: &str = "slotPlus Core";
 }
 
@@ -22,9 +24,11 @@ mod this {
 mod this {
     pub const KEY: &str = "core";
     pub const ZIP: &str = "slot-core.zip";
+    pub const NEXT_ZIP: &str = "shelfmade-core.zip";
     pub const NAME: &str = "slotPlus Core";
     pub const OTHER_KEY: &str = "ultra";
     pub const OTHER_ZIP: &str = "slot-plusultra.zip";
+    pub const OTHER_NEXT_ZIP: &str = "shelfmade-complete.zip";
     pub const OTHER_NAME: &str = "slotPlus Ultra";
 }
 
@@ -32,12 +36,16 @@ mod this {
 pub const KEY: &str = this::KEY;
 /// This edition's zip on each release.
 pub const ZIP: &str = this::ZIP;
+/// The names an update's zip may have: today's, and the one it gets when slotPlus becomes
+/// shelfMade (the user, 2026-12-24). Cards before 3.4.3 take only today's.
+pub const ZIPS: [&str; 2] = [this::ZIP, this::NEXT_ZIP];
 /// The name the update screens use.
 pub const NAME: &str = this::NAME;
 
 /// The other edition, which Check for Updates offers to switch to.
 pub const OTHER_KEY: &str = this::OTHER_KEY;
 pub const OTHER_ZIP: &str = this::OTHER_ZIP;
+pub const OTHER_ZIPS: [&str; 2] = [this::OTHER_ZIP, this::OTHER_NEXT_ZIP];
 pub const OTHER_NAME: &str = this::OTHER_NAME;
 
 /// Whether Check for Updates offers the other edition. A release from before 3.1 has no Core

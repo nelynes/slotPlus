@@ -101,7 +101,7 @@ impl Device {
 /// slotPlus: the release is slotPlus's, with one zip for each edition, and this build takes
 /// its own edition's (`crate::edition`). `device` is Slot's; slotPlus ships only the H700.
 pub fn parse_release(json: &str, _device: Device) -> Result<Release, UpdateFail> {
-    parse_edition(json, crate::edition::KEY, crate::edition::ZIP)
+    parse_edition(json, crate::edition::KEY, crate::edition::ZIPS)
 }
 
 /// slotPlus: the other edition's zip on the same release, to switch to.
@@ -109,10 +109,10 @@ pub fn parse_other_edition(json: &str) -> Option<Release> {
     if !crate::edition::OFFERS_OTHER {
         return None;
     }
-    parse_edition(json, crate::edition::OTHER_KEY, crate::edition::OTHER_ZIP).ok()
+    parse_edition(json, crate::edition::OTHER_KEY, crate::edition::OTHER_ZIPS).ok()
 }
 
-fn parse_edition(json: &str, key: &str, want_zip: &str) -> Result<Release, UpdateFail> {
+fn parse_edition(json: &str, key: &str, zips: [&str; 2]) -> Result<Release, UpdateFail> {
     let v: serde_json::Value = serde_json::from_str(json).map_err(|_| UpdateFail::Bad)?;
     let stable = &v["stable"];
     let version = stable["version"]
@@ -125,7 +125,7 @@ fn parse_edition(json: &str, key: &str, want_zip: &str) -> Result<Release, Updat
     }
     let ours = &stable[key];
     let zip = ours["zip"].as_str().ok_or(UpdateFail::Bad)?;
-    if zip != want_zip {
+    if !zips.contains(&zip) {
         return Err(UpdateFail::Bad);
     }
     let size = ours["size"].as_u64().ok_or(UpdateFail::Bad)?;

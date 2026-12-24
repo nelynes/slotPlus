@@ -250,6 +250,27 @@ fn a_card_on_the_old_numbers_takes_the_new_ones() {
     assert!(matches!(again, UpdateEvent::UpToDate), "{again:?}");
 }
 
+/// slotPlus 3.4.3: a release's zips can have shelfMade's names, each edition its own.
+#[test]
+fn a_zip_under_its_new_name_is_taken_and_the_other_editions_is_not() {
+    let (ours, other) = match slot::edition::is_core() {
+        true => ("shelfmade-core.zip", "shelfmade-complete.zip"),
+        false => ("shelfmade-complete.zip", "shelfmade-core.zip"),
+    };
+    let of = |zip: &str| parse_release(&release_json("v4.0.0", zip, DIGEST), Device::H700);
+    assert_eq!(
+        of(ours).unwrap().url,
+        format!("https://github.com/nelynes/slotPlus/releases/download/v4.0.0/{ours}")
+    );
+    assert_eq!(of(other), Err(UpdateFail::Bad));
+    assert_eq!(of("shelfmade.zip"), Err(UpdateFail::Bad));
+
+    // X's switch to the other edition takes its new name too.
+    let json = release_json("v4.0.0", slot::edition::ZIP, DIGEST)
+        .replace(slot::edition::OTHER_ZIP, other);
+    assert!(parse_other_edition(&json).unwrap().url.ends_with(other));
+}
+
 /// A check where only the addresses in `there` answer, and what was asked for.
 fn check_at(there: &[(&str, String)], gone: UpdateFail) -> (UpdateEvent, Vec<String>) {
     let mut asked = Vec::new();
