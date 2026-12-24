@@ -85,6 +85,7 @@ fn pictures(key: &str) -> Option<(&'static [u8], Option<&'static [u8]>)> {
         "snes" => (art!("snes"), None),
         "n64" => (art!("n64"), None),
         "sms" => (art!("sms"), None),
+        "md" => (art!("md"), None),
         "recents" => (art!("recents"), None),
         "favorites" => (art!("favorites"), None),
         "box" => (art!("box"), None),
@@ -153,7 +154,8 @@ pub fn piece_for(platform: Platform) -> usize {
         Platform::Snes => "snes",
         Platform::N64 => "n64",
         Platform::Sms => "sms",
-        Platform::Md | Platform::Sega32x => "box",
+        Platform::Md => "md",
+        Platform::Sega32x => "box",
     })
 }
 
