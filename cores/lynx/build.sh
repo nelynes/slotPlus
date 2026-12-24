@@ -55,7 +55,7 @@ build() {
 android_stamp() {
 	echo "commit=$1"
 	echo "source=https://github.com/libretro/beetle-lynx-libretro/archive/$1.tar.gz"
-	echo "recipe=make platform=unix CC/CXX=ndk aarch64-linux-android31 -static-libstdc++"
+	echo "recipe=make platform=unix CC/CXX=ndk aarch64-linux-android31 -static-libstdc++, no -lrt"
 	for p in "$here"/*.patch; do
 		[ -e "$p" ] || continue
 		echo "patch=$(basename "$p") sha256:$(sha256 "$p")"
@@ -75,6 +75,8 @@ build_android() {
 		patch -p1 --batch --forward -d "$src" <"$p"
 	done
 
+	# Android keeps what librt holds in its libc.
+	sed -i.orig "s/ -lrt$//" "$src/Makefile"
 	make -C "$src" platform=unix \
 		CC="$bin/aarch64-linux-android31-clang" CXX="$bin/aarch64-linux-android31-clang++ -static-libstdc++" \
 		AR="$bin/llvm-ar" \
