@@ -662,14 +662,13 @@
   <string en="An update is available">An update is available</string>
   <string en="Updates are available">Updates are available</string>
   <string en="Battery is low">Battery is low</string>
+  <string en="Plug in before updating BasedOS. A installs anyway.">Plug in before updating BasedOS. A installs anyway.</string>
   <string en="Plug in before updating BaseOS. A installs anyway.">Plug in before updating BaseOS. A installs anyway.</string>
   <string en="Saves stay. Core starts on its own settings.">Saves stay. Core starts on its own settings.</string>
   <string en="Could not fetch update info">Could not fetch update info</string>
   <string en="Invalid Password">Invalid Password</string>
   <string en="Invalid Port">Invalid Port</string>
   <string en="Set the date and time, then try again.">Set the date and time, then try again.</string>
-  <string en="No updates for the GKD yet">No updates for the GKD yet</string>
-  <string en="Update by copying a build to the card.">Update by copying a build to the card.</string>
   <string en="Not connected">Not connected</string>
   <string en="Join a Wi-Fi network first.">Join a Wi-Fi network first.</string>
   <string en="Enter a server first">Enter a server first</string>
@@ -686,6 +685,7 @@
   <string en="The update could not be read">The update could not be read</string>
   <string en="Not enough space on the card">Not enough space on the card</string>
   <string en="Free some space, then try again.">Free some space, then try again.</string>
+  <string en="BasedOS refused the update">BasedOS refused the update</string>
   <string en="BaseOS refused the update">BaseOS refused the update</string>
   <string en="This changes every cart on that shelf">This changes every cart on that shelf</string>
   <string en="and every cart added to it later.">and every cart added to it later.</string>
@@ -709,8 +709,8 @@
   <string en="{n} carts have no art">{n} carts have no art</string>
   <string en="Forget {name}?">Forget {name}?</string>
   <string en="{name} is up to date">{name} is up to date</string>
-  <string en="{version}. X switches to {name}.">{version}. X switches to {name}.</string>
   <string en="{version} is the latest version.">{version} is the latest version.</string>
+  <string en="{version}. X switches to {name}.">{version}. X switches to {name}.</string>
   <string en="Switch to {name}?">Switch to {name}?</string>
   <string en="A installs {version}. Saves stay.">A installs {version}. Saves stay.</string>
   <string en="Play {name} on {core}?">Play {name} on {core}?</string>
@@ -780,6 +780,7 @@
   <string en="Every shortcut goes back to its default.">Every shortcut goes back to its default.</string>
   <string en="Reset all shelf keys?">Reset all shelf keys?</string>
   <string en="Every shelf key goes back to its default.">Every shelf key goes back to its default.</string>
+  <string en="Looks for a newer BasedOS and installs it.">Looks for a newer BasedOS and installs it.</string>
 
   <!-- crates/slot/src/invite_card.rs -->
   <string en="WANTS TO PLAY">WANTS TO PLAY</string>

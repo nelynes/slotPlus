@@ -13,6 +13,14 @@ pub fn is_gkd() -> bool {
     var("BASEOS_TARGET").as_deref() == Some(GKD_TARGET)
 }
 
+/// slotPlus (GKD): the version of BasedOS that is running, a preview's in full.
+pub fn basedos_running() -> Option<String> {
+    crate::update::basedos_running(
+        var("BASEOS_BUILD").as_deref(),
+        var("BASEOS_VERSION").as_deref(),
+    )
+}
+
 /// A key of the system's release, by BaseOS's name for it, whichever name the system uses.
 pub fn var(key: &str) -> Option<String> {
     let env = std::env::var(key)

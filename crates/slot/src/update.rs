@@ -42,6 +42,8 @@ const REQUIRED: [&str; 5] = [
 pub enum Kind {
     Slot,
     BaseOs,
+    /// slotPlus (GKD): theycallmeboxy's BasedOS, the GKD's system, from its own releases.
+    BasedOs,
 }
 
 impl Kind {
@@ -49,7 +51,13 @@ impl Kind {
         match self {
             Kind::Slot => 0,
             Kind::BaseOs => 1,
+            Kind::BasedOs => 2,
         }
+    }
+
+    /// Whether it's the system slot runs on, which a restart puts in, and not slot.
+    pub fn is_system(self) -> bool {
+        self != Kind::Slot
     }
 }
 
@@ -161,6 +169,148 @@ pub fn parse_baseos(json: &str, target: &str, running: &str) -> Option<Release> 
         sha256: file["sha256"].as_str().and_then(hex32)?,
         size: file["size"].as_u64()?,
     })
+}
+
+/// slotPlus (GKD): the newest full release of BasedOS with an update for `target`, from GitHub's
+/// list of releases. Previews (GitHub's pre-releases) and drafts are left out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BasedOsRelease {
+    pub version: String,
+    pub name: String,
+    pub url: String,
+    pub size: u64,
+    /// The release's own list of SHA-256 sums, which goes before GitHub's digest.
+    pub sums: Option<String>,
+    pub digest: Option<[u8; 32]>,
+}
+
+pub fn parse_basedos(json: &str, target: &str) -> Result<Option<BasedOsRelease>, UpdateFail> {
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|_| UpdateFail::Bad)?;
+    let mut newest: Option<BasedOsRelease> = None;
+    for release in v.as_array().ok_or(UpdateFail::Bad)? {
+        let Some(found) = basedos_release(release, target) else {
+            continue;
+        };
+        if newest
+            .as_ref()
+            .is_none_or(|n| basedos_newer(&found.version, &n.version))
+        {
+            newest = Some(found);
+        }
+    }
+    Ok(newest)
+}
+
+fn basedos_release(v: &serde_json::Value, target: &str) -> Option<BasedOsRelease> {
+    if v["draft"].as_bool()? || v["prerelease"].as_bool()? {
+        return None;
+    }
+    let tag = v["tag_name"].as_str()?;
+    let version = tag.strip_prefix('v')?;
+    basedos_version(version)?;
+    let assets = v["assets"].as_array()?;
+    let prefix = format!("basedos-{target}-");
+    let asset = assets.iter().find(|a| {
+        a["name"]
+            .as_str()
+            .is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".based") && file_safe(n))
+    })?;
+    let name = asset["name"].as_str()?;
+    Some(BasedOsRelease {
+        version: version.to_string(),
+        name: name.to_string(),
+        url: format!("{BASEDOS_RELEASES}/{tag}/{name}"),
+        size: asset["size"].as_u64().filter(|&n| n > 0)?,
+        sums: assets
+            .iter()
+            .any(|a| a["name"].as_str() == Some(BASEDOS_SUMS))
+            .then(|| format!("{BASEDOS_RELEASES}/{tag}/{BASEDOS_SUMS}")),
+        digest: asset["digest"]
+            .as_str()
+            .and_then(|d| d.strip_prefix("sha256:"))
+            .and_then(hex32),
+    })
+}
+
+/// What came from the network names a file on the card, so nothing in it may lead elsewhere.
+fn file_safe(name: &str) -> bool {
+    name.bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+}
+
+/// `name`'s line in a `SHA256SUMS`.
+pub fn sum_of(sums: &str, name: &str) -> Option<[u8; 32]> {
+    sums.lines().find_map(|line| {
+        let (sum, file) = line.split_once(' ')?;
+        (file.trim_start_matches([' ', '*']).trim_end() == name).then(|| hex32(sum))?
+    })
+}
+
+/// A BasedOS version: its numbers, and the parts of its preview suffix (`pre.8`), if any.
+fn basedos_version(v: &str) -> Option<(Vec<u64>, Option<Vec<&str>>)> {
+    let (numbers, suffix) = match v.split_once('-') {
+        Some((n, s)) => (n, Some(s)),
+        None => (v, None),
+    };
+    let numbers = numbers
+        .split('.')
+        .map(|p| p.parse().ok())
+        .collect::<Option<Vec<u64>>>()?;
+    let suffix = match suffix {
+        Some(s) if s.is_empty() || !file_safe(s) => return None,
+        s => s.map(|s| s.split('.').collect()),
+    };
+    Some((numbers, suffix))
+}
+
+/// BasedOS's own order (`version_newer` in its basedos-update): a preview is older than the
+/// release it leads to, and pre.10 is newer than pre.9.
+pub fn basedos_newer(release: &str, running: &str) -> bool {
+    use std::cmp::Ordering;
+    let (Some((mut a, a_pre)), Some((mut b, b_pre))) =
+        (basedos_version(release), basedos_version(running))
+    else {
+        return false;
+    };
+    let len = a.len().max(b.len());
+    a.resize(len, 0);
+    b.resize(len, 0);
+    let part = |x: &&str, y: &&str| match (x.parse::<u64>(), y.parse::<u64>()) {
+        (Ok(x), Ok(y)) => x.cmp(&y),
+        _ => x.cmp(y),
+    };
+    let pre = || match (&a_pre, &b_pre) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (Some(a), Some(b)) => a
+            .iter()
+            .zip(b)
+            .map(|(x, y)| part(x, y))
+            .find(|o| o.is_ne())
+            .unwrap_or(a.len().cmp(&b.len())),
+    };
+    a.cmp(&b).then_with(pre).is_gt()
+}
+
+/// The release a BasedOS build comes from: `v0.0.1-pre.9-9-g62e8ebf-dirty` is 0.0.1-pre.9. The
+/// version alone won't do, as every 0.0.1 preview calls itself 0.0.1.
+pub fn basedos_running(build: Option<&str>, version: Option<&str>) -> Option<String> {
+    let from_build = build.and_then(|b| {
+        let b = b.strip_prefix('v')?;
+        let b = b.split("-dirty").next()?;
+        let parts: Vec<&str> = b.split('-').collect();
+        let commit = parts.iter().rposition(|p| {
+            p.strip_prefix('g')
+                .is_some_and(|h| h.len() >= 7 && h.bytes().all(|c| c.is_ascii_hexdigit()))
+        });
+        let base = match commit {
+            Some(i) if i >= 2 => parts[..i - 1].join("-"),
+            _ => b.to_string(),
+        };
+        basedos_version(&base).is_some().then_some(base)
+    });
+    from_build.or_else(|| version.map(str::to_string))
 }
 
 pub fn plain(v: &str) -> bool {
@@ -351,6 +501,12 @@ pub const WIFI_CONF: &str = "Config/wifi.conf";
 pub const LATEST: &str = "https://nelynes.github.io/slotPlus/versions.json";
 const RELEASES: &str = "https://github.com/nelynes/slotPlus/releases/download";
 const BASEOS_RELEASES: &str = "https://github.com/pvaibhav/BaseOS/releases/download";
+/// slotPlus (GKD): BasedOS's releases. The page holds previews too, and the newest full one has
+/// to be on it.
+pub const BASEDOS_LATEST: &str =
+    "https://api.github.com/repos/theycallmeboxy/BasedOS/releases?per_page=50";
+const BASEDOS_RELEASES: &str = "https://github.com/theycallmeboxy/BasedOS/releases/download";
+const BASEDOS_SUMS: &str = "SHA256SUMS";
 
 #[derive(Debug, Clone, Copy)]
 pub struct Running<'a> {
@@ -443,6 +599,42 @@ fn check_body(body: &str, running: Running) -> UpdateEvent {
     match offers.is_empty() {
         true => UpdateEvent::UpToDate,
         false => UpdateEvent::Available(offers),
+    }
+}
+
+/// slotPlus (GKD): the check on the GKD, for BasedOS alone. slotPlus has no release for the GKD,
+/// and the ones there are would put the RG SP family's build on it.
+pub fn check_basedos_with(
+    now_unix: u64,
+    fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
+    target: &str,
+    running: &str,
+) -> UpdateEvent {
+    if clock_is_wrong(now_unix) {
+        return UpdateEvent::Failed(UpdateFail::Clock);
+    }
+    let mut text =
+        |url: &str| fetch(url).and_then(|b| String::from_utf8(b).map_err(|_| UpdateFail::Bad));
+    let found = match text(BASEDOS_LATEST).and_then(|body| parse_basedos(&body, target)) {
+        Ok(Some(r)) if basedos_newer(&r.version, running) => r,
+        Ok(_) => return UpdateEvent::UpToDate,
+        Err(e) => return UpdateEvent::Failed(e),
+    };
+    let listed = found
+        .sums
+        .as_deref()
+        .and_then(|url| text(url).ok())
+        .and_then(|sums| sum_of(&sums, &found.name));
+    match listed.or(found.digest) {
+        Some(sha256) => UpdateEvent::Available(vec![Release {
+            kind: Kind::BasedOs,
+            running: running.to_string(),
+            version: found.version,
+            url: found.url,
+            sha256,
+            size: found.size,
+        }]),
+        None => UpdateEvent::Failed(UpdateFail::Bad),
     }
 }
 
@@ -587,7 +779,7 @@ pub fn install_baseos_with(
     let name = bosupd_name(release);
     let done = root.join(&name);
     let part = root.join(format!("{name}.part"));
-    let result = download_bosupd(&part, fetch_into, release)
+    let result = download_part(&part, fetch_into, release)
         .and_then(|()| std::fs::rename(&part, &done).map_err(|_| UpdateFail::Download))
         .and_then(|()| match status() {
             Some(text) => will_apply(&text, &name).map_err(UpdateFail::Rejected),
@@ -603,7 +795,70 @@ pub fn install_baseos_with(
     }
 }
 
-fn download_bosupd(
+/// BasedOS's word on an update, from `basedos-update check`: `<path>|<build>|<new, old or no>|<why
+/// not>`.
+pub fn basedos_takes(line: &str) -> Result<(), String> {
+    let mut fields = line.trim().splitn(4, '|').skip(2);
+    match (fields.next(), fields.next()) {
+        (Some("new"), _) => Ok(()),
+        (Some("old"), _) => Err("It is not newer, or was installed before.".to_string()),
+        (Some("no"), Some(why)) if !why.is_empty() => Err(format!("Reason: {why}.")),
+        _ => Err("BasedOS could not read it.".to_string()),
+    }
+}
+
+/// slotPlus (GKD): puts BasedOS's update at the root of the card and asks for it. BasedOS installs
+/// it at the next start, once, and only when asked. `check` is what BasedOS says of the file;
+/// `request` asks for it.
+pub fn install_basedos_with(
+    root: &Path,
+    free: u64,
+    fetch_into: &mut FetchInto<'_>,
+    check: &mut dyn FnMut(&Path) -> Option<String>,
+    request: &mut dyn FnMut() -> bool,
+    release: &Release,
+) -> UpdateEvent {
+    if free < release.size {
+        return UpdateEvent::Failed(UpdateFail::Space);
+    }
+    let name = bosupd_name(release);
+    let done = root.join(&name);
+    let part = root.join(format!("{name}.part"));
+    let downloaded = download_part(&part, fetch_into, release)
+        .and_then(|()| std::fs::rename(&part, &done).map_err(|_| UpdateFail::Download));
+    if let Err(e) = downloaded {
+        let _ = std::fs::remove_file(&part);
+        return UpdateEvent::Failed(e);
+    }
+    let asked = basedos_takes(&check(&done).unwrap_or_default()).and_then(|()| match request() {
+        true => Ok(()),
+        false => Err("It could not be asked to install it.".to_string()),
+    });
+    match asked {
+        Ok(()) => UpdateEvent::Staged,
+        Err(why) => {
+            eprintln!("slot: update: BasedOS refused {name}: {why}");
+            let _ = std::fs::remove_file(&done);
+            UpdateEvent::Failed(UpdateFail::Rejected(why))
+        }
+    }
+}
+
+/// slotPlus (GKD): downloads the power cut short. Whole updates stay: one can be on the card to
+/// install by hand from BasedOS's own menu, older ones too.
+pub fn clean_basedos(root: &Path) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with("basedos-") && name.ends_with(".based.part") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+fn download_part(
     part: &Path,
     fetch_into: &mut FetchInto<'_>,
     release: &Release,
@@ -724,6 +979,12 @@ fn run(root: &Path, job: &UpdateJob, ticket: &Ticket, tx: &Sender<UpdateEvent>) 
         return UpdateEvent::Failed(e);
     }
     let event = match job {
+        UpdateJob::Check if crate::baseos::is_gkd() => check_basedos_with(
+            now_unix(),
+            &mut |url| fetch(url, API_TIMEOUT, &mut |_| {}),
+            crate::baseos::GKD_TARGET,
+            &crate::baseos::basedos_running().unwrap_or_default(),
+        ),
         UpdateJob::Check => {
             let target = crate::baseos::var("BASEOS_TARGET");
             let version = crate::baseos::var("BASEOS_VERSION");
@@ -753,10 +1014,8 @@ fn run(root: &Path, job: &UpdateJob, ticket: &Ticket, tx: &Sender<UpdateEvent>) 
                     },
                     release,
                 ),
-                Kind::BaseOs => install_baseos_with(
-                    root,
-                    free_space(root),
-                    &mut |url, out| {
+                Kind::BaseOs | Kind::BasedOs => {
+                    let mut fetch_into = |url: &str, out: &mut dyn Write| {
                         fetch_ranged(
                             &mut |from, to| {
                                 open_range(url, from, to).map(|r| {
@@ -769,10 +1028,26 @@ fn run(root: &Path, job: &UpdateJob, ticket: &Ticket, tx: &Sender<UpdateEvent>) 
                             &mut report,
                         )
                         .and_then(|digest| committed(ticket, digest))
-                    },
-                    &mut baseos_status,
-                    release,
-                ),
+                    };
+                    let free = free_space(root);
+                    match release.kind {
+                        Kind::BasedOs => install_basedos_with(
+                            root,
+                            free,
+                            &mut fetch_into,
+                            &mut basedos_check,
+                            &mut basedos_request,
+                            release,
+                        ),
+                        _ => install_baseos_with(
+                            root,
+                            free,
+                            &mut fetch_into,
+                            &mut baseos_status,
+                            release,
+                        ),
+                    }
+                }
             }
         }
     };
@@ -796,6 +1071,22 @@ fn baseos_status() -> Option<String> {
 #[cfg(not(feature = "device"))]
 fn baseos_status() -> Option<String> {
     None
+}
+
+fn basedos_check(payload: &Path) -> Option<String> {
+    let out = std::process::Command::new("basedos-update")
+        .arg("check")
+        .arg(payload)
+        .output()
+        .ok()?;
+    Some(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn basedos_request() -> bool {
+    std::process::Command::new("basedos-update")
+        .arg("request")
+        .status()
+        .is_ok_and(|s| s.success())
 }
 
 fn free_space(root: &Path) -> u64 {

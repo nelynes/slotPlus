@@ -76,7 +76,7 @@ pub use bitmaps::{
     DS_MOUTH_W,
 };
 pub use board::{lid_lifted, opens_in_place, 
-    bare_board_face, baseos_cart_face, board_at, board_face, board_from, board_from_shaped,
+    bare_board_face, basedos_cart_face, baseos_cart_face, board_at, board_face, board_from, board_from_shaped,
     board_in, board_x, board_zoom, chip_face, chip_face_text, chip_shadow_face, gb_chip_face,
     gb_socket_face, grown, hold_chip_at, hold_socket_at, lid_at,
     lid_from, lid_from_shaped, lift_of, lynx_back_face, hucard_back_face, disk_back_face, shows_board_alone, named_socket_face, on_board, padded, rom_marking, rom_marking_face, seats,

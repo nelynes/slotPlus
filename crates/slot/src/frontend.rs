@@ -676,6 +676,9 @@ impl Frontend {
         ) {
             crate::update::clean_baseos(platform.root(), &target, &version);
         }
+        if crate::baseos::is_gkd() {
+            crate::update::clean_basedos(platform.root());
+        }
         crate::boot_time::mark("session");
         let stale_check =
             Self::check_labels(platform.root(), session.app().carts().cloned().collect());
@@ -1955,7 +1958,7 @@ impl UiFaces {
                 .iter()
                 .map(|r| {
                     quick_description_face(&[
-                        scale_help(*r).unwrap_or(r.help_for(crate::edition::is_core()))
+                        gkd_help(*r).unwrap_or(r.help_for(crate::edition::is_core()))
                     ])
                 })
                 .collect(),
@@ -3088,6 +3091,7 @@ fn sync_update(app: &mut App, compositor: &mut Compositor, state: &mut UpdateTex
         let carts = [
             cart(update_cart_face, crate::update::Kind::Slot),
             cart(slot_ui::baseos_cart_face, crate::update::Kind::BaseOs),
+            cart(slot_ui::basedos_cart_face, crate::update::Kind::BasedOs),
         ];
         app.set_update_scene(UpdateScene {
             carts,
@@ -3471,8 +3475,12 @@ fn blank_face() -> CartFace {
     }
 }
 
-/// The GKD's GBA Scale has no Fit: Integer, Integer+ and Full Screen (kept in shape).
-fn scale_help(row: QuickRow) -> Option<&'static str> {
+/// The GKD's GBA Scale has no Fit: Integer, Integer+ and Full Screen (kept in shape). Its Check for
+/// Updates is BasedOS's.
+fn gkd_help(row: QuickRow) -> Option<&'static str> {
+    if row == QuickRow::CheckUpdates && crate::baseos::is_gkd() {
+        return Some(t("Looks for a newer BasedOS and installs it."));
+    }
     let gba = matches!(row, QuickRow::Scale | QuickRow::GbaScale);
     (crate::video_mode::gba_scales_square() && gba).then_some(GKD_SCALE_HELP)
 }

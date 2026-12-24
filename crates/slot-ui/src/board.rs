@@ -61,6 +61,11 @@ pub fn baseos_cart_face() -> CartFace {
     bitmap_face(bitmaps::baseos_cart(), CART_W, CART_H)
 }
 
+/// slotPlus (GKD): BaseOS's cart with BasedOS's name, in the look of its boot screen.
+pub fn basedos_cart_face() -> CartFace {
+    bitmap_face(bitmaps::basedos_cart(), CART_W, CART_H)
+}
+
 fn marking_face(title: &[String]) -> CartFace {
     marking_sized(title, ROM_W, ROM_H)
 }

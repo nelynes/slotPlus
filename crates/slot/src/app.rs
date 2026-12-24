@@ -702,9 +702,6 @@ enum NetNotice {
     /// slotPlus 3.4.1: linking RetroShelf needs the clock: without it the server's
     /// certificate can't be checked.
     NoClock,
-    /// slotPlus (GKD): there is no release for the GKD, and the ones there are would put the
-    /// RG SP family's build on it.
-    NoRelease,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -716,7 +713,8 @@ pub struct UpdateCart {
 
 #[derive(Debug, Clone, Copy)]
 pub struct UpdateScene {
-    pub carts: [UpdateCart; 2],
+    /// By `Kind::index`.
+    pub carts: [UpdateCart; 3],
     pub chip: TexId,
     pub board: TexId,
     pub logo: (TexId, u32, u32),
@@ -758,7 +756,7 @@ pub fn baseos_cart() -> Cart {
 pub fn cart_for(kind: Kind) -> Cart {
     match kind {
         Kind::Slot => update_cart(),
-        Kind::BaseOs => baseos_cart(),
+        Kind::BaseOs | Kind::BasedOs => baseos_cart(),
     }
 }
 
@@ -20285,11 +20283,6 @@ impl App {
             self.update_notice.seen = self.update_notice.version.clone();
             self.write_update_notice();
         }
-        // slotPlus (GKD): nothing is asked for, so neither an update nor X's switch to the
-        // other edition can be offered.
-        if crate::baseos::is_gkd() {
-            return self.set_update(Some(UpdateState::Notice(NetNotice::NoRelease)));
-        }
         // slotPlus 3.4: the shelf's own look is under way: its answer comes here.
         if self.quiet_checking {
             self.quiet_checking = false;
@@ -20324,7 +20317,7 @@ impl App {
     fn quiet_update_check(&mut self) {
         let now = crate::update::now_unix();
         // A minute after slot starts, so it's not in the way of the first look round.
-        // slotPlus (GKD): there is no release for the GKD to look for.
+        // slotPlus (GKD): BasedOS is looked for only when asked.
         let ready = !crate::baseos::is_gkd()
             && matches!(self.phase, Phase::Shelf)
             && self.now() >= QUIET_CHECK_AFTER_MS
@@ -20355,6 +20348,7 @@ impl App {
                     .map(|o| match o.kind {
                         Kind::Slot => o.version.clone(),
                         Kind::BaseOs => format!("baseos {}", o.version),
+                        Kind::BasedOs => format!("basedos {}", o.version),
                     });
                 if let Some(v) = newest {
                     if self.update_notice.found(&v, crate::update::now_unix()) {
@@ -21284,11 +21278,33 @@ impl App {
                     _ => t("Updates are available"),
                 }
                 .into(),
-                String::new(),
+                // slotPlus (GKD): what it is and how big.
+                match self.update_chosen() {
+                    Some(Kind::BasedOs) => offers
+                        .iter()
+                        .find(|o| o.kind == Kind::BasedOs)
+                        .map(|o| {
+                            let mb = o.size.div_ceil(1_000_000);
+                            format!("BasedOS {}, {mb} MB", o.version)
+                        })
+                        .unwrap_or_default(),
+                    _ => String::new(),
+                },
             ),
-            UpdateState::Battery(_) => (
+            UpdateState::Battery(r) => (
                 t("Battery is low").into(),
-                t("Plug in before updating BaseOS. A installs anyway.").into(),
+                match r.kind {
+                    Kind::BasedOs => t("Plug in before updating BasedOS. A installs anyway."),
+                    _ => t("Plug in before updating BaseOS. A installs anyway."),
+                }
+                .into(),
+            ),
+            // slotPlus (GKD): only BasedOS was looked for.
+            UpdateState::UpToDate if crate::baseos::is_gkd() => (
+                tf("{name} is up to date", &[("name", "BasedOS")]),
+                crate::baseos::basedos_running()
+                    .map(|v| tf("{version} is the latest version.", &[("version", &v)]))
+                    .unwrap_or_default(),
             ),
             UpdateState::UpToDate => (
                 tf("{name} is up to date", &[("name", crate::edition::NAME)]),
@@ -21320,10 +21336,6 @@ impl App {
             UpdateState::Notice(NetNotice::NoClock) => (
                 t("Clock Not Set").into(),
                 t("Set the date and time, then try again.").into(),
-            ),
-            UpdateState::Notice(NetNotice::NoRelease) => (
-                t("No updates for the GKD yet").into(),
-                t("Update by copying a build to the card.").into(),
             ),
             UpdateState::Notice(NetNotice::NoNetwork) => {
                 (t("Not connected").into(), t("Join a Wi-Fi network first.").into())
@@ -21358,6 +21370,9 @@ impl App {
                         t("Not enough space on the card"),
                         t("Free some space, then try again."),
                     ),
+                    UpdateFail::Rejected(why) if crate::baseos::is_gkd() => {
+                        (t("BasedOS refused the update"), why.as_str())
+                    }
                     UpdateFail::Rejected(why) => (t("BaseOS refused the update"), why.as_str()),
                 };
                 (title.into(), detail.into())
@@ -21393,7 +21408,7 @@ impl App {
             }
             (Some(UpdateState::Available(offers, i)), Action::GbaDown(Btn::A)) => {
                 let r = offers[*i].clone();
-                match r.kind == Kind::BaseOs && !self.charged_to_repair() {
+                match r.kind.is_system() && !self.charged_to_repair() {
                     true => self.set_update(Some(UpdateState::Battery(r))),
                     false => self.install_update(r),
                 }
@@ -21556,7 +21571,7 @@ impl App {
                 }
                 if inserting >= INSERT_S + POWER_ON_S + UPDATE_HOLD_MS as f32 / 1000.0 {
                     match self.update_chosen() {
-                        Some(Kind::BaseOs) => self.begin_restart(),
+                        Some(k) if k.is_system() => self.begin_restart(),
                         _ => {
                             self.settle_saves();
                             self.relaunching = true;
@@ -21713,6 +21728,17 @@ impl App {
                 tex,
                 alpha: 1.0,
             });
+            // slotPlus (GKD): the version and size, under the title.
+            if let Some(&(tex, dw, dh)) = self.update_faces.get(1) {
+                out.push(Draw::Tex {
+                    x: canvas.centred(dw as f32).floor(),
+                    y: y + (h + REPAIR_GAP) as f32,
+                    w: dw as f32,
+                    h: dh as f32,
+                    tex,
+                    alpha: 1.0,
+                });
+            }
         }
         let Some([cancel, install, _]) = self.update_legends else {
             return;

@@ -383,6 +383,7 @@
   <string en="Turns Wi-Fi on or off.">Activa o desactiva el Wi-Fi.</string>
   <string en="Choose and join a Wi-Fi network.">Elige una red Wi-Fi y conéctate.</string>
   <string en="Looks for a newer slotPlus and installs it.">Busca un slotPlus más nuevo y lo instala.</string>
+  <string en="Looks for a newer BasedOS and installs it.">Busca un BasedOS más nuevo y lo instala.</string>
   <string en="Looks for a newer slotPlus, or switches to Ultra.">Busca un slotPlus más nuevo, o cambia a Ultra.</string>
   <string en="Manage the card from a browser on the same Wi-Fi.">Maneja la tarjeta desde un navegador en el mismo Wi-Fi.</string>
   <string en="Sign in to earn RetroAchievements in your games.">Entra para ganar RetroAchievements en tus juegos.</string>
@@ -635,6 +636,7 @@
   <string en="Updates are available">Hay Actualizaciones</string>
   <string en="Battery is low">Batería baja</string>
   <string en="Plug in before updating BaseOS. A installs anyway.">Conéctalo antes de actualizar BaseOS. A procede.</string>
+  <string en="Plug in before updating BasedOS. A installs anyway.">Conéctalo antes de actualizar BasedOS. A procede.</string>
   <string en="Saves stay. Core starts on its own settings.">Las partidas se quedan. Core empieza con ajustes fijos.</string>
   <string en="Could not fetch update info">No encontré la actualización</string>
   <string en="Try again later.">Inténtalo más tarde.</string>
@@ -657,6 +659,7 @@
   <string en="The update could not be read">No puedo leer la actualización</string>
   <string en="Not enough space on the card">No hay espacio en la tarjeta</string>
   <string en="Free some space, then try again.">Libera espacio y vuelve a intentarlo.</string>
+  <string en="BasedOS refused the update">BasedOS rechazó la actualización</string>
   <string en="BaseOS refused the update">BaseOS rechazó la actualización</string>
   <string en="This changes every cart on that shelf">Esto cambia todos los cartuchos de ese estante</string>
   <string en="and every cart added to it later.">y los que se añadan después.</string>
@@ -930,8 +933,6 @@
   <string en="Shader: Scanlines">Sombreador: Líneas de Escaneo</string>
   <string en="Shader: CRT">Sombreador: CRT</string>
   <string en="Shader: Curved CRT">Sombreador: CRT Curvo</string>
-  <string en="No updates for the GKD yet">Aún no hay actualizaciones para la GKD</string>
-  <string en="Update by copying a build to the card.">Actualiza copiando una versión a la tarjeta.</string>
   <string en="Turbo: Press a Button">Turbo: Pulsa un Botón</string>
   <string en="Turbo Off: A">Turbo Desactivado: A</string>
   <string en="Turbo On: A">Turbo Activado: A</string>

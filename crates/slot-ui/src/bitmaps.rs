@@ -274,6 +274,7 @@ const GB_CHIP_PNG: &[u8] = include_bytes!("../../../assets/gb_chip.png");
 const BOARD_PNG: &[u8] = include_bytes!("../../../assets/board.png");
 const UPDATE_CART_PNG: &[u8] = include_bytes!("../../../assets/update_cart.png");
 const BASEOS_CART_PNG: &[u8] = include_bytes!("../../../assets/baseos_cart.png");
+const BASEDOS_CART_PNG: &[u8] = include_bytes!("../../../assets/basedos_cart.png");
 const SOCKET_PNG: &[u8] = include_bytes!("../../../assets/socket.png");
 const CHIP_PNG: &[u8] = include_bytes!("../../../assets/chip.png");
 const SLOT_BACK_DARK_PNG: &[u8] = include_bytes!("../../../assets/slot_back_dark.png");
@@ -1075,6 +1076,12 @@ pub fn update_cart() -> &'static [u8] {
 pub fn baseos_cart() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
     load(BASEOS_CART_PNG, BOARD_W, BOARD_H, &P)
+}
+
+/// Drawn by assets/src/basedos_cart.py.
+pub fn basedos_cart() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(BASEDOS_CART_PNG, BOARD_W, BOARD_H, &P)
 }
 
 pub fn board() -> &'static [u8] {

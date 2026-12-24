@@ -238,7 +238,7 @@ fn a_version_without_slots_number_is_newer_than_every_one_with_it() {
 #[test]
 fn a_card_on_the_old_numbers_takes_the_new_ones() {
     let json = release_json("v3.4.2", slot::edition::ZIP, DIGEST);
-    let now = 1_798_000_000;
+    let now = 4_000_000_000;
     let mut fetch = |_: &str| Ok(json.clone().into_bytes());
     let UpdateEvent::Available(offers) = check_with(now, &mut fetch, slot_only("1.16.0-plus3.4.1"))
     else {
