@@ -17,7 +17,7 @@ fn android_hides_the_rows_it_cannot_serve() {
 }
 
 #[test]
-fn android_shows_general_controls_tools_and_about() {
+fn android_shows_general_controls_screen_tools_and_about() {
     use slot_ui::QuickRow;
     let d = tmp_root_with_carts(&["Emerald"]);
     let mut a = App::boot(d.path());
@@ -28,6 +28,7 @@ fn android_shows_general_controls_tools_and_about() {
         [
             QuickRow::General,
             QuickRow::Controls,
+            QuickRow::Screen,
             QuickRow::Network,
             QuickRow::About
         ]
@@ -450,6 +451,7 @@ fn android_puts_apps_between_tools_and_about() {
         [
             QuickRow::General,
             QuickRow::Controls,
+            QuickRow::Screen,
             QuickRow::Network,
             QuickRow::Apps,
             QuickRow::About

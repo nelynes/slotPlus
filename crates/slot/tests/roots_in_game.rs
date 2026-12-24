@@ -40,7 +40,8 @@ fn frames(a: &mut App, ms: u32) {
 
 #[test]
 fn settings_is_not_in_the_menu() {
-    assert!(!QuickRow::PLAY.contains(&QuickRow::Settings));
+    let (_d, a) = playing(1);
+    assert!(a.in_game_hidden().contains(&QuickRow::Settings));
 }
 
 #[test]

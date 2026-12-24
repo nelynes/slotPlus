@@ -119,10 +119,25 @@ pub enum QuickRow {
     RaSetsBadges,
     /// The game's achievement set, from the in-game menu.
     AchievementList,
+    Bezel,
+    Scale,
+    Blending,
+    /// The rows of one system's page in Settings, Screen. Which system is the app's to know.
+    SysShader,
+    SysBezel,
+    SysScale,
+    SysBlending,
+    SysPalette,
+    SysColour,
+    ScreenWs,
+    ScreenLynx,
+    ScreenPm,
+    Saturation,
+    Contrast,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 104 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 118 + cfg!(feature = "nds") as usize] = [
         QuickRow::Screen,
         QuickRow::DateTime,
         QuickRow::About,
@@ -229,6 +244,20 @@ impl QuickRow {
         QuickRow::RaSetsNone,
         QuickRow::RaSetsBadges,
         QuickRow::AchievementList,
+        QuickRow::Bezel,
+        QuickRow::Scale,
+        QuickRow::Blending,
+        QuickRow::SysShader,
+        QuickRow::SysBezel,
+        QuickRow::SysScale,
+        QuickRow::SysBlending,
+        QuickRow::SysPalette,
+        QuickRow::SysColour,
+        QuickRow::ScreenWs,
+        QuickRow::ScreenLynx,
+        QuickRow::ScreenPm,
+        QuickRow::Saturation,
+        QuickRow::Contrast,
     ];
 
     pub const MAIN: [QuickRow; 6] = [
@@ -356,14 +385,31 @@ impl QuickRow {
         QuickRow::ScSunlightUp,
     ];
 
-    pub const SCREEN: [QuickRow; 4] = [
+    pub const SCREEN: [QuickRow; 7] = [
         QuickRow::ScreenGeneral,
         QuickRow::ScreenGba,
         QuickRow::ScreenGbc,
         QuickRow::ScreenGb,
+        QuickRow::ScreenWs,
+        QuickRow::ScreenPm,
+        QuickRow::ScreenLynx,
     ];
 
-    pub const SCREEN_GENERAL: [QuickRow; 1] = [QuickRow::Brightness];
+    pub const SCREEN_GENERAL: [QuickRow; 3] = [
+        QuickRow::Brightness,
+        QuickRow::Saturation,
+        QuickRow::Contrast,
+    ];
+
+    /// One system's page on Android, where every system has the same rows.
+    pub const SCREEN_SYSTEM: [QuickRow; 6] = [
+        QuickRow::SysShader,
+        QuickRow::SysBezel,
+        QuickRow::SysScale,
+        QuickRow::SysBlending,
+        QuickRow::SysPalette,
+        QuickRow::SysColour,
+    ];
 
     pub const SCREEN_GBA: [QuickRow; 2] = [QuickRow::GbaShader, QuickRow::GbaColourCorrection];
 
@@ -375,7 +421,7 @@ impl QuickRow {
         QuickRow::GbPalette,
     ];
 
-    pub const PLAY: [QuickRow; 9 + cfg!(feature = "nds") as usize] = [
+    pub const PLAY: [QuickRow; 10] = [
         QuickRow::Resume,
         QuickRow::UndoSave,
         QuickRow::UndoLoad,
@@ -384,14 +430,16 @@ impl QuickRow {
         QuickRow::Screenshots,
         QuickRow::Guide,
         QuickRow::AchievementList,
-        #[cfg(feature = "nds")]
         QuickRow::Settings,
         QuickRow::ExitGame,
     ];
 
-    pub const PLAY_SCREEN: [QuickRow; 5] = [
+    pub const PLAY_SCREEN: [QuickRow; 8] = [
         QuickRow::Shader,
         QuickRow::Overlay,
+        QuickRow::Bezel,
+        QuickRow::Scale,
+        QuickRow::Blending,
         QuickRow::Palette,
         QuickRow::ColourCorrection,
         QuickRow::PlayBrightness,
@@ -406,8 +454,14 @@ impl QuickRow {
             QuickRow::ScreenGeneral
             | QuickRow::ScreenGba
             | QuickRow::ScreenGbc
-            | QuickRow::ScreenGb => &QuickRow::SCREEN,
-            QuickRow::Brightness => &QuickRow::SCREEN_GENERAL,
+            | QuickRow::ScreenGb
+            | QuickRow::ScreenWs
+            | QuickRow::ScreenPm
+            | QuickRow::ScreenLynx => &QuickRow::SCREEN,
+            r if QuickRow::SCREEN_SYSTEM.contains(&r) => &QuickRow::SCREEN_SYSTEM,
+            QuickRow::Brightness | QuickRow::Saturation | QuickRow::Contrast => {
+                &QuickRow::SCREEN_GENERAL
+            }
             QuickRow::PlayBrightness => &QuickRow::PLAY_SCREEN,
             QuickRow::GbaShader | QuickRow::GbaColourCorrection => &QuickRow::SCREEN_GBA,
             QuickRow::GbcShader | QuickRow::GbcColourCorrection => &QuickRow::SCREEN_GBC,
@@ -468,7 +522,10 @@ impl QuickRow {
             QuickRow::Shader
             | QuickRow::ColourCorrection
             | QuickRow::Palette
-            | QuickRow::Overlay => &QuickRow::PLAY_SCREEN,
+            | QuickRow::Overlay
+            | QuickRow::Bezel
+            | QuickRow::Scale
+            | QuickRow::Blending => &QuickRow::PLAY_SCREEN,
             _ => &QuickRow::MAIN,
         }
     }
@@ -643,9 +700,17 @@ impl QuickRow {
             | QuickRow::ShelfForget
             | QuickRow::CollPrev
             | QuickRow::CollNext => self.carousel_action().map_or("", CarouselAction::label),
-            QuickRow::Shader => "Shader",
-            QuickRow::ColourCorrection => "Color Correction",
-            QuickRow::Palette => "Palette",
+            QuickRow::Shader | QuickRow::SysShader => "Shader",
+            QuickRow::ColourCorrection | QuickRow::SysColour => "Color Correction",
+            QuickRow::Palette | QuickRow::SysPalette => "Palette",
+            QuickRow::Bezel | QuickRow::SysBezel => "Bezel",
+            QuickRow::Scale | QuickRow::SysScale => "Size",
+            QuickRow::Blending | QuickRow::SysBlending => "Frame Blending",
+            QuickRow::Saturation => "Saturation",
+            QuickRow::Contrast => "Contrast",
+            QuickRow::ScreenWs => "WonderSwan",
+            QuickRow::ScreenPm => "Pokémon mini",
+            QuickRow::ScreenLynx => "Atari Lynx",
             QuickRow::ScreenGba => "Game Boy Advance",
             QuickRow::ScreenGbc => "Game Boy Color",
             QuickRow::ScreenGb => "Game Boy",
@@ -683,6 +748,9 @@ impl QuickRow {
                 | QuickRow::ScreenGba
                 | QuickRow::ScreenGbc
                 | QuickRow::ScreenGb
+                | QuickRow::ScreenWs
+                | QuickRow::ScreenPm
+                | QuickRow::ScreenLynx
                 | QuickRow::ScreenGeneral
                 | QuickRow::Network
                 | QuickRow::Wifi
@@ -809,10 +877,15 @@ pub enum QuickValue {
     Http,
     All,
     Collections,
+    Transparent,
+    Integer,
+    Fit,
+    Mix,
+    Ghosting,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 34] = [
+    pub const ALL: [QuickValue; 39] = [
         QuickValue::On,
         QuickValue::Off,
         QuickValue::Lcd3x,
@@ -847,6 +920,11 @@ impl QuickValue {
         QuickValue::Http,
         QuickValue::All,
         QuickValue::Collections,
+        QuickValue::Transparent,
+        QuickValue::Integer,
+        QuickValue::Fit,
+        QuickValue::Mix,
+        QuickValue::Ghosting,
     ];
 
     pub const LEVELS: [QuickValue; 16] = [
@@ -881,6 +959,11 @@ impl QuickValue {
             QuickValue::Dot => "Dot",
             QuickValue::Simpletex => "Simpletex",
             QuickValue::Shimmerless => "Shimmerless",
+            QuickValue::Transparent => "Transparent",
+            QuickValue::Integer => "Whole Pixels",
+            QuickValue::Fit => "Full Height",
+            QuickValue::Mix => "Mix",
+            QuickValue::Ghosting => "Ghosting",
             QuickValue::Dark => "Dark",
             QuickValue::Light => "Light",
             QuickValue::Show => "Show",
@@ -1463,6 +1546,9 @@ pub struct QuickMenu<'a> {
     pub ground: Option<MenuGround>,
     pub palette: Option<[(TexId, u32, u32); 2]>,
     pub overlay: Option<[(TexId, u32, u32); 2]>,
+    /// The names of the shader and the bezel picked from the card.
+    pub shader: Option<[(TexId, u32, u32); 2]>,
+    pub bezel: Option<[(TexId, u32, u32); 2]>,
     pub bound: Option<&'a [Option<FacePair>]>,
     pub description: Option<(TexId, u32, u32)>,
     pub over_game: bool,
@@ -1542,7 +1628,13 @@ impl QuickMenu<'_> {
                 QuickRow::RaSetsFound => self.achievements[5].map(|c| c[1]),
                 QuickRow::RaSetsNone => self.achievements[6].map(|c| c[1]),
                 QuickRow::RaSetsBadges => self.achievements[7].map(|c| c[1]),
-                QuickRow::Palette | QuickRow::GbPalette => self.palette.map(|c| c[lit as usize]),
+                QuickRow::Shader | QuickRow::SysShader if self.shader.is_some() => {
+                    self.shader.map(|c| c[lit as usize])
+                }
+                QuickRow::Bezel | QuickRow::SysBezel => self.bezel.map(|c| c[lit as usize]),
+                QuickRow::Palette | QuickRow::SysPalette | QuickRow::GbPalette => {
+                    self.palette.map(|c| c[lit as usize])
+                }
                 QuickRow::Overlay => self.overlay.map(|c| c[lit as usize]),
                 _ if row.binds() => self
                     .bound
@@ -1646,6 +1738,7 @@ fn scrolls(page: &[QuickRow]) -> bool {
         &QuickRow::SHORTCUTS,
         &QuickRow::GENERAL,
         &QuickRow::PLAY_SCREEN,
+        &QuickRow::SCREEN,
     ]
     .contains(&page)
 }

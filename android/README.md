@@ -52,6 +52,19 @@ close to it so new upstream work can be merged.
   game made to be held on its side fills the screen that way, and SELECT stands it up.
   `Config/lynx_rotation.txt` can say how a game is turned, as in slotPlus. The core is Beetle Lynx,
   built from `cores/lynx`.
+- **Picture:** Settings → Screen has a page for each system with games on the card: Shader, Bezel,
+  Size, Frame Blending, Palette and Color Correction, with Saturation and Contrast for the whole
+  screen under General. The same page is under Settings in a game's menu. There, holding SELECT for
+  3 seconds gives the game settings of its own, and again drops them. They are in
+  `Config/game_screen/<system>/<game>.txt`.
+- **RetroArch shaders:** GLSL presets (`.glslp`, or a single `.glsl`) in `Shaders`, or in
+  `Shaders/<system>` for one system, come after slot's own in the Shader setting. The newer
+  `.slangp` ones need a compiler slot doesn't have. `crates/slot-gfx/src/chain.rs` runs them, and
+  `cargo run -p slot-gfx --features host --example shader_check -- picture.png out preset...` tries
+  presets on a computer. Of the 623 in https://github.com/libretro/glsl-shaders, 547 draw there.
+  The rest have mistakes that OpenGL ES doesn't let through, or need textures that aren't PNGs. A
+  preset that can't be drawn says so in the menu, and the game shows without one. `Logs/slot.log` has why.
+- **Bezels:** PNGs in `Bezels/<system>`. `card/Bezels/README.txt` has the sizes.
 - **RetroAchievements:** Settings → Tools → RetroAchievements takes a username and password, and
   Download Achievement Sets gets the sets for the games on the card. Every system
   earns, in casual mode, on either core and offline too. A gold trophy on the shelf marks a game with

@@ -34,10 +34,10 @@ jobs:
           set -eu
           cargo test --no-fail-fast -p slot --no-default-features --features android \
             --test android_app --test android_device --test android_input --test android_root \
-            --test unsupported --test quick_menu --test web_install --test ws_video --test pm_video --test lynx_video \
+            --test unsupported --test quick_menu --test web_install --test ws_video --test pm_video --test lynx_video --test screen_settings \
             --test server_files --test server_games
           cargo test --no-fail-fast -p slot-android
-          cargo test --no-fail-fast -p slot-store --test scan --test ws --test platform --test core
+          cargo test --no-fail-fast -p slot-store --lib --test scan --test ws --test platform --test core
           cargo test --no-fail-fast -p slot-retro --test wonderswan
           cargo test --no-fail-fast -p slot-power --test android
           cargo test --no-fail-fast -p slot-ui --test sticker --test ws_cart --test pm_cart --test lynx_cart --test chrome

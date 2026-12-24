@@ -21,6 +21,11 @@ pub fn wallpaper_face(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
     art::cover(path, w, h)
 }
 
+/// A bezel from the card, the size of the whole screen.
+pub fn game_bezel_face(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
+    art::cover(path, w, h)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BezelArt {
     Default,

@@ -78,6 +78,8 @@ pub struct Frontend {
     quick_romm: [QuickClock; 4],
     networks: crate::network_faces::NetworkSync,
     quick_palette: QuickPalette,
+    card_shader: ShaderSync,
+    screen_names: [QuickName; 2],
     wallpaper: WallpaperSync,
     picking_faces: PickingSync,
     game_bezel: BezelSync,
@@ -107,6 +109,22 @@ struct QuickPalette {
     dim: Option<TexId>,
     lit: Option<TexId>,
     shown: &'static str,
+}
+
+#[derive(Default)]
+struct ShaderSync {
+    /// The shader from the card that was asked for, and when.
+    want: Option<(String, std::time::Instant)>,
+    loaded: bool,
+}
+
+/// The faces of a name shown in the menu that isn't one of the fixed ones.
+#[derive(Default)]
+struct QuickName {
+    dim: Option<TexId>,
+    lit: Option<TexId>,
+    faces: Option<slot_ui::FacePair>,
+    shown: String,
 }
 
 type BezelImage = (Console, BezelPick, Option<BezelArt>, (u32, u32));
@@ -667,6 +685,8 @@ impl Frontend {
             quick_romm: Default::default(),
             networks: Default::default(),
             quick_palette: QuickPalette::default(),
+            card_shader: ShaderSync::default(),
+            screen_names: Default::default(),
             wallpaper: WallpaperSync::default(),
             picking_faces: PickingSync::default(),
             game_bezel: BezelSync::default(),
@@ -1035,6 +1055,18 @@ impl Frontend {
             .map(|v| v.map(&mut up))
             .collect();
         let descriptions = faces.descriptions.map(&mut up);
+        let scope = [
+            slot_ui::quick_description_face(&[
+                "Changes affect every game on this system.",
+                "Hold SELECT to change this game only.",
+            ]),
+            slot_ui::quick_description_face(&[
+                "Changes affect this game only.",
+                "Hold SELECT to follow the system again.",
+            ]),
+        ]
+        .map(&mut up);
+
         let mut pack_legend = |faces: [UndoFace; 8]| {
             faces.map(|f| {
                 let (tex, w, _) = up(f);
@@ -1075,6 +1107,7 @@ impl Frontend {
         app.set_reset_faces(reset);
         app.set_delete_faces(delete);
         app.set_delete_shot_faces(delete_shot);
+        app.set_scope_faces(scope);
         app.set_quick_menu_faces(QuickMenuFaces {
             labels,
             pointer,
@@ -1228,6 +1261,8 @@ impl Frontend {
     fn prepare(&mut self, compositor: &mut Compositor) -> bool {
         compositor.set_blue_light(self.session.app().blue_light());
         compositor.set_dim(self.session.app().dim());
+        compositor.set_saturation(self.session.app().saturation());
+        compositor.set_contrast(self.session.app().contrast());
         compositor.set_screen_effect(self.session.app().screen_effect());
         compositor.set_lcd(self.session.app().lcd());
         compositor.set_frame_blend(self.session.app().frame_blend());
@@ -1301,6 +1336,8 @@ impl Frontend {
         );
         self.networks.sync(self.session.app_mut(), compositor);
         sync_quick_palette(self.session.app_mut(), compositor, &mut self.quick_palette);
+        sync_screen_names(self.session.app_mut(), compositor, &mut self.screen_names);
+        sync_card_shader(self.session.app_mut(), compositor, &mut self.card_shader);
         sync_wallpaper(self.session.app_mut(), compositor, &mut self.wallpaper);
         sync_picking(self.session.app_mut(), compositor, &mut self.picking_faces);
         sync_game_bezel(self.session.app_mut(), compositor, &mut self.game_bezel);
@@ -2096,13 +2133,20 @@ fn bezel_key(pick: &BezelPick, art: Option<BezelArt>, last: Option<BezelArt>) ->
 fn sync_game_bezel(app: &mut App, compositor: &mut Compositor, state: &mut BezelSync) {
     let platform = app.playing_platform();
     let pick = app.resolved_bezel(platform);
-    let (w, h) = app.game_bezel_size();
+    let (w, h) = match pick {
+        BezelPick::File(_) => app.overlay_frame(),
+        _ => app.game_bezel_size(),
+    };
     let last = state.image.as_ref().and_then(|image| image.2);
     let art = bezel_key(&pick, app.bezel_art(), last);
     let shown = (platform, pick, art, (w, h));
     if state.image.as_ref() != Some(&shown) {
         let rgba = match &shown.1 {
             BezelPick::None => None,
+            BezelPick::File(name) => app
+                .root()
+                .map(|root| crate::card_files::bezel_path(root, platform, name))
+                .and_then(|path| slot_ui::game_bezel_face(&path, w, h)),
             BezelPick::Default => shown
                 .2
                 .and_then(|kind| default_game_bezel_face(platform == Console::Gbc, kind, w, h)),
@@ -2468,6 +2512,71 @@ fn sync_quick_palette(app: &mut App, compositor: &mut Compositor, state: &mut Qu
     let [dim, lit] = quick_value_pair(compositor, &mut state.dim, &mut state.lit, text);
     app.set_quick_palette_faces(dim, lit);
     state.shown = text;
+}
+
+/// The names of a shader and a bezel from the card, for the page that shows them.
+fn sync_screen_names(app: &mut App, compositor: &mut Compositor, names: &mut [QuickName; 2]) {
+    if app.in_game_menu().is_none() && app.quick_menu().is_none() {
+        return;
+    }
+    let (shader, bezel) = app.screen_file_labels();
+    let faces = [shader.unwrap_or_default(), bezel];
+    let [shader, bezel] = [0, 1].map(|i| {
+        let (state, text) = (&mut names[i], &faces[i]);
+        if text.is_empty() {
+            return None;
+        }
+        if state.shown != *text {
+            let pair = quick_value_pair(compositor, &mut state.dim, &mut state.lit, text);
+            state.faces = Some(pair);
+            state.shown = text.clone();
+        }
+        state.faces
+    });
+    app.set_screen_file_faces(shader, bezel);
+}
+
+/// How long a shader from the card stays picked in the menu before it is built, so that going
+/// through a long list doesn't build every one.
+const SHADER_SETTLE: std::time::Duration = std::time::Duration::from_millis(250);
+
+fn sync_card_shader(app: &mut App, compositor: &mut Compositor, state: &mut ShaderSync) {
+    if let (Some(why), Some((name, _))) = (compositor.take_shader_error(), &state.want) {
+        app.card_shader_failed(name, &why);
+    }
+    let Some(name) = app.card_shader() else {
+        if state.want.take().is_some() {
+            compositor.set_shader_chain(None);
+        }
+        return;
+    };
+    if state.want.as_ref().is_none_or(|(want, _)| *want != name) {
+        compositor.set_shader_chain(None);
+        state.want = Some((name.clone(), std::time::Instant::now()));
+        state.loaded = false;
+    }
+    let Some((_, since)) = &state.want else {
+        return;
+    };
+    if state.loaded || (app.in_game_menu().is_some() && since.elapsed() < SHADER_SETTLE) {
+        return;
+    }
+    state.loaded = true;
+    let Some(root) = app.root() else {
+        return;
+    };
+    let path = crate::card_files::shader_path(root, &name);
+    let started = std::time::Instant::now();
+    match slot_gfx::ShaderChain::load(&path, &crate::overlay::decode_rgba) {
+        Ok(chain) => {
+            eprintln!(
+                "slot: shader {name}: built in {} ms",
+                started.elapsed().as_millis()
+            );
+            compositor.set_shader_chain(Some(chain));
+        }
+        Err(why) => app.card_shader_failed(&name, &why),
+    }
 }
 
 const BUNDLED_LOGO: &[u8] = include_bytes!("../../../card/System/bootlogo.bmp");

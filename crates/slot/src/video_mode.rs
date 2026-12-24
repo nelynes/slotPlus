@@ -52,9 +52,10 @@ pub fn picture_for(
     }
     if matches!(platform, Platform::Ws | Platform::Pm | Platform::Lynx) {
         let crop = centred(platform.picture(), platform.buffer());
-        return match mode {
-            VideoMode::Actual => (Sizing::Integer, crop),
-            VideoMode::Stretch => (Sizing::Panel, crop),
+        return match (mode, scale) {
+            (VideoMode::Actual, Scale::SpFrame) => (Sizing::Integer, crop),
+            (VideoMode::Actual, Scale::Fit) => (Sizing::Fit, crop),
+            (VideoMode::Stretch, _) => (Sizing::Panel, crop),
         };
     }
     let (w, h) = platform.picture();

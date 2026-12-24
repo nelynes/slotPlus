@@ -128,7 +128,16 @@ impl GamePass {
     }
 
     pub fn picture_out(&self) -> [f32; 4] {
-        let (rx, ry, rw, rh) = placed_in(self.frame(), self.layout);
+        self.picture_within(self.frame())
+    }
+
+    /// Where the picture is with the screen fully on and no footer.
+    pub fn picture_rect(&self) -> [f32; 4] {
+        self.picture_within((0.0, 0.0, OUT_W as f32, OUT_H as f32))
+    }
+
+    fn picture_within(&self, frame: (f32, f32, f32, f32)) -> [f32; 4] {
+        let (rx, ry, rw, rh) = placed_in(frame, self.layout);
         let [sx, sy, sw, sh] = self.src;
         let [p0, q0, p1, q1] = self.pic;
         let (u0, v0) = (p0.max(sx), q0.max(sy));
@@ -256,12 +265,35 @@ impl GamePass {
             }
             _ => self.src,
         };
+        self.draw_source(self.shown(), quad, src, self.size, self.pic, self.layout);
+    }
+
+    /// The game's texture as it is shown, blended frames and all, and the part of it that is
+    /// the picture, both as fractions and in pixels.
+    pub fn picture(&self) -> (gl::types::GLuint, [f32; 4], (u32, u32)) {
+        let [sx, sy, sw, sh] = self.src;
+        let [p0, q0, p1, q1] = self.pic;
+        let (u0, v0) = (p0.max(sx), q0.max(sy));
+        let (u1, v1) = (p1.min(sx + sw), q1.min(sy + sh));
+        let part = [u0, v0, u1 - u0, v1 - v0];
+        let px = |of: f32, size: u32| ((of * size as f32).round() as u32).max(1);
+        let size = (px(part[2], self.size.0), px(part[3], self.size.1));
+        (self.shown(), part, size)
+    }
+
+    fn shown(&self) -> gl::types::GLuint {
         let game = self.game[self.at];
-        let shown = match self.blend {
+        match self.blend {
             FrameBlend::Off => game,
             FrameBlend::Mix | FrameBlend::Ghosting => self.ghost.texture().unwrap_or(game),
-        };
-        self.draw_source(shown, quad, src, self.size, self.pic, self.layout);
+        }
+    }
+
+    /// Draws the picture as a shader from the card made it, where the plain one would be.
+    pub fn draw_made(&self, tex: gl::types::GLuint, quad: &Quad) {
+        let rect = self.picture_rect();
+        let (size, mode) = ((1, 1), ScreenEffect::None.mode());
+        self.draw_mode(tex, quad, WHOLE_TEXTURE, size, WHOLE_TEXTURE, rect, mode);
     }
 
     /// Draws a saved still, which is always `SRC_W` by `SRC_H`. One that isn't the size of the
@@ -286,6 +318,20 @@ impl GamePass {
         pic: [f32; 4],
         layout: [f32; 4],
     ) {
+        self.draw_mode(tex, quad, src, size, pic, layout, self.effect.mode());
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_mode(
+        &self,
+        tex: gl::types::GLuint,
+        quad: &Quad,
+        src: [f32; 4],
+        size: (u32, u32),
+        pic: [f32; 4],
+        layout: [f32; 4],
+        mode: f32,
+    ) {
         let (x, y, w, h) = placed_in(self.frame(), layout);
         let bright = screen_brightness(self.power);
         // The footer covers the bottom of a full-frame picture. Keep the part that sat above
@@ -300,7 +346,7 @@ impl GamePass {
             gl::Uniform4f(self.u_rect, x, y, w, h);
             gl::Uniform4f(self.u_uv, src[0], src[1], src[2], src[3]);
             gl::Uniform1f(self.u_bright, bright);
-            gl::Uniform1f(self.u_mode, self.effect.mode());
+            gl::Uniform1f(self.u_mode, mode);
             gl::Uniform1f(self.u_paper_size, self.paper_size);
             gl::Uniform2f(self.u_fbo, self.fbo_scale[0], self.fbo_scale[1]);
             gl::Uniform4f(self.u_pic, pic[0], pic[1], pic[2], pic[3]);

@@ -53,8 +53,8 @@ mod toast;
 pub use art::decode as decode_png;
 pub use backdrop::{
     blur_background, blur_background_at, default_background, default_background_at,
-    default_game_bezel_face, draw_backdrop, draw_ground, reference_ground_covers, wallpaper_face,
-    BezelArt, SLOT_BLUR_WALLPAPER_PNG, SLOT_WALLPAPER_PNG,
+    default_game_bezel_face, draw_backdrop, draw_ground, game_bezel_face, reference_ground_covers,
+    wallpaper_face, BezelArt, SLOT_BLUR_WALLPAPER_PNG, SLOT_WALLPAPER_PNG,
 };
 pub use barcode::{code39, CODE39_NARROW, CODE39_WIDE};
 pub use battery::{draw_gauge, Gauge, BOLT_PX, GAUGE_H, GAUGE_W, WALL};
@@ -140,7 +140,7 @@ pub use quick_menu::{
     picking_legend_faces, print_stop_legend, prompt_legends, quick_description_face,
     quick_label_face, quick_legend_faces, quick_pointer_face, quick_row_top, quick_row_top_at,
     quick_scroll, quick_value_face, quick_warning_value_face, quick_window, ra_refresh_legend,
-    repair_legends, studio_legend, update_legends, visible_rows, MenuGround, QuickMenu,
+    repair_legends, studio_legend, update_legends, visible_rows, FacePair, MenuGround, QuickMenu,
     QuickMenuFaces, QuickRow, QuickScroll, QuickValue, StudioGlyph, QUICK_EDGE, QUICK_LABEL_X,
     QUICK_PITCH, QUICK_VISIBLE,
 };

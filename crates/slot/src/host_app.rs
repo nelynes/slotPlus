@@ -24,9 +24,14 @@ struct Slot {
 
 impl Slot {
     fn new() -> Self {
+        let mut frontend = Frontend::boot(Box::new(SimPlatform::new()));
+        // Shows the Android version's menus on a computer.
+        if std::env::var_os("SLOT_ANDROID").is_some() {
+            frontend.app_mut().set_on_android(true);
+        }
         Slot {
             gfx: None,
-            frontend: Frontend::boot(Box::new(SimPlatform::new())),
+            frontend,
             input: HostInput::new(),
             ds: None,
             pointer: None,

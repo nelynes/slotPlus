@@ -21,12 +21,27 @@ fn a_level_picture_is_four_panel_pixels_a_pixel() {
     let (sizing, crop) = picture_for(
         Platform::Ws,
         VideoMode::Actual,
-        Scale::Fit,
+        Scale::SpFrame,
         Stretch::Classic,
     );
     assert_eq!(texels(crop), [0.0, 40.0, 224.0, 144.0]);
     let layout = game_layout(PANEL, Platform::Ws.picture(), sizing);
     assert_eq!(on_panel(layout.rect), [32.0, 32.0, 896.0, 576.0]);
+}
+
+#[test]
+fn a_level_picture_at_full_height_is_as_wide_as_the_panel() {
+    let (sizing, crop) = picture_for(
+        Platform::Ws,
+        VideoMode::Actual,
+        Scale::Fit,
+        Stretch::Classic,
+    );
+    assert_eq!(texels(crop), [0.0, 40.0, 224.0, 144.0]);
+    let layout = game_layout(PANEL, Platform::Ws.picture(), sizing);
+    let [x, _, w, h] = on_panel(layout.rect);
+    assert_eq!((x, w), (0.0, 960.0));
+    assert!((w / h - 224.0 / 144.0).abs() < 0.005, "{w}x{h}");
 }
 
 #[test]

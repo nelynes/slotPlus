@@ -5,11 +5,14 @@ use crate::config::CONFIG_DIR;
 use crate::core::Core;
 use crate::gb_palette::{GbColors, GbPalette};
 use crate::platform::Platform;
+use crate::screen_pick::Screens;
 use crate::zone::Zone;
 
 pub const BRIGHTNESS_MAX: u8 = 9;
 pub const DIM_MAX: u8 = 6;
 pub const BLUE_LIGHT_MAX: u8 = 9;
+pub const SATURATION_MAX: u8 = 9;
+pub const CONTRAST_MAX: u8 = 9;
 pub const SUNLIGHT_MAX: u8 = 10;
 pub const VOLUME_MAX: u8 = 100;
 
@@ -175,6 +178,8 @@ pub enum BezelPick {
     #[default]
     None,
     Default,
+    /// A PNG in the system's folder in `Bezels`.
+    File(String),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -182,6 +187,21 @@ pub enum Scale {
     #[default]
     SpFrame,
     Fit,
+}
+
+impl Scale {
+    pub fn name(self) -> &'static str {
+        match self {
+            Scale::SpFrame => "integer",
+            Scale::Fit => "fit",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Scale> {
+        [Scale::SpFrame, Scale::Fit]
+            .into_iter()
+            .find(|s| s.name() == name)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -247,6 +267,10 @@ pub struct SlotState {
     pub shelf_mode: ShelfMode,
     pub collection: Option<String>,
     pub gba_video: bool,
+    /// The colour's strength and the contrast of the whole screen, on Android.
+    pub saturation: u8,
+    pub contrast: u8,
+    pub screens: Screens,
 }
 
 impl SlotState {
@@ -313,6 +337,8 @@ pub enum Shader {
     Dot,
     Simpletex,
     Shimmerless,
+    /// An unlit Game Boy screen, with the backing showing through its light pixels.
+    Transparent,
 }
 
 impl Shader {
@@ -332,6 +358,23 @@ impl Shader {
         Shader::Shimmerless,
     ];
 
+    /// The shaders a system can pick on a panel of any shape.
+    pub fn choices(platform: Platform) -> &'static [Shader] {
+        const UNLIT: [Shader; 6] = [
+            Shader::Off,
+            Shader::Lcd3x,
+            Shader::Grid,
+            Shader::Simpletex,
+            Shader::Shimmerless,
+            Shader::Transparent,
+        ];
+        match platform.hardware() {
+            Platform::Gb | Platform::Gbc | Platform::Pm => &UNLIT,
+            Platform::Ws => &Shader::GB,
+            _ => &Shader::GBA,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Shader::Off => "off",
@@ -340,6 +383,7 @@ impl Shader {
             Shader::Dot => "dot",
             Shader::Simpletex => "simpletex",
             Shader::Shimmerless => "shimmerless",
+            Shader::Transparent => "transparent",
         }
     }
 
@@ -351,6 +395,7 @@ impl Shader {
             Shader::Dot,
             Shader::Simpletex,
             Shader::Shimmerless,
+            Shader::Transparent,
         ]
         .into_iter()
         .find(|s| s.name() == name)
@@ -361,7 +406,7 @@ impl Shader {
     }
 }
 
-fn step<T: Copy + PartialEq>(choices: &[T], from: T, right: bool) -> T {
+pub(crate) fn step<T: Copy + PartialEq>(choices: &[T], from: T, right: bool) -> T {
     let n = choices.len();
     let at = choices.iter().position(|c| *c == from).unwrap_or(0);
     choices[if right {
@@ -411,6 +456,9 @@ impl Default for SlotState {
             shelf_mode: ShelfMode::All,
             collection: None,
             gba_video: false,
+            saturation: 0,
+            contrast: 0,
+            screens: Screens::default(),
         }
     }
 }
@@ -522,6 +570,13 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
         s.collection.as_deref().unwrap_or("")
     ));
     text.push_str(&format!("gba_video={}\n", s.gba_video as u8));
+    if s.saturation > 0 {
+        text.push_str(&format!("saturation={}\n", s.saturation));
+    }
+    if s.contrast > 0 {
+        text.push_str(&format!("contrast={}\n", s.contrast));
+    }
+    text.push_str(&s.screens.text());
     atomic_write(&state_path(root), text.as_bytes())?;
     write_list(root, RECENTS_FILE, &s.recents)?;
     write_list(root, FAVORITES_FILE, &s.favorites)
@@ -565,6 +620,9 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shelf_mode = None;
     let mut collection = None;
     let mut gba_video = None;
+    let mut saturation = None;
+    let mut contrast = None;
+    let mut screens = Screens::default();
     for line in text.lines().filter(|l| !l.is_empty()) {
         let Some((key, value)) = line.split_once('=') else {
             continue;
@@ -607,7 +665,9 @@ fn parse(text: &str) -> Option<SlotState> {
             "gba_video" => gba_video = flag(value),
             "shader_gb" => shader_gb = Shader::parse(value).filter(|s| Shader::GB.contains(s)),
             "shader_gbc" => shader_gbc = Shader::parse(value).filter(|s| Shader::GB.contains(s)),
-            _ => {}
+            "saturation" => saturation = level(value, SATURATION_MAX),
+            "contrast" => contrast = level(value, CONTRAST_MAX),
+            _ => screens.take(key, value),
         }
     }
     let cart = cart?;
@@ -659,6 +719,9 @@ fn parse(text: &str) -> Option<SlotState> {
         shelf_mode: shelf_mode.unwrap_or(fallback.shelf_mode),
         collection,
         gba_video: gba_video.unwrap_or(false),
+        saturation: saturation.unwrap_or(0),
+        contrast: contrast.unwrap_or(0),
+        screens,
     })
 }
 

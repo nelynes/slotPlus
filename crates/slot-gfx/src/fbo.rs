@@ -1,3 +1,4 @@
+use crate::chain::ShaderChain;
 use crate::draw::{Draw, Sprites, TexId};
 use crate::grade::{blue_light_gain, contrast_boost, dim_gain, saturation_boost};
 use crate::pipeline::GamePass;
@@ -27,6 +28,8 @@ pub struct Compositor {
     quad: Quad,
     game: GamePass,
     sprites: Sprites,
+    chain: Option<ShaderChain>,
+    chain_error: Option<String>,
     game_bezel: Option<TexId>,
     overlay: Option<crate::overlay::Overlay>,
     overlay_pass: crate::overlay::OverlayPass,
@@ -86,6 +89,8 @@ impl Compositor {
                 quad: Quad::new(),
                 game: GamePass::new()?,
                 sprites: Sprites::new()?,
+                chain: None,
+                chain_error: None,
                 game_bezel: None,
                 overlay: None,
                 overlay_pass: crate::overlay::OverlayPass::new()?,
@@ -98,10 +103,38 @@ impl Compositor {
 
     pub fn upload_game(&mut self, xrgb8888: &[u8]) {
         self.game.upload(xrgb8888, &self.quad);
+        if let Some(chain) = &mut self.chain {
+            chain.new_frame();
+        }
+    }
+
+    /// Draw the game through a shader from the card, or with slot's own effect.
+    pub fn set_shader_chain(&mut self, chain: Option<ShaderChain>) {
+        self.chain = chain;
+    }
+
+    /// Why the last chain was dropped, once.
+    pub fn take_shader_error(&mut self) -> Option<String> {
+        self.chain_error.take()
     }
 
     pub fn draw_game(&mut self) {
-        self.game.draw(&self.quad);
+        let made = self.chain.as_mut().map(|chain| {
+            let (tex, part, size) = self.game.picture();
+            let [_, _, w, h] = self.game.picture_rect();
+            let [sx, sy] = self.game.fbo_scale();
+            let out = ((w * sx).round() as u32, (h * sy).round() as u32);
+            chain.draw(tex, part, size, (out.0.max(1), out.1.max(1)))
+        });
+        match made {
+            Some(Ok(tex)) => self.game.draw_made(tex, &self.quad),
+            Some(Err(e)) => {
+                self.chain = None;
+                self.chain_error = Some(e.to_string());
+                self.game.draw(&self.quad);
+            }
+            None => self.game.draw(&self.quad),
+        }
     }
 
     pub fn draw_list(&mut self, items: &[Draw]) {
@@ -111,7 +144,7 @@ impl Compositor {
                 Draw::Game => {
                     self.sprites.draw(&items[from..i], &self.quad);
                     self.draw_placeholder_bezel();
-                    self.game.draw(&self.quad);
+                    self.draw_game();
                     self.draw_overlay();
                     self.draw_game_bezel();
                 }

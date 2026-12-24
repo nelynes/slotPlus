@@ -86,11 +86,19 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     assert_eq!(
         QuickRow::SCREEN.map(QuickRow::label),
-        ["General", "Game Boy Advance", "Game Boy Color", "Game Boy"]
+        [
+            "General",
+            "Game Boy Advance",
+            "Game Boy Color",
+            "Game Boy",
+            "WonderSwan",
+            "Pokémon mini",
+            "Atari Lynx"
+        ]
     );
     assert_eq!(
         QuickRow::SCREEN_GENERAL.map(QuickRow::label),
-        ["Brightness"]
+        ["Brightness", "Saturation", "Contrast"]
     );
     assert_eq!(
         QuickRow::SCREEN_GBA.map(QuickRow::label),
@@ -149,6 +157,9 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::RaPassword,
             QuickRow::RaDownload,
             QuickRow::AchievementList,
+            QuickRow::ScreenWs,
+            QuickRow::ScreenLynx,
+            QuickRow::ScreenPm,
         ]
     );
     for page in [
@@ -163,6 +174,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
         &QuickRow::SCREEN_GBA[..],
         &QuickRow::SCREEN_GBC[..],
         &QuickRow::SCREEN_GB[..],
+        &QuickRow::SCREEN_SYSTEM[..],
     ] {
         for &row in page {
             assert_eq!(row.page(), page, "{row:?}");
@@ -225,6 +237,11 @@ fn the_values_read_as_the_menu_prints_them() {
             "HTTP",
             "All",
             "Collections",
+            "Transparent",
+            "Whole Pixels",
+            "Full Height",
+            "Mix",
+            "Ghosting",
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);

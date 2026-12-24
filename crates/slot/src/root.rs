@@ -91,10 +91,34 @@ pub fn ensure(root: &Path) {
         };
         let _ = std::fs::create_dir_all(dir);
     }
+    if cfg!(target_os = "android") {
+        give_picture_folders(root);
+    }
     move_label_cache(root);
     crate::romm::install::sweep(root);
     if let Err(e) = slot_store::move_config(root) {
         eprintln!("slot: config: {e}");
+    }
+}
+
+/// The folders for bezels and shaders, each with a note on what goes in it.
+pub fn give_picture_folders(root: &Path) {
+    for (folder, note) in [
+        (
+            crate::card_files::BEZELS,
+            include_str!("../../../card/Bezels/README.txt"),
+        ),
+        (
+            crate::card_files::SHADERS,
+            include_str!("../../../card/Shaders/README.txt"),
+        ),
+    ] {
+        let folder = root.join(folder);
+        let _ = std::fs::create_dir_all(&folder);
+        let file = folder.join("README.txt");
+        if !file.exists() {
+            let _ = std::fs::write(file, note);
+        }
     }
 }
 

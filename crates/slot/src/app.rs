@@ -50,6 +50,8 @@ use slot_store::{
 
 pub const RECORDING: &str = "Recording";
 
+mod screens;
+
 fn hide_empty_pages(mut hidden: Vec<QuickRow>) -> Vec<QuickRow> {
     loop {
         let empty: Vec<QuickRow> = QuickRow::ALL
@@ -817,6 +819,7 @@ pub struct App {
     wifi_boot_blocked: bool,
     wifi_probe: Option<(PathBuf, Millis)>,
     on_android: bool,
+    screens: screens::ScreenSettings,
     core_stale: bool,
     studio_saving: Option<String>,
     studio_write: Option<(std::thread::JoinHandle<bool>, Box<crate::studio::Studio>)>,
@@ -1071,6 +1074,7 @@ impl App {
             wifi_boot_blocked: false,
             wifi_probe: None,
             on_android: false,
+            screens: Default::default(),
             core_stale: false,
             studio_saving: None,
             studio_write: None,
@@ -2704,6 +2708,7 @@ impl App {
         if self.playing_platform() == Platform::Nds {
             hidden.extend([QuickRow::Shader, QuickRow::ColourCorrection]);
         }
+        self.hide_play_screen_rows(&mut hidden);
         if !self.has_states || self.link_active() {
             hidden.push(QuickRow::States);
         }
@@ -2791,10 +2796,6 @@ impl App {
         Some(ShotDir::new(root, self.platform, cart))
     }
 
-    pub fn gb_colors_label(&self) -> &'static str {
-        self.state.gb_colors().label()
-    }
-
     pub fn set_quick_palette_faces(&mut self, dim: (TexId, u32, u32), lit: (TexId, u32, u32)) {
         self.quick_palette_faces = Some([dim, lit]);
     }
@@ -2820,6 +2821,20 @@ impl App {
 
     pub fn quick_value(&self, row: QuickRow) -> Option<QuickValue> {
         match row {
+            QuickRow::Shader | QuickRow::ColourCorrection if self.on_android => {
+                self.screen_value(row)
+            }
+            QuickRow::Bezel
+            | QuickRow::Scale
+            | QuickRow::Blending
+            | QuickRow::SysShader
+            | QuickRow::SysBezel
+            | QuickRow::SysScale
+            | QuickRow::SysBlending
+            | QuickRow::SysPalette
+            | QuickRow::SysColour
+            | QuickRow::Saturation
+            | QuickRow::Contrast => self.screen_value(row),
             QuickRow::Shader | QuickRow::ColourCorrection | QuickRow::PlayBrightness => {
                 self.quick_value(self.playing_row(row))
             }
@@ -2894,6 +2909,9 @@ impl App {
             | QuickRow::ScreenGba
             | QuickRow::ScreenGbc
             | QuickRow::ScreenGb
+            | QuickRow::ScreenWs
+            | QuickRow::ScreenPm
+            | QuickRow::ScreenLynx
             | QuickRow::Overlay
             | QuickRow::General
             | QuickRow::ShelfPrev
@@ -3000,13 +3018,6 @@ impl App {
         let port = self.romm.port.map(|p| p.to_string()).unwrap_or_default();
         let status = self.romm_note.clone().unwrap_or("Paired".to_string());
         [row, server, port, status]
-    }
-
-    pub fn resolved_bezel(&self, platform: Platform) -> BezelPick {
-        match (platform, self.overlay_file(platform)) {
-            (Platform::Gb | Platform::Gbc, None) => BezelPick::Default,
-            _ => BezelPick::None,
-        }
     }
 
     fn overlay_file(&self, platform: Platform) -> Option<PathBuf> {
@@ -3136,7 +3147,8 @@ impl App {
     }
 
     pub fn shown_game_bezel(&self) -> Option<TexId> {
-        if self.picture_fills() || self.table_panel() {
+        // A bezel is cut for a picture lying level.
+        if self.picture_fills() || self.table_panel() || self.turned() {
             return None;
         }
         if self.resolved_bezel(self.playing_platform()) == BezelPick::Default
@@ -3394,6 +3406,7 @@ impl App {
                 QuickRow::Screen,
             ]);
         }
+        self.hide_screen_rows(&mut hidden);
         hidden.extend([QuickRow::ControlsShelf, QuickRow::ControlsCollections]);
         if !self.server_allowed() {
             hidden.push(QuickRow::Server);
@@ -3755,10 +3768,7 @@ impl App {
     }
 
     fn scale_of(&self, platform: Platform) -> Scale {
-        match platform {
-            Platform::Gb | Platform::Gbc => Scale::SpFrame,
-            _ => Scale::Fit,
-        }
+        self.screen_pick(platform).scale
     }
 
     fn stretch_of(&self, platform: Platform) -> Stretch {
@@ -4356,15 +4366,6 @@ impl App {
         }
     }
 
-    pub fn screen_shader(&self) -> Shader {
-        match self.playing_platform() {
-            Platform::Gba | Platform::Gbav | Platform::Ws | Platform::Lynx => Shader::Lcd3x,
-            #[cfg(feature = "nds")]
-            Platform::Nds => Shader::Off,
-            Platform::Gb | Platform::Gbc | Platform::Pm => Shader::Simpletex,
-        }
-    }
-
     pub fn screen_effect(&self) -> slot_gfx::ScreenEffect {
         use slot_gfx::ScreenEffect;
         match self.screen_shader() {
@@ -4376,6 +4377,7 @@ impl App {
             Shader::Dot => ScreenEffect::Dot,
             Shader::Simpletex => ScreenEffect::Simpletex,
             Shader::Shimmerless => ScreenEffect::Shimmerless,
+            Shader::Transparent => ScreenEffect::Transparent,
         }
     }
 
@@ -4385,21 +4387,6 @@ impl App {
 
     pub fn playing_platform(&self) -> Platform {
         self.seated_cart().map_or(self.platform, |c| c.platform)
-    }
-
-    pub fn colour_correction_for(&self, platform: Platform) -> bool {
-        match platform {
-            Platform::Gba | Platform::Gbav => self.state.colour_correction_gba,
-            Platform::Ws | Platform::Pm | Platform::Lynx => false,
-            #[cfg(feature = "nds")]
-            Platform::Nds => false,
-            Platform::Gb => self.state.colour_correction_gb,
-            Platform::Gbc => self.state.colour_correction_gbc,
-        }
-    }
-
-    pub fn frame_blend(&self) -> slot_gfx::FrameBlend {
-        slot_gfx::FrameBlend::Off
     }
 
     pub fn lcd(&self) -> slot_gfx::Lcd {
@@ -4545,10 +4532,6 @@ impl App {
         };
         self.sunlight_manual = Some(to);
         self.hud.show(HudKind::Sunlight, to, false, self.now());
-    }
-
-    pub fn gb_colors(&self) -> GbColors {
-        self.state.gb_colors()
     }
 
     pub fn card_read(
@@ -4944,7 +4927,7 @@ impl App {
             Action::GbaDown(Btn::Right) => return self.change_setting(row, true),
             Action::GbaDown(Btn::A) => return self.open_quick_row(row),
             Action::GbaDown(Btn::B) | Action::QuickMenu => {
-                self.phase = match row.parent() {
+                self.phase = match self.menu_parent(row) {
                     Some(row) => Phase::QuickMenu { row },
                     None => Phase::Shelf,
                 };
@@ -5224,6 +5207,9 @@ impl App {
             | QuickRow::ScreenGba
             | QuickRow::ScreenGbc
             | QuickRow::ScreenGb
+            | QuickRow::ScreenWs
+            | QuickRow::ScreenPm
+            | QuickRow::ScreenLynx
             | QuickRow::Shortcuts
             | QuickRow::General
             | QuickRow::Network
@@ -5233,7 +5219,7 @@ impl App {
             | QuickRow::ControlsShelf
             | QuickRow::ControlsCollections
             | QuickRow::ControlsInGame => {
-                if let Some(row) = row.child() {
+                if let Some(row) = self.menu_child(row) {
                     let row = row.shown(&self.hidden_rows())[0];
                     self.phase = Phase::QuickMenu { row };
                 }
@@ -5266,6 +5252,17 @@ impl App {
             | QuickRow::ColourCorrection
             | QuickRow::Palette
             | QuickRow::Overlay
+            | QuickRow::Bezel
+            | QuickRow::Scale
+            | QuickRow::Blending
+            | QuickRow::SysShader
+            | QuickRow::SysBezel
+            | QuickRow::SysScale
+            | QuickRow::SysBlending
+            | QuickRow::SysPalette
+            | QuickRow::SysColour
+            | QuickRow::Saturation
+            | QuickRow::Contrast
             | QuickRow::ShelfPrev
             | QuickRow::ShelfNext
             | QuickRow::ShelfFavorite
@@ -5305,6 +5302,9 @@ impl App {
     }
 
     fn change_setting(&mut self, row: QuickRow, right: bool) {
+        if self.change_screen(row, right) {
+            return;
+        }
         match row {
             QuickRow::RommProtocol => {
                 self.romm.protocol = match self.romm.protocol {
@@ -5426,6 +5426,20 @@ impl App {
             | QuickRow::ScreenGba
             | QuickRow::ScreenGbc
             | QuickRow::ScreenGb
+            | QuickRow::ScreenWs
+            | QuickRow::ScreenPm
+            | QuickRow::ScreenLynx
+            | QuickRow::Bezel
+            | QuickRow::Scale
+            | QuickRow::Blending
+            | QuickRow::SysShader
+            | QuickRow::SysBezel
+            | QuickRow::SysScale
+            | QuickRow::SysBlending
+            | QuickRow::SysPalette
+            | QuickRow::SysColour
+            | QuickRow::Saturation
+            | QuickRow::Contrast
             | QuickRow::Overlay
             | QuickRow::General
             | QuickRow::ShelfPrev
@@ -5523,27 +5537,19 @@ impl App {
         }
         if let Action::PaletteNext | Action::PalettePrev = action {
             if self.palette_live && matches!(self.phase, Phase::Playing { .. }) {
-                let to = match action {
-                    Action::PalettePrev => self.state.gb_colors().prev(),
-                    _ => self.state.gb_colors().next(),
-                };
-                self.state.set_gb_colors(to);
-                self.palette_pending = Some(to);
-                self.persist();
-                self.hud.toast(Toast::Palette(to), self.now());
+                self.change_setting(QuickRow::Palette, action == Action::PaletteNext);
+                self.hud.toast(Toast::Palette(self.gb_colors()), self.now());
             }
             return true;
         }
         if action == Action::ColourCorrectionToggle {
-            let row = match self.playing_platform() {
-                Platform::Gba | Platform::Gbav => QuickRow::GbaColourCorrection,
-                Platform::Ws | Platform::Pm | Platform::Lynx => return true,
-                #[cfg(feature = "nds")]
-                Platform::Nds => return true,
-                Platform::Gb => QuickRow::GbColourCorrection,
-                Platform::Gbc => QuickRow::GbcColourCorrection,
-            };
-            self.change_setting(row, true);
+            if !matches!(
+                self.playing_platform().hardware(),
+                Platform::Gba | Platform::Gb | Platform::Gbc
+            ) {
+                return true;
+            }
+            self.change_setting(QuickRow::ColourCorrection, true);
             let said = match self.colour_correction() {
                 true => Toast::ColourOn,
                 false => Toast::ColourOff,
@@ -5783,6 +5789,7 @@ impl App {
             self.shelf_named = Some(self.now());
         }
         self.timers();
+        self.screens_tick();
         self.poll_link();
         self.sync_bottom_backlight();
         let now = self.now();
@@ -6881,6 +6888,8 @@ impl App {
                     ground: self.menu_ground(),
                     palette: self.quick_palette_faces,
                     overlay: None,
+                    shader: self.screen_file_faces().0,
+                    bezel: self.screen_file_faces().1,
                     over_game: false,
                     footer_top: self.canvas().h,
                     canvas: self.canvas(),
@@ -7081,12 +7090,16 @@ impl App {
                 ground: None,
                 palette: self.quick_palette_faces,
                 overlay: self.quick_overlay_faces[overlay_slot(self.playing_platform())],
+                shader: self.screen_file_faces().0,
+                bezel: self.screen_file_faces().1,
                 over_game: true,
                 footer_top: self.canvas().h - MOUTH_H + self.menu_footer_offset(),
                 canvas: self.canvas(),
             }
             .draw(out);
-            if row.page() != QuickRow::PLAY_SCREEN && !self.two_panels {
+            if row.page() == QuickRow::PLAY_SCREEN {
+                self.draw_scope_note(out);
+            } else if !self.two_panels {
                 slot_ui::draw_corners(
                     self.canvas(),
                     self.gauge(),
@@ -14949,6 +14962,7 @@ fn shader_value(shader: Shader) -> QuickValue {
         Shader::Dot => QuickValue::Dot,
         Shader::Simpletex => QuickValue::Simpletex,
         Shader::Shimmerless => QuickValue::Shimmerless,
+        Shader::Transparent => QuickValue::Transparent,
     }
 }
 

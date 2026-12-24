@@ -17,6 +17,7 @@ pub enum ScreenEffect {
     Dot,
     Simpletex,
     Shimmerless,
+    Transparent,
     LcdGrid,
 }
 
@@ -42,4 +43,28 @@ pub fn lcd3x_mask() -> [[[f32; 3]; 3]; 3] {
         }
     }
     mask
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ScreenEffect;
+
+    #[test]
+    fn each_effect_has_the_mode_the_game_shader_branches_on() {
+        for (effect, mode) in [
+            (ScreenEffect::None, 0.0),
+            (ScreenEffect::Lcd3x, 1.0),
+            (ScreenEffect::Grid, 2.0),
+            (ScreenEffect::Dot, 3.0),
+            (ScreenEffect::Simpletex, 4.0),
+            (ScreenEffect::Shimmerless, 5.0),
+            (ScreenEffect::Transparent, 6.0),
+            (ScreenEffect::LcdGrid, 7.0),
+        ] {
+            assert_eq!(effect.mode(), mode, "{effect:?}");
+        }
+        for at in ["u_mode > 6.5", "u_mode > 5.5", "u_mode > 4.5"] {
+            assert!(crate::shaders::GAME_FRAG.contains(at), "{at}");
+        }
+    }
 }

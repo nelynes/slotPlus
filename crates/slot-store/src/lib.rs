@@ -23,6 +23,7 @@ pub mod overlay;
 mod platform;
 mod ring;
 mod scan;
+mod screen_pick;
 mod shots;
 mod slot_state;
 mod stamp;
@@ -59,11 +60,13 @@ pub use scan::{
     card_name_fault, clean_label, folded, games_dir, games_folder, initial, is_hidden, label_tags,
     library_folder, listing, scan, scan_platform, sort_key, CardNameFault, Cart, StoreError,
 };
+pub use screen_pick::{Blending, GameScreen, ScreenPick, Screens, ShaderPick};
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};
 pub use slot_state::{
     legacy_turbo_off, read_slot_state, write_slot_state, Appearance, BezelPick, Recent, Scale,
     Shader, ShelfMode, SlotState, Stretch, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX,
-    BRIGHTNESS_MAX, DIM_MAX, FF_SPEED_DEFAULT, RECENTS_MAX, SUNLIGHT_MAX, VOLUME_MAX,
+    BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEED_DEFAULT, RECENTS_MAX, SATURATION_MAX,
+    SUNLIGHT_MAX, VOLUME_MAX,
 };
 pub use stamp::{
     civil_from_days, days_from_civil, days_in_month, format_stamp, parse_stamp, stamp_now, DAY,

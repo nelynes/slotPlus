@@ -7,6 +7,7 @@ macro_rules! eprintln {
 
 #[cfg(target_os = "android")]
 mod android;
+mod chain;
 mod draw;
 mod ds;
 mod fbdev;
@@ -16,6 +17,8 @@ mod gl;
 mod grade;
 #[cfg(target_os = "macos")]
 mod headless;
+#[cfg(all(target_os = "linux", feature = "host"))]
+mod headless_egl;
 #[cfg(feature = "host")]
 mod host;
 #[cfg(unix)]
@@ -28,12 +31,14 @@ mod overlay;
 mod pipeline;
 mod placement;
 mod power;
+mod preset;
 mod quad;
 mod shaders;
 mod surface;
 
 #[cfg(target_os = "android")]
 pub use android::AndroidSurface;
+pub use chain::ShaderChain;
 pub use draw::{paper_bounds, paper_flap_shows, Draw, TexId};
 pub use ds::{
     ds_rect, ds_rect_powered, fps_text, DsOverlay, DsPass, DsScreen, DS_SCREEN_H, DS_SCREEN_W,
@@ -47,6 +52,8 @@ pub use grade::{
 };
 #[cfg(target_os = "macos")]
 pub use headless::HeadlessSurface;
+#[cfg(all(target_os = "linux", feature = "host"))]
+pub use headless_egl::HeadlessSurface;
 #[cfg(feature = "host")]
 pub use host::HostSurface;
 #[cfg(unix)]
@@ -62,6 +69,7 @@ pub use overlay::{Overlay, OverlayPass};
 pub use pipeline::{SCALE, SRC_H, SRC_W, WHOLE_TEXTURE};
 pub use placement::{game_layout, table_placement, GameLayout, Sizing};
 pub use power::{screen_brightness, screen_rect_above, screen_scale, screen_width};
+pub use preset::Preset;
 pub use surface::{
     blit_rect, blit_rect_fit, fit_rect, fit_scale, mode_period, GfxError, Surface, OUT_H, OUT_W,
 };
