@@ -109,7 +109,7 @@ impl Device {
 /// slotPlus: the release is slotPlus's, with one zip for each edition, and this build takes
 /// its own edition's (`crate::edition`). `device` is Slot's; slotPlus ships only the H700.
 pub fn parse_release(json: &str, _device: Device) -> Result<Release, UpdateFail> {
-    parse_edition(json, crate::edition::KEY, crate::edition::ZIP)
+    parse_edition(json, crate::edition::KEY, crate::edition::ZIPS)
 }
 
 /// slotPlus: the other edition's zip on the same release, to switch to.
@@ -117,10 +117,10 @@ pub fn parse_other_edition(json: &str) -> Option<Release> {
     if !crate::edition::OFFERS_OTHER {
         return None;
     }
-    parse_edition(json, crate::edition::OTHER_KEY, crate::edition::OTHER_ZIP).ok()
+    parse_edition(json, crate::edition::OTHER_KEY, crate::edition::OTHER_ZIPS).ok()
 }
 
-fn parse_edition(json: &str, key: &str, want_zip: &str) -> Result<Release, UpdateFail> {
+fn parse_edition(json: &str, key: &str, zips: [&str; 2]) -> Result<Release, UpdateFail> {
     let v: serde_json::Value = serde_json::from_str(json).map_err(|_| UpdateFail::Bad)?;
     let stable = &v["stable"];
     let version = stable["version"]
@@ -133,7 +133,7 @@ fn parse_edition(json: &str, key: &str, want_zip: &str) -> Result<Release, Updat
     }
     let ours = &stable[key];
     let zip = ours["zip"].as_str().ok_or(UpdateFail::Bad)?;
-    if zip != want_zip {
+    if !zips.contains(&zip) {
         return Err(UpdateFail::Bad);
     }
     let size = ours["size"].as_u64().ok_or(UpdateFail::Bad)?;
@@ -499,6 +499,12 @@ impl<R: Read> Read for Stoppable<R> {
 pub const WIFI_CONF: &str = "Config/wifi.conf";
 // slotPlus updates from its own releases, never Slot's, which would replace it with Slot.
 pub const LATEST: &str = "https://nelynes.github.io/slotPlus/versions.json";
+/// slotPlus 3.4.3: where it is looked for next, in this order, for 4.0. GitHub Pages minds
+/// capitals in an address.
+pub const LATEST_NEXT: [&str; 2] = [
+    "https://nelynes.github.io/shelfMade/versions.json",
+    "https://nelynes.github.io/shelfmade/versions.json",
+];
 const RELEASES: &str = "https://github.com/nelynes/slotPlus/releases/download";
 const BASEOS_RELEASES: &str = "https://github.com/pvaibhav/BaseOS/releases/download";
 /// slotPlus (GKD): BasedOS's releases. The page holds previews too, and the newest full one has
@@ -569,7 +575,7 @@ pub fn check_editions_with(
     if clock_is_wrong(now_unix) {
         return (UpdateEvent::Failed(UpdateFail::Clock), None);
     }
-    let body = match fetch(LATEST).and_then(|b| String::from_utf8(b).map_err(|_| UpdateFail::Bad)) {
+    let body = match latest(fetch) {
         Ok(body) => body,
         Err(e) => return (UpdateEvent::Failed(e), None),
     };
@@ -578,6 +584,27 @@ pub fn check_editions_with(
         ..r
     });
     (check_body(&body, running), other)
+}
+
+/// The first of the addresses with a release to read. When none has one, what went wrong at the
+/// first.
+fn latest(
+    fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
+) -> Result<String, UpdateFail> {
+    let mut read = |url: &str| {
+        let body = String::from_utf8(fetch(url)?).map_err(|_| UpdateFail::Bad)?;
+        // The device makes no difference to whether it can be read.
+        parse_release(&body, Device::H700).map(|_| body)
+    };
+    let first = match read(LATEST) {
+        // The clock is as wrong for the others.
+        Err(e) if e != UpdateFail::Clock => e,
+        done => return done,
+    };
+    LATEST_NEXT
+        .iter()
+        .find_map(|url| read(url).ok())
+        .ok_or(first)
 }
 
 fn check_body(body: &str, running: Running) -> UpdateEvent {

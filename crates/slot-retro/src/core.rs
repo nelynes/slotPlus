@@ -26,6 +26,18 @@ impl ButtonMask {
     pub const L2: u16 = 1 << 12;
     pub const R2: u16 = 1 << 13;
 
+    /// The Lynx's Option 1 on L1 and Option 2 on R1. Beetle Lynx has them the other way round,
+    /// whatever it calls them.
+    pub fn lynx_options(self) -> ButtonMask {
+        let mut out = self.0 & !(Self::L | Self::R);
+        for (from, to) in [(Self::L, Self::R), (Self::R, Self::L)] {
+            if self.0 & from != 0 {
+                out |= to;
+            }
+        }
+        ButtonMask(out)
+    }
+
     /// The same buttons with SELECT let go, for a game that never sees it.
     pub fn without_select(self) -> ButtonMask {
         ButtonMask(self.0 & !Self::SELECT)

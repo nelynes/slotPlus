@@ -2274,3 +2274,42 @@ fn a_games_badges_come_while_it_is_played() {
     std::thread::sleep(Duration::from_millis(400));
     assert!(!requests.try_iter().any(|r| r.starts_with("badge")));
 }
+
+/// slotPlus 3.4.3: a password that isn't right is said so on Download Achievement Sets, and one
+/// that is gets past a saved token that no longer works.
+#[test]
+fn a_scan_signs_in_with_the_password_once_the_saved_token_is_void() {
+    struct Changed(Server, &'static str);
+    impl network::Transport for Changed {
+        fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, network::Failure> {
+            let field = |key: &str| fields.iter().find(|(k, _)| *k == key).map(|(_, v)| v.as_str());
+            if field("t") == Some("void-token") || field("p").is_some_and(|p| p != self.1) {
+                return Err(network::Failure::Authentication);
+            }
+            self.0.call(fields)
+        }
+    }
+    for (right, ends) in [("new-pass", ScanState::Done), ("other", ScanState::SignInFailed)] {
+        let root = configured();
+        std::fs::write(
+            root.path().join("Config/retroachievements.toml"),
+            "enabled = true\nusername = 'Player'\npassword = 'new-pass'\n",
+        )
+        .unwrap();
+        let dir = Store::open(root.path(), "Player").unwrap().dir;
+        storage::write(
+            &dir.join("auth.json"),
+            &Auth {
+                username: "Player".into(),
+                token: "void-token".into(),
+            },
+        )
+        .unwrap();
+        std::fs::write(root.path().join("Games/GBA/Game.gba"), b"a game").unwrap();
+        let (calls, _) = mpsc::channel();
+        let service = Service::start_with(root.path().into(), Changed(Server { calls }, right));
+        wait_for(|| service.enabled.load(Ordering::Acquire));
+        service.start_scan();
+        wait_for(|| service.scan_report().state == ends);
+    }
+}

@@ -148,6 +148,12 @@ pub(crate) fn run(
                     Tried::Done(Err(Failure::Network)) => {
                         return finish(status, dir, ScanState::Offline)
                     }
+                    // The token ran out: the page picks the run up again by itself, and
+                    // that signs in anew.
+                    Tried::Done(Err(Failure::Authentication)) => {
+                        *verified = false;
+                        return finish(status, dir, ScanState::Offline);
+                    }
                     Tried::Done(Err(_)) => {
                         update(status, |r| r.failed += 1);
                         continue;
@@ -216,7 +222,7 @@ pub(crate) fn fetch_arrival(
         Some(game) => game,
         None => match network::prefetch(http, auth, dir, &hash) {
             Ok(game) => game,
-            Err(Failure::Network) => return Err(Failure::Network),
+            Err(e @ (Failure::Network | Failure::Authentication)) => return Err(e),
             // Turned down or not understood: no set to be had for it.
             Err(_) => return Ok(()),
         },
