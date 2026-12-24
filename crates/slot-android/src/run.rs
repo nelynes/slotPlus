@@ -58,6 +58,61 @@ fn poll_steps(app: &AndroidApp, timeout: Duration) -> Vec<Step> {
     steps
 }
 
+/// The axes a pad's sticks, D-pads and triggers can come through as.
+const AXES: [Axis; 12] = [
+    Axis::X,
+    Axis::Y,
+    Axis::Z,
+    Axis::Rx,
+    Axis::Ry,
+    Axis::Rz,
+    Axis::HatX,
+    Axis::HatY,
+    Axis::Ltrigger,
+    Axis::Rtrigger,
+    Axis::Gas,
+    Axis::Brake,
+];
+
+/// Logs a button or an axis the first time it is used, so that a log tells how a handheld is wired.
+fn heard(what: String) {
+    static HEARD: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let mut heard = HEARD.lock().unwrap_or_else(|e| e.into_inner());
+    if !heard.contains(&what) {
+        eprintln!("slot: first {what}");
+        heard.push(what);
+    }
+}
+
+fn names_in(dir: &Path) -> String {
+    match std::fs::read_dir(dir) {
+        Ok(entries) => {
+            let mut names: Vec<_> = entries
+                .flatten()
+                .filter(|e| e.path().is_dir())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            names.sort();
+            names.join(", ")
+        }
+        Err(e) => e.to_string(),
+    }
+}
+
+/// Logs the cards Android has and where slot looks for games, for when it finds none.
+fn log_cards(root: &Path) {
+    eprintln!("slot: storage: {}", names_in(Path::new(STORAGE)));
+    for line in std::fs::read_to_string("/proc/mounts")
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| l.contains(" /storage/") || l.contains("/media_rw/"))
+    {
+        eprintln!("slot: mount: {line}");
+    }
+    let games = root.join(slot_store::games_folder(root));
+    eprintln!("slot: folders in {}: {}", games.display(), names_in(&games));
+}
+
 fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
     let Ok(mut events) = app.input_events_iter() else {
         return;
@@ -71,6 +126,9 @@ fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
                     key.scan_code()
                 );
             }
+            if key.action() == KeyAction::Down {
+                heard(format!("key {code} (scan code {})", key.scan_code()));
+            }
             match key.action() {
                 KeyAction::Down => keys.key(code, true, key.repeat_count()),
                 KeyAction::Up => keys.key(code, false, 0),
@@ -83,6 +141,13 @@ fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
         }
         InputEvent::MotionEvent(motion) if takes_motion(u32::from(motion.source())) => {
             let p = motion.pointer_at_index(0);
+            for axis in AXES {
+                let value = p.axis_value(axis);
+                if value.abs() > 0.5 {
+                    let end = if value > 0.0 { '+' } else { '-' };
+                    heard(format!("axis {axis:?}{end}"));
+                }
+            }
             keys.axes(
                 p.axis_value(Axis::HatX),
                 p.axis_value(Axis::HatY),
@@ -324,6 +389,7 @@ fn android_main(app: AndroidApp) {
     );
     slot::android_device::set_device(device);
     eprintln!("slot: sideways games: {:?}", slot::android_device::hold());
+    log_cards(&root);
     install_web(&app, &root);
     let mut platform = AndroidPlatform::new(root.clone(), PathBuf::from(SYSFS));
     if let Some(reader) = access::battery_reader(&app) {
