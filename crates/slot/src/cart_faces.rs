@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use slot_gfx::{Compositor, TexId};
 use slot_store::Cart;
@@ -13,6 +14,10 @@ use crate::app::{App, FaceWant};
 use crate::label_cache::label_art;
 
 const WORKERS: usize = 2;
+
+/// How long a wrapped cart sits selected before its film is drawn ahead of time, so running
+/// along the shelf draws none.
+const FILM_REST: Duration = Duration::from_millis(250);
 
 type Key = (usize, usize);
 
@@ -63,18 +68,123 @@ impl Building {
     }
 }
 
+/// A wrapped cart's film alone, and the cart without it.
+struct Film {
+    job: Job,
+    film: CartFace,
+    bare: CartFace,
+    interior: Option<CartFace>,
+}
+
+/// Draws films on a thread of its own: on the handheld one takes most of the rip's half
+/// second, which the shelf used to spend stopped, with only the rip's end left to show.
+struct Films {
+    jobs: Sender<Job>,
+    made: Receiver<Film>,
+    asked: Option<Job>,
+    ready: Option<Film>,
+    resting: Option<(Job, Instant)>,
+}
+
+impl Films {
+    fn spawn(root: PathBuf) -> Films {
+        let (jobs, inbox) = mpsc::channel::<Job>();
+        let (outbox, made) = mpsc::channel();
+        let spawned = thread::Builder::new()
+            .name("slot-films".into())
+            .spawn(move || {
+                while let Ok(mut job) = inbox.recv() {
+                    // Only the newest matters.
+                    while let Ok(newer) = inbox.try_recv() {
+                        job = newer;
+                    }
+                    if outbox.send(film_job(job, &root)).is_err() {
+                        return;
+                    }
+                }
+            });
+        if let Err(e) = spawned {
+            eprintln!("slot: cart films: worker thread failed to start: {e}");
+        }
+        Films {
+            jobs,
+            made,
+            asked: None,
+            ready: None,
+            resting: None,
+        }
+    }
+
+    /// Ask for `want`'s film once it has sat still, or at once if it's being torn. The film
+    /// comes back when it's torn and ready.
+    fn tend(&mut self, want: Option<Job>, tearing: bool, now: Instant) -> Option<Film> {
+        while let Ok(film) = self.made.try_recv() {
+            if self.asked.as_ref() == Some(&film.job) {
+                self.asked = None;
+            }
+            self.ready = Some(film);
+        }
+        let Some(want) = want else {
+            self.resting = None;
+            return None;
+        };
+        if self.ready.as_ref().is_some_and(|f| f.job == want) {
+            return tearing.then(|| self.ready.take()).flatten();
+        }
+        if self.asked.as_ref() == Some(&want) {
+            return None;
+        }
+        let since = match &self.resting {
+            Some((job, since)) if *job == want => *since,
+            _ => {
+                self.resting = Some((want.clone(), now));
+                now
+            }
+        };
+        if (tearing || now.duration_since(since) >= FILM_REST)
+            && self.jobs.send(want.clone()).is_ok()
+        {
+            self.asked = Some(want);
+        }
+        None
+    }
+}
+
+fn film_job((cart, look): Job, root: &Path) -> Film {
+    let film = film_of(
+        &cart_face_with(&cart, None),
+        seed_of(&cart),
+        Money::of_cart(&cart),
+    );
+    let bare = looked(
+        cart_face_with(&cart, label_art(root, &cart)),
+        &cart,
+        look,
+        root,
+    );
+    let interior = shows_interior(&cart).then(|| cart_interior(&cart));
+    Film {
+        job: (cart, look),
+        film,
+        bare,
+        interior,
+    }
+}
+
 pub struct CartFaces {
     queue: Shared,
     built: Receiver<Built>,
     building: Building,
     asked: Vec<FaceWant>,
     free: Vec<TexId>,
+    films: Films,
 }
 
 impl CartFaces {
     pub fn spawn(root: PathBuf) -> Self {
         let queue: Shared = Arc::default();
         let (outbox, built) = mpsc::channel();
+        let films = Films::spawn(root.clone());
         for n in 0..WORKERS {
             let (queue, outbox, root) = (queue.clone(), outbox.clone(), root.clone());
             let spawned = thread::Builder::new()
@@ -90,6 +200,7 @@ impl CartFaces {
             building: Building::default(),
             asked: Vec::new(),
             free: Vec::new(),
+            films,
         }
     }
 
@@ -99,15 +210,7 @@ impl CartFaces {
             self.place(app, compositor, key, face, interior);
         }
         app.show_tears();
-        if let Some(cart) = app.tear_wants() {
-            let film = film_of(
-                &cart_face_with(cart, None),
-                seed_of(cart),
-                Money::of_cart(cart),
-            );
-            let tex = self.texture(compositor, &film);
-            app.set_tear_film(tex);
-        }
+        self.tear(app, compositor);
         let wants = app.face_wants();
         if wants != self.asked {
             self.requeue(app, &wants);
@@ -125,6 +228,29 @@ impl CartFaces {
             };
             waiting.retain(|k| *k != key);
             self.place(app, compositor, key, face, interior);
+        }
+    }
+
+    /// The film and the cart under it go up together, so neither shows without the other.
+    fn tear(&mut self, app: &mut App, compositor: &mut Compositor) {
+        let want = app.tear_next().map(|(cart, bare)| (cart.clone(), bare));
+        let tearing = app.tear_wants().is_some();
+        let Some(film) = self.films.tend(want, tearing, Instant::now()) else {
+            return;
+        };
+        let tex = self.texture(compositor, &film.film);
+        app.set_tear_film(tex);
+        let (shelf, index) = app.selected_seat();
+        let seated = app
+            .face_cart(shelf, index)
+            .is_some_and(|c| *c == film.job.0 && app.face_look(c) == film.job.1);
+        if seated {
+            let tex = self.texture(compositor, &film.bare);
+            self.free.extend(app.set_cart_face(shelf, index, tex));
+            if let Some(interior) = film.interior {
+                let tex = self.texture(compositor, &interior);
+                self.free.extend(app.set_cart_interior(shelf, index, tex));
+            }
         }
     }
 

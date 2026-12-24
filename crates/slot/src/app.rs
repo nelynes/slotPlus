@@ -190,15 +190,19 @@ enum Wipe {
 
 /// slotPlus Shelf Life: how long shrink wrap takes to tear off a cart before it goes in.
 pub const TEAR_MS: Millis = 520;
+/// How long the cart waits for its film to be drawn before it goes in without the rip.
+pub const FILM_WAIT_MS: Millis = 2_500;
 /// How many strips the film is torn into down its height, each split a little off-centre.
 const TEAR_STRIPS: usize = 14;
 
 /// slotPlus Shelf Life: a cart's shrink wrap being torn off before it goes into the slot.
 struct Tear {
-    at: Millis,
+    asked: Millis,
+    /// When the rip began: not before there's a film to show it with.
+    at: Option<Millis>,
     clean: bool,
     cart: Cart,
-    /// The film alone, drawn over the bare cart; made once the tear has started.
+    /// The film alone, drawn over the bare cart.
     film: Option<TexId>,
 }
 
@@ -15782,7 +15786,8 @@ impl App {
     }
 
     /// slotPlus Shelf Life: a wrapped cart has its film torn off first, and goes in after.
-    /// True when a tear has started.
+    /// True when a tear has started. The rip waits for the film, `set_tear_film`: until
+    /// then the cart stays as it is, wrapped.
     fn start_tear(&mut self, clean: bool) -> bool {
         if self.tear.is_some() || !self.shows_tears || !self.state.clock_set {
             return false;
@@ -15797,11 +15802,10 @@ impl App {
         if saved || !self.face_look(&cart).wrap {
             return false;
         }
-        self.note_inserted(cart.platform, &cart.stem);
         self.play_held = None;
-        self.sfx = Some(Sfx::WrapTear);
         self.tear = Some(Tear {
-            at: self.now(),
+            asked: self.now(),
+            at: None,
             clean,
             cart,
             film: None,
@@ -15811,15 +15815,29 @@ impl App {
 
     /// Once the film is off, the cart goes in.
     fn tear_step(&mut self) {
-        let Some(tear) = &self.tear else {
+        let now = self.now();
+        let Some(tear) = &mut self.tear else {
             return;
         };
-        let done = self.now().saturating_sub(tear.at) >= TEAR_MS;
+        let done = match tear.at {
+            Some(at) => now.saturating_sub(at) >= TEAR_MS,
+            // The film is there from the last frame: its time starts now, however long
+            // that frame took.
+            None if tear.film.is_some() => {
+                tear.at = Some(now);
+                self.sfx = Some(Sfx::WrapTear);
+                false
+            }
+            None => now.saturating_sub(tear.asked) >= FILM_WAIT_MS,
+        };
         if !done && self.on_shelf() {
             return;
         }
         if let Some(tear) = self.tear.take() {
             self.orphaned.extend(tear.film);
+            if tear.film.is_none() {
+                self.note_inserted(tear.cart.platform, &tear.cart.stem);
+            }
             if self.on_shelf() {
                 self.insert(tear.clean);
             }
@@ -15844,10 +15862,38 @@ impl App {
     }
 
     pub fn set_tear_film(&mut self, tex: TexId) {
-        match &mut self.tear {
-            Some(tear) if tear.film.is_none() => tear.film = Some(tex),
-            _ => self.orphaned.push(tex),
-        }
+        let cart = match &mut self.tear {
+            Some(tear) if tear.film.is_none() => {
+                tear.film = Some(tex);
+                tear.cart.clone()
+            }
+            _ => return self.orphaned.push(tex),
+        };
+        // The film is drawn apart from here on, over the cart without it.
+        self.note_inserted(cart.platform, &cart.stem);
+    }
+
+    /// The wrapped cart whose film would come off next, and how it looks without it, so
+    /// both can be drawn before A is pressed.
+    pub fn tear_next(&self) -> Option<(&Cart, slot_ui::shelf_life::Look)> {
+        let cart = match &self.tear {
+            Some(t) if t.film.is_none() => &t.cart,
+            Some(_) => return None,
+            None if self.on_shelf() && self.state.clock_set => self.selected_cart()?,
+            None => return None,
+        };
+        let look = self.face_look(cart);
+        let bare = slot_ui::shelf_life::Look {
+            wrap: false,
+            dust: 0,
+            ..look
+        };
+        look.wrap.then_some((cart, bare))
+    }
+
+    /// The selected cart's seat, as (shelf, index).
+    pub fn selected_seat(&self) -> (usize, usize) {
+        (self.shelf_at, self.shelf().index)
     }
 
     /// The film splitting down the middle and peeling off to both sides, top first.
@@ -15861,7 +15907,8 @@ impl App {
         else {
             return;
         };
-        let t = (self.now().saturating_sub(*at) as f32 / TEAR_MS as f32).clamp(0.0, 1.0);
+        let gone = at.map_or(0, |at| self.now().saturating_sub(at));
+        let t = (gone as f32 / TEAR_MS as f32).clamp(0.0, 1.0);
         let canvas = self.canvas();
         let (x, scale) = self.shelf().selected_at(canvas);
         let (cw, ch) = slot_ui::cart_box(cart.platform);
@@ -15904,7 +15951,8 @@ impl App {
                 out.push(Draw::Quad {
                     corners: [place(xa, ya), place(xb, ya), place(xb, yb), place(xa, yb)],
                     tex: *tex,
-                    uv: [u0, v0, u1, v1],
+                    // Where the strip starts in the film, and its share of it.
+                    uv: [u0, v0, u1 - u0, v1 - v0],
                     alpha,
                 });
             }

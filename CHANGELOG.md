@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.4.3](https://github.com/nelynes/slotPlus/releases/tag/v3.4.3)
+
+slotPlus 3.4.3: a small fix.
+
+To upgrade, use Settings → Online → Check for Updates, or replace the `System` folder on your card with the one from the zip.
+
+- **Shrink wrap:** a new cart's film tears off in full again before the cart goes in. The sound played, but only the last moments of the animation showed.
+
 ## [3.4.2](https://github.com/nelynes/slotPlus/releases/tag/v3.4.2)
 
 slotPlus 3.4.2: small fixes, and a version number of its own.

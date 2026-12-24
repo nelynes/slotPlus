@@ -310,9 +310,16 @@ fn a_wrapped_cart_has_its_film_torn_off_before_it_goes_in() {
     let t = a.now();
     a.apply_at(Action::Insert, t);
     assert!(a.tearing(), "the film comes off first");
-    assert_eq!(a.take_sfx(), Some(slot::audio::Sfx::WrapTear), "with a rip");
     assert!(a.tear_wants().is_some(), "and its film is asked for");
+    a.tick_ms(t + 900);
+    assert_eq!(a.take_sfx(), None, "no rip before there's a film to show");
+    assert!(look(&a).wrap, "it stays wrapped till then");
+    a.set_tear_film(slot_gfx::TexId::from_raw(7));
     assert!(!look(&a).wrap, "the cart under it is bare");
+    // However long the film took to go up, all of the rip is still to come.
+    let t = t + 1_400;
+    a.tick_ms(t);
+    assert_eq!(a.take_sfx(), Some(slot::audio::Sfx::WrapTear), "with a rip");
     assert!(a.seated_cart().is_none(), "the cart waits on the shelf");
 
     a.apply_at(Action::ShelfRight, t + 100);
@@ -326,6 +333,19 @@ fn a_wrapped_cart_has_its_film_torn_off_before_it_goes_in() {
         a.seated_cart().map(|c| c.stem.as_str()),
         Some(first.1.as_str())
     );
+}
+
+#[test]
+fn a_film_that_never_comes_does_not_keep_the_cart_out() {
+    let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
+    let mut a = boot_with(d.path(), SlotState::default());
+    a.show_tears();
+    let t = a.now();
+    a.apply_at(Action::Insert, t);
+    a.tick_ms(t + slot::app::FILM_WAIT_MS + 10);
+    assert!(!a.tearing());
+    assert!(a.seated_cart().is_some());
+    assert!(!look(&a).wrap);
 }
 
 #[test]
