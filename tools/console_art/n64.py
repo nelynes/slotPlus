@@ -4,9 +4,9 @@ come (roadmap idea 30).
 
     tools/console_art/n64.py [--out DIR] [--draft]
 
-Writes assets/consoles/n64_front.png (from the front and above), n64_angle.png (from the
-front right and above) and n64_back.png (from behind and above), after the user's reference
-photographs (2026-12-14). Nothing in slot uses them yet.
+Writes assets/consoles/n64_shelf.png (for the shelf picker), n64_front.png (from the
+front and above), n64_angle.png (from the front right and above) and n64_back.png (from behind and above), after the user's reference
+photographs (2026-12-14). Only the shelf picker's is used yet.
 
 The N64 is all curves, so it isn't boxes as the NES and SNES are: n64_render.c (beside
 this file, built with gcc as this runs) ray-marches the case as one smooth solid: the
@@ -212,6 +212,8 @@ def paint(exe, tmp, view, light, drop, ss):
 
 # The same scales and distances as the SNES's, so the consoles sit together.
 VIEWS = {
+    # As it stands on the shelf picker's cabinet: all three consoles from the same height.
+    'shelf': (View(0, 16, 2.6, (800, 640), (400, 440), 1600), (0.3, -0.6, 1.0), 6),
     # Straight on, as the user's photograph from the front: to check the outline against.
     'level': (View(0, 4, 2.6, (800, 420), (400, 300), 1600), (0.3, -0.6, 1.0), 6),
     'front': (View(0, 34, 2.6, (800, 640), (400, 400), 1600), (0.3, -0.6, 1.0), 6),
@@ -232,7 +234,7 @@ def main():
         exe = build(tmp)
         for name, (view, light, drop) in VIEWS.items():
             paint(exe, tmp, view, light, drop, 1 if args.draft else 3).save(out / f'n64_{name}.png')
-    print(f'n64_level.png, n64_front.png, n64_angle.png and n64_back.png in {out}')
+    print(f'n64_shelf.png, n64_level.png, n64_front.png, n64_angle.png and n64_back.png in {out}')
 
 
 if __name__ == '__main__':

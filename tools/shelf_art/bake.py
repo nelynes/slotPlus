@@ -39,7 +39,7 @@ SYSTEMS = {
 }
 # The box's paper label, in its own picture's pixels: the handheld writes the name on it.
 BOX_LABEL = (146, 312, 442, 440)
-CONSOLES = {'nes': ('nes_angle', 256), 'snes': ('snes_angle', 242), 'n64': ('n64_front', 260)}
+CONSOLES = {'nes': ('nes_shelf', 256), 'snes': ('snes_shelf', 242), 'n64': ('n64_shelf', 260)}
 
 
 def rgb(h):

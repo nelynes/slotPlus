@@ -3,9 +3,9 @@
 
     tools/console_art/nes.py [--out DIR]
 
-Writes assets/consoles/nes_front.png (nearly straight on) and nes_angle.png (from the
-front right and above), after the user's reference photographs (2026-12-12). Nothing in
-slot uses them yet.
+Writes assets/consoles/nes_shelf.png (for the shelf picker), nes_front.png (nearly
+straight on) and nes_angle.png (from the front right and above), after the user's reference photographs (2026-12-12). Only the shelf
+picker's is used yet.
 
 The console is a box in millimetres. Each face that shows is painted flat as a texture
 (moulded plastic with its grain, seams, recesses and lettering), then set in place in
@@ -339,6 +339,11 @@ def front_view():
     return paint(View(0, 12, 2.5, (800, 420), (400, 318), 1600), (1.05, 1.0, 0.8), 6)
 
 
+def shelf_view():
+    # As it stands on the shelf picker's cabinet: all three consoles from the same height.
+    return paint(View(0, 16, 2.5, (800, 640), (400, 440), 1600), (1.05, 1.0, 0.8), 6)
+
+
 def angle_view():
     # From the front right and above, as the reference photographs sit.
     return paint(View(-30, 30, 2.3, (900, 680), (450, 440), 1300), (1.05, 0.94, 0.78), 9)
@@ -349,9 +354,10 @@ def main():
     ap.add_argument('--out', default=str(ROOT / 'assets' / 'consoles'))
     out = Path(ap.parse_args().out)
     out.mkdir(parents=True, exist_ok=True)
+    shelf_view().save(out / 'nes_shelf.png')
     front_view().save(out / 'nes_front.png')
     angle_view().save(out / 'nes_angle.png')
-    print(f'nes_front.png and nes_angle.png in {out}')
+    print(f'nes_shelf.png, nes_front.png and nes_angle.png in {out}')
 
 
 if __name__ == '__main__':

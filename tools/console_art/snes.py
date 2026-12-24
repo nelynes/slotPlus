@@ -4,9 +4,9 @@ come (roadmap idea 30).
 
     tools/console_art/snes.py [--out DIR]
 
-Writes assets/consoles/snes_front.png (from the front and above), snes_angle.png (from
-the front right and above) and snes_back.png (from behind and above), after the user's reference photographs (2026-12-13). Nothing in
-slot uses them yet.
+Writes assets/consoles/snes_shelf.png (for the shelf picker), snes_front.png (from the
+front and above), snes_angle.png (from the front right and above) and snes_back.png (from behind and above), after the user's reference photographs (2026-12-13). Only the shelf
+picker's is used yet.
 
 The console is boxes in millimetres, each face painted flat and set in perspective with
 nes.py's tools. Measured from the user's straight-down photograph: the low front half with
@@ -424,6 +424,11 @@ def front_view():
     return paint(View(0, 34, 2.6, (800, 640), (400, 400), 1600), (0.3, -0.6, 1.0), 6)
 
 
+def shelf_view():
+    # As it stands on the shelf picker's cabinet: all three consoles from the same height.
+    return paint(View(0, 16, 2.6, (800, 640), (400, 440), 1600), (0.3, -0.6, 1.0), 6)
+
+
 def angle_view():
     # From the front right and above, as the reference photographs sit.
     return paint(View(-30, 30, 2.4, (900, 720), (450, 470), 1300), (0.5, -0.6, 1.0), 9)
@@ -439,10 +444,11 @@ def main():
     ap.add_argument('--out', default=str(ROOT / 'assets' / 'consoles'))
     out = Path(ap.parse_args().out)
     out.mkdir(parents=True, exist_ok=True)
+    shelf_view().save(out / 'snes_shelf.png')
     front_view().save(out / 'snes_front.png')
     angle_view().save(out / 'snes_angle.png')
     back_view().save(out / 'snes_back.png')
-    print(f'snes_front.png, snes_angle.png and snes_back.png in {out}')
+    print(f'snes_shelf.png, snes_front.png, snes_angle.png and snes_back.png in {out}')
 
 
 if __name__ == '__main__':
