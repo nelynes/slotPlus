@@ -86,6 +86,7 @@ fn pictures(key: &str) -> Option<(&'static [u8], Option<&'static [u8]>)> {
         "n64" => (art!("n64"), None),
         "sms" => (art!("sms"), None),
         "md" => (art!("md"), None),
+        "md32x" => (art!("md32x"), None),
         "recents" => (art!("recents"), None),
         "favorites" => (art!("favorites"), None),
         "box" => (art!("box"), None),
@@ -154,8 +155,9 @@ pub fn piece_for(platform: Platform) -> usize {
         Platform::Snes => "snes",
         Platform::N64 => "n64",
         Platform::Sms => "sms",
+        // 32X carts sit on the Genesis shelf: the 32X stands behind it when there are any.
         Platform::Md => "md",
-        Platform::Sega32x => "box",
+        Platform::Sega32x => "md32x",
     })
 }
 

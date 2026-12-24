@@ -177,6 +177,12 @@ impl App {
         let piece = match rack {
             Rack::Recents => cabinet::piece_at("recents"),
             Rack::Favorites => cabinet::piece_at("favorites"),
+            // The 32X stands behind the Genesis when that shelf has any of its games.
+            Rack::Of(Platform::Md)
+                if shelf.carts.iter().any(|c| c.platform == Platform::Sega32x) =>
+            {
+                cabinet::piece_for(Platform::Sega32x)
+            }
             Rack::Of(p) => cabinet::piece_for(*p),
             _ => cabinet::piece_at("box"),
         };

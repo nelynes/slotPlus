@@ -3,8 +3,9 @@
 
     tools/console_art/md.py [--out DIR]
 
-Writes assets/consoles/md_shelf.png (for the shelf picker) and md_front.png (from the
-front and well above), after the user's reference photographs (2026-12-24).
+Writes assets/consoles/md_shelf.png (for the shelf picker), md32x_shelf.png (the same with
+the 32X standing behind it, for a shelf with 32X games on) and md_front.png (from the front
+and well above), after the user's reference photographs (2026-12-24).
 
 Its shape is one that fits the photographs at once, 280 mm across, and what's on it was
 measured with them laid flat on it. This makes the console's height map and paints it from
@@ -56,6 +57,7 @@ PALE = (206, 205, 200)
 MATTE, SATIN, GLOSSY = 26, 90, 235
 
 PER, MARGIN = 4, 6       # the height map's
+X32_WIDE, X32_GAP = 210.0, 14.0  # the 32X, and how far behind the console it stands
 T = 8                    # the pictures' pixels to the millimetre
 
 
@@ -381,6 +383,26 @@ VIEWS = {
 }
 
 
+def the_32x(view):
+    """The 32X that its carts dock in (assets/x32_adapter.png), standing behind the console."""
+    pic = Image.open(nes.ROOT / 'assets' / 'x32_adapter.png').convert('RGBA')
+    pitch = math.radians(view.pitch)
+    back, up = DEEP / 2 + X32_GAP, (FLOOR, FLOOR + X32_WIDE * pic.height / pic.width)
+
+    def at(x, z):
+        k = view.scale * view.distance / (view.distance + back * math.cos(pitch) - z * math.sin(pitch))
+        return view.origin[0] + (x - WIDE / 2) * k, view.origin[1] - (z * math.cos(pitch) + back * math.sin(pitch)) * k
+
+    (x0, y1), (x1, y0) = at(CX - X32_WIDE / 2, up[0]), at(CX + X32_WIDE / 2, up[1])
+    pic = pic.resize((round(x1 - x0), round(y1 - y0)), Image.Resampling.LANCZOS)
+    # In the greys of this console, which is drawn paler than it is to show in the dark.
+    a = np.asarray(pic).astype(np.float32)
+    a[..., :3] = 255 * (a[..., :3] / 255) ** 0.78
+    out = Image.new('RGBA', view.size, (0, 0, 0, 0))
+    out.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA'), (round(x0), round(y0)))
+    return out
+
+
 def paint(exe, tmp, view, drop=6, ss=3):
     w, h = view.size
     raw, high = tmp / 'out.rgba', heights()
@@ -414,8 +436,13 @@ def main():
         subprocess.run(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp',
                         str(HERE / 'relief_render.c'), '-o', str(exe), '-lm'], check=True)
         for name, view in VIEWS.items():
-            paint(exe, tmp, view).save(out / f'md_{name}.png')
-    print(f'md_shelf.png and md_front.png in {out}')
+            console = paint(exe, tmp, view)
+            console.save(out / f'md_{name}.png')
+            if name == 'shelf':
+                both = the_32x(view)
+                both.alpha_composite(console)
+                both.save(out / 'md32x_shelf.png')
+    print(f'md_shelf.png, md32x_shelf.png and md_front.png in {out}')
 
 
 if __name__ == '__main__':

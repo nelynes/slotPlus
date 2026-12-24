@@ -37,6 +37,31 @@ fn standing(a: &App) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The 32X has no place of its own: it stands behind the Genesis once there's a game for it.
+#[test]
+fn the_32x_stands_behind_the_genesis_when_it_has_games() {
+    use slot_ui::cabinet::{piece_at, pieces};
+    let genesis = |a: &App| {
+        let all = a.cabinet_exhibits().expect("it's open");
+        let e = all.iter().find(|e| e.name == "Genesis").expect("a Genesis");
+        (pieces()[e.piece].key, e.count.clone(), all.len())
+    };
+    slot_store::set_home_consoles(true);
+    let d = card();
+    let games = d.path().join("Games");
+    std::fs::create_dir_all(games.join("Genesis")).unwrap();
+    std::fs::write(games.join("Genesis/Sonic 2.md"), vec![0u8; 0x8000]).unwrap();
+    let (key, count, places) = genesis(&open(d.path()).0);
+    assert_eq!((key, count.as_str()), ("md", "1 game"));
+
+    std::fs::create_dir_all(games.join("32X")).unwrap();
+    std::fs::write(games.join("32X/Chaotix.32x"), vec![0u8; 0x8000]).unwrap();
+    let (key, count, after) = genesis(&open(d.path()).0);
+    assert_eq!((key, count.as_str()), ("md32x", "2 games"));
+    assert_eq!(after, places);
+    assert!(piece_at("md32x") != piece_at("md"));
+}
+
 /// Go along the cabinet until `name` is the chosen one.
 fn choose(a: &mut App, name: &str) {
     for _ in 0..20 {
