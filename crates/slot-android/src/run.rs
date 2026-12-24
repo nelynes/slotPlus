@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 
 use android_activity::input::{Axis, InputEvent, KeyAction};
 use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent, WindowManagerFlags};
+use slot::android_device::Hold;
 use slot::app::Phase;
 use slot::frontend::Frontend;
-use slot::input::android::{consumes, one35_key, takes_motion, unknown, AndroidKeys};
+use slot::input::android::{consumes, takes_motion, unknown, AndroidKeys};
 use slot::pacer::Pacer;
 use slot_gfx::{AndroidSurface, Compositor, Surface};
 use slot_input::{Btn, InputSource, RawEvent};
@@ -114,7 +115,7 @@ fn log_cards(root: &Path, cards: &[PathBuf]) {
     eprintln!("slot: folders in {}: {}", games.display(), names_in(&games));
 }
 
-fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
+fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys, turned: bool) {
     let Ok(mut events) = app.input_events_iter() else {
         return;
     };
@@ -122,7 +123,7 @@ fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
         InputEvent::KeyEvent(key) => {
             let sent = u32::from(key.key_code()) as i32;
             let code = match slot::android_device::hold() {
-                Some(slot::android_device::Hold::Right) => one35_key(sent),
+                Some(Hold::Right) => keys.one35(sent, key.action() == KeyAction::Down, turned),
                 _ => sent,
             };
             if unknown(code) && key.action() == KeyAction::Down && key.repeat_count() == 0 {
@@ -272,7 +273,7 @@ fn gain_access(
                 _ => {}
             }
         }
-        drain_input(app, &mut keys);
+        drain_input(app, &mut keys, false);
         let again = keys.poll(0).contains(&RawEvent::Down(Btn::A));
         if !resumed {
             continue;
@@ -463,7 +464,7 @@ fn android_main(app: AndroidApp) {
                 Step::Nothing => {}
             }
         }
-        drain_input(&app, &mut keys);
+        drain_input(&app, &mut keys, frontend.plays_turned(Hold::Right));
         let playing = matches!(frontend.app().phase(), Phase::Playing { .. });
         if playing != screen_kept {
             screen_kept = playing;

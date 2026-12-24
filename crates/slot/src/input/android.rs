@@ -28,17 +28,18 @@ pub fn android_btn(keycode: i32) -> Option<Btn> {
     })
 }
 
-/// The One35's own buttons, as the ones slot knows. It has no MENU, so a tap of its back button
-/// is one, but Android may take a hold of that to go home. A click of its stick (THUMBL) is MENU
-/// too, and can be held. Its extra shoulders are for when it is turned clockwise, and are the shoulders they
-/// then are: the one on its bottom edge (Z) is on the left and the one on its top edge (C) on the
-/// right. Its right-hand D-pad needs nothing, as it sends the D-pad's own keys. The left one is a
-/// hat.
-pub fn one35_key(keycode: i32) -> i32 {
+/// The One35's own buttons, as the ones slot knows, with it `turned` clockwise for a sideways game
+/// or held level. Its extra shoulders sit in the middle of its top edge (C) and its bottom edge (Z).
+/// Turned, they are the right and the left shoulder; held level, the top one is MENU, which it
+/// lacks. A click of its stick (THUMBL) and its back button are MENU either way, though Android may
+/// take a hold of the back button to go home. Its right-hand D-pad needs nothing, as it sends the
+/// D-pad's own keys. The left one is a hat.
+pub fn one35_key(keycode: i32, turned: bool) -> i32 {
     match keycode {
         KEYCODE_BACK | 106 => 110,
+        98 if turned => 103,
+        98 => 110,
         101 => 102,
-        98 => 103,
         other => other,
     }
 }
@@ -63,6 +64,8 @@ pub struct AndroidKeys {
     queue: Vec<RawEvent>,
     held: Vec<Btn>,
     axis_held: [Option<Btn>; 2],
+    /// What the One35's top shoulder went down as, for it to go up as the same.
+    top: Option<i32>,
     stick: bool,
     resumed: bool,
     focused: bool,
@@ -75,6 +78,7 @@ impl Default for AndroidKeys {
             queue: Vec::new(),
             held: Vec::new(),
             axis_held: [None; 2],
+            top: None,
             stick: false,
             resumed: true,
             focused: true,
@@ -102,6 +106,17 @@ impl AndroidKeys {
                 self.held.retain(|b| *b != btn);
                 self.queue.push(RawEvent::Up(btn));
             }
+        }
+    }
+
+    /// `one35_key` for a key going down or up. The top shoulder goes up as what it went down as, even
+    /// when the game has been turned or left in between.
+    pub fn one35(&mut self, keycode: i32, down: bool, turned: bool) -> i32 {
+        let code = one35_key(keycode, turned);
+        match (keycode, down) {
+            (98, true) => *self.top.get_or_insert(code),
+            (98, false) => self.top.take().unwrap_or(code),
+            _ => code,
         }
     }
 

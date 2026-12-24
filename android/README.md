@@ -18,10 +18,10 @@ close to it so new upstream work can be merged.
   is Beetle Cygne, built from `cores/cygne`.
 - **Telling them apart:** the Pocket Advance calls itself an "ARBOR GT78-VN". A handheld slot does not
   recognise is named in the log; add it to `crates/slot/src/android_device.rs`.
-- **MENU:** the round button on the Pocket Advance, and on the One35 a click of the stick or the back
-  button. A tap opens the menu and holding it for a second goes back to the shelf. Android may take
-  a hold of the One35's back button to go home, so hold the stick instead, or use Exit Game in the
-  menu.
+- **MENU:** the round button on the Pocket Advance. On the One35, the extra shoulder on its top edge,
+  except in a sideways game, where that is the right shoulder. A click of its stick is MENU anywhere,
+  and so is its back button, though Android may take a hold of that to go home. A tap opens the menu
+  and holding it for a second goes back to the shelf.
 - **Sideways games** (WonderSwan and Lynx) are laid out for how each handheld is turned, whichever
   way the game was made to be held:
 

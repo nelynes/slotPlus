@@ -1492,6 +1492,11 @@ impl Frontend {
         crate::ds_view::set_touch(&self.session, at);
     }
 
+    /// Whether a game is being played on its side on a handheld turned `hold` for it.
+    pub fn plays_turned(&self, hold: crate::android_device::Hold) -> bool {
+        self.session.plays_turned(hold)
+    }
+
     pub fn app_mut(&mut self) -> &mut crate::app::App {
         self.session.app_mut()
     }

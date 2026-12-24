@@ -160,21 +160,36 @@ fn only_a_button_with_no_use_is_worth_logging() {
 
 #[test]
 fn the_one35s_extra_shoulders_are_l1_and_r1_once_it_is_turned() {
-    assert_eq!(android_btn(one35_key(101)), Some(Btn::L1));
-    assert_eq!(android_btn(one35_key(98)), Some(Btn::R1));
+    assert_eq!(android_btn(one35_key(101, true)), Some(Btn::L1));
+    assert_eq!(android_btn(one35_key(98, true)), Some(Btn::R1));
     for key in [19, 22, 96, 97, 102, 105] {
-        assert_eq!(one35_key(key), key);
+        assert_eq!(one35_key(key, true), key);
+        assert_eq!(one35_key(key, false), key);
     }
     assert_eq!(android_btn(98), None, "another handheld's C button");
 }
 
 #[test]
-fn the_one35s_back_button_and_stick_click_are_menu() {
-    assert_eq!(android_btn(one35_key(106)), Some(Btn::Menu));
-    assert_eq!(android_btn(one35_key(4)), Some(Btn::Menu));
+fn the_one35_has_a_menu_button_whichever_way_it_is_held() {
+    assert_eq!(android_btn(one35_key(98, false)), Some(Btn::Menu));
+    for turned in [true, false] {
+        for key in [106, 4] {
+            assert_eq!(android_btn(one35_key(key, turned)), Some(Btn::Menu));
+        }
+    }
     assert_eq!(
         android_btn(4),
         Some(Btn::B),
         "another handheld's back button"
     );
+}
+
+#[test]
+fn the_one35s_top_shoulder_goes_up_as_what_it_went_down_as() {
+    let mut keys = AndroidKeys::new();
+    assert_eq!(keys.one35(98, true, true), 103);
+    assert_eq!(keys.one35(98, true, false), 103, "a repeat");
+    assert_eq!(keys.one35(98, false, false), 103);
+    assert_eq!(keys.one35(98, true, false), 110);
+    assert_eq!(keys.one35(98, false, true), 110);
 }

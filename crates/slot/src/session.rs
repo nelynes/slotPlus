@@ -390,13 +390,21 @@ impl Session {
     /// Whether a game is being played on its side on a handheld that is turned counter-clockwise for
     /// it, with the buttons that go with that.
     fn plays_on_its_left(&self) -> bool {
+        self.plays_turned(Hold::Left)
+    }
+
+    /// Whether a game is being played on its side on a handheld turned `hold` for it.
+    pub fn plays_turned(&self, hold: Hold) -> bool {
         let Some(emu) = &self.emu else {
             return false;
         };
-        self.hold == Some(Hold::Left)
+        self.hold == Some(hold)
             && self.app.input_context() == Context::Game
             && match self.app.core() {
-                Core::Cygne => self.ws_layout(emu) == WsLayout::SidewaysLeft,
+                Core::Cygne => matches!(
+                    self.ws_layout(emu),
+                    WsLayout::SidewaysLeft | WsLayout::SidewaysRight
+                ),
                 Core::Lynx => on_side(emu),
                 _ => false,
             }
