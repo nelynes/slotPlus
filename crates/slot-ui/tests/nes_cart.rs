@@ -256,6 +256,7 @@ fn the_stickers_inside_each_cart_sit_on_it_side_by_side() {
         ("Gimmick! (Japan).nes", "fc_stickers.png"),
         ("Metroid (Japan).fds", "disk_stickers.png"),
         ("Shinobi (USA) (Unl).nes", "tengen_stickers.png"),
+        ("Kamen Rider Club (Japan).nes", "bandai_stickers.png"),
     ] {
         let cart = pak(name);
         let mut back = board_face(&cart);
@@ -282,7 +283,7 @@ fn the_stickers_inside_each_cart_sit_on_it_side_by_side() {
         }
         // Clear of where the game's name is written, and of the contacts along the foot.
         let (nx, ny, nw, nh) = match mould_of(&cart) {
-            Mould::Fc => (
+            Mould::Fc | Mould::FcBandai => (
                 slot_ui::FC_ROM_X,
                 FC_ROM_Y,
                 slot_ui::FC_ROM_W,

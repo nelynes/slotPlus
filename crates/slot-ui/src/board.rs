@@ -251,7 +251,10 @@ pub fn board_face(cart: &Cart) -> CartFace {
         slot_store::Platform::Nes
             if matches!(
                 crate::cart::mould_of(cart),
-                bitmaps::Mould::Fc | bitmaps::Mould::FcNamco | bitmaps::Mould::FcKonami
+                bitmaps::Mould::Fc
+                    | bitmaps::Mould::FcNamco
+                    | bitmaps::Mould::FcKonami
+                    | bitmaps::Mould::FcBandai
             ) =>
         {
             Some((
@@ -327,6 +330,7 @@ pub fn board_face(cart: &Cart) -> CartFace {
                 | bitmaps::Mould::Fc
                 | bitmaps::Mould::FcNamco
                 | bitmaps::Mould::FcKonami
+                | bitmaps::Mould::FcBandai
                 | bitmaps::Mould::Tengen
                 | bitmaps::Mould::Disk
                 | bitmaps::Mould::Snes

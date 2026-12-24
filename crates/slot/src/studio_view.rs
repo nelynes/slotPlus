@@ -240,6 +240,7 @@ fn row_choice(s: &Studio, row: Row) -> Option<(&'static str, usize, usize)> {
                 Outline::Famicom => "Famicom",
                 Outline::FamicomNamco => "Famicom (Namco)",
                 Outline::FamicomKonami => "Famicom (Konami)",
+                Outline::FamicomBandai => "Famicom (Bandai)",
                 Outline::Snes => "SNES",
                 Outline::SuperFamicom => "Super Famicom",
                 Outline::Genesis => "Genesis",

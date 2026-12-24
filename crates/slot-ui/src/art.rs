@@ -69,6 +69,34 @@ pub fn fit_mid(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
     fit_at_rgba(&src, sw, sh, w, h, 0.5)
 }
 
+/// Whether a picture is near enough to a box's shape to be pulled to it: within 18%, which
+/// takes a scan of Bandai's 2.33 to 1 label saved at 2.03 or 2.08 to 1.
+pub fn near_shape((sw, sh): (u32, u32), (w, h): (u32, u32)) -> bool {
+    sw > 0 && sh > 0 && {
+        let off = (sw as f32 / sh as f32) / (w as f32 / h as f32);
+        off.ln().abs() < 1.18f32.ln()
+    }
+}
+
+/// slotPlus (GKD): the whole picture pulled to the box where it is nearly its shape
+/// (`near_shape`), and otherwise whole in the middle of it.
+pub fn fill_near(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
+    let (src, sw, sh) = decode(path)?;
+    if !near_shape((sw, sh), (w, h)) {
+        return fit_at_rgba(&src, sw, sh, w, h, 0.5);
+    }
+    let (kx, ky) = (sw as f32 / w as f32, sh as f32 / h as f32);
+    let mut out = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        let (y0, y1) = (y as f32 * ky, (y + 1) as f32 * ky);
+        for x in 0..w {
+            let (x0, x1) = (x as f32 * kx, (x + 1) as f32 * kx);
+            out.extend_from_slice(&box_average(&src, sw, sh, x0, y0, x1, y1));
+        }
+    }
+    Some(out)
+}
+
 fn fit_edge_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32, top: bool) -> Option<Vec<u8>> {
     fit_at_rgba(src, sw, sh, w, h, if top { 0.0 } else { 1.0 })
 }

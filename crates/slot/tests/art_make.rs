@@ -171,3 +171,27 @@ fn a_tengen_label_is_found_in_a_scan_of_another_shape() {
     assert_eq!(px(&rbi, 0.5, 0.03), [160, 130, 60]);
     assert_eq!(px(&rbi, 0.5, 0.97), [0, 0, 2]);
 }
+
+/// slotPlus (GKD): the art set has most of Bandai's wide labels at the other cassettes' shape:
+/// they are pulled back to their own, keeping their top and foot.
+#[test]
+fn a_bandai_label_keeps_its_top_and_foot() {
+    let stem = "Dragon Ball - Daimaou Fukkatsu (Japan)";
+    let c = cart(Platform::Nes, stem, &format!("Games/NES/{stem}.nes"));
+    for (w, h) in [(600u32, 289u32), (600, 258)] {
+        let px: Vec<u8> = (0..w * h)
+            .flat_map(|i| match i / w {
+                y if y < 8 || y >= h - 8 => [160, 130, 60, 255],
+                _ => [0, 0, 2, 255],
+            })
+            .collect();
+        let png = real_label(&encode(w, h, &px), &c).unwrap();
+        let (rgba, lw, lh) = slot_ui::decode_png_bytes(&png).unwrap();
+        let shape = lw as f32 / lh as f32;
+        assert!((shape - 218.0 / 93.0).abs() < 0.02, "{lw}x{lh}");
+        for y in [1, lh - 2] {
+            let i = ((y * lw + lw / 2) * 4) as usize;
+            assert!(rgba[i] > 120, "{w}x{h}: row {y} of {lh} is {:?}", &rgba[i..i + 3]);
+        }
+    }
+}

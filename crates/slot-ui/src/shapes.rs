@@ -1,5 +1,5 @@
-//! slotPlus (GKD): which games came in a maker's own cart shape: Namco's and Konami's Famicom
-//! cassettes, EA's, Accolade's and Codemasters' Genesis carts, Virtua Racing's and Sonic &
+//! slotPlus (GKD): which games came in a maker's own cart shape: Namco's, Konami's and Bandai's
+//! Famicom cassettes, EA's, Accolade's and Codemasters' Genesis carts, Virtua Racing's and Sonic &
 //! Knuckles', Japan's Master System cart, Codemasters' Game Gear cart and Tengen's NES cart.
 //!
 //! The lists are slot. for Android's (Baggio94/slot-for-android, GPL-3; read there from
@@ -135,6 +135,53 @@ pub fn squeezed_scan(stem: &str) -> bool {
     matches!(title_key(stem).as_str(), "klax" | "rbibaseball2")
 }
 
+/// The Famicom games that came in Bandai's own cassette (the user's photograph, 2026-12-24).
+/// slot. for Android's list has the three shapes above and puts most of these in Namco's; the
+/// first Kitarou and the other Family Trainers it has in Nintendo's. Told apart by their labels
+/// in the art set: the carts Bandai made have a wide label with rounded corners and neither
+/// Nintendo's mark nor a part code, which the ones Nintendo made for it have ("SHI-2G").
+/// Family Trainer 7 and 10 have no scan and go with the rest of their series.
+const BANDAI: [&str; 38] = [
+    "akumakunmakainowana",
+    "crayonshinchanoratopoipoi",
+    "dragonball3gokuuden",
+    "dragonballdaimaoufukkatsu",
+    "dragonballshenlongnonazo",
+    "dragonballzgaidensaiyajinzetsumetsukeikaku",
+    "dragonballziigekishinfreeza",
+    "dragonballziiiressenjinzouningen",
+    "dragonballzkyoushuusaiyajin",
+    "familytrainer10rairaikyonsees",
+    "familytrainer1athleticworld",
+    "familytrainer2runningstadium",
+    "familytrainer3aerobicsstudio",
+    "familytrainer4joggingrace",
+    "familytrainer5meirodaisakusen",
+    "familytrainer6manhattanpolice",
+    "familytrainer7daiundoukai",
+    "familytrainer8totsugekifuuuntakeshijou",
+    "familytrainer9fuuuntakeshijou2",
+    "gegegenokitarou2youkaigundannochousen",
+    "gegegenokitarouyoukaidaimakyou",
+    "kamenriderclub",
+    "kidousenshizgundamhotscramble",
+    "kinnikumanmuscletagmatch",
+    "magicaltaruruutokun2mahoudaibouken",
+    "magicaltaruruutokunfantasticworld",
+    "meimondaisanyakyuubu",
+    "obakenoqtarouwanwanpanic",
+    "oekakidsanpanmannohiraganadaisuki",
+    "oekakidsanpanmantooekakishiyou",
+    "pocketzaurusjuuoukennonazo",
+    "rokudenashiblues",
+    "saintseiyaougondensetsu",
+    "sakigakeotokojukushippuuichigousei",
+    "sdgundamgaidenknightgundammonogatari",
+    "sdgundamgaidenknightgundammonogatari2hikarinoknight",
+    "sdgundamgaidenknightgundammonogatari3densetsunokishidan",
+    "spaceshadow",
+];
+
 fn hex(word: &str) -> Option<[u8; 3]> {
     if word.len() != 6 || !word.is_ascii() {
         return None;
@@ -152,6 +199,7 @@ fn famicom() -> &'static HashMap<&'static str, ([u8; 3], Option<Mould>)> {
                 let mut cols = line.split('\t');
                 let (key, colour, shape) = (cols.next()?, cols.next()?, cols.next()?);
                 let mould = match shape.trim() {
+                    _ if BANDAI.contains(&key) => Some(Mould::FcBandai),
                     "konami" => Some(Mould::FcKonami),
                     "namco" => Some(Mould::FcNamco),
                     _ => None,
@@ -221,6 +269,7 @@ pub fn own_colour(mould: Mould, stem: &str) -> Option<([u8; 3], bool)> {
         Mould::Fc
         | Mould::FcNamco
         | Mould::FcKonami
+        | Mould::FcBandai
         | Mould::Nes
         | Mould::Tengen
         | Mould::Snes
@@ -243,7 +292,7 @@ pub fn own_colour(mould: Mould, stem: &str) -> Option<([u8; 3], bool)> {
     }
     let key = title_key(stem);
     let found = match mould {
-        Mould::Fc | Mould::FcNamco | Mould::FcKonami => famicom()
+        Mould::Fc | Mould::FcNamco | Mould::FcKonami | Mould::FcBandai => famicom()
             .get(key.as_str())
             .map(|&(colour, _)| (colour, false)),
         // Killer Instinct's black cart, which the lists leave to the code.
