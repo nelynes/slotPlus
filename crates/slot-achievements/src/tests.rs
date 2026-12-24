@@ -1433,6 +1433,103 @@ fn a_played_game_is_reported_from_the_shelf_afterwards() {
     assert!(requests.try_iter().any(|r| r == "startsession"));
 }
 
+/// A game loaded with its set on the card and its `Achievements ready` seen.
+fn playing_with_a_set(
+    transport: impl network::Transport + Send + 'static,
+    sends: bool,
+) -> (tempfile::TempDir, Service, Box<dyn RetroCore>) {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Test.gba");
+    std::fs::write(&rom, b"fixture ROM").unwrap();
+    let store = Store::open(root.path(), "Player").unwrap();
+    let hash = library::hash(&store.dir, &rom).unwrap();
+    storage::write(
+        &store.dir.join(format!("{hash}.json")),
+        &(game(), std::collections::BTreeSet::<u32>::new()),
+    )
+    .unwrap();
+    let service = Service::start_with(root.path().into(), transport);
+    service.send_while_playing(sends);
+    let mut core = service.wrap(Box::<TestCore>::default());
+    core.load(&rom).unwrap();
+    wait_for(|| {
+        service
+            .take_notice()
+            .is_some_and(|n| n.title.starts_with("Achievements ready"))
+    });
+    (root, service, core)
+}
+
+fn synced(root: &Path) -> Option<bool> {
+    let store = Store::open(root, "Player").unwrap();
+    store.unlocks.get(&7).map(|u| u.synced)
+}
+
+#[test]
+fn an_achievement_is_sent_while_the_game_plays_where_the_network_stays_up() {
+    let (calls, requests) = mpsc::channel();
+    let (root, service, mut core) = playing_with_a_set(Server { calls }, true);
+    core.run_frame(ButtonMask(0));
+    core.run_frame(ButtonMask(1));
+    wait_for(|| synced(root.path()) == Some(true));
+    let sent: Vec<_> = requests.try_iter().collect();
+    assert!(sent.iter().any(|r| r == "startsession"), "{sent:?}");
+    assert_eq!(sent.iter().filter(|r| *r == "awardachievement").count(), 1);
+    assert!(service.status.in_game.load(Ordering::Acquire));
+    drop(core);
+}
+
+#[test]
+fn an_achievement_waits_for_the_shelf_where_the_network_goes_down_for_play() {
+    let (calls, requests) = mpsc::channel();
+    let (root, _service, mut core) = playing_with_a_set(Server { calls }, false);
+    core.run_frame(ButtonMask(0));
+    core.run_frame(ButtonMask(1));
+    wait_for(|| synced(root.path()).is_some());
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(synced(root.path()), Some(false));
+    assert!(!requests.try_iter().any(|r| r == "awardachievement"));
+    drop(core);
+    wait_for(|| synced(root.path()) == Some(true));
+}
+
+#[test]
+fn an_achievement_earned_with_the_connection_lost_goes_out_when_it_returns_mid_game() {
+    struct Patchy {
+        online: Arc<AtomicBool>,
+        server: Server,
+    }
+    impl network::Transport for Patchy {
+        fn badge(&mut self, name: &str) -> Result<Vec<u8>, network::Failure> {
+            self.server.badge(name)
+        }
+        fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, network::Failure> {
+            match self.online.load(Ordering::Acquire) {
+                true => self.server.call(fields),
+                false => Err(network::Failure::Network),
+            }
+        }
+    }
+    let online = Arc::new(AtomicBool::new(false));
+    let (calls, requests) = mpsc::channel();
+    let transport = Patchy {
+        online: online.clone(),
+        server: Server { calls },
+    };
+    let (root, service, mut core) = playing_with_a_set(transport, true);
+    core.run_frame(ButtonMask(0));
+    core.run_frame(ButtonMask(1));
+    wait_for(|| service.sync_status() == SyncStatus::Offline);
+    wait_for(|| synced(root.path()) == Some(false));
+    online.store(true, Ordering::Release);
+    service.network_available();
+    wait_for(|| synced(root.path()) == Some(true));
+    let awards = requests.try_iter().filter(|r| r == "awardachievement");
+    assert_eq!(awards.count(), 1);
+    assert!(service.status.in_game.load(Ordering::Acquire));
+    drop(core);
+}
+
 #[test]
 fn a_lynx_game_is_hashed_without_its_header_as_retroachievements_does() {
     let d = tempfile::tempdir().unwrap();
@@ -1485,9 +1582,14 @@ fn a_headered_hucard_is_hashed_without_its_header_as_retroachievements_does() {
 }
 
 #[test]
-fn wonderswan_and_lynx_shelves_are_scanned_after_the_game_boys() {
+fn wonderswan_mini_and_lynx_shelves_are_scanned_after_the_game_boys() {
     let root = configured();
-    for (shelf, name) in [("WS", "Swan.wsc"), ("Lynx", "Cat.lnx"), ("GB", "Boy.gb")] {
+    for (shelf, name) in [
+        ("WS", "Swan.wsc"),
+        ("PokeMini", "Mini.min"),
+        ("Lynx", "Cat.lnx"),
+        ("GB", "Boy.gb"),
+    ] {
         let dir = root.path().join("Games").join(shelf);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(name), name).unwrap();
@@ -1497,7 +1599,15 @@ fn wonderswan_and_lynx_shelves_are_scanned_after_the_game_boys() {
         .map(|(p, _)| p)
         .collect();
     use slot_store::Platform;
-    assert_eq!(systems, [Platform::Gb, Platform::Ws, Platform::Lynx]);
+    assert_eq!(
+        systems,
+        [Platform::Gb, Platform::Ws, Platform::Pm, Platform::Lynx]
+    );
+    let mini = Game {
+        console: 24,
+        ..game()
+    };
+    assert!(scan::has_set(&mini));
     let lynx = Game {
         console: 13,
         ..game()

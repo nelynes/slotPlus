@@ -752,6 +752,8 @@ impl Session {
     }
 
     fn sync_achievements(&mut self) {
+        // Android stays online in a game, so what is earned goes straight out.
+        self.achievements.send_while_playing(self.app.on_android());
         let up = self.app.wifi_up();
         if up && !self.network_up {
             self.achievements.network_available();
@@ -865,13 +867,9 @@ impl Session {
         let sav = self.app.card_read("save", loaded.sav);
         let resume = self.app.card_read("resume", loaded.resume);
         let (sav_unread, resume_unread) = (sav.is_none(), resume.is_none());
-        // Pokémon mini has no sets on RetroAchievements, and a linked game isn't tracked.
-        let tracked = crate::ACHIEVEMENTS
-            && loaded.player.is_none()
-            && matches!(
-                loaded.platform,
-                Platform::Gb | Platform::Gbc | Platform::Gba | Platform::Ws | Platform::Lynx
-            );
+        // A linked game isn't tracked, and GBA Video has nothing to earn.
+        let tracked =
+            crate::ACHIEVEMENTS && loaded.player.is_none() && loaded.platform != Platform::Gbav;
         let core = match tracked {
             true => self
                 .achievements

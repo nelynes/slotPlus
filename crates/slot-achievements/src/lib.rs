@@ -75,6 +75,8 @@ struct Status {
     set_ready: AtomicBool,
     // A game is loaded. Sets for newly arrived games wait while it is.
     in_game: AtomicBool,
+    // Send what is earned during a game rather than from the shelf.
+    send_while_playing: AtomicBool,
     // Newly arrived games whose sets are to be fetched quietly from the
     // shelf, and whether the list changed since the worker last wrote it to the card.
     arrivals: Mutex<Vec<PathBuf>>,
@@ -475,6 +477,12 @@ impl Service {
         self.status.reconnect.store(true, Ordering::Release);
     }
 
+    /// Whether played games and earned achievements are sent while a game runs, for a system
+    /// whose network stays up. Otherwise they wait on the card for the shelf.
+    pub fn send_while_playing(&self, on: bool) {
+        self.status.send_while_playing.store(on, Ordering::Release);
+    }
+
     /// Put everything earned and learnt on the card now, waiting no longer than `within`.
     /// For an app that may be closed from here on but could also carry on.
     pub fn flush_now(&self, within: Duration) {
@@ -728,7 +736,7 @@ fn run(
                             }
                         }
                     }
-                    // Only whether a game is in play: the network waits for the shelf.
+                    // Only whether a game is in play: the network worker decides what waits.
                     status.in_game.store(true, Ordering::Release);
                     let _ = loads.send(true);
                 }

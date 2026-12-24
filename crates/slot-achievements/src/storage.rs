@@ -84,9 +84,9 @@ pub(crate) const NOTICE_IDS: u32 = 100_000_000;
 
 impl Game {
     pub fn supported_console(&self) -> bool {
-        // Game Boy, Game Boy Advance, Game Boy Color, Atari Lynx, WonderSwan,
+        // Game Boy, Game Boy Advance, Game Boy Color, Atari Lynx, WonderSwan, Pokémon mini,
         // and Ultra's PC Engine, NeoGeo Pocket, Game Gear and (3.4) DS.
-        matches!(self.console, 4..=6 | 8 | 13 | 14 | 15 | 18 | 53)
+        matches!(self.console, 4..=6 | 8 | 13 | 14 | 15 | 18 | 24 | 53)
     }
 
     /// RetroAchievements doesn't know this dump and sent a stand-in game.

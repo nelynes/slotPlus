@@ -1021,6 +1021,10 @@ fn plain_spans(console: u32) -> Option<Spans> {
         15 => [(0, 0x2000), (0x2000, 0x8000)],
         // NeoGeo Pocket: the 16 KB of RAM at 0x4000 on the console.
         14 => [(0, 0x4000), (0, 0)],
+        // Pokémon mini: PokeMini's 4 KB of RAM, then its I/O registers. The console has the RAM
+        // at 0x1000, but the core hands it over from 0 with no memory map, so that is where
+        // RetroArch, and the sets made with it, find it.
+        24 => [(0, 0x2000), (0, 0)],
         // PC Engine: the 8 KB of RAM (0x1f0000 on the console). HuCards save nothing it reads.
         8 => [(0, 0x2000), (0, 0)],
         _ => return None,
@@ -1117,6 +1121,8 @@ mod tests {
         assert_eq!(spans(14, 0x4000, 0), [(0, 0x4000)]);
         // PC Engine: the 8 KB of RAM; the 2 KB of CD backup RAM is left out.
         assert_eq!(spans(8, 0x2000, 0x800), [(0, 0x2000)]);
+        // Pokémon mini: PokeMini's RAM and I/O registers, from 0.
+        assert_eq!(spans(24, 0x2000, 0), [(0, 0x2000)]);
         assert!(super::plain_spans(4).is_none());
     }
 

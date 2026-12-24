@@ -1,7 +1,7 @@
 # Settings > Tools > RetroAchievements fills this in for you. By hand: copy to
 # Config/retroachievements.toml, fill in your account, then restart slotPlus.
-# Achievements earned while you play are
-# kept on the card and sent the next time you are back on the shelf and online.
+# Achievements are kept on the card as you earn them, and sent straight away or when there is
+# a connection again.
 enabled = true
 username = ""
 password = ""

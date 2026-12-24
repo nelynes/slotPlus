@@ -53,9 +53,9 @@ close to it so new upstream work can be merged.
   `Config/lynx_rotation.txt` can say how a game is turned, as in slotPlus. The core is Beetle Lynx,
   built from `cores/lynx`.
 - **RetroAchievements:** Settings → Tools → RetroAchievements takes a username and password, and
-  Download Achievement Sets gets the sets for the games on the card. Every system but Pokémon mini
+  Download Achievement Sets gets the sets for the games on the card. Every system
   earns, in casual mode, on either core and offline too. A gold trophy on the shelf marks a game with
   a set. The list is Achievements in a game's menu, or SELECT on a cart opened with START (Game Boy
-  and Game Boy Advance games only, as the others have no board to open). Android is online during a
-  game too, but nothing is sent until the game is back on the shelf. How it works, and the
-  file on the card, are in `crates/slot-achievements/README.md`.
+  and Game Boy Advance games only, as the others have no board to open). Achievements
+  are sent as they are earned. With no connection they are kept on the card and sent when it
+  returns, in a game or on the shelf. How it works, and the file on the card, are in `crates/slot-achievements/README.md`.

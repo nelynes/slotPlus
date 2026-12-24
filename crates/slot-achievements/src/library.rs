@@ -172,11 +172,12 @@ pub(crate) fn indexed(dir: &Path) -> Vec<(PathBuf, String)> {
 }
 
 /// The systems slot tracks achievements for, in the order a scan visits them.
-pub(crate) const SYSTEMS: [Platform; 5] = [
+pub(crate) const SYSTEMS: [Platform; 6] = [
     Platform::Gb,
     Platform::Gbc,
     Platform::Gba,
     Platform::Ws,
+    Platform::Pm,
     Platform::Lynx,
 ];
 
@@ -189,7 +190,6 @@ pub(crate) fn console_of(platform: Platform) -> u32 {
         Platform::Gbc => 6,
         Platform::Lynx => 13,
         Platform::Ws => 53,
-        // Not tracked: no SYSTEMS entry, so never scanned or loaded.
         Platform::Pm => 24,
         #[cfg(feature = "nds")]
         Platform::Nds => 18,

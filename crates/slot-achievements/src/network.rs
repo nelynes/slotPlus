@@ -292,13 +292,14 @@ pub(crate) fn prefetch(
     Ok(game)
 }
 
-/// The network worker. It only talks to the server while slot is on the shelf:
-/// Wi-Fi goes down for play, as in Slot, and a game earns from its downloaded set. Earned
-/// unlocks queue on the card and are sent from the shelf; sets come from Download
-/// Achievement Sets (`crate::scan`).
 /// Tries, 5 s apart, for a playing game's badge before Wi-Fi is let go.
 const BADGE_TRIES: u32 = 12;
 
+/// The network worker. Earned unlocks queue on the card first and are sent from there, so a
+/// lost connection only delays them. Where the network stays up in a game (Android,
+/// `Service::send_while_playing`) they go out as they are earned; otherwise nothing is sent
+/// until slot is back on the shelf. A game earns from its downloaded set either way, and sets
+/// only come on the shelf, from Download Achievement Sets (`crate::scan`).
 pub(crate) fn run(
     root: PathBuf,
     config: Config,
@@ -409,12 +410,17 @@ pub(crate) fn run(
             }
             continue;
         }
-        if in_game {
+        let sending = status
+            .send_while_playing
+            .load(std::sync::atomic::Ordering::Acquire);
+        if in_game && !sending {
             continue;
         }
-        if status
-            .scan_request
-            .swap(false, std::sync::atomic::Ordering::AcqRel)
+        // A scan asked for just before a game started waits for the shelf.
+        if !in_game
+            && status
+                .scan_request
+                .swap(false, std::sync::atomic::Ordering::AcqRel)
         {
             crate::scan::run(
                 &root,

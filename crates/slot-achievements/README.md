@@ -1,7 +1,7 @@
 # RetroAchievements
 
 slotPlus on Android earns **softcore RetroAchievements for Game Boy, Game Boy Color, Game Boy
-Advance, WonderSwan, WonderSwan Color and Atari Lynx games**. Earning one shows a short banner in
+Advance, WonderSwan, WonderSwan Color, Pokémon mini and Atari Lynx games**. Earning one shows a short banner in
 Slot's style, the achievement's title and points on one line and its description below, with its
 own badge, and plays a quiet chime that follows the game's volume. There are no leaderboards and no
 hardcore mode.
@@ -39,17 +39,18 @@ from the file, since a token would otherwise win over the password just typed.
 Treat the file and the token as credentials. Neither is logged. Like Slot's own Wi-Fi
 password, they are on the card, so anyone you let into Gamebit can reach them.
 
-## WonderSwan and Lynx
+## WonderSwan, Pokémon mini and Lynx
 
-Neither core publishes a memory map, so slotPlus lays their memory out the way RetroAchievements
-expects: the 64 KB of system RAM at 0x0000, and for the WonderSwan the cart's save RAM or
-EEPROM from 0x10000. A `.lnx` game is hashed without its 64-byte header, as RetroAchievements
-does; `.lyx`, `.ws` and `.wsc` games are hashed whole.
+None of these cores publishes a memory map, so slotPlus lays their memory out the way RetroAchievements
+expects: the system RAM at 0x0000, and for the WonderSwan the cart's save RAM or EEPROM from
+0x10000. PokeMini's 4 KB of RAM is at 0x0000 too, as RetroArch has it, though the console has it
+at 0x1000. A `.lnx` game is hashed without its 64-byte header, as RetroAchievements
+does; `.lyx`, `.ws`, `.wsc` and `.min` games are hashed whole.
 
 ## Downloading sets
 
 A game earns from its achievement set, which has to be on the card first. In Settings → Tools →
-RetroAchievements, **Download Achievement Sets** checks every `.gb`, `.gbc`, `.gba`, `.ws`, `.wsc`, `.lnx` and `.lyx` game on
+RetroAchievements, **Download Achievement Sets** checks every `.gb`, `.gbc`, `.gba`, `.ws`, `.wsc`, `.min`, `.lnx` and `.lyx` game on
 the card while you watch: the game it's on, the systems done, sets downloaded and already on
 the card, and games RetroAchievements has no achievements for. It fetches sets only.
 
@@ -73,10 +74,11 @@ screen, with the badges in colour; Y again brings the paper back, and B puts it 
 
 ## Offline play
 
-Nothing is sent to RetroAchievements while a game runs, and only badges are fetched. So:
+Android stays online during a game, so achievements and played games are sent as they happen.
+Nothing depends on the connection:
 
 - Achievements earned in a game are saved on the card at once, survive ejects and power-offs,
-  and are sent the next time slotPlus is online on the shelf. So are the games you played (with a
+  and are sent straight away, or once there is a connection again. So are the games you played (with a
   downloaded set), so they show on your RetroAchievements profile. Network failures back off
   from 30 seconds to five minutes and retry on their own.
 - A game with no set on the card earns nothing that session; download its set from Settings.
@@ -94,7 +96,7 @@ downloaded sets.
 Hashing, downloads, HTTPS and banner drawing run on background threads. The emulator copies
 the game's memory after each frame into a bounded queue and never waits on the evaluator; if
 evaluation falls behind, partial progress is reset rather than risking a false unlock, as it
-is after a state load or rewind. Games on mGBA, gpSP, Gambatte, Cygne (WonderSwan) and the Lynx core are tracked, never over a
+is after a state load or rewind. Games on mGBA, gpSP, Gambatte, Cygne (WonderSwan), PokeMini and the Lynx core are tracked, never over a
 link cable.
 
 ```sh
