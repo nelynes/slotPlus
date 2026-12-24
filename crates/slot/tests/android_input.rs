@@ -162,8 +162,18 @@ fn only_a_button_with_no_use_is_worth_logging() {
 fn the_one35s_extra_shoulders_are_l1_and_r1_once_it_is_turned() {
     assert_eq!(android_btn(one35_key(101)), Some(Btn::L1));
     assert_eq!(android_btn(one35_key(98)), Some(Btn::R1));
-    for key in [19, 22, 96, 102, 105] {
+    for key in [19, 22, 96, 97, 102, 105] {
         assert_eq!(one35_key(key), key);
     }
     assert_eq!(android_btn(98), None, "another handheld's C button");
+}
+
+#[test]
+fn the_one35s_back_button_is_menu() {
+    assert_eq!(android_btn(one35_key(4)), Some(Btn::Menu));
+    assert_eq!(
+        android_btn(4),
+        Some(Btn::B),
+        "another handheld's back button"
+    );
 }

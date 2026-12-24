@@ -28,11 +28,14 @@ pub fn android_btn(keycode: i32) -> Option<Btn> {
     })
 }
 
-/// The One35's extra shoulders, for when it is turned clockwise, as the shoulders they then are:
-/// the one on its bottom edge (Z) is on the left and the one on its top edge (C) on the right. Its
-/// right-hand D-pad needs nothing, as it sends the D-pad's own keys. The left one is a hat.
+/// The One35's own buttons, as the ones slot knows. The back button on its left is MENU, as it has
+/// no other. Its extra shoulders are for when it is turned clockwise, and are the shoulders they
+/// then are: the one on its bottom edge (Z) is on the left and the one on its top edge (C) on the
+/// right. Its right-hand D-pad needs nothing, as it sends the D-pad's own keys. The left one is a
+/// hat.
 pub fn one35_key(keycode: i32) -> i32 {
     match keycode {
+        KEYCODE_BACK => 110,
         101 => 102,
         98 => 103,
         other => other,
