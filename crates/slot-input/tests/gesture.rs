@@ -1,7 +1,8 @@
 use slot_input::RawEvent::{Down, Up};
 use slot_input::{
-    Action::*, Btn, Btn::*, Chord, Context, Gestures, Mod, RawEvent, MENU_HOLD_MS, POWER_HOLD_MS,
-    SELECT_CHORD_MS, SELECT_HOLD_MS, SELECT_TAP_MS, VOLUME_REPEAT_DELAY_MS, VOLUME_REPEAT_MS,
+    Action::*, Btn, Btn::*, Chord, Context, Gestures, Mod, RawEvent, MENU_HOLD_MS,
+    MENU_SHELF_HOLD_MS, POWER_HOLD_MS, SELECT_CHORD_MS, SELECT_HOLD_MS, SELECT_TAP_MS,
+    VOLUME_REPEAT_DELAY_MS, VOLUME_REPEAT_MS,
 };
 
 fn today() -> Vec<(Chord, slot_input::Action)> {
@@ -200,6 +201,18 @@ fn a_menu_hold_is_not_also_a_tap() {
     let mut g = gestures();
     g.feed(Down(Menu), 0);
     assert_eq!(g.tick(MENU_HOLD_MS), vec![Eject]);
+    assert!(g.feed(Up(Menu), MENU_HOLD_MS + 50).is_empty());
+}
+
+/// slotPlus 4.0: on the shelf there's no cart to eject, and holding MENU opens the shelf picker.
+#[test]
+fn menu_held_on_the_shelf_opens_the_shelf_picker_once() {
+    let mut g = Gestures::new();
+    g.set_context(Context::Shelf);
+    g.feed(Down(Menu), 0);
+    assert!(g.tick(MENU_SHELF_HOLD_MS - 1).is_empty());
+    assert_eq!(g.tick(MENU_SHELF_HOLD_MS), vec![ShelfPicker]);
+    assert!(g.tick(MENU_HOLD_MS + 1).is_empty());
     assert!(g.feed(Up(Menu), MENU_HOLD_MS + 50).is_empty());
 }
 

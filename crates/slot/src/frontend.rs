@@ -715,7 +715,7 @@ impl Frontend {
             box_art: BoxArtSync::default(),
             about: AboutFace::default(),
             default_core: DefaultCoreSync::default(),
-            shelf_picker: ShelfPickerSync::default(),
+            shelf_picker: ShelfPickerSync::spawn(),
             update_text: UpdateText::default(),
             fetch_sync: FetchSync::new(),
             studio_sync: StudioSync::new(),
@@ -3187,35 +3187,239 @@ fn sync_default_core(app: &mut App, compositor: &mut Compositor, state: &mut Def
     state.shown = lines;
 }
 
-/// slotPlus 3.3: the shelf picker's rows, drawn when it opens on a different list.
-#[derive(Default)]
-struct ShelfPickerSync {
-    texes: Vec<Option<TexId>>,
-    shown: Option<Vec<(String, String)>>,
+/// slotPlus 4.0: the shelf picker's pictures, made on a thread of their own.
+enum CabinetJob {
+    Room(slot_ui::cabinet::Room),
+    Full(usize),
+    Screen(crate::app::ScreenWant),
 }
 
-fn sync_shelf_picker(app: &mut App, compositor: &mut Compositor, state: &mut ShelfPickerSync) {
-    let rows = app.shelf_picker_rows();
-    if rows.is_none() || rows == state.shown {
-        return;
+enum CabinetDone {
+    Room(Box<slot_ui::cabinet::CabinetArt>),
+    Full(usize, Face, Option<Face>),
+    Screen(usize, slot_store::Platform, bool, Face),
+}
+
+use slot_ui::cabinet::Face;
+
+struct ShelfPickerSync {
+    jobs: std::sync::mpsc::Sender<CabinetJob>,
+    done: std::sync::mpsc::Receiver<CabinetDone>,
+    /// The room last asked for, and its pictures' textures, to use again for another.
+    room: Option<slot_ui::cabinet::Room>,
+    room_texes: Vec<Option<TexId>>,
+    ready: Option<slot_ui::cabinet::CabinetFaces>,
+    shown: Option<Vec<crate::app::Exhibit>>,
+    item_texes: Vec<Option<TexId>>,
+    full: Option<usize>,
+    full_texes: [Option<TexId>; 2],
+    screen: Option<(usize, u64)>,
+    screen_tex: Option<TexId>,
+}
+
+impl ShelfPickerSync {
+    fn spawn() -> Self {
+        let (jobs, asked) = std::sync::mpsc::channel();
+        let (tx, done) = std::sync::mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name("slot-cabinet".into())
+            .spawn(move || {
+                while let Ok(job) = asked.recv() {
+                    let made = match job {
+                        CabinetJob::Room(room) => Some(CabinetDone::Room(Box::new(
+                            slot_ui::cabinet::CabinetArt::build(room),
+                        ))),
+                        CabinetJob::Full(piece) => slot_ui::cabinet::full_faces(piece)
+                            .map(|(off, lit)| CabinetDone::Full(piece, off, lit)),
+                        CabinetJob::Screen(want) => screen_picture(want),
+                    };
+                    if made.is_some_and(|m| tx.send(m).is_err()) {
+                        return;
+                    }
+                }
+            });
+        if let Err(e) = spawned {
+            eprintln!("slot: shelf picker: no thread for its pictures: {e}");
+        }
+        ShelfPickerSync {
+            jobs,
+            done,
+            room: None,
+            room_texes: Vec::new(),
+            ready: None,
+            shown: None,
+            item_texes: Vec::new(),
+            full: None,
+            full_texes: [None; 2],
+            screen: None,
+            screen_tex: None,
+        }
     }
-    let list = rows.clone().unwrap_or_default();
-    state.texes.resize(list.len() * 4, None);
-    let mut slots = state.texes.iter_mut();
-    let mut face = |text: &str, lit: bool| {
-        let f = slot_ui::quick_value_face(text, lit);
-        let slot = slots.next().expect("four faces a row");
-        (upload_rgba(compositor, slot, f.w, f.h, &f.rgba), f.w, f.h)
+
+    fn take(&mut self, app: &mut App, compositor: &mut Compositor) {
+        while let Ok(done) = self.done.try_recv() {
+            match done {
+                CabinetDone::Room(art) if Some(art.room) == self.room => {
+                    let faces = self.place_room(&art, compositor);
+                    self.ready = Some(faces.clone());
+                    self.shown = None;
+                    app.set_cabinet_room(Some(faces));
+                }
+                CabinetDone::Room(_) => {}
+                CabinetDone::Full(piece, off, lit) => {
+                    let [a, b] = &mut self.full_texes;
+                    let off = placed(compositor, a, &off);
+                    let lit = lit.map(|f| placed(compositor, b, &f));
+                    app.set_cabinet_full(piece, off, lit);
+                }
+                CabinetDone::Screen(item, platform, game, face) => {
+                    let (tex, w, h) = placed(compositor, &mut self.screen_tex, &face);
+                    app.set_cabinet_screen(item, screens_of(platform, game, tex, w, h));
+                }
+            }
+        }
+    }
+
+    fn place_room(
+        &mut self,
+        art: &slot_ui::cabinet::CabinetArt,
+        compositor: &mut Compositor,
+    ) -> slot_ui::cabinet::CabinetFaces {
+        self.room_texes.resize(5 + art.pieces.len() * 4, None);
+        let mut slots = self.room_texes.iter_mut();
+        let mut up = |face: &Face| {
+            let slot = slots.next().expect("a texture for each picture");
+            placed(compositor, slot, face)
+        };
+        slot_ui::cabinet::CabinetFaces {
+            room: art.room,
+            plain: up(&art.plain).0,
+            bright: up(&art.bright).0,
+            walls: [up(&art.walls[0]), up(&art.walls[1])],
+            stand: up(&art.stand).0,
+            pieces: art
+                .pieces
+                .iter()
+                .map(|p| slot_ui::cabinet::StandingFaces {
+                    off: up(&p.off),
+                    black: up(&p.black),
+                    shadow: up(&p.shadow),
+                    lit: p.lit.as_ref().map(&mut up),
+                })
+                .collect(),
+        }
+    }
+}
+
+fn placed(compositor: &mut Compositor, slot: &mut Option<TexId>, f: &Face) -> (TexId, u32, u32) {
+    (upload_rgba(compositor, slot, f.w, f.h, &f.rgba), f.w, f.h)
+}
+
+/// The picture for a lit screen, off the card: the game as it was left, else its label.
+fn screen_picture(want: crate::app::ScreenWant) -> Option<CabinetDone> {
+    let read = |path: &Option<std::path::PathBuf>| slot_ui::decode_png(path.as_deref()?);
+    let (game, (rgba, w, h)) = match read(&want.game) {
+        Some(face) => (true, face),
+        None => (false, read(&want.label)?),
     };
-    let faces = list
-        .iter()
-        .map(|(name, count)| slot_ui::shelf_picker::ShelfRowFaces {
-            name: [face(name, false), face(name, true)],
-            count: [face(count, false), face(count, true)],
-        })
-        .collect();
-    app.set_shelf_picker_faces(faces);
-    state.shown = rows;
+    let most = 320;
+    let mut face = Face { w, h, rgba };
+    if w.max(h) > most {
+        let by = most as f32 / w.max(h) as f32;
+        let (w, h) = ((w as f32 * by) as u32, (h as f32 * by) as u32);
+        face = slot_ui::cabinet::shrink(&face, w.max(1), h.max(1));
+    }
+    Some(CabinetDone::Screen(want.item, want.platform, game, face))
+}
+
+/// The part of the picture each of a system's screens shows, filling it.
+fn screens_of(
+    platform: slot_store::Platform,
+    game: bool,
+    tex: TexId,
+    w: u32,
+    h: u32,
+) -> [slot_ui::cabinet::Shown; 2] {
+    use slot_store::Platform::*;
+    // A game's picture is the middle 240x160 of what its core drew: a smaller screen sits
+    // in the middle of it, and a DS's two meet there.
+    let own = match platform {
+        Gb | Gbc | PdGb | PdGbc | Gg => (160, 144),
+        Ws => (224, 144),
+        Lynx => (160, 102),
+        Ngp => (160, 152),
+        Pico8 => (128, 128),
+        _ => (240, 160),
+    };
+    let (ow, oh) = match game {
+        true => (own.0.min(w), own.1.min(h)),
+        false => (w, h),
+    };
+    let Some(piece) = slot_ui::cabinet::pieces().get(slot_ui::cabinet::piece_for(platform)) else {
+        return [None; 2];
+    };
+    let shape = piece.shape();
+    let (ow, oh) = (ow as f32, oh as f32);
+    let (sw, sh) = match ow / oh > shape {
+        true => (oh * shape, oh),
+        false => (ow, ow / shape),
+    };
+    let (w, h) = (w as f32, h as f32);
+    let uv = [(w - sw) / 2.0 / w, (h - sh) / 2.0 / h, sw / w, sh / h];
+    [Some((tex, uv)), None]
+}
+
+/// slotPlus 4.0: keep the shelf picker's pictures: the cabinet's, made in the background once
+/// the shelf is up; its plates and names, made when it opens on a different list; and the
+/// chosen system's, whole and on its screen.
+fn sync_shelf_picker(app: &mut App, compositor: &mut Compositor, state: &mut ShelfPickerSync) {
+    let room = slot_ui::cabinet::Room::of(app.canvas());
+    let open = app.cabinet_exhibits().is_some();
+    if state.room != Some(room) && (open || app.shelf_picker_offered()) {
+        state.room = Some(room);
+        state.ready = None;
+        app.set_cabinet_room(None);
+        let _ = state.jobs.send(CabinetJob::Room(room));
+    }
+    state.take(app, compositor);
+    let Some(exhibits) = app.cabinet_exhibits() else {
+        state.screen = None;
+        return;
+    };
+    if state.ready.is_some() && state.shown.as_deref() != Some(exhibits) {
+        let exhibits = exhibits.to_vec();
+        state.item_texes.resize(exhibits.len() * 3, None);
+        let mut slots = state.item_texes.iter_mut();
+        let mut up = |face: &Face| {
+            let slot = slots.next().expect("a texture for each picture");
+            placed(compositor, slot, face)
+        };
+        let items = exhibits
+            .iter()
+            .map(|e| slot_ui::cabinet::Item {
+                piece: e.piece,
+                plate: up(&slot_ui::cabinet::plate_face(&room, &e.name)),
+                name: up(&slot_ui::cabinet::name_face(&room, &e.name, &e.count)),
+                label: e
+                    .written
+                    .then(|| up(&slot_ui::cabinet::label_face(&e.name)).0),
+            })
+            .collect();
+        app.set_cabinet_items(items);
+        state.shown = Some(exhibits);
+    }
+    let full = app.cabinet_full_wanted();
+    if full.is_some() && full != state.full {
+        state.full = full;
+        let _ = state.jobs.send(CabinetJob::Full(full.unwrap_or_default()));
+    }
+    let turn = app.cabinet_screen_turn();
+    if turn.is_some() && turn != state.screen {
+        state.screen = turn;
+        if let Some(want) = app.cabinet_screen_wanted() {
+            let _ = state.jobs.send(CabinetJob::Screen(want));
+        }
+    }
 }
 
 fn sync_about(app: &mut App, compositor: &mut Compositor, state: &mut AboutFace) {

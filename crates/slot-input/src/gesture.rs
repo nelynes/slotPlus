@@ -9,6 +9,8 @@ pub const LIFT_HOLD_MS: Millis = 450;
 pub const MENU_TAP_MS: Millis = 250;
 pub const MENU_DOUBLE_TAP_MS: Millis = 350;
 pub const MENU_HOLD_MS: Millis = 1000;
+/// slotPlus 4.0: MENU held this long on the shelf opens the shelf picker.
+pub const MENU_SHELF_HOLD_MS: Millis = 450;
 pub const FF_DOUBLE_TAP_MS: Millis = 250;
 pub const MUTE_CHORD_MS: Millis = 200;
 pub const POWER_HOLD_MS: Millis = 1000;
@@ -73,7 +75,8 @@ pub enum Action {
     ForgetRecentHold,
     PreviousCollection,
     NextCollection,
-    /// slotPlus 3.3: SELECT + L1 or R1 on the shelf: every shelf with games, to jump to one.
+    /// slotPlus 3.3: MENU held (4.0), or SELECT + L1 or R1, on the shelf: every system and
+    /// shelf with games, to go to one.
     ShelfPicker,
     /// slotPlus 3.4: SELECT + Y on the shelf: spin to a cart picked at random.
     PickForMe,
@@ -377,9 +380,13 @@ impl Gestures {
             }
         }
         if let Some(d) = self.menu_down_at {
-            if !self.menu_eject_fired && now.saturating_sub(d) >= MENU_HOLD_MS {
+            let (hold, action) = match self.context {
+                Context::Shelf => (MENU_SHELF_HOLD_MS, Action::ShelfPicker),
+                _ => (MENU_HOLD_MS, Action::Eject),
+            };
+            if !self.menu_eject_fired && now.saturating_sub(d) >= hold {
                 self.menu_eject_fired = true;
-                out.push(Action::Eject);
+                out.push(action);
             }
         }
         if let Some(d) = self.power_down_at {

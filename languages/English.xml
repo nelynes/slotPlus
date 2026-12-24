@@ -717,6 +717,10 @@
   <string en="Delete {n} screenshots?">Delete {n} screenshots?</string>
   <string en="Recording">Recording</string>
 
+  <!-- crates/slot/src/app_cabinet.rs -->
+  <string en="1 game">1 game</string>
+  <string en="{n} games">{n} games</string>
+
   <!-- crates/slot/src/app_daisy.rs -->
   <string en="Moving...">Moving...</string>
   <string en="{name} · {size} · {shelf}">{name} · {size} · {shelf}</string>

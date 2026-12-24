@@ -677,6 +677,8 @@
   <string en="{new} new, {old} refreshed">{new} nuevos, {old} renovados</string>
   <string en="{new} new, {old} already">{new} nuevos, {old} ya estaban</string>
   <string en="{n} new">{n} nuevos</string>
+  <string en="1 game">1 juego</string>
+  <string en="{n} games">{n} juegos</string>
   <string en="Remove last game from {name}?">¿Quitar el último juego de {name}?</string>
   <string en="Remove from {name}?">¿Quitar de {name}?</string>
   <string en="{n} carts have no art">{n} cartuchos sin arte</string>

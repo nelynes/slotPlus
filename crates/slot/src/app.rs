@@ -37,6 +37,9 @@ mod pick;
 // slotPlus 3.4: Add Game to PokeDaisy.
 #[path = "app_daisy.rs"]
 mod daisy;
+// slotPlus 4.0: the shelf picker's cabinet.
+#[path = "app_cabinet.rs"]
+mod cabinet;
 use crate::art::make::Kind as ArtKind;
 use crate::audio::Sfx;
 use crate::ble::{Ble, BleWant, Heard};
@@ -63,6 +66,7 @@ use crate::update::{
     no_update_jobs, Kind, Release, UpdateEvent, UpdateFail, UpdateJob, UpdateJobs,
 };
 use crate::video_mode::{self, DsLayout, DsPart, DsScreen, DsView, VideoMode};
+pub use cabinet::{Exhibit, ScreenWant, CARRY_MS};
 pub use pick::SPIN_MS;
 use slot_store::{
     read_carousel, read_controls, read_shortcuts, write_carousel, write_controls, write_shortcuts,
@@ -938,11 +942,9 @@ pub struct App {
     firmware_legends: Vec<(TexId, u32, u32)>,
     /// The player said yes: the cart goes in again once it is back on the shelf.
     firmware_relaunch: bool,
-    /// slotPlus 3.3: the shelf picker (#49): the shelves it lists (where each lands) and the one
-    /// chosen.
-    shelf_picker: Option<(Vec<usize>, usize)>,
-    /// slotPlus 3.3: its rows' faces, for the rows `shelf_picker_rows` gave.
-    shelf_picker_faces: Vec<slot_ui::shelf_picker::ShelfRowFaces>,
+    /// slotPlus 4.0: the shelf picker's cabinet, while it's open or a system is on its way.
+    cabinet: Option<cabinet::Cabinet>,
+    cabinet_art: cabinet::CabinetArtFaces,
     /// slotPlus 3.3: that prompt's Cancel and Change legends.
     default_core_legends: Vec<(TexId, u32, u32)>,
     /// slotPlus 3.3: that prompt's title and detail, drawn for the system and core asked about.
@@ -1903,8 +1905,8 @@ impl App {
             firmware_prompt: None,
             firmware_legends: Vec::new(),
             firmware_relaunch: false,
-            shelf_picker: None,
-            shelf_picker_faces: Vec::new(),
+            cabinet: None,
+            cabinet_art: Default::default(),
             default_core_legends: Vec::new(),
             default_core_text: None,
             reset_faces: Vec::new(),
@@ -2250,130 +2252,6 @@ impl App {
         &mut self.shelves[self.shelf_at].1
     }
 
-    /// slotPlus 3.3: SELECT + L1 or R1 lists the shelves (Ultra), on the shelf with nothing
-    /// else open, and not in a locked Kid Mode.
-    pub fn shelf_picker_offered(&self) -> bool {
-        !crate::edition::is_core()
-            && matches!(self.phase, Phase::Shelf)
-            && !self.kid_locked()
-            && !self.picker_open()
-            && self.edit.is_none()
-            && self.studio.is_none()
-            && self.shelf_picker.is_none()
-    }
-
-    /// slotPlus 3.3: every shelf L1 and R1 reach, in their order, each where it lands.
-    fn shelf_targets(&self) -> Vec<usize> {
-        let mut out: Vec<usize> = Vec::new();
-        for at in 0..self.shelves.len() {
-            if let Some(to) = self.row_target(at).filter(|to| !out.contains(to)) {
-                out.push(to);
-            }
-        }
-        out
-    }
-
-    fn open_shelf_picker(&mut self) {
-        let targets = self.shelf_targets();
-        if targets.is_empty() {
-            return self.refuse();
-        }
-        let here = self.row_seat(self.shelf_at);
-        let at = targets
-            .iter()
-            .position(|&t| self.row_seat(t) == here)
-            .unwrap_or(0);
-        self.shelf_mut().release_hold();
-        self.play_held = None;
-        self.shelf_picker = Some((targets, at));
-    }
-
-    pub fn shelf_picker_open(&self) -> bool {
-        self.shelf_picker.is_some()
-    }
-
-    /// slotPlus 3.3: the shelf picker's chosen row.
-    pub fn shelf_picker_at(&self) -> Option<usize> {
-        self.shelf_picker.as_ref().map(|(_, at)| *at)
-    }
-
-    /// slotPlus 3.3: the shelf picker's rows: each shelf's name and how many games it has.
-    pub fn shelf_picker_rows(&self) -> Option<Vec<(String, String)>> {
-        let (targets, _) = self.shelf_picker.as_ref()?;
-        Some(
-            targets
-                .iter()
-                .map(|&t| {
-                    let (rack, shelf) = &self.shelves[t];
-                    let name = match rack {
-                        Rack::Collection(i) => self.collections[*i].name.clone(),
-                        rack => rack.name().to_string(),
-                    };
-                    let n = shelf.carts.len();
-                    (
-                        name,
-                        format!("{n} {}", if n == 1 { "game" } else { "games" }),
-                    )
-                })
-                .collect(),
-        )
-    }
-
-    pub fn set_shelf_picker_faces(&mut self, faces: Vec<slot_ui::shelf_picker::ShelfRowFaces>) {
-        self.shelf_picker_faces = faces;
-    }
-
-    /// slotPlus 3.3: Up and Down choose, A goes there, B (or SELECT + L1 or R1 again) closes.
-    fn shelf_picker_input(&mut self, action: Action) {
-        let Some((targets, at)) = &mut self.shelf_picker else {
-            return;
-        };
-        let n = targets.len();
-        match action {
-            Action::GbaDown(Btn::Up) => *at = (*at + n - 1) % n,
-            Action::GbaDown(Btn::Down) => *at = (*at + 1) % n,
-            Action::GbaDown(Btn::A) => {
-                let to = targets[*at];
-                self.shelf_picker = None;
-                if to != self.shelf_at {
-                    self.land_on(to);
-                    self.note_shelf();
-                }
-            }
-            Action::GbaDown(Btn::B) | Action::ShelfPicker | Action::QuickMenu => {
-                self.shelf_picker = None
-            }
-            _ => {}
-        }
-    }
-
-    fn draw_shelf_picker(&self, out: &mut Vec<Draw>) {
-        let Some((targets, at)) = &self.shelf_picker else {
-            return;
-        };
-        if self.shelf_picker_faces.len() != targets.len() {
-            return;
-        }
-        let pointer = self.quick_menu_faces.as_ref().map(|f| f.pointer);
-        slot_ui::shelf_picker::ShelfPickerView {
-            rows: &self.shelf_picker_faces,
-            at: *at,
-            pointer,
-            canvas: self.canvas(),
-        }
-        .draw(out);
-        // The footer as Settings has it: the empty slot, B and A.
-        draw_empty_slot(self.canvas(), self.slot_now(), out);
-        if let Some(faces) = &self.quick_menu_faces {
-            let [back, _, open, ..] = match self.legends_light() {
-                true => faces.legend_light,
-                false => faces.legend,
-            };
-            self.draw_side_legend(back, false, self.legend_y(), out);
-            self.draw_side_legend(open, true, self.legend_y(), out);
-        }
-    }
-
     fn switch_shelf(&mut self, by: i32) {
         let Some(to) = self.next_shelf(by) else {
             return;
@@ -2459,6 +2337,7 @@ impl App {
         match self.phase {
             Phase::SetClock { .. } => true,
             Phase::QuickMenu { .. } => vertical,
+            Phase::Shelf if self.shelf_picker_open() => true,
             Phase::Shelf => vertical && !self.picker_open(),
             Phase::Polaroids { .. } if self.guide.is_some() => true,
             Phase::Polaroids { .. } => match self.shot_viewer.as_ref().map(ShotViewer::mode) {
@@ -5223,6 +5102,22 @@ impl App {
     /// playing. It stays in the switcher's dark, with none of the shelf's own dressing.
     fn swapping(&self) -> bool {
         self.swap.is_some() || self.swap_home
+    }
+
+    /// The shelf's footer: the battery, the clock, and Wi-Fi.
+    fn draw_shelf_foot(&self, out: &mut Vec<Draw>) {
+        draw_footer(
+            self.canvas(),
+            self.gauge(),
+            self.bolt_now(),
+            self.shelf_clock,
+            footer_ink(self.band_light()),
+            out,
+        );
+        if self.wifi_up() {
+            slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
+        }
+        self.draw_kid_icon(out);
     }
 
     fn draw_background(&self, out: &mut Vec<Draw>) {
@@ -10472,6 +10367,7 @@ impl App {
                 _ => {}
             }
         }
+        self.hurry_cabinet(action);
         match self.phase {
             // slotPlus 3.3: a cart falling apart takes nothing until it's gone.
             Phase::Shelf if matches!(self.deleting, Some(Deleting::Crumbling { .. })) => {}
@@ -10509,7 +10405,7 @@ impl App {
                 {
                     self.open_moving(now)
                 }
-                _ if self.shelf_picker.is_some() => self.shelf_picker_input(action),
+                _ if self.shelf_picker_open() => self.cabinet_input(action),
                 // slotPlus 3.4: Pick for Me, and its spin, which takes no other press.
                 _ if self.spin_holds_input() => {}
                 Action::PickForMe if !self.picker_open() && self.edit.is_none() => {
@@ -12661,6 +12557,7 @@ impl App {
             self.language_pending = None;
         }
         self.spin_tick();
+        self.cabinet_tick();
         let on = self.selected_cart().map(|c| (c.platform, c.stem.clone()));
         if on != self.rested_on {
             self.rested_on = on;
@@ -13394,7 +13291,7 @@ impl App {
             || self.reset_prompt.is_some()
             || self.default_core_prompt.is_some()
             || self.firmware_prompt.is_some()
-            || self.shelf_picker.is_some()
+            || self.shelf_picker_open()
             || self.forget_prompt
             || self.delete_prompt
             || self.server_frame().is_some()
@@ -13614,8 +13511,11 @@ impl App {
                 self.draw_tint_peek(out);
             }
             Phase::Shelf if self.keyboard.is_some() => self.draw_networks(out),
+            // slotPlus 4.0: the cabinet hides the shelf until something's picked off it.
+            Phase::Shelf if self.cabinet_covers() => self.draw_cabinet(out),
             Phase::Shelf | Phase::Unwrap { .. } => {
                 self.draw_background(out);
+                let shelf_from = out.len();
                 let openness = self
                     .core_picker_shown()
                     .map(|p| p.openness(self.now()))
@@ -13692,18 +13592,7 @@ impl App {
                     self.draw_picking_legends(out);
                     self.draw_heading(out);
                 } else if !self.swapping() && !self.delete_asking() && !self.daisy_picking() {
-                    draw_footer(
-                        self.canvas(),
-                        self.gauge(),
-                        self.bolt_now(),
-                        self.shelf_clock,
-                        footer_ink(self.band_light()),
-                        out,
-                    );
-                    if self.wifi_up() {
-                        slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
-                    }
-                    self.draw_kid_icon(out);
+                    self.draw_shelf_foot(out);
                     self.draw_delete_hint(out);
                 }
                 // slotPlus 3.4: Add Game to PokeDaisy's reel fading in, and its legends.
@@ -13730,6 +13619,13 @@ impl App {
                     let open = ease(picker.openness(self.now()));
                     slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, open, out);
                 }
+                // slotPlus 4.0: a system carried between the cabinet and its shelf, which
+                // comes up into place under it.
+                let rise = self.cabinet_rise();
+                if rise > 0.0 {
+                    slot_ui::cabinet::lower(&mut out[shelf_from..], rise);
+                }
+                self.draw_cabinet(out);
             }
             Phase::About => {
                 slot_ui::draw_menu_ground(self.canvas(), self.menu_ground(), out);
@@ -13905,7 +13801,6 @@ impl App {
         if let Some(picker) = self.hold_picker_shown() {
             self.draw_hold_picker(&picker, out);
         }
-        self.draw_shelf_picker(out);
         self.draw_switcher(out);
         if let Some(menu) = self.game_menu {
             self.draw_game_menu(menu, out);
