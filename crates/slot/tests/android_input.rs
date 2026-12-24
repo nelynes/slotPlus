@@ -169,7 +169,8 @@ fn the_one35s_extra_shoulders_are_l1_and_r1_once_it_is_turned() {
 }
 
 #[test]
-fn the_one35s_back_button_is_menu() {
+fn the_one35s_back_button_and_stick_click_are_menu() {
+    assert_eq!(android_btn(one35_key(106)), Some(Btn::Menu));
     assert_eq!(android_btn(one35_key(4)), Some(Btn::Menu));
     assert_eq!(
         android_btn(4),
