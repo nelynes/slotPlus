@@ -340,6 +340,47 @@ fn launcher_intent<'local>(env: &mut jni::JNIEnv<'local>) -> jni::errors::Result
     Ok(intent)
 }
 
+fn mounted_cards(env: &mut jni::JNIEnv, activity: &JObject) -> jni::errors::Result<Vec<PathBuf>> {
+    let service = env.new_string("storage")?;
+    let manager = env
+        .call_method(
+            activity,
+            "getSystemService",
+            "(Ljava/lang/String;)Ljava/lang/Object;",
+            &[(&service).into()],
+        )?
+        .l()?;
+    let list = env
+        .call_method(&manager, "getStorageVolumes", "()Ljava/util/List;", &[])?
+        .l()?;
+    let mut cards = Vec::new();
+    for at in 0..env.call_method(&list, "size", "()I", &[])?.i()? {
+        let volume = env
+            .call_method(&list, "get", "(I)Ljava/lang/Object;", &[at.into()])?
+            .l()?;
+        if env.call_method(&volume, "isPrimary", "()Z", &[])?.z()? {
+            continue;
+        }
+        // Null while the card is not mounted.
+        let dir = env
+            .call_method(&volume, "getDirectory", "()Ljava/io/File;", &[])?
+            .l()?;
+        if dir.is_null() {
+            continue;
+        }
+        let path = env
+            .call_method(&dir, "getPath", "()Ljava/lang/String;", &[])?
+            .l()?;
+        cards.push(PathBuf::from(string_of(env, path)?));
+    }
+    Ok(cards)
+}
+
+/// The SD cards Android has mounted, by its own account.
+pub fn cards(app: &AndroidApp) -> Vec<PathBuf> {
+    with_activity(app, mounted_cards).unwrap_or_default()
+}
+
 fn string_of(env: &mut jni::JNIEnv, object: JObject) -> jni::errors::Result<String> {
     if object.is_null() {
         return Ok(String::new());

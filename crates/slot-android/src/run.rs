@@ -100,8 +100,9 @@ fn names_in(dir: &Path) -> String {
 }
 
 /// Logs the cards Android has and where slot looks for games, for when it finds none.
-fn log_cards(root: &Path) {
+fn log_cards(root: &Path, cards: &[PathBuf]) {
     eprintln!("slot: storage: {}", names_in(Path::new(STORAGE)));
+    eprintln!("slot: cards Android names: {cards:?}");
     for line in std::fs::read_to_string("/proc/mounts")
         .unwrap_or_default()
         .lines()
@@ -375,7 +376,8 @@ fn android_main(app: AndroidApp) {
         eprintln!("slot: cores from {}", dir.display());
         slot::core::set_core_dir(dir);
     }
-    let root: PathBuf = slot::root::android_root(Path::new(STORAGE));
+    let cards = access::cards(&app);
+    let root: PathBuf = slot::root::android_root(Path::new(STORAGE), &cards);
     slot::root::ensure(&root);
     log_to(&root);
     eprintln!("slot: android root {}", root.display());
@@ -389,7 +391,7 @@ fn android_main(app: AndroidApp) {
     );
     slot::android_device::set_device(device);
     eprintln!("slot: sideways games: {:?}", slot::android_device::hold());
-    log_cards(&root);
+    log_cards(&root, &cards);
     install_web(&app, &root);
     let mut platform = AndroidPlatform::new(root.clone(), PathBuf::from(SYSFS));
     if let Some(reader) = access::battery_reader(&app) {

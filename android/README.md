@@ -9,9 +9,8 @@ close to it so new upstream work can be merged.
   `android test build` workflow does the same on every push to `android`.
 - **App ids:** a release is `com.nelynes.slotplus`. A test build is `com.nelynes.slotplus.test`,
   signed with the public `test.keystore`; never sign a release with it.
-- **Files:** the SD card, if it has a `Roms` or `Games` folder (any case; `Roms` wins when it has
-  both). With no such card, internal storage: `Slot` if it has games, otherwise a `Roms` or `Games`
-  folder at the top, with `BIOS`, `Saves` and the rest beside it, and `Slot` if there is neither.
+- **Files:** the SD card when there is one, otherwise `Slot` in internal storage. Games are in `Roms`
+  or `Games` there (any case; `Roms` wins when it has both).
 - **Log:** `Logs/slot.log` on that card or folder. It names the device, its screen, and any button
   slot has no use for, by key code.
 - **WonderSwan:** `.ws` and `.wsc` games go in `WS`, beside `GBA`, `GB` and `GBC`. No BIOS is

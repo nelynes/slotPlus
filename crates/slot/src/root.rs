@@ -53,40 +53,27 @@ pub fn card_root() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/mnt/sdcard"))
 }
 
-/// Where an Android handheld keeps its games: the first card with a `Roms` or `Games` folder, or
-/// else internal storage. There it is `Slot`, unless that has no games and there is a `Roms` or
-/// `Games` folder beside it, which makes internal storage itself the card.
-pub fn android_root(storage: &Path) -> PathBuf {
-    let mut volumes: Vec<PathBuf> = std::fs::read_dir(storage)
+/// Where an Android handheld keeps its games: its SD card, or `Slot` in internal storage when it has
+/// none. Of several cards, the first with a `Roms` or `Games` folder. `volumes` are the cards
+/// Android names itself, for a handheld that doesn't list them all in `storage`.
+pub fn android_root(storage: &Path, volumes: &[PathBuf]) -> PathBuf {
+    let listed = std::fs::read_dir(storage)
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .filter(|e| !matches!(e.file_name().to_str(), Some("emulated" | "self")))
-        .map(|e| e.path())
-        .filter(|p| slot_store::library_folder(p).is_some())
-        .collect();
-    volumes.sort();
-    volumes
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| internal_root(&storage.join("emulated/0")))
-}
-
-fn internal_root(internal: &Path) -> PathBuf {
-    let own = internal.join("Slot");
-    match !has_games(&own) && slot_store::library_folder(internal).is_some() {
-        true => internal.to_path_buf(),
-        false => own,
-    }
-}
-
-/// Whether any system's folder in the library has something in it. `ensure` makes them all, so an
-/// empty one says nothing.
-fn has_games(root: &Path) -> bool {
-    let within = |dir: PathBuf| std::fs::read_dir(dir).into_iter().flatten().flatten();
-    slot_store::library_folder(root)
-        .is_some_and(|games| within(root.join(games)).any(|e| within(e.path()).next().is_some()))
+        .map(|e| e.path());
+    let mut cards: Vec<PathBuf> = listed.chain(volumes.iter().cloned()).collect();
+    cards.retain(|card| std::fs::read_dir(card).is_ok());
+    cards.sort();
+    let with_games = cards
+        .iter()
+        .find(|card| slot_store::library_folder(card).is_some());
+    with_games
+        .or(cards.first())
+        .cloned()
+        .unwrap_or_else(|| storage.join("emulated/0/Slot"))
 }
 
 pub fn ensure(root: &Path) {
