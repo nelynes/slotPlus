@@ -24,6 +24,22 @@ stamp() {
 	done
 }
 
+# Puts mGBA's source at COMMIT in SRC, clean. SRC sits inside slot's own checkout, so git must never
+# go looking above it: with a broken SRC/.git it would clean and check out over slot instead.
+checkout() {
+	mkdir -p "$2"
+	repo="$(cd "$2" && pwd -P)"
+	export GIT_CEILING_DIRECTORIES="$(dirname "$repo")"
+	if [ "$(git -C "$repo" rev-parse --absolute-git-dir 2>/dev/null)" != "$repo/.git" ]; then
+		rm -rf "$repo"
+		git init -q "$repo"
+	fi
+	git -C "$repo" cat-file -e "$1^{commit}" 2>/dev/null ||
+		git -C "$repo" fetch -q --depth 1 https://github.com/libretro/mgba "$1"
+	git -C "$repo" checkout -q --force --detach "$1"
+	git -C "$repo" clean -q -fdx
+}
+
 build() {
 	commit="$1" work="$2" out="$3"
 	src="$work/mgba"
@@ -40,12 +56,7 @@ build() {
 		fi
 	fi
 
-	mkdir -p "$src"
-	[ -d "$src/.git" ] || git init -q "$src"
-	git -C "$src" cat-file -e "$commit^{commit}" 2>/dev/null ||
-		git -C "$src" fetch -q --depth 1 https://github.com/libretro/mgba "$commit"
-	git -C "$src" checkout -q --force --detach "$commit"
-	git -C "$src" clean -q -fdx
+	checkout "$commit" "$src"
 	for p in "$here"/*.patch; do
 		git -C "$src" apply "$p"
 	done
@@ -80,12 +91,7 @@ build_android() {
 	src="$work/mgba"
 	obj="$work/build-android"
 
-	mkdir -p "$src"
-	[ -d "$src/.git" ] || git init -q "$src"
-	git -C "$src" cat-file -e "$commit^{commit}" 2>/dev/null ||
-		git -C "$src" fetch -q --depth 1 https://github.com/libretro/mgba "$commit"
-	git -C "$src" checkout -q --force --detach "$commit"
-	git -C "$src" clean -q -fdx
+	checkout "$commit" "$src"
 	for p in "$here"/*.patch; do
 		git -C "$src" apply "$p"
 	done
