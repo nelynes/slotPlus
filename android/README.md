@@ -29,17 +29,17 @@ close to it so new upstream work can be merged.
   | WonderSwan X2 (top) | R1 | Y |
   | WonderSwan X3 (right) | SELECT | X |
   | WonderSwan X4 (bottom) | START | A |
-  | WonderSwan A, B | A, B | L1, R1 |
+  | WonderSwan A, B | A, B | left, right shoulder |
   | Lynx A, B | SELECT, START (or A, B) | X, A (hold Y, B for turbo) |
-  | Lynx Option 1, 2 | R1, R2 | L1, R1 |
+  | Lynx Option 1, 2 | R1, R2 | left, right shoulder |
   | START (Pause on the Lynx) | Y | START |
   | SELECT (stands the picture up) | X | SELECT |
   | Fast forward, rewind | L1, L2 | R2, L2 |
 
   Stood up, a game goes back to its usual buttons. Any other handheld keeps the usual buttons for a
-  sideways game too, to be set by hand in Settings. The One35's right-hand D-pad is read as a right
-  stick, which has not been checked on one. `SLOT_DEVICE="Pocket Advance"` or `"One35"` lays them out
-  the same way in a build for a computer.
+  sideways game too, to be set by hand in Settings. The One35's shoulders, turned, are the extra ones
+  on its bottom and top edges, which are also L1 and R1. `SLOT_DEVICE="Pocket Advance"` or
+  `"One35"` lays them out the same way in a build for a computer.
 - **Pokémon mini:** `.min` games go in `PokeMini`. No BIOS is needed; the core has a free one, and
   uses `BIOS/bios.min` if it is there. L1 is Shake, R1 is C and SELECT is Power. Its saves are
   `Saves/<game>.eep`, as in slotPlus. The core is PokeMini, built from `cores/pokemini`.

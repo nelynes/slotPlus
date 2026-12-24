@@ -8,7 +8,7 @@ use android_activity::input::{Axis, InputEvent, KeyAction};
 use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent, WindowManagerFlags};
 use slot::app::Phase;
 use slot::frontend::Frontend;
-use slot::input::android::{consumes, takes_motion, unknown, AndroidKeys};
+use slot::input::android::{consumes, one35_key, takes_motion, unknown, AndroidKeys};
 use slot::pacer::Pacer;
 use slot_gfx::{AndroidSurface, Compositor, Surface};
 use slot_input::{Btn, InputSource, RawEvent};
@@ -120,7 +120,11 @@ fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
     };
     while events.next(|event| match event {
         InputEvent::KeyEvent(key) => {
-            let code = u32::from(key.key_code()) as i32;
+            let sent = u32::from(key.key_code()) as i32;
+            let code = match slot::android_device::hold() {
+                Some(slot::android_device::Hold::Right) => one35_key(sent),
+                _ => sent,
+            };
             if unknown(code) && key.action() == KeyAction::Down && key.repeat_count() == 0 {
                 eprintln!(
                     "slot: no use for key {code} (scan code {})",
@@ -128,7 +132,7 @@ fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
                 );
             }
             if key.action() == KeyAction::Down {
-                heard(format!("key {code} (scan code {})", key.scan_code()));
+                heard(format!("key {sent} (scan code {})", key.scan_code()));
             }
             match key.action() {
                 KeyAction::Down => keys.key(code, true, key.repeat_count()),
@@ -155,9 +159,6 @@ fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
                 p.axis_value(Axis::X),
                 p.axis_value(Axis::Y),
             );
-            if slot::android_device::hold() == Some(slot::android_device::Hold::Right) {
-                keys.second_pad(p.axis_value(Axis::Z), p.axis_value(Axis::Rz));
-            }
             InputStatus::Handled
         }
         _ => InputStatus::Unhandled,

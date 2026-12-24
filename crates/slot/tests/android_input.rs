@@ -1,4 +1,4 @@
-use slot::input::android::{android_btn, consumes, takes_motion, AndroidKeys};
+use slot::input::android::{android_btn, consumes, one35_key, takes_motion, AndroidKeys};
 use slot_input::{Btn, InputSource, RawEvent};
 
 #[test]
@@ -159,14 +159,11 @@ fn only_a_button_with_no_use_is_worth_logging() {
 }
 
 #[test]
-fn a_second_dpad_does_what_the_first_does() {
-    let mut keys = AndroidKeys::new();
-    keys.second_pad(-1.0, 0.0);
-    assert_eq!(keys.poll(0), vec![RawEvent::Down(Btn::Left)]);
-    keys.axes(0.0, 0.0, 0.0, 0.0);
-    assert!(keys.poll(0).is_empty(), "the first let go for the second");
-    keys.second_pad(0.0, 1.0);
-    let events = keys.poll(0);
-    assert!(events.contains(&RawEvent::Up(Btn::Left)));
-    assert!(events.contains(&RawEvent::Down(Btn::Down)));
+fn the_one35s_extra_shoulders_are_l1_and_r1_once_it_is_turned() {
+    assert_eq!(android_btn(one35_key(101)), Some(Btn::L1));
+    assert_eq!(android_btn(one35_key(98)), Some(Btn::R1));
+    for key in [19, 22, 96, 102, 105] {
+        assert_eq!(one35_key(key), key);
+    }
+    assert_eq!(android_btn(98), None, "another handheld's C button");
 }
