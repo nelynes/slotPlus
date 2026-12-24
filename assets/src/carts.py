@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|tengen|fc|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board|mdj|mdj_board|x32|x32_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|tengen|fc|fc_bandai|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board|mdj|mdj_board|x32|x32_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1832,6 +1832,165 @@ def fc_board(c=None):
 
 
 # --------------------------------------------------------------------------
+# Bandai's own Famicom cassette (slotPlus, GKD), after the user's reference photograph
+# (2026-12-24): rounded shoulders over a bright bullnose, two long louvres on each side of
+# the maker's moulded name, eight short ones down each side, and a wide label with well
+# rounded corners. Measured on the photograph, whose pixels `bandai_at` turns into ours.
+
+BANDAI_W, BANDAI_H = 274, 178
+# The label, as slot-ui's FC_BANDAI_LABEL_*: x0, y0, x1, y1. 2.33:1, as the photograph's.
+BANDAI_LABEL = (28, 46, 246, 139)
+BANDAI_LABEL_R = 7
+BANDAI_PHOTO = 1325
+BANDAI_BOX = (304, 343)
+
+
+def bandai_at(x, y):
+    k = BANDAI_W / BANDAI_PHOTO
+    return x * k, y * k
+
+
+def bandai_both(points):
+    """A shape on the photograph, and the same on its other side."""
+    left = [bandai_at(x, y) for (x, y) in points]
+    return left, [(BANDAI_W - x, y) for (x, y) in left]
+
+
+def bandai_body(c):
+    w, h = BANDAI_W, BANDAI_H
+    # The shoulder's edge, row by row down the photograph.
+    shoulder = [(118, 0), (110, 2), (88, 10), (74, 18), (61, 26), (51, 34), (42, 42), (34, 50),
+                (28, 58), (22, 66), (17, 74), (13, 82), (9, 90), (6, 98), (4, 106), (2, 114),
+                (1, 128), (0, 142), (0, 757 - 14)]
+    left, right = bandai_both(shoulder)
+    upper = f(c.poly(c.layer(), left + right[::-1]))
+    side = f(c.rrect(c.layer(), 0, 60, w, bandai_at(0, 757)[1], 2.6))
+    foot_in = bandai_at(96, 0)[0]
+    foot = f(c.rrect(c.layer(), foot_in, 100, w - foot_in, h, 2.4))
+    return np.clip(np.maximum(np.maximum(upper, side), foot), 0, 1)
+
+
+def bandai_name(c):
+    """The maker's name as it is moulded, traced from the photograph at 1500 to 410."""
+    def at(points, dx=0):
+        return [bandai_at((x + dx) / 3.6585 + 463, y / 3.6585 + 30) for (x, y) in points]
+
+    def arc(cx, cy, rx, ry, a0, a1, n=14):
+        return [(cx + rx * np.cos(np.radians(a)), cy + ry * np.sin(np.radians(a)))
+                for a in np.linspace(a0, a1, n)]
+
+    solid = c.layer()
+    c.poly(solid, at([(145, 106)] + arc(292, 165, 58, 59, -90, 78) + arc(292, 291, 60, 61, -78, 90)
+                     + [(145, 352)]))
+    a = [(350, 352), (430, 104), (494, 104), (574, 352), (518, 352), (457, 172), (413, 292),
+         (478, 292), (478, 352)]
+    c.poly(solid, at(a))
+    c.poly(solid, at(a, 672))
+    c.poly(solid, at([(590, 104), (642, 104), (735, 250), (735, 104), (787, 104), (787, 352),
+                      (730, 352), (640, 205), (640, 352), (590, 352)]))
+    c.poly(solid, at([(828, 101)] + arc(912, 226, 118, 125, -90, 90) + [(828, 352)]))
+    c.poly(solid, at([(1262, 100), (1326, 100), (1326, 352), (1262, 352)]))
+    holes = c.layer()
+    c.poly(holes, at([(190, 155)] + arc(272, 180, 25, 25, -90, 90) + [(226, 205), (226, 232)]
+                     + arc(274, 270, 29, 38, -90, 90) + [(190, 308)]))
+    c.poly(holes, at([(877, 152)] + arc(912, 228, 62, 76, -90, 90) + [(877, 304)]))
+    return np.clip(f(solid) - f(holes), 0, 1)
+
+
+def bandai_cassette():
+    w, h = BANDAI_W, BANDAI_H
+    c = Canvas(w, h)
+    body = bandai_body(c)
+    ys, xs = np.mgrid[0:c.H, 0:c.W] / S
+    k = BANDAI_W / BANDAI_PHOTO
+    lx0, ly0, lx1, ly1 = BANDAI_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, BANDAI_LABEL_R))
+    frame = f(c.rrect(c.layer(), lx0 - 2.4, ly0 - 2.4, lx1 + 2.4, ly1 + 3.4, BANDAI_LABEL_R + 2.2))
+    # Measured with a margin, so an edge on the picture's own border counts.
+    inset = ndimage.distance_transform_edt(np.pad(body, 4) > 0.5)[4:-4, 4:-4] / S
+
+    height = np.sin(np.clip(inset / 6.0, 0, 1) * np.pi / 2) * 1.6
+    occl = np.zeros_like(body)
+
+    # The head: a bullnose, then louvres cut in it, their floors rising to a lip at the foot.
+    head = np.clip((136 * k - ys) * S, 0, 1)
+    height += head * np.sin(np.clip(inset / (62 * k), 0, 1) * np.pi / 2) * 2.6
+
+    def louvre(mask, y0, y1, deep):
+        nonlocal height, occl
+        t = np.clip((ys - y0) / (y1 - y0), 0, 1)
+        height = height - mask * deep * (1 - 0.72 * t)
+        occl = occl + mask * 34 * np.exp(-np.clip(ys - y0, 0, None) / 0.9)
+
+    for (y0, y1) in ((58, 85), (107, 135)):
+        cut = c.layer()
+        for side in bandai_both([(-5, y0), (452, y0), (452, y1), (-5, y1)]):
+            c.poly(cut, side)
+        cut = f(cut) * np.clip((inset - 5.6) * S / 2, 0, 1)
+        louvre(soft(cut, 0.16), y0 * k, y1 * k, 1.5)
+    plaque = c.layer()
+    c.poly(plaque, [bandai_at(478, 52), bandai_at(848, 52), bandai_at(848, 133), bandai_at(478, 133)])
+    plaque = soft(f(plaque), 0.16)
+    height -= plaque * 0.45
+    name = bandai_name(c)
+    height += soft(name, 0.12) * 0.8
+    occl += np.clip(soft(name, 0.55) - name, 0, 1) * 26
+
+    # The step down from the head, in its shadow.
+    step = np.clip((ys - 137 * k) * S / 3, 0, 1)
+    height -= step * 1.5
+    occl += 46 * np.exp(-((ys - 142 * k) / 1.0) ** 2)
+
+    # The sides roll away from the flat face.
+    roll = np.clip((60 * k - np.minimum(xs, w - xs)) / (60 * k), 0, 1) * step
+    height -= roll ** 2 * 3.0
+    # The short louvres, from the edge to beside the label.
+    for n in range(8):
+        y0, y1 = 242 + 50 * n, 272 + 50 * n
+        cut = c.layer()
+        for side in bandai_both([(-5, y0), (111, y0), (111, y1), (-5, y1)]):
+            c.poly(cut, side)
+        louvre(soft(f(cut), 0.14) * body, y0 * k, y1 * k, 1.05)
+
+    # The grained panels above and below the label, a hair proud of the face.
+    panels = c.layer()
+    c.rrect(panels, *bandai_at(61, 159), *bandai_at(1325 - 61, 229), 0.8)
+    c.rrect(panels, *bandai_at(61, 626), *bandai_at(1325 - 61, 727), 0.8)
+    c.rrect(panels, *bandai_at(102, 640), *bandai_at(1325 - 102, 855), 1.6)
+    panels = f(panels) * (1 - soft(frame, 0.2))
+    height += soft(panels, 0.18) * 0.42
+    height -= soft(frame, 0.3) * 1.1
+    occl += soft(frame, 0.8) * 5 * (1 - well)
+
+    # `light` takes a slope that faces down as lit, so the drawing is handed to it turned over.
+    neutral = shade(-height, body, well, seed=196, gain=30.0, occlusion=occl)
+    # The bullnose's long shine, as on the photograph.
+    shine = np.exp(-((inset - 38 * k) / (13 * k)) ** 2) * head * np.clip(1 - (ys - 40 * k) / (70 * k), 0, 1)
+    neutral += shine * 62 * body
+    # The fine bright line round the raised letters.
+    line = np.clip(soft(name, 0.22) * (1 - soft(name, 0.22)) * 4, 0, 1)
+    neutral += line * 20 * plaque
+    grit = np.random.default_rng(197).normal(0, 1, (c.H // 2 + 1, c.W // 2 + 1)).astype(np.float32)
+    grit = ndimage.gaussian_filter(np.kron(grit, np.ones((2, 2), np.float32))[: c.H, : c.W], 0.16 * S)
+    neutral += grit / max(grit.std(), 1e-6) * 2.6 * panels * (1 - well) * body
+    neutral = np.clip(neutral, 0, 255)
+
+    bandai_save(rgba(neutral, body), "fc_bandai_neutral.png")
+    bandai_save(rgba(np.full_like(body, 255.0) * body, body), "fc_bandai_cart.png")
+    import insides
+    bandai_save(insides.fc_bandai(), "fc_bandai_interior.png")
+
+
+def bandai_save(img, name):
+    """Stood on the foot of the NES shelf's box, as the other cassettes are."""
+    k = img.width // BANDAI_W
+    (bw, bh) = BANDAI_BOX
+    out = Image.new("RGBA", (bw * k, bh * k), (0, 0, 0, 0))
+    out.paste(img, ((out.width - img.width) // 2, out.height - img.height))
+    out.save(os.path.join(ASSETS, name))
+
+
+# --------------------------------------------------------------------------
 # The Famicom board. Theirs varied in length too; ours fills 90% of the inside
 # (the user, 2026-12-12), the cassette being small. Two wide ROMs side by side
 # with a post hole between them, and one row of 30 gold contacts in the foot.
@@ -3180,6 +3339,7 @@ MOULDS = {
     "nes": nintendo_pak,
     "nes_board": nes_board,
     "fc": famicom_cassette,
+    "fc_bandai": bandai_cassette,
     "fc_board": fc_board,
     "disk": disk_card,
     "disk_board": disk_board,

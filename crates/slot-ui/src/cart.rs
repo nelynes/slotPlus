@@ -67,6 +67,11 @@ pub const NES_LABEL_X: u32 = 123;
 pub const NES_LABEL_Y: u32 = 0;
 pub const NES_LABEL_W: u32 = 141;
 pub const NES_LABEL_H: u32 = 233;
+/// Whether a cart is drawn as Bandai's own Famicom cassette.
+pub fn is_bandai(cart: &Cart) -> bool {
+    mould_of(cart) == Mould::FcBandai
+}
+
 /// Whether a cart is drawn as Tengen's own.
 pub fn is_tengen(cart: &Cart) -> bool {
     mould_of(cart) == Mould::Tengen
@@ -117,6 +122,12 @@ pub const FC_KONAMI_LABEL_X: u32 = 39;
 pub const FC_KONAMI_LABEL_Y: u32 = 107;
 pub const FC_KONAMI_LABEL_W: u32 = 188;
 pub const FC_KONAMI_LABEL_H: u32 = 140;
+/// slotPlus (GKD): the label of Bandai's own cassette, `BANDAI_LABEL` in carts.py: 2.33 times
+/// as wide as it is high, as on the user's photograph.
+pub const FC_BANDAI_LABEL_X: u32 = 43;
+pub const FC_BANDAI_LABEL_Y: u32 = 211;
+pub const FC_BANDAI_LABEL_W: u32 = 218;
+pub const FC_BANDAI_LABEL_H: u32 = 93;
 pub const MD_EA_LABEL_X: u32 = 68;
 pub const MD_EA_LABEL_Y: u32 = 14;
 pub const MD_EA_LABEL_W: u32 = 191;
@@ -378,6 +389,7 @@ pub fn shape_choices(cart: &Cart) -> Option<&'static [Outline]> {
             Outline::Famicom,
             Outline::FamicomNamco,
             Outline::FamicomKonami,
+            Outline::FamicomBandai,
             Outline::Tengen,
         ]),
         (Platform::Snes, false) => Some(&[Outline::Snes, Outline::SuperFamicom]),
@@ -442,9 +454,12 @@ pub fn label_fits(cart: &Cart, sw: u32, sh: u32) -> bool {
     off < room
 }
 
-/// Whether a mould is a Famicom cassette: Nintendo's, Namco's or Konami's.
+/// Whether a mould is a Famicom cassette: Nintendo's, Namco's, Konami's or Bandai's.
 pub fn is_cassette(mould: Mould) -> bool {
-    matches!(mould, Mould::Fc | Mould::FcNamco | Mould::FcKonami)
+    matches!(
+        mould,
+        Mould::Fc | Mould::FcNamco | Mould::FcKonami | Mould::FcBandai
+    )
 }
 
 /// What an NES game came on: as its name's region says, and a fan translation that names no
@@ -487,10 +502,11 @@ pub fn mould_of(cart: &Cart) -> Mould {
             (_, Some(Outline::Famicom)) => Mould::Fc,
             (_, Some(Outline::FamicomNamco)) => Mould::FcNamco,
             (_, Some(Outline::FamicomKonami)) => Mould::FcKonami,
+            (_, Some(Outline::FamicomBandai)) => Mould::FcBandai,
             (_, Some(Outline::Tengen)) => Mould::Tengen,
             // Tengen's own black cart, by the game.
             (slot_store::nes::Media::Nes, _) => own_shape(cart).unwrap_or(Mould::Nes),
-            // Namco's and Konami's own cassettes, by the game.
+            // Namco's, Konami's and Bandai's own cassettes, by the game.
             (slot_store::nes::Media::Famicom, _) => own_shape(cart).unwrap_or(Mould::Fc),
         },
         // slotPlus 3.4: PokeDaisy's DS games are DS cards too.
@@ -587,6 +603,7 @@ pub fn mould_top(mould: Mould) -> u32 {
         Mould::Gg => 57,
         Mould::FcNamco => 164,
         Mould::FcKonami => 85,
+        Mould::FcBandai => 165,
         Mould::MdEa => 14,
         Mould::MdAccolade => 19,
         Mould::MdCodemasters => 53,
@@ -820,6 +837,12 @@ fn spec(shape: Shape) -> Spec {
                         FC_KONAMI_LABEL_W,
                         FC_KONAMI_LABEL_H,
                     ),
+                    Mould::FcBandai => (
+                        FC_BANDAI_LABEL_X,
+                        FC_BANDAI_LABEL_Y,
+                        FC_BANDAI_LABEL_W,
+                        FC_BANDAI_LABEL_H,
+                    ),
                     Mould::MdEa => (MD_EA_LABEL_X, MD_EA_LABEL_Y, MD_EA_LABEL_W, MD_EA_LABEL_H),
                     Mould::MdAccolade => (
                         MD_ACCOLADE_LABEL_X,
@@ -970,6 +993,9 @@ pub fn label_art(cart: &Cart, path: &std::path::Path) -> Option<Vec<u8>> {
         // slotPlus (GKD): a Sega Card's label is printed from the card's top down: Japan's
         // fill the box, and the West's title strips leave the card showing below them.
         Mould::SmsCard => art::fit_top(path, lw, lh),
+        // Bandai's fills its well: the scans of it are mostly saved at the other cassettes'
+        // proportions, a little squeezed.
+        Mould::FcBandai => art::fill_near(path, lw, lh),
         // A Famicom cassette's label shows whole, in the middle of its well.
         Mould::Fc | Mould::FcNamco | Mould::FcKonami => art::fit_mid(path, lw, lh),
         m if label_on_card(m) => art::fit_bottom(path, lw, lh),
@@ -1542,6 +1568,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::Fc
         | Mould::FcNamco
         | Mould::FcKonami
+        | Mould::FcBandai
         | Mould::Tengen
         | Mould::Disk
         | Mould::Snes
@@ -1777,6 +1804,7 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::Fc
             | Mould::FcNamco
             | Mould::FcKonami
+            | Mould::FcBandai
             | Mould::Tengen
             | Mould::Disk
             | Mould::Snes
@@ -1873,6 +1901,7 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Nds => 4.0,
         Mould::Pico8 => 6.0,
         Mould::Nes | Mould::Fc | Mould::FcNamco | Mould::FcKonami => 4.0,
+        Mould::FcBandai => 7.0,
         Mould::Disk | Mould::Tengen => 3.0,
         Mould::Snes => 4.0,
         Mould::Sfc => 5.0,

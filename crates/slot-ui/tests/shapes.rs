@@ -91,6 +91,57 @@ fn tengens_games_come_in_its_own_black_cart_unless_they_were_licensed() {
 }
 
 #[test]
+fn bandais_famicom_games_come_in_its_own_cassette() {
+    let nes = |n: &str| cart(Platform::Nes, "NES", n);
+    for name in [
+        "Dragon Ball - Daimaou Fukkatsu (Japan).nes",
+        "Akuma-kun - Makai no Wana (Japan).nes",
+        "SD Gundam Gaiden - Knight Gundam Monogatari 2 - Hikari no Knight (Japan).nes",
+        "Gegege no Kitarou - Youkai Daimakyou (Japan).nes",
+        "Family Trainer 1 - Athletic World (Japan).nes",
+        "Dragon Ball Z II - Gekishin Freeza!! (Japan) (Rev 1).nes",
+    ] {
+        assert_eq!(mould_of(&nes(name)), Mould::FcBandai, "{name}");
+    }
+    // In the colour the lists have for it.
+    assert_eq!(
+        slot_ui::shell_for(&nes("Dragon Ball - Shen Long no Nazo (Japan).nes")).colour,
+        [0x3d, 0x7b, 0xbf]
+    );
+    // Namco's stay Namco's, and the ones Nintendo made for Bandai are Nintendo's.
+    assert_eq!(mould_of(&nes("Wagyan Land (Japan).nes")), Mould::FcNamco);
+    for name in [
+        "Famicom Jump - Eiyuu Retsuden (Japan).nes",
+        "SD Gundam - Gachapon Senshi 2 - Capsule Senki (Japan).nes",
+    ] {
+        assert_eq!(mould_of(&nes(name)), Mould::Fc, "{name}");
+    }
+    // The West's games of the same names came in Game Paks.
+    assert_eq!(mould_of(&nes("Rolling Thunder (Europe).nes")), Mould::Tengen);
+    assert_eq!(mould_of(&nes("Athletic World (USA).nes")), Mould::Nes);
+    // Any NES game can be given it in Cart Studio, or another in its place.
+    let mut c = nes("Rockman 2 - Dr. Wily no Nazo (Japan).nes");
+    assert!(shape_choices(&c).unwrap().contains(&Outline::FamicomBandai));
+    c.shell = ShellChoice::parse("famicombandai 1a1a1a solid");
+    assert_eq!(mould_of(&c), Mould::FcBandai);
+    assert!(c.shell.unwrap().to_value().starts_with("famicombandai"));
+    let mut c = nes("Kamen Rider Club (Japan).nes");
+    c.shell = ShellChoice::parse("famicom 1a1a1a solid");
+    assert_eq!(mould_of(&c), Mould::Fc);
+}
+
+#[test]
+fn a_scan_near_a_box_in_shape_is_pulled_to_it_and_another_is_not() {
+    let well = (218, 93);
+    for size in [(600, 289), (246, 121), (600, 258)] {
+        assert!(slot_ui::near_shape(size, well), "{size:?}");
+    }
+    for size in [(600, 600), (188, 140), (600, 150), (0, 0)] {
+        assert!(!slot_ui::near_shape(size, well), "{size:?}");
+    }
+}
+
+#[test]
 fn each_shape_stands_in_its_systems_box_with_a_label_on_it() {
     for (platform, dir, name, mould) in [
         (
@@ -110,6 +161,12 @@ fn each_shape_stands_in_its_systems_box_with_a_label_on_it() {
             "NES",
             "Shinobi (USA) (Unl).nes",
             Mould::Tengen,
+        ),
+        (
+            Platform::Nes,
+            "NES",
+            "Kamen Rider Club (Japan).nes",
+            Mould::FcBandai,
         ),
         (
             Platform::Md,

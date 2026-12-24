@@ -635,6 +635,7 @@ impl Shelf {
             | Mould::Pack
             | Mould::FcNamco
             | Mould::FcKonami
+            | Mould::FcBandai
             | Mould::Tengen
             | Mould::MdEa
             | Mould::MdAccolade

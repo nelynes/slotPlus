@@ -860,6 +860,21 @@ def fc(choice="a"):
     return inside, K.rgba_colour(rgb * body[..., None], alpha)
 
 
+def fc_bandai():
+    """Bandai's cassette, open: the Famicom board (its own picture, fc_board.png) at its foot."""
+    c = Canvas(K.BANDAI_W, K.BANDAI_H)
+    body = K.bandai_body(c)
+    d = K.BANDAI_H - K.FC_H
+    _, alpha = fc_pcb(Canvas(K.FC_W, K.FC_H))
+    alpha = np.pad(alpha, ((d * S, 0), (0, 0))) * body
+    w = K.BANDAI_W
+    hx, hy, hr = K.FC_HOLE
+    return moulded(c, body, 198, wall=7.0, bosses=[(hx, hy + d, hr - 0.5)],
+                   ribs=[((w / 2, 4), (w / 2, 12), 1.6)],
+                   pins=[(60, 130 + d, 2.4), (214, 130 + d, 2.4)],
+                   board=alpha, soft_wall=True, deep=True)
+
+
 # --------------------------------------------------------------------------
 # Master System, after the user's photograph of one opened (2026-12-15): a plain board
 # across the lower part of the shell, the shell's two posts through its top corners, one

@@ -69,9 +69,22 @@ pub fn real_label(scan: &[u8], cart: &Cart) -> Option<Vec<u8>> {
     let scan = as_png(scan)?;
     let scan = match slot_ui::is_tengen(cart) {
         true => tengen_scan(&scan, &cart.stem, size).map_or(scan, Cow::Owned),
+        false if slot_ui::is_bandai(cart) => bandai_scan(&scan, size).map_or(scan, Cow::Owned),
         false => scan,
     };
     Label::full_in(&scan, size).map(|l| l.png())
+}
+
+/// slotPlus (GKD): a scan of a label from Bandai's own cassette, pulled back to its 2.33 to 1:
+/// the art set has most of them at the other cassettes' 2.08. None for one already its shape,
+/// or nothing like it.
+fn bandai_scan(scan: &[u8], (lw, lh): (u32, u32)) -> Option<Vec<u8>> {
+    let (rgba, w, h) = slot_ui::decode_png_bytes(scan)?;
+    let wide = (h as f32 * lw as f32 / lh as f32).round() as u32;
+    if wide.abs_diff(w) < 4 || !slot_ui::near_shape((w, h), (lw, lh)) {
+        return None;
+    }
+    encoded(wide, h, png::ColorType::Rgba, &pull_wide(&rgba, w, h, wide))
 }
 
 /// Where the label is in a picture of a whole Tengen cart, as shares of its size: left, top,

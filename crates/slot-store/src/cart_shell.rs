@@ -36,8 +36,9 @@ pub enum Outline {
     MasterSystemJapan,
     GameGear,
     GameGearCodemasters,
-    /// slotPlus (GKD): Tengen's own black NES cart.
+    /// slotPlus (GKD): Tengen's own black NES cart, and Bandai's own Famicom cassette.
     Tengen,
+    FamicomBandai,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -90,6 +91,7 @@ impl ShellChoice {
             "gamegear" => Outline::GameGear,
             "gamegearcodemasters" => Outline::GameGearCodemasters,
             "tengen" => Outline::Tengen,
+            "famicombandai" => Outline::FamicomBandai,
             _ => return None,
         };
         let colour = hex_colour(words.next()?)?;
@@ -135,6 +137,7 @@ impl ShellChoice {
             Outline::GameGear => "gamegear",
             Outline::GameGearCodemasters => "gamegearcodemasters",
             Outline::Tengen => "tengen",
+            Outline::FamicomBandai => "famicombandai",
         };
         let finish = match self.finish {
             ShellFinish::Solid => "solid",

@@ -18,6 +18,12 @@ fn preview_real_labels_on_the_nes_shelfs_carts() {
         ("rbibaseball2_USA_B39DB82E.png", "R.B.I. Baseball 2 (USA) (Unl).nes"),
         ("rbibaseball3_USA_D82198F4.png", "R.B.I. Baseball 3 (USA) (Unl).nes"),
         ("shinobi_USA_6580E686.png", "Shinobi (USA) (Tengen) (Unl).nes"),
+        ("A3F4A010.png", "Dragon Ball - Daimaou Fukkatsu (Japan).nes"),
+        ("BC08186B.png", "Akuma-kun - Makai no Wana (Japan).nes"),
+        ("2506FB77.png", "Dragon Ball - Shen Long no Nazo (Japan).nes"),
+        ("8ECC2798.png", "Kinnikuman - Muscle Tag Match (Japan).nes"),
+        ("567B112A.png", "Magical Taruruuto-kun - Fantastic World!! (Japan).nes"),
+        ("F7A0DC81.png", "Family Trainer 1 - Athletic World (Japan).nes"),
         ("EE7F1751.png", "Rockman 2 - Dr. Wily no Nazo (Japan).nes"),
         // slotPlus (GKD): and the SNES shelf's, where the scans are there.
         ("us_supermarioworld.png", "Super Mario World (USA).sfc"),
