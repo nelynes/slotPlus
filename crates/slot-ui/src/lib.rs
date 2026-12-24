@@ -104,8 +104,10 @@ pub use cart::{is_cassette, mould_filled, mould_top, seated_lift, DISK_CARD_H, F
 pub use cart::{FC_LABEL_H, FC_LABEL_W, FC_LABEL_X, FC_LABEL_Y};
 pub use board::{TENGEN_ROM_X, TENGEN_ROM_Y};
 pub use art::near_shape;
-pub use cart::{is_bandai, is_tengen};
-pub use shapes::squeezed_scan;
+pub use cart::{is_bandai, is_bandai_tall, is_camerica, is_tengen};
+pub use shapes::{ribs_in_scan, squeezed_scan};
+pub use cart::{CAMERICA_LABEL_H, CAMERICA_LABEL_W, CAMERICA_LABEL_X, CAMERICA_LABEL_Y};
+pub use cart::{FC_TALL_LABEL_H, FC_TALL_LABEL_W, FC_TALL_LABEL_X, FC_TALL_LABEL_Y};
 pub use cart::{TENGEN_LABEL_H, TENGEN_LABEL_W, TENGEN_LABEL_X, TENGEN_LABEL_Y};
 pub use cart::{NES_LABEL_H, NES_LABEL_W, NES_LABEL_X, NES_LABEL_Y};
 pub use cart::{SNES_LABEL_H, SNES_LABEL_W, SNES_LABEL_X, SNES_LABEL_Y};
@@ -217,7 +219,7 @@ pub use shelf::{
 };
 pub use shell::{
     gb_plastics, gb_table_shells, gba_plastics, gba_shell_for,
-    default_shell, indexed_shell, lookup_order_is_exact_then_family_then_default, shell_for, shell_presets, table_keys, Finish,
+    default_shell, CAMERICA_GOLD_SHELL, CAMERICA_SILVER_SHELL, indexed_shell, lookup_order_is_exact_then_family_then_default, shell_for, shell_presets, table_keys, Finish,
     Shell, DEFAULT_SHELL, DMG_SHELL, DUAL_MODE_SHELL, FAMICOM_MINI_SHELL, GB_CLEAR_SHELL, GG_SHELL,
     LYNX_SHELL, NGP_SHELL, TG16_SHELL, WS_SHELL,
 };

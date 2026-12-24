@@ -16,7 +16,7 @@ For each mould it writes, into the repository's `assets/`:
     <mould>_board.png     the board a clear cart shows
     <mould>_decal.png     drawn over the shell untinted (contacts, PCB)
 
-usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|tengen|fc|fc_bandai|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board|mdj|mdj_board|x32|x32_board ...]
+usage: python3 assets/src/carts.py [ws|lynx|pm|gg|gg_board|ngp|ngp_board|tg16|nds|nds_board|pico8|pico8_board|nes|nes_board|tengen|camerica|fc|fc_bandai|fc_tall|fc_board|disk|disk_board|snes|snes_board|sfc|n64|n64_board|sms|sms_board|md|md_board|mdj|mdj_board|x32|x32_board ...]
 
 (pm, gg_board, ngp_board and nds_board draw only the board; the Pokémon mini's other layers come from
 tools/cart_art/pokemini.py.)
@@ -1757,6 +1757,106 @@ def tengen_pak():
 
 
 # --------------------------------------------------------------------------
+# Camerica's own NES cart (slotPlus, GKD), after the user's reference photographs
+# (2026-12-24): plated gold or silver, its label reading with the contacts at the top, as
+# Tengen's does. A polished rim runs round a grained face; a pyramid of five louvres points
+# into the console; the label sits in a polished frame that runs on down to the foot, over a
+# block of ribs. It turns over to go in. Measured on the head-on photograph (570 across).
+
+CAMERICA_W, CAMERICA_H = 304, 343
+# The label, as slot-ui's CAMERICA_LABEL_*: x0, y0, x1, y1. 0.84:1, as the photographs'.
+CAMERICA_LABEL = (72, 91, 232, 281)
+CAMERICA_LABEL_R = 3
+CAMERICA_STEP_Y, CAMERICA_STEP_IN = 67, 19
+CAMERICA_RIM = 5.2
+# The frame's outer edge, and the ribs' block under the label.
+CAMERICA_FRAME = (63, 82, 241)
+CAMERICA_RIBS = (70, 285, 234, 338)
+# The pyramid's louvres: top, foot, and half their width at each.
+CAMERICA_BARS = ((30, 34.8, 0, 4), (37.3, 43.9, 8, 13.3), (46.2, 53.3, 17, 22.2),
+                 (55.6, 62, 26.2, 31.4), (64.4, 70.8, 34, 39))
+
+
+def camerica_body(c):
+    w, h = CAMERICA_W, CAMERICA_H
+    upper = c.rrect(c.layer(), CAMERICA_STEP_IN, 0, w - CAMERICA_STEP_IN, CAMERICA_STEP_Y + 12, 3)
+    lower = c.rrect(c.layer(), 0, CAMERICA_STEP_Y, w, h, 3)
+    # The ribs' block stops a little short of the two legs beside it.
+    x0, _, x1, y1 = CAMERICA_RIBS
+    notch = c.rrect(c.layer(), x0, y1, x1, h + 6, 1)
+    return np.clip(np.maximum(f(upper), f(lower)) - f(notch), 0, 1)
+
+
+def camerica_pak():
+    w, h = CAMERICA_W, CAMERICA_H
+    c = Canvas(w, h)
+    body = camerica_body(c)
+    ys, xs = np.mgrid[0:c.H, 0:c.W] / S
+    lx0, ly0, lx1, ly1 = CAMERICA_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, CAMERICA_LABEL_R))
+    fx0, fy0, fx1 = CAMERICA_FRAME
+    frame = f(c.rrect(c.layer(), fx0, fy0, fx1, h + 9, 2.5))
+    rx0, ry0, rx1, ry1 = CAMERICA_RIBS
+    channel = f(c.rrect(c.layer(), lx0 - 2.2, ly0 - 2.6, lx1 + 2.2, h + 9, 2.5))
+    inset = ndimage.distance_transform_edt(np.pad(body, 4) > 0.5)[4:-4, 4:-4] / S
+    # The face inside the rim, clear of the frame: this is what is grained.
+    face = np.clip((inset - CAMERICA_RIM) * S / 2, 0, 1) * (1 - frame)
+    face *= np.clip((h - CAMERICA_RIM - ys) * S / 2, 0, 1)
+
+    height = np.sin(np.clip(inset / 3.4, 0, 1) * np.pi / 2) * 2.2
+    height -= soft(face, 0.3) * 0.8
+    # The frame's slope falls from the face to the label.
+    fall = np.clip((ndimage.distance_transform_edt(frame > 0.5) / S) / 6.5, 0, 1)
+    height -= fall * 1.5
+    height -= soft(channel, 0.3) * 1.0
+    occl = soft(channel, 0.7) * 6 * (1 - well)
+
+    bars = c.layer()
+    for (y0, y1, a, b) in CAMERICA_BARS:
+        c.poly(bars, [(152 - a, y0), (152 + a, y0), (152 + b, y1), (152 - b, y1)])
+        t = np.clip((ys - y0) / (y1 - y0), 0, 1)
+        half = a + (b - a) * t
+        on = ((ys >= y0) & (ys <= y1) & (np.abs(xs - 152) <= half)).astype(np.float32)
+        # Sunk at its top, rising to a bright lip at its foot.
+        height -= soft(on, 0.16) * (1 - 0.8 * t) * 1.3
+        occl += on * 34 * np.exp(-(ys - y0).clip(0) / 1.0)
+        occl -= on * 62 * np.exp(-(y1 - ys).clip(0) / 0.7)
+    bars = f(bars)
+
+    ribs = f(c.rrect(c.layer(), rx0, ry0, rx1, ry1, 1.0))
+    # Six ribs, nine apart: rounded tops with a hard dark line between.
+    turn = ((ys - ry0) % 8.83) / 8.83
+    height += soft(ribs, 0.2) * np.sin(np.clip(turn, 0, 1) * np.pi) ** 0.6 * 1.5
+    occl += ribs * 46 * np.exp(-np.minimum(turn, 1 - turn) * 8.83 / 0.6)
+
+    neutral = shade(-height, body, well, seed=211, gain=30.0, occlusion=occl, smooth=1 - face)
+    # Plated: broad bands of light and dark across it, strongest where it is polished.
+    lean = (ys * 0.92 + xs * 0.30) / 100.0
+    sheen = 30 * np.sin(lean * 3.3 + 0.7) + 15 * np.sin(lean * 8.1 + 2.0)
+    streak = 20 * np.sin(xs / 27.0 + 0.6) + 14 * np.sin(xs / 9.5 + ys / 80.0)
+    polish = np.clip(1 - face, 0, 1) * (1 - well)
+    neutral += body * (1 - well) * (sheen * (0.55 + 0.45 * polish) + 14)
+    neutral += body * ribs * streak
+    # The bright line where the rim turns down to the face.
+    edge = soft(face, 0.35)
+    neutral += np.clip(edge * (1 - edge) * 4, 0, 1) * 34 * body * (1 - bars)
+    # The grain: a crackle that sparkles rather than a stipple.
+    rng = np.random.default_rng(212)
+    grit = rng.normal(0, 1, (c.H // 2 + 1, c.W // 2 + 1)).astype(np.float32)
+    grit = np.kron(grit, np.ones((2, 2), np.float32))[: c.H, : c.W]
+    grit = ndimage.gaussian_filter(grit, 0.34 * S)
+    grit /= max(grit.std(), 1e-6)
+    neutral += (grit * 8 + np.clip(grit - 1.6, 0, 2) * 34) * face * (1 - bars) * body
+    neutral = np.where(well > 0.5, WELL, np.clip(neutral, 0, 255)) * body
+
+    rgba(neutral, body).save(os.path.join(ASSETS, "camerica_neutral.png"))
+    rgba(np.full_like(body, 255.0) * body, body).save(os.path.join(ASSETS, "camerica_cart.png"))
+    # Its board is Tengen's, tengen_board.png.
+    import insides
+    insides.camerica()[0].save(os.path.join(ASSETS, "camerica_interior.png"))
+
+
+# --------------------------------------------------------------------------
 # Famicom cassette (slotPlus, GKD), after the user's reference photographs
 # (2026-12-12): the standard Nintendo shape, much smaller than the NES pak and
 # wider than tall (drawn to the same scale: 108 mm against the pak's 120). A
@@ -1984,6 +2084,159 @@ def bandai_cassette():
 def bandai_save(img, name):
     """Stood on the foot of the NES shelf's box, as the other cassettes are."""
     k = img.width // BANDAI_W
+    (bw, bh) = BANDAI_BOX
+    out = Image.new("RGBA", (bw * k, bh * k), (0, 0, 0, 0))
+    out.paste(img, ((out.width - img.width) // 2, out.height - img.height))
+    out.save(os.path.join(ASSETS, name))
+
+
+# --------------------------------------------------------------------------
+# Bandai's tall Famicom cassette, the Family Trainer games' (slotPlus, GKD), after the user's
+# two reference photographs (2026-12-24), straightened to measure them: a slab the full
+# height of the cart with a lower ear down each side, the series' name raised in a sunken
+# plate, a big label on a raised panel that ends in round corners, and the maker's mark.
+
+TALL_W, TALL_H = 274, 262
+# The label, as slot-ui's FC_TALL_LABEL_*: x0, y0, x1, y1. 1.52:1, as the photographs'.
+TALL_LABEL = (31, 41, 243, 180)
+TALL_LABEL_R = 9
+TALL_SLAB_IN = 20
+TALL_EAR = (6.5, 236)
+
+
+def tall_body(c):
+    w, h = TALL_W, TALL_H
+    slab = f(c.rrect(c.layer(), TALL_SLAB_IN, 0, w - TALL_SLAB_IN, h, 1.6))
+    y0, y1 = TALL_EAR
+    ears = f(c.rrect(c.layer(), 0, y0, w, y1 - 6, 9))
+    ears = np.maximum(ears, f(c.rrect(c.layer(), 0, y0 + 30, w, y1, 1.6)))
+    return np.maximum(slab, ears)
+
+
+def tall_strokes(c, lines, width):
+    """Round-ended strokes, for the series' name."""
+    mask = c.layer()
+    for points in lines:
+        fine = []
+        for (x0, y0), (x1, y1) in zip(points[:-1], points[1:]):
+            n = max(int(max(abs(x1 - x0), abs(y1 - y0)) * 6), 1)
+            fine += [(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n + 1)]
+        for (x, y) in fine:
+            r = width / 2
+            c.rrect(mask, x - r, y - r, x + r, y + r, r)
+    return f(mask)
+
+
+def tall_name(c):
+    """"Family Trainer" in its even, round-ended strokes, traced from the photographs."""
+    def arc(cx, cy, rx, ry, a0, a1, n=16):
+        return [(cx + rx * np.cos(np.radians(a)), cy + ry * np.sin(np.radians(a)))
+                for a in np.linspace(a0, a1, n)]
+
+    top, mid, base = 14.6, 18.2, 25.4
+    cy, r = (mid + base) / 2, (base - mid) / 2
+    lines = []
+
+    def a(x):
+        lines.append(arc(x + r, cy, r, r, 0, 360, 30))
+        lines.append([(x + 2 * r, mid), (x + 2 * r, base)])
+
+    def i(x):
+        lines.append([(x, mid), (x, base)])
+        lines.append([(x, top - 0.4), (x, top - 0.3)])
+
+    lines.append([(81.8, base), (81.8, top), (89.4, top)])
+    lines.append([(81.8, 19.8), (88, 19.8)])
+    a(92)
+    lines.append([(103.2, base), (103.2, mid)])
+    lines.append([(103.2, base)] + arc(105.7, mid + 2.5, 2.5, 2.5, 180, 360) + [(108.2, base)])
+    lines.append([(108.2, base)] + arc(110.7, mid + 2.5, 2.5, 2.5, 180, 360) + [(113.2, base)])
+    i(117.2)
+    lines.append([(121.2, top - 0.6), (121.2, base)])
+    lines.append([(124.6, mid), (127.9, base - 0.6)])
+    lines.append([(131.2, mid), (126.6, base + 3.4)])
+    lines.append([(138.8, top), (148.6, top)])
+    lines.append([(143.7, top), (143.7, base)])
+    lines.append([(150.4, base), (150.4, mid + 2.5)] + arc(153, mid + 2.5, 2.6, 2.5, 180, 290))
+    a(156.2)
+    i(167.4)
+    lines.append([(171.4, base), (171.4, mid)])
+    lines.append([(171.4, base)] + arc(174.3, mid + 2.9, 2.9, 2.9, 180, 360) + [(177.2, base)])
+    lines.append([(180.6, cy + 0.2), (187.4, cy + 0.2)] + arc(184, cy, 3.5, r, 0, -320, 26))
+    lines.append([(190.8, base), (190.8, mid + 2.5)] + arc(193.2, mid + 2.5, 2.4, 2.5, 180, 290))
+    return tall_strokes(c, lines, 2.5)
+
+
+def tall_mark(c):
+    """The maker's mark: BAN over DAI, the A without its bar."""
+    def arc(cx, cy, rx, ry, a0, a1, n=14):
+        return [(cx + rx * np.cos(np.radians(a)), cy + ry * np.sin(np.radians(a)))
+                for a in np.linspace(a0, a1, n)]
+
+    solid, holes = c.layer(), c.layer()
+    for (y0, y1) in ((205, 216), (220, 231)):
+        m = (y0 + y1) / 2
+        x = 216.2
+        c.poly(solid, [(x, y1), (x + 4, y0), (x + 6.4, y0), (x + 10.4, y1)])
+        c.poly(holes, [(x + 2.9, y1 - 2.1), (x + 5.2, y0 + 3.2), (x + 7.5, y1 - 2.1)])
+        if y0 == 205:
+            c.poly(solid, [(205, y0)] + arc(211.4, y0 + 2.9, 2.9, 2.9, -90, 70)
+                   + arc(211.8, y1 - 3.1, 3.1, 3.1, -70, 90) + [(205, y1)])
+            c.poly(holes, [(207.4, y0 + 2), (211.4, y0 + 2), (212, y0 + 3), (211.4, m - 1), (207.4, m - 1)])
+            c.poly(holes, [(207.4, m + 1), (211.8, m + 1), (212.6, m + 2.3), (211.8, y1 - 2), (207.4, y1 - 2)])
+            c.poly(solid, [(227.4, y1), (227.4, y0), (229.8, y0), (233.4, y0 + 6.6), (233.4, y0),
+                           (235.8, y0), (235.8, y1), (233.4, y1), (229.8, y0 + 4.4), (229.8, y1)])
+        else:
+            c.poly(solid, [(205, y0)] + arc(210, m, 5, 5.5, -90, 90) + [(205, y1)])
+            c.poly(holes, [(207.4, y0 + 2.2)] + arc(210, m, 2.6, 3.3, -90, 90) + [(207.4, y1 - 2.2)])
+            c.poly(solid, [(227.6, y0), (230.1, y0), (230.1, y1), (227.6, y1)])
+    return np.clip(f(solid) - f(holes), 0, 1)
+
+
+def tall_cassette():
+    w, h = TALL_W, TALL_H
+    c = Canvas(w, h)
+    body = tall_body(c)
+    ys, xs = np.mgrid[0:c.H, 0:c.W] / S
+    lx0, ly0, lx1, ly1 = TALL_LABEL
+    well = f(c.rrect(c.layer(), lx0, ly0, lx1, ly1, TALL_LABEL_R))
+    lip = f(c.rrect(c.layer(), lx0 - 1.2, ly0 - 1.2, lx1 + 1.2, ly1 + 1.2, TALL_LABEL_R + 1))
+    slab = f(c.rrect(c.layer(), TALL_SLAB_IN, -8, w - TALL_SLAB_IN, h, 1.6))
+    side = np.minimum(xs, w - xs)
+
+    # The ears: a slope in from the edge to a flat, well below the slab.
+    height = np.sin(np.clip((ndimage.distance_transform_edt(np.pad(body, 4) > 0.5)[4:-4, 4:-4] / S)
+                            / 2.2, 0, 1) * np.pi / 2) * 1.2
+    ear = 1 - slab
+    height += ear * np.clip(side / 10.5, 0, 1) * 2.0
+    height += soft(slab, 0.35) * 3.4
+    occl = ear * 34 * np.exp(-np.clip(TALL_SLAB_IN - side, 0, None) / 1.6)
+    # The raised panel behind the label, square to the top and round at its foot.
+    panel = f(c.rrect(c.layer(), 23.5, -20, w - 23.5, 194, 15))
+    height += soft(panel, 0.7) * 2.2
+    below = np.clip(np.roll(soft(panel, 1.6), int(2.0 * S), axis=0) - panel, 0, 1)
+    occl += below * slab * 30
+    # The name's plate and the mark's.
+    for box in ((69, 6, 205, 34), (201, 198.6, 239, 236)):
+        plate = f(c.rrect(c.layer(), *box, 1.8))
+        height -= soft(plate, 0.3) * 0.9
+        occl += soft(plate, 0.3) * 3
+    marks = np.maximum(tall_name(c), tall_mark(c))
+    height += soft(marks, 0.2) * 1.0
+    occl += np.clip(np.roll(soft(marks, 0.4), int(0.6 * S), axis=0) - marks, 0, 1) * 30
+    height -= soft(lip, 0.3) * 0.9
+    occl += soft(lip, 0.8) * 5 * (1 - well)
+
+    neutral = shade(-height, body, well, seed=221, gain=26.0, occlusion=occl)
+    tall_save(rgba(neutral, body), "fc_tall_neutral.png")
+    tall_save(rgba(np.full_like(body, 255.0) * body, body), "fc_tall_cart.png")
+    import insides
+    tall_save(insides.fc_tall(), "fc_tall_interior.png")
+
+
+def tall_save(img, name):
+    """Stood on the foot of the NES shelf's box, as the other cassettes are."""
+    k = img.width // TALL_W
     (bw, bh) = BANDAI_BOX
     out = Image.new("RGBA", (bw * k, bh * k), (0, 0, 0, 0))
     out.paste(img, ((out.width - img.width) // 2, out.height - img.height))
@@ -3324,6 +3577,8 @@ def sega_card():
 
 MOULDS = {
     "tengen": tengen_pak,
+    "camerica": camerica_pak,
+    "fc_tall": tall_cassette,
     "ws": wonderswan,
     "lynx": lynx,
     "pm": pokemini,

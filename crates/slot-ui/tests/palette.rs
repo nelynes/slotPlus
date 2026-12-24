@@ -10,7 +10,7 @@ fn neutrals_run_white_to_black() {
     let (neutrals, _) = arranged();
     assert_eq!(name(neutrals[0]), "Made in Wario white");
     assert_eq!(name(*neutrals.last().unwrap()), "Game Boy black");
-    assert_eq!(neutrals.len(), 9);
+    assert_eq!(neutrals.len(), 10);
 }
 
 #[test]
@@ -19,7 +19,7 @@ fn colors_start_with_red() {
     // slotPlus: the Famicom Mini's deep red sorts just ahead of Pokémon Red.
     assert_eq!(name(colors[0]), "Famicom Mini red and white");
     assert_eq!(name(colors[1]), "Pokémon Red");
-    assert_eq!(colors.len(), shell_presets().len() - 9);
+    assert_eq!(colors.len(), shell_presets().len() - 10);
 }
 
 #[test]

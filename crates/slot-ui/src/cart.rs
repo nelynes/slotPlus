@@ -77,6 +77,33 @@ pub fn is_tengen(cart: &Cart) -> bool {
     mould_of(cart) == Mould::Tengen
 }
 
+/// Whether a cart is drawn as Camerica's own.
+pub fn is_camerica(cart: &Cart) -> bool {
+    mould_of(cart) == Mould::Camerica
+}
+
+/// Whether a cart is drawn as Bandai's tall Famicom cassette.
+pub fn is_bandai_tall(cart: &Cart) -> bool {
+    mould_of(cart) == Mould::FcTall
+}
+
+/// An NES cart whose label reads with its contacts at the top, Tengen's or Camerica's: the
+/// board inside is turned with it.
+pub(crate) fn reads_turned(mould: Mould) -> bool {
+    matches!(mould, Mould::Tengen | Mould::Camerica)
+}
+
+/// slotPlus (GKD): Camerica's cart's label, as `CAMERICA_LABEL` in carts.py.
+pub const CAMERICA_LABEL_X: u32 = 72;
+pub const CAMERICA_LABEL_Y: u32 = 91;
+pub const CAMERICA_LABEL_W: u32 = 160;
+pub const CAMERICA_LABEL_H: u32 = 190;
+/// slotPlus (GKD): the label of Bandai's tall cassette, as `TALL_LABEL` in carts.py, stood on
+/// the foot of the shelf's box.
+pub const FC_TALL_LABEL_X: u32 = 46;
+pub const FC_TALL_LABEL_Y: u32 = 122;
+pub const FC_TALL_LABEL_W: u32 = 212;
+pub const FC_TALL_LABEL_H: u32 = 139;
 /// slotPlus (GKD): Tengen's cart's nearly square label, as `TENGEN_LABEL` in carts.py.
 pub const TENGEN_LABEL_X: u32 = 35;
 pub const TENGEN_LABEL_Y: u32 = 103;
@@ -390,7 +417,9 @@ pub fn shape_choices(cart: &Cart) -> Option<&'static [Outline]> {
             Outline::FamicomNamco,
             Outline::FamicomKonami,
             Outline::FamicomBandai,
+            Outline::FamicomBandaiTall,
             Outline::Tengen,
+            Outline::Camerica,
         ]),
         (Platform::Snes, false) => Some(&[Outline::Snes, Outline::SuperFamicom]),
         (Platform::Md, false) => Some(&[
@@ -458,7 +487,7 @@ pub fn label_fits(cart: &Cart, sw: u32, sh: u32) -> bool {
 pub fn is_cassette(mould: Mould) -> bool {
     matches!(
         mould,
-        Mould::Fc | Mould::FcNamco | Mould::FcKonami | Mould::FcBandai
+        Mould::Fc | Mould::FcNamco | Mould::FcKonami | Mould::FcBandai | Mould::FcTall
     )
 }
 
@@ -503,8 +532,10 @@ pub fn mould_of(cart: &Cart) -> Mould {
             (_, Some(Outline::FamicomNamco)) => Mould::FcNamco,
             (_, Some(Outline::FamicomKonami)) => Mould::FcKonami,
             (_, Some(Outline::FamicomBandai)) => Mould::FcBandai,
+            (_, Some(Outline::FamicomBandaiTall)) => Mould::FcTall,
             (_, Some(Outline::Tengen)) => Mould::Tengen,
-            // Tengen's own black cart, by the game.
+            (_, Some(Outline::Camerica)) => Mould::Camerica,
+            // Tengen's own black cart and Camerica's gold and silver one, by the game.
             (slot_store::nes::Media::Nes, _) => own_shape(cart).unwrap_or(Mould::Nes),
             // Namco's, Konami's and Bandai's own cassettes, by the game.
             (slot_store::nes::Media::Famicom, _) => own_shape(cart).unwrap_or(Mould::Fc),
@@ -565,7 +596,10 @@ pub fn mould_of(cart: &Cart) -> Mould {
 pub fn inserts_turned(cart: &Cart) -> bool {
     // slotPlus (GKD): a disk card is drawn label upright, and goes in window first. Tengen's
     // NES cart has its label the other way up from a Game Pak's, contacts at the top.
-    cart.platform == Platform::Tg16 || matches!(mould_of(cart), Mould::Disk | Mould::Tengen)
+    cart.platform == Platform::Tg16 || matches!(
+            mould_of(cart),
+            Mould::Disk | Mould::Tengen | Mould::Camerica
+        )
 }
 
 /// slotPlus (GKD): how far up its box a cart rides as it seats, as a share of the box. The
@@ -604,6 +638,7 @@ pub fn mould_top(mould: Mould) -> u32 {
         Mould::FcNamco => 164,
         Mould::FcKonami => 85,
         Mould::FcBandai => 165,
+        Mould::FcTall => 81,
         Mould::MdEa => 14,
         Mould::MdAccolade => 19,
         Mould::MdCodemasters => 53,
@@ -819,6 +854,18 @@ fn spec(shape: Shape) -> Spec {
                     Mould::Sms => (SMS_LABEL_X, SMS_LABEL_Y, SMS_LABEL_W, SMS_LABEL_H),
                     Mould::Md => (MD_LABEL_X, MD_LABEL_Y, MD_LABEL_W, MD_LABEL_H),
                     Mould::Mdj => (MDJ_LABEL_X, MDJ_LABEL_Y, MDJ_LABEL_W, MDJ_LABEL_H),
+                    Mould::Camerica => (
+                        CAMERICA_LABEL_X,
+                        CAMERICA_LABEL_Y,
+                        CAMERICA_LABEL_W,
+                        CAMERICA_LABEL_H,
+                    ),
+                    Mould::FcTall => (
+                        FC_TALL_LABEL_X,
+                        FC_TALL_LABEL_Y,
+                        FC_TALL_LABEL_W,
+                        FC_TALL_LABEL_H,
+                    ),
                     Mould::Tengen => (
                         TENGEN_LABEL_X,
                         TENGEN_LABEL_Y,
@@ -994,8 +1041,9 @@ pub fn label_art(cart: &Cart, path: &std::path::Path) -> Option<Vec<u8>> {
         // fill the box, and the West's title strips leave the card showing below them.
         Mould::SmsCard => art::fit_top(path, lw, lh),
         // Bandai's fills its well: the scans of it are mostly saved at the other cassettes'
-        // proportions, a little squeezed.
-        Mould::FcBandai => art::fill_near(path, lw, lh),
+        // proportions, a little squeezed, and a Family Trainer's a lot.
+        Mould::FcBandai => art::fill_near(path, lw, lh, 1.18),
+        Mould::FcTall => art::fill_near(path, lw, lh, 1.45),
         // A Famicom cassette's label shows whole, in the middle of its well.
         Mould::Fc | Mould::FcNamco | Mould::FcKonami => art::fit_mid(path, lw, lh),
         m if label_on_card(m) => art::fit_bottom(path, lw, lh),
@@ -1569,6 +1617,8 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         | Mould::FcNamco
         | Mould::FcKonami
         | Mould::FcBandai
+        | Mould::FcTall
+        | Mould::Camerica
         | Mould::Tengen
         | Mould::Disk
         | Mould::Snes
@@ -1805,6 +1855,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
             | Mould::FcNamco
             | Mould::FcKonami
             | Mould::FcBandai
+            | Mould::FcTall
+            | Mould::Camerica
             | Mould::Tengen
             | Mould::Disk
             | Mould::Snes
@@ -1902,7 +1954,8 @@ fn label_corner(mould: Mould) -> f32 {
         Mould::Pico8 => 6.0,
         Mould::Nes | Mould::Fc | Mould::FcNamco | Mould::FcKonami => 4.0,
         Mould::FcBandai => 7.0,
-        Mould::Disk | Mould::Tengen => 3.0,
+        Mould::FcTall => 9.0,
+        Mould::Disk | Mould::Tengen | Mould::Camerica => 3.0,
         Mould::Snes => 4.0,
         Mould::Sfc => 5.0,
         Mould::Pack => 3.0,

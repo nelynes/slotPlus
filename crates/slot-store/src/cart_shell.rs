@@ -39,6 +39,10 @@ pub enum Outline {
     /// slotPlus (GKD): Tengen's own black NES cart, and Bandai's own Famicom cassette.
     Tengen,
     FamicomBandai,
+    /// slotPlus (GKD): Camerica's gold and silver NES cart, and the tall Famicom cassette of
+    /// Bandai's Family Trainer games.
+    Camerica,
+    FamicomBandaiTall,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -92,6 +96,8 @@ impl ShellChoice {
             "gamegearcodemasters" => Outline::GameGearCodemasters,
             "tengen" => Outline::Tengen,
             "famicombandai" => Outline::FamicomBandai,
+            "camerica" => Outline::Camerica,
+            "famicombandaitall" => Outline::FamicomBandaiTall,
             _ => return None,
         };
         let colour = hex_colour(words.next()?)?;
@@ -138,6 +144,8 @@ impl ShellChoice {
             Outline::GameGearCodemasters => "gamegearcodemasters",
             Outline::Tengen => "tengen",
             Outline::FamicomBandai => "famicombandai",
+            Outline::Camerica => "camerica",
+            Outline::FamicomBandaiTall => "famicombandaitall",
         };
         let finish = match self.finish {
             ShellFinish::Solid => "solid",
