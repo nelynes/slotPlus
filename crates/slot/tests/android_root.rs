@@ -68,3 +68,32 @@ fn a_card_with_roms_in_any_case_wins() {
     std::fs::create_dir_all(d.path().join("33AC-1403/roms")).unwrap();
     assert_eq!(android_root(d.path()), d.path().join("33AC-1403"));
 }
+
+#[test]
+fn with_no_card_a_games_folder_in_internal_storage_is_used() {
+    for name in ["Roms", "games"] {
+        let d = tempfile::tempdir().unwrap();
+        let internal = d.path().join("emulated/0");
+        std::fs::create_dir_all(internal.join(name)).unwrap();
+        std::fs::create_dir_all(internal.join("Slot/Games/GBA")).unwrap();
+        assert_eq!(android_root(d.path()), internal, "{name}");
+    }
+}
+
+#[test]
+fn a_slot_folder_with_games_in_it_stays_in_use() {
+    let d = tempfile::tempdir().unwrap();
+    let internal = d.path().join("emulated/0");
+    std::fs::create_dir_all(internal.join("Roms")).unwrap();
+    std::fs::create_dir_all(internal.join("Slot/Games/GBA")).unwrap();
+    std::fs::write(internal.join("Slot/Games/GBA/Zebra.gba"), "game").unwrap();
+    assert_eq!(android_root(d.path()), internal.join("Slot"));
+}
+
+#[test]
+fn a_card_with_games_beats_internal_storage() {
+    let d = tempfile::tempdir().unwrap();
+    card(d.path(), "33AC-1403", true);
+    std::fs::create_dir_all(d.path().join("emulated/0/Roms")).unwrap();
+    assert_eq!(android_root(d.path()), d.path().join("33AC-1403"));
+}
