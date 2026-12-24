@@ -238,7 +238,7 @@ fn a_version_without_slots_number_is_newer_than_every_one_with_it() {
 #[test]
 fn a_card_on_the_old_numbers_takes_the_new_ones() {
     let json = release_json("v3.4.2", slot::edition::ZIP, DIGEST);
-    let now = 1_798_000_000;
+    let now = 4_000_000_000;
     let mut fetch = |_: &str| Ok(json.clone().into_bytes());
     let UpdateEvent::Available(offers) = check_with(now, &mut fetch, slot_only("1.16.0-plus3.4.1"))
     else {
@@ -248,6 +248,68 @@ fn a_card_on_the_old_numbers_takes_the_new_ones() {
     assert!(offers[0].url.contains("/releases/download/v3.4.2/"));
     let again = check_with(now, &mut fetch, slot_only("3.4.2"));
     assert!(matches!(again, UpdateEvent::UpToDate), "{again:?}");
+}
+
+/// slotPlus 3.4.3: a release's zips can have 4.0's names, each edition its own.
+#[test]
+fn a_zip_under_its_4_0_name_is_taken_and_the_other_editions_is_not() {
+    let (ours, other) = (slot::edition::ZIPS[1], slot::edition::OTHER_ZIPS[1]);
+    let of = |zip: &str| parse_release(&release_json("v4.0.0", zip, DIGEST), Device::H700);
+    assert_eq!(
+        of(ours).unwrap().url,
+        format!("https://github.com/nelynes/slotPlus/releases/download/v4.0.0/{ours}")
+    );
+    assert_eq!(of(other), Err(UpdateFail::Bad));
+    assert_eq!(of("other.zip"), Err(UpdateFail::Bad));
+
+    // X's switch to the other edition takes its 4.0 name too.
+    let json = release_json("v4.0.0", slot::edition::ZIP, DIGEST)
+        .replace(slot::edition::OTHER_ZIP, other);
+    assert!(parse_other_edition(&json).unwrap().url.ends_with(other));
+}
+
+/// A check where only the addresses in `there` answer, and what was asked for.
+fn check_at(there: &[(&str, String)], gone: UpdateFail) -> (UpdateEvent, Vec<String>) {
+    let mut asked = Vec::new();
+    let mut fetch = |url: &str| {
+        asked.push(url.to_string());
+        let found = there.iter().find(|(at, _)| *at == url);
+        found.map(|(_, b)| b.clone().into_bytes()).ok_or(gone.clone())
+    };
+    let event = check_with(4_000_000_000, &mut fetch, slot_only("3.4.3"));
+    (event, asked)
+}
+
+/// slotPlus 3.4.3: the repository is to be renamed, and Pages leaves nothing at the old address.
+#[test]
+fn a_check_goes_on_to_the_new_names_address_when_the_old_one_is_gone() {
+    use slot::update::{LATEST, LATEST_NEXT};
+    let json = || release_json("v4.0.0", slot::edition::ZIP, DIGEST);
+    let found = |e: &UpdateEvent| matches!(e, UpdateEvent::Available(o) if o[0].version == "4.0.0");
+
+    let (event, asked) = check_at(&[(LATEST, json())], UpdateFail::Offline);
+    assert!(found(&event), "{event:?}");
+    assert_eq!(asked, [LATEST], "the old address answers for as long as it's there");
+
+    for (i, url) in LATEST_NEXT.iter().enumerate() {
+        let (event, asked) = check_at(&[(url, json())], UpdateFail::Offline);
+        assert!(found(&event), "{url}: {event:?}");
+        assert_eq!(asked.len(), i + 2);
+    }
+    // A page of another kind at the old address counts as gone.
+    let page = (LATEST, "<html></html>".to_string());
+    let (event, _) = check_at(&[page, (LATEST_NEXT[0], json())], UpdateFail::Offline);
+    assert!(found(&event), "{event:?}");
+}
+
+#[test]
+fn a_check_fails_only_when_no_address_answers() {
+    let (event, asked) = check_at(&[], UpdateFail::Offline);
+    assert_eq!(event, UpdateEvent::Failed(UpdateFail::Offline));
+    assert_eq!(asked.len(), 3);
+    let (event, asked) = check_at(&[], UpdateFail::Clock);
+    assert_eq!(event, UpdateEvent::Failed(UpdateFail::Clock));
+    assert_eq!(asked.len(), 1, "a wrong clock is wrong for all of them");
 }
 
 #[test]

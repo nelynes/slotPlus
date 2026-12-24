@@ -564,7 +564,8 @@ impl Session {
             };
             let mask = match self.app.core() {
                 Core::Cygne => mask.wonderswan_for(self.ws_layout()),
-                Core::Lynx if self.lynx_select => mask.without_select(),
+                Core::Lynx if self.lynx_select => mask.lynx_options().without_select(),
+                Core::Lynx => mask.lynx_options(),
                 // Gearsystem takes SELECT as a console reset, which the Game
                 // Gear does not have.
                 Core::Gearsystem => mask.without_select(),
