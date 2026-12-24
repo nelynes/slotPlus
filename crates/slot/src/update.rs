@@ -349,9 +349,8 @@ impl<R: Read> Read for Stoppable<R> {
 pub const WIFI_CONF: &str = "Config/wifi.conf";
 // slotPlus updates from its own releases, never Slot's, which would replace it with Slot.
 pub const LATEST: &str = "https://nelynes.github.io/slotPlus/versions.json";
-/// slotPlus 3.4.3: where it is looked for next, in this order. slotPlus is to be called
-/// shelfMade, and GitHub Pages leaves nothing at the old address once the repository is
-/// renamed. Addresses there keep their capitals, and the new name's aren't settled.
+/// slotPlus 3.4.3: where it is looked for next, in this order, for 4.0. GitHub Pages minds
+/// capitals in an address.
 pub const LATEST_NEXT: [&str; 2] = [
     "https://nelynes.github.io/shelfMade/versions.json",
     "https://nelynes.github.io/shelfmade/versions.json",

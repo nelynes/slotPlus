@@ -36,8 +36,8 @@ mod this {
 pub const KEY: &str = this::KEY;
 /// This edition's zip on each release.
 pub const ZIP: &str = this::ZIP;
-/// The names an update's zip may have: today's, and the one it gets when slotPlus becomes
-/// shelfMade (the user, 2026-12-24). Cards before 3.4.3 take only today's.
+/// The names an update's zip may have: today's, and one for 4.0. Cards before 3.4.3 take only
+/// today's.
 pub const ZIPS: [&str; 2] = [this::ZIP, this::NEXT_ZIP];
 /// The name the update screens use.
 pub const NAME: &str = this::NAME;
