@@ -4,7 +4,7 @@ use slot_store::Platform;
 #[test]
 fn every_platform_has_a_directory() {
     let names: Vec<&str> = Platform::ALL.iter().map(|p| p.dir_name()).collect();
-    assert_eq!(names, vec!["GBA", "GBAV", "GBC", "GB", "WS"]);
+    assert_eq!(names, vec!["GBA", "GBAV", "GBC", "GB", "WS", "PokeMini"]);
 }
 
 #[cfg(not(feature = "nds"))]
@@ -17,7 +17,8 @@ fn every_platform_is_a_shelf_of_its_own() {
             Platform::Gbav,
             Platform::Gbc,
             Platform::Gb,
-            Platform::Ws
+            Platform::Ws,
+            Platform::Pm
         ]
     );
     for (i, p) in Platform::ALL.iter().enumerate() {
@@ -48,6 +49,16 @@ fn a_wonderswan_shelf_takes_mono_and_color_games() {
     assert!(Platform::Ws.accepts(Path::new("Gunpey EX.WSC")));
     assert!(!Platform::Ws.accepts(Path::new("Tetris.gb")));
     assert!(!Platform::Gba.accepts(Path::new("Gunpey.ws")));
+}
+
+#[test]
+fn a_pokemon_mini_shelf_takes_min_files() {
+    use std::path::Path;
+    assert_eq!(Platform::Pm.name(), "Pokémon mini");
+    assert!(Platform::Pm.accepts(Path::new("Puzzle.min")));
+    assert!(!Platform::Pm.accepts(Path::new("Tetris.gb")));
+    let (w, h) = Platform::Pm.picture();
+    assert_eq!(w * 2, h * 3);
 }
 
 #[test]

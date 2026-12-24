@@ -16,3 +16,6 @@ close to it so new upstream work can be merged.
 - **WonderSwan:** `.ws` and `.wsc` games go in `WS`, beside `GBA`, `GB` and `GBC`. No BIOS is
   needed. Games made to be held sideways start that way; SELECT turns the picture upright. The core
   is Beetle Cygne, built from `cores/cygne`.
+- **Pokémon mini:** `.min` games go in `PokeMini`. No BIOS is needed; the core has a free one, and
+  uses `BIOS/bios.min` if it is there. L1 is Shake, R1 is C and SELECT is Power. Its saves are
+  `Saves/<game>.eep`, as in slotPlus. The core is PokeMini, built from `cores/pokemini`.

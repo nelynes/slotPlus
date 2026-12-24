@@ -35,6 +35,7 @@ pub fn target_dir(slug: &str) -> Option<Platform> {
         "gbc" => Some(Platform::Gbc),
         "gba" => Some(Platform::Gba),
         "wonderswan" | "wonderswan-color" => Some(Platform::Ws),
+        "pokemon-mini" => Some(Platform::Pm),
         _ => None,
     }
 }

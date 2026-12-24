@@ -7,6 +7,8 @@ pub const DIRS: &[&str] = &[
     "Games/GBAV",
     "Games/GB",
     "Games/GBC",
+    "Games/WS",
+    "Games/PokeMini",
     #[cfg(feature = "nds")]
     "Games/NDS",
     "Guides",
@@ -14,11 +16,15 @@ pub const DIRS: &[&str] = &[
     "Guides/GBAV",
     "Guides/GB",
     "Guides/GBC",
+    "Guides/WS",
+    "Guides/PokeMini",
     "Labels",
     "Labels/GBA",
     "Labels/GBAV",
     "Labels/GB",
     "Labels/GBC",
+    "Labels/WS",
+    "Labels/PokeMini",
     #[cfg(feature = "nds")]
     "Labels/NDS",
     "Overlays",
@@ -29,6 +35,8 @@ pub const DIRS: &[&str] = &[
     "Saves/GBAV",
     "Saves/GB",
     "Saves/GBC",
+    "Saves/WS",
+    "Saves/PokeMini",
     #[cfg(feature = "nds")]
     "Saves/NDS",
     "System",

@@ -50,7 +50,7 @@ pub fn picture_for(
     if platform == Platform::Nds {
         return (Sizing::Fit, WHOLE_TEXTURE);
     }
-    if platform == Platform::Ws {
+    if matches!(platform, Platform::Ws | Platform::Pm) {
         let crop = centred(platform.picture(), platform.buffer());
         return match mode {
             VideoMode::Actual => (Sizing::Integer, crop),

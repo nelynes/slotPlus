@@ -3,7 +3,7 @@ use slot_store::{Cart, Platform};
 
 use crate::bitmaps::Mould;
 use crate::board::{board_in, Placed};
-use crate::cart::{cart_box, label_rect, shelf_shape, CART_H, CART_W};
+use crate::cart::{cart_box, label_rect, mould_for, shelf_shape, CART_H, CART_W};
 use crate::hud::Millis;
 use crate::silhouette::GbShell;
 use crate::slot_chrome::{colour_rect, draw_empty_slot, MOUTH_H};
@@ -44,6 +44,7 @@ pub fn box_size(platform: Platform) -> (u32, u32) {
         Platform::Nds => (318, 282),
         Platform::Gb | Platform::Gbc => (312, 277),
         Platform::Ws => (318, 282),
+        Platform::Pm => (318, 282),
     }
 }
 
@@ -73,11 +74,11 @@ pub struct Shelf {
     shadow: Option<TexId>,
     gb_shadow: Option<TexId>,
     gbc_shadow: Option<TexId>,
-    ws_shadow: Option<TexId>,
     backing: Option<TexId>,
     gb_backing: Option<TexId>,
     gbc_backing: Option<TexId>,
-    ws_backing: Option<TexId>,
+    /// The shadow and the board of each mould that isn't a Game Boy family one.
+    others: Vec<(Mould, TexId, TexId)>,
     hearted: Vec<bool>,
     heart: Option<(TexId, f32, f32)>,
     ride: f32,
@@ -100,11 +101,10 @@ impl Shelf {
             shadow: None,
             gb_shadow: None,
             gbc_shadow: None,
-            ws_shadow: None,
             backing: None,
             gb_backing: None,
             gbc_backing: None,
-            ws_backing: None,
+            others: Vec::new(),
             ride: 0.0,
             vel: 0.0,
             held: None,
@@ -121,8 +121,10 @@ impl Shelf {
         match self.shell(i) {
             Some(GbShell::Notched) => Mould::Notched,
             Some(GbShell::Rounded) => Mould::Rounded,
-            None if self.carts.get(i).map(|c| c.platform) == Some(Platform::Ws) => Mould::Ws,
-            None => Mould::Gba,
+            None => match self.carts.get(i).map(|c| c.platform) {
+                Some(p @ (Platform::Ws | Platform::Pm)) => mould_for(p),
+                _ => Mould::Gba,
+            },
         }
     }
 
@@ -168,11 +170,10 @@ impl Shelf {
             shadow: self.shadow,
             gb_shadow: self.gb_shadow,
             gbc_shadow: self.gbc_shadow,
-            ws_shadow: self.ws_shadow,
             backing: self.backing,
             gb_backing: self.gb_backing,
             gbc_backing: self.gbc_backing,
-            ws_backing: self.ws_backing,
+            others: self.others.clone(),
             heart: self.heart,
             ..Shelf::new(Vec::new())
         }
@@ -240,9 +241,16 @@ impl Shelf {
         self.backing = Some(face);
     }
 
-    pub fn set_ws_cart(&mut self, shadow: TexId, backing: TexId) {
-        self.ws_shadow = Some(shadow);
-        self.ws_backing = Some(backing);
+    pub fn set_mould_cart(&mut self, mould: Mould, shadow: TexId, backing: TexId) {
+        self.others.retain(|(m, ..)| *m != mould);
+        self.others.push((mould, shadow, backing));
+    }
+
+    fn other(&self, mould: Mould) -> Option<(TexId, TexId)> {
+        self.others
+            .iter()
+            .find(|(m, ..)| *m == mould)
+            .map(|&(_, shadow, backing)| (shadow, backing))
     }
 
     pub fn set_gb_backing(&mut self, shell: GbShell, face: TexId) {
@@ -325,8 +333,8 @@ impl Shelf {
         match self.mould(i) {
             Mould::Notched => self.gb_backing,
             Mould::Rounded => self.gbc_backing,
-            Mould::Ws => self.ws_backing,
-            _ => self.backing,
+            Mould::Gba => self.backing,
+            mould => self.other(mould).map(|(_, backing)| backing),
         }
     }
 
@@ -502,7 +510,7 @@ impl Shelf {
     fn slot_width(&self, slot: i32) -> (f32, bool) {
         match self.cart_at_offset(slot).map(|i| self.carts[i].platform) {
             Some(Platform::Gba | Platform::Gbav) | None => (CART_W as f32, true),
-            Some(Platform::Ws) => (cart_box(Platform::Ws).0 as f32, true),
+            Some(p @ (Platform::Ws | Platform::Pm)) => (cart_box(p).0 as f32, true),
             Some(p) => (cart_box(p).0 as f32, false),
         }
     }
@@ -737,8 +745,8 @@ impl Shelf {
                 let backing = match self.mould(i) {
                     Mould::Notched => self.gb_shadow,
                     Mould::Rounded => self.gbc_shadow,
-                    Mould::Ws => self.ws_shadow,
-                    _ => self.shadow,
+                    Mould::Gba => self.shadow,
+                    mould => self.other(mould).map(|(shadow, _)| shadow),
                 };
                 if let Some(tex) = backing {
                     out.push(Draw::Tex {

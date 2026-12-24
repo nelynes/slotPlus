@@ -16,6 +16,9 @@ pub const GB_H: u32 = 901;
 /// The WonderSwan cart's label, a wider box than the GBA cart's.
 pub const WS_W: u32 = 1280;
 pub const WS_H: u32 = 518;
+/// The Pokémon mini cart's label.
+pub const PM_W: u32 = 1240;
+pub const PM_H: u32 = 680;
 #[cfg(feature = "nds")]
 pub const DS_W: u32 = 1024;
 #[cfg(feature = "nds")]
@@ -28,6 +31,7 @@ pub fn size(platform: Platform) -> (u32, u32) {
         Platform::Nds => (DS_W, DS_H),
         Platform::Gb | Platform::Gbc => (GB_W, GB_H),
         Platform::Ws => (WS_W, WS_H),
+        Platform::Pm => (PM_W, PM_H),
     }
 }
 
@@ -189,6 +193,8 @@ fn shown(lw: u32, lh: u32) -> (u32, u32, u32, u32) {
         (crate::cart::LABEL_W, crate::cart::LABEL_H)
     } else if (lw, lh) == (WS_W, WS_H) {
         (crate::cart::WS_LABEL_W, crate::cart::WS_LABEL_H)
+    } else if (lw, lh) == (PM_W, PM_H) {
+        (crate::cart::PM_LABEL_W, crate::cart::PM_LABEL_H)
     } else {
         (crate::cart::GB_LABEL_W, crate::cart::GB_LABEL_H)
     };

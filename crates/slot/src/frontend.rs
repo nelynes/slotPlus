@@ -125,8 +125,8 @@ struct OverlaySync {
     full_bottom: Option<TexId>,
     shown: Option<ShownOverlay>,
     ds: Option<crate::overlay::DecodedOverlay>,
-    labels: [String; 5],
-    faces: [(Option<TexId>, Option<TexId>); 5],
+    labels: [String; 6],
+    faces: [(Option<TexId>, Option<TexId>); 6],
 }
 
 #[derive(Clone, Copy)]
@@ -781,11 +781,15 @@ impl Frontend {
         self.session
             .app_mut()
             .set_gb_cart_backings(notched, rounded);
-        let shadow = slot_ui::ws_cart_shadow();
-        let shadow = compositor.create_texture(shadow.w, shadow.h, &shadow.rgba);
-        let board = slot_ui::ws_backing();
-        let board = compositor.create_texture(board.w, board.h, &board.rgba);
-        self.session.app_mut().set_ws_cart(shadow, board);
+        for (mould, board) in [
+            (slot_ui::Mould::Ws, slot_ui::ws_backing()),
+            (slot_ui::Mould::Pm, slot_ui::pm_backing()),
+        ] {
+            let shadow = slot_ui::mould_shadow(mould);
+            let shadow = compositor.create_texture(shadow.w, shadow.h, &shadow.rgba);
+            let board = compositor.create_texture(board.w, board.h, &board.rgba);
+            self.session.app_mut().set_mould_cart(mould, shadow, board);
+        }
         let slot = {
             let mut upload =
                 |bytes: &[u8]| compositor.create_texture(slot_ui::SLOT_W, slot_ui::SLOT_H, bytes);
@@ -2150,6 +2154,7 @@ fn sync_overlay(app: &mut App, compositor: &mut Compositor, state: &mut OverlayS
         Console::Gb,
         Console::Gbc,
         Console::Ws,
+        Console::Pm,
         #[cfg(feature = "nds")]
         Console::Nds,
     ] {

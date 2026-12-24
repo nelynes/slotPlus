@@ -244,10 +244,26 @@ impl GameButton {
         GameButton::TurboB,
     ];
 
+    /// The Pokémon mini has no START. Its C is R, its Shake is L and its Power is SELECT.
+    const POKEMON_MINI: [GameButton; 11] = [
+        GameButton::Up,
+        GameButton::Down,
+        GameButton::Left,
+        GameButton::Right,
+        GameButton::A,
+        GameButton::B,
+        GameButton::Select,
+        GameButton::L,
+        GameButton::R,
+        GameButton::TurboA,
+        GameButton::TurboB,
+    ];
+
     pub fn of(platform: Platform) -> &'static [GameButton] {
         match platform {
             Platform::Gba | Platform::Gbav | Platform::Ws => &GameButton::ALL,
             Platform::Gb | Platform::Gbc => &GameButton::GAME_BOY,
+            Platform::Pm => &GameButton::POKEMON_MINI,
             #[cfg(feature = "nds")]
             Platform::Nds => &GameButton::ALL,
         }

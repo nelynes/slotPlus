@@ -16,9 +16,9 @@ use slot_ui::{
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
     grown, lid_at, lid_from_shaped, lift_of, repeat_gap, seats, shelf_cart_shaped, BezelArt,
     ClockFaces, ClockPicker, ClockRow, ClockScreen, Draw, FfState, GbShell, Guide, Hud, HudKind,
-    Icon, LinkBadge, Millis, Placed, Polaroids, PowerChoice, QuickMenu, QuickMenuFaces, QuickRow,
-    QuickValue, Refusal, Seats, Shelf, ShotMode, ShotViewer, SlotChrome, TexId, Toast, CART_W,
-    GBA_SEATS, HINT_EDGE, HOP_LIFT, MOUTH_H, REPEAT_DELAY_MS, SHADOW_H, SHADOW_W, TURN_PAD,
+    Icon, LinkBadge, Millis, Mould, Placed, Polaroids, PowerChoice, QuickMenu, QuickMenuFaces,
+    QuickRow, QuickValue, Refusal, Seats, Shelf, ShotMode, ShotViewer, SlotChrome, TexId, Toast,
+    CART_W, GBA_SEATS, HINT_EDGE, HOP_LIFT, MOUTH_H, REPEAT_DELAY_MS, SHADOW_H, SHADOW_W, TURN_PAD,
 };
 
 use crate::art::jobs::{no_art_jobs, ArtEvent, ArtJob, ArtJobs};
@@ -718,7 +718,7 @@ pub struct App {
     seated_platform: Option<Platform>,
     pub romm: crate::romm::RommConf,
     quick_palette_faces: Option<[(TexId, u32, u32); 2]>,
-    quick_overlay_faces: [Option<[(TexId, u32, u32); 2]>; 5],
+    quick_overlay_faces: [Option<[(TexId, u32, u32); 2]>; 6],
     overlay_cache: std::sync::Mutex<Vec<OverlayScan>>,
     overlay_files: std::sync::Mutex<Vec<(Platform, std::time::Instant, Option<PathBuf>)>>,
     game_bezel: Option<TexId>,
@@ -1221,7 +1221,7 @@ impl App {
             seated_platform: None,
             romm: crate::romm::RommConf::default(),
             quick_palette_faces: None,
-            quick_overlay_faces: [None; 5],
+            quick_overlay_faces: [None; 6],
             overlay_cache: std::sync::Mutex::new(Vec::new()),
             overlay_files: std::sync::Mutex::new(Vec::new()),
             game_bezel: None,
@@ -2637,9 +2637,12 @@ impl App {
         if self.playing_platform().hardware() != Platform::Gba {
             hidden.extend([QuickRow::GameL, QuickRow::GameR]);
         }
-        if self.playing_platform() == Platform::Ws {
+        if matches!(self.playing_platform(), Platform::Ws | Platform::Pm) {
             hidden.retain(|r| !matches!(r, QuickRow::GameL | QuickRow::GameR));
             hidden.extend([QuickRow::Shader, QuickRow::ColourCorrection]);
+        }
+        if self.playing_platform() == Platform::Pm {
+            hidden.push(QuickRow::GameStart);
         }
         #[cfg(feature = "nds")]
         if self.playing_platform() == Platform::Nds {
@@ -2741,7 +2744,7 @@ impl App {
         let hardware = match self.playing_platform().hardware() {
             #[cfg(feature = "nds")]
             Platform::Nds => Platform::Gba,
-            Platform::Ws => Platform::Gba,
+            Platform::Ws | Platform::Pm => Platform::Gba,
             p => p,
         };
         match (row, hardware) {
@@ -3395,9 +3398,9 @@ impl App {
         }
     }
 
-    pub fn set_ws_cart(&mut self, shadow: TexId, backing: TexId) {
+    pub fn set_mould_cart(&mut self, mould: Mould, shadow: TexId, backing: TexId) {
         for (_, shelf) in &mut self.shelves {
-            shelf.set_ws_cart(shadow, backing);
+            shelf.set_mould_cart(mould, shadow, backing);
         }
     }
 
@@ -3718,7 +3721,8 @@ impl App {
     }
 
     fn slot_owns_the_shoulders(&self) -> bool {
-        matches!(self.phase, Phase::Playing { .. }) && self.platform.hardware() != Platform::Gba
+        matches!(self.phase, Phase::Playing { .. })
+            && !matches!(self.platform.hardware(), Platform::Gba | Platform::Pm)
     }
 
     pub fn taken_buttons(&self) -> Vec<Btn> {
@@ -4281,7 +4285,7 @@ impl App {
             Platform::Gba | Platform::Gbav | Platform::Ws => Shader::Lcd3x,
             #[cfg(feature = "nds")]
             Platform::Nds => Shader::Off,
-            Platform::Gb | Platform::Gbc => Shader::Simpletex,
+            Platform::Gb | Platform::Gbc | Platform::Pm => Shader::Simpletex,
         }
     }
 
@@ -4310,7 +4314,7 @@ impl App {
     pub fn colour_correction_for(&self, platform: Platform) -> bool {
         match platform {
             Platform::Gba | Platform::Gbav => self.state.colour_correction_gba,
-            Platform::Ws => false,
+            Platform::Ws | Platform::Pm => false,
             #[cfg(feature = "nds")]
             Platform::Nds => false,
             Platform::Gb => self.state.colour_correction_gb,
@@ -5399,7 +5403,7 @@ impl App {
         if action == Action::ColourCorrectionToggle {
             let row = match self.playing_platform() {
                 Platform::Gba | Platform::Gbav => QuickRow::GbaColourCorrection,
-                Platform::Ws => return true,
+                Platform::Ws | Platform::Pm => return true,
                 #[cfg(feature = "nds")]
                 Platform::Nds => return true,
                 Platform::Gb => QuickRow::GbColourCorrection,
@@ -9193,7 +9197,7 @@ impl App {
         let seat =
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
         let pair = Core::pair(cart.platform);
-        if cart.platform == Platform::Ws {
+        if pair[0] == pair[1] {
             return;
         }
         let now = self.now();
@@ -14439,8 +14443,9 @@ pub fn overlay_slot(platform: Platform) -> usize {
         Platform::Gb => 1,
         Platform::Gbc => 2,
         Platform::Ws => 3,
+        Platform::Pm => 4,
         #[cfg(feature = "nds")]
-        Platform::Nds => 4,
+        Platform::Nds => 5,
     }
 }
 

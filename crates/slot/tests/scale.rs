@@ -30,6 +30,13 @@ fn root_for(platform: Platform) -> TempDir {
             std::fs::write(dir.join("Game.ws"), vec![0u8; 0x200]).unwrap();
             d
         }
+        Platform::Pm => {
+            let d = tmp_root_with_carts(&["Zzz"]);
+            let dir = d.path().join("Games").join(Platform::Pm.dir_name());
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("Game.min"), vec![0u8; 0x200]).unwrap();
+            d
+        }
         #[cfg(feature = "nds")]
         Platform::Nds => {
             let d = tmp_root_with_carts(&["Zzz"]);

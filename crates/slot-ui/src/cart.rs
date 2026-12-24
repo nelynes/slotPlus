@@ -6,11 +6,12 @@ use crate::art;
 use crate::bitmaps::{self, Mould};
 use crate::board::{BOARD_H, BOARD_W};
 use crate::shell::{shell_for, Finish, Shell};
-use crate::silhouette::{cart_mask, gb_cart_mask, ws_cart_mask, GbShell};
+use crate::silhouette::{cart_mask, gb_cart_mask, pm_cart_mask, ws_cart_mask, GbShell};
 use crate::text;
 
 pub use crate::bitmaps::{
-    GBA_CART_H as CART_H, GBA_CART_W as CART_W, GB_CART_H, GB_CART_W, WS_CART_H, WS_CART_W,
+    GBA_CART_H as CART_H, GBA_CART_W as CART_W, GB_CART_H, GB_CART_W, PM_CART_H, PM_CART_W,
+    WS_CART_H, WS_CART_W,
 };
 
 /// The GBA cart's label box, as drawn in `assets/gba_neutral.png`: x 48..312, y 50..186
@@ -50,6 +51,15 @@ pub const WS_LABEL_Y: u32 = 30;
 pub const WS_LABEL_W: u32 = 324;
 pub const WS_LABEL_H: u32 = 131;
 
+/// The Pokémon mini cart's label box, as drawn in `assets/pm_neutral.png`. Its corners are
+/// rounded, the bottom two the most.
+pub const PM_LABEL_X: u32 = 26;
+pub const PM_LABEL_Y: u32 = 104;
+pub const PM_LABEL_W: u32 = 248;
+pub const PM_LABEL_H: u32 = 136;
+const PM_LABEL_TOP_R: u32 = 6;
+const PM_LABEL_BOTTOM_R: u32 = 26;
+
 const PAD: u32 = 10;
 const MAX_LINES: usize = 3;
 const MIN_PX: f32 = 10.0;
@@ -75,6 +85,7 @@ enum Shape {
     Gba,
     Gb(GbShell),
     Ws,
+    Pm,
     #[cfg(feature = "nds")]
     Ds,
 }
@@ -96,6 +107,27 @@ fn ds_label_mask() -> &'static [u8] {
     MASK.get_or_init(|| bitmaps::ds_label_mask(DS_LABEL_W, DS_LABEL_H))
 }
 
+fn pm_label_mask() -> &'static [u8] {
+    static MASK: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    MASK.get_or_init(|| {
+        let (w, h) = (PM_LABEL_W, PM_LABEL_H);
+        let cover = |x: u32, y: u32| {
+            let r = if y < h / 2 {
+                PM_LABEL_TOP_R
+            } else {
+                PM_LABEL_BOTTOM_R
+            } as f32;
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let dx = (r - px).max(px - (w as f32 - r)).max(0.0);
+            let dy = (r - py).max(py - (h as f32 - r)).max(0.0);
+            ((r + 0.5 - dx.hypot(dy)).clamp(0.0, 1.0) * 255.0).round() as u8
+        };
+        (0..h)
+            .flat_map(|y| (0..w).map(move |x| cover(x, y)))
+            .collect()
+    })
+}
+
 fn label_cover(s: &Spec, x: u32, y: u32) -> u32 {
     let (lx, ly, lw, lh) = s.label;
     if !(lx..lx + lw).contains(&x) || !(ly..ly + lh).contains(&y) {
@@ -107,7 +139,7 @@ fn label_cover(s: &Spec, x: u32, y: u32) -> u32 {
 
 pub fn folder_gb_shell(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        Platform::Gba | Platform::Gbav | Platform::Ws => None,
+        Platform::Gba | Platform::Gbav | Platform::Ws | Platform::Pm => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
@@ -132,7 +164,7 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
     let shell = crate::shell::indexed_shell(cart);
     let outline = cart.shell.map(|c| c.outline);
     let shape = match (cart.platform, outline) {
-        (Platform::Gba | Platform::Gbav | Platform::Ws, _) => None,
+        (Platform::Gba | Platform::Gbav | Platform::Ws | Platform::Pm, _) => None,
         #[cfg(feature = "nds")]
         (Platform::Nds, _) => None,
         (_, Some(Outline::Notched)) => Some(GbShell::Notched),
@@ -148,7 +180,7 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
 
 pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        Platform::Gba | Platform::Gbav | Platform::Ws => None,
+        Platform::Gba | Platform::Gbav | Platform::Ws | Platform::Pm => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
@@ -174,6 +206,7 @@ pub fn mould_for(platform: Platform) -> Mould {
         Platform::Gba | Platform::Gbav => Mould::Gba,
         Platform::Gb | Platform::Gbc => Mould::Notched,
         Platform::Ws => Mould::Ws,
+        Platform::Pm => Mould::Pm,
         #[cfg(feature = "nds")]
         Platform::Nds => Mould::Ds,
     }
@@ -203,6 +236,7 @@ impl Shape {
             Mould::Notched => Shape::Gb(GbShell::Notched),
             Mould::Rounded => Shape::Gb(GbShell::Rounded),
             Mould::Ws => Shape::Ws,
+            Mould::Pm => Shape::Pm,
             #[cfg(feature = "nds")]
             Mould::Ds => Shape::Ds,
         }
@@ -214,6 +248,7 @@ impl Shape {
             Shape::Gb(GbShell::Notched) => Mould::Notched,
             Shape::Gb(GbShell::Rounded) => Mould::Rounded,
             Shape::Ws => Mould::Ws,
+            Shape::Pm => Mould::Pm,
             #[cfg(feature = "nds")]
             Shape::Ds => Mould::Ds,
         }
@@ -223,6 +258,7 @@ impl Shape {
 fn shape_of(cart: &Cart) -> Shape {
     match cart.platform {
         Platform::Ws => return Shape::Ws,
+        Platform::Pm => return Shape::Pm,
         #[cfg(feature = "nds")]
         Platform::Nds => return Shape::Ds,
         _ => {}
@@ -271,6 +307,15 @@ fn spec(shape: Shape) -> Spec {
             paint: bitmaps::ws_cart(),
             label_mask: None,
         },
+        Shape::Pm => Spec {
+            w: PM_CART_W,
+            h: PM_CART_H,
+            label: (PM_LABEL_X, PM_LABEL_Y, PM_LABEL_W, PM_LABEL_H),
+            mask: pm_cart_mask(),
+            mould: Mould::Pm,
+            paint: bitmaps::pm_cart(),
+            label_mask: Some(pm_label_mask()),
+        },
         #[cfg(feature = "nds")]
         Shape::Ds => Spec {
             w: bitmaps::DS_CART_W,
@@ -288,6 +333,7 @@ pub const SEATED_W: u32 = 240;
 const SEATED_H: u32 = 141;
 const GB_SEATED_H: u32 = 259;
 const WS_SEATED_H: u32 = (WS_CART_H * SEATED_W + WS_CART_W / 2) / WS_CART_W;
+const PM_SEATED_H: u32 = (PM_CART_H * SEATED_W + PM_CART_W / 2) / PM_CART_W;
 
 pub fn seated_box(platform: Platform) -> (u32, u32) {
     match platform {
@@ -299,6 +345,7 @@ pub fn seated_box(platform: Platform) -> (u32, u32) {
         ),
         Platform::Gb | Platform::Gbc => (SEATED_W, GB_SEATED_H),
         Platform::Ws => (SEATED_W, WS_SEATED_H),
+        Platform::Pm => (SEATED_W, PM_SEATED_H),
     }
 }
 
@@ -315,8 +362,10 @@ pub fn gb_cart_shadow(shell: GbShell) -> CartFace {
     shadow(GB_CART_W, GB_CART_H, gb_cart_mask(shell))
 }
 
-pub fn ws_cart_shadow() -> CartFace {
-    shadow(WS_CART_W, WS_CART_H, ws_cart_mask())
+/// The shadow of a mould's outline.
+pub fn mould_shadow(mould: Mould) -> CartFace {
+    let s = spec(Shape::of(mould));
+    shadow(s.w, s.h, s.mask)
 }
 
 fn shadow(w: u32, h: u32, mask: &[u8]) -> CartFace {
@@ -350,6 +399,9 @@ pub fn cart_interior(cart: &Cart) -> CartFace {
     let (src, w, h, mask) = match gb_shell_of(cart) {
         None if cart.platform == Platform::Ws => {
             (bitmaps::ws_interior(), WS_CART_W, WS_CART_H, None)
+        }
+        None if cart.platform == Platform::Pm => {
+            (bitmaps::pm_interior(), PM_CART_W, PM_CART_H, None)
         }
         None => (bitmaps::gba_interior(), BOARD_W, BOARD_H, None),
         Some(shell) => {
@@ -394,6 +446,7 @@ pub fn cart_backing(shell: Option<GbShell>) -> CartFace {
 pub fn cart_backing_of(cart: &Cart) -> CartFace {
     match cart.platform {
         Platform::Ws => ws_backing(),
+        Platform::Pm => pm_backing(),
         _ => cart_backing(gb_shell_of(cart)),
     }
 }
@@ -403,6 +456,14 @@ pub fn ws_backing() -> CartFace {
         rgba: bitmaps::ws_board().to_vec(),
         w: WS_CART_W,
         h: WS_CART_H,
+    }
+}
+
+pub fn pm_backing() -> CartFace {
+    CartFace {
+        rgba: bitmaps::pm_board().to_vec(),
+        w: PM_CART_W,
+        h: PM_CART_H,
     }
 }
 
@@ -521,8 +582,8 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
 }
 
 fn finish(s: &Spec, face: &mut CartFace) {
-    if s.mould == Mould::Ws {
-        paste_decal(face, bitmaps::ws_decal());
+    if let Some(decal) = bitmaps::decal(s.mould) {
+        paste_decal(face, decal);
     }
     clip_to_silhouette(s, face);
 }
@@ -652,6 +713,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         Mould::Notched => "GAME BOY",
         Mould::Rounded => "GAME BOY COLOR",
         Mould::Ws => "WonderSwan",
+        Mould::Pm => return,
         #[cfg(feature = "nds")]
         Mould::Ds => return,
     };

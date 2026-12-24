@@ -304,8 +304,8 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 
 #[cfg(not(feature = "nds"))]
 #[test]
-fn the_core_list_has_three_entries() {
-    assert_eq!(Core::ALL.len(), 4);
+fn the_core_list_has_five_entries() {
+    assert_eq!(Core::ALL.len(), 5);
 }
 
 #[cfg(feature = "nds")]
@@ -338,5 +338,21 @@ fn wonderswan_games_always_run_cygne() {
     for core in Core::ALL {
         assert_eq!(core.runs(Platform::Ws), core == Core::Cygne, "{core:?}");
         assert!(core != Core::Cygne || !core.runs(Platform::Gba));
+    }
+}
+
+#[test]
+fn a_pokemon_mini_game_runs_on_pokemini_alone() {
+    let d = root_with(Some("Puzzle = mgba\n"));
+    assert_eq!(
+        core_for_platform(d.path(), "Puzzle", Platform::Pm, Core::Gambatte),
+        Core::Pokemini
+    );
+    for core in Core::ALL {
+        assert_eq!(core.runs(Platform::Pm), core == Core::Pokemini, "{core:?}");
+        assert_eq!(Core::parse(core.as_str()), Some(core));
+    }
+    for platform in Platform::ALL {
+        assert_eq!(Core::Pokemini.runs(platform), platform == Platform::Pm);
     }
 }

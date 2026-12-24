@@ -74,6 +74,9 @@ pub const WS_COLOR_SHELL: Shell = shell([0x3a, 0x3a, 0x40], Finish::Translucent)
 /// An original WonderSwan cart: black.
 pub const WS_SHELL: Shell = shell([0x1e, 0x1e, 0x21], Finish::Solid);
 
+/// A Pokémon mini cart: frosted clear plastic, its board showing under the hood.
+pub const PM_SHELL: Shell = shell([0xdc, 0xdf, 0xe2], Finish::Translucent);
+
 pub const GB_CLEAR_SHELL: Shell = shell([0x7c, 0x7a, 0x8a], Finish::Translucent);
 
 const GB_CODES: &[(&str, Shell)] = &[
@@ -110,6 +113,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Nds => gba_shell_for(""),
         Platform::Gb | Platform::Gbc => gb_shell_for(&cart.rom),
         Platform::Ws => ws_shell_for(&cart.rom),
+        Platform::Pm => PM_SHELL,
     }
 }
 
@@ -127,6 +131,7 @@ pub fn indexed_shell(cart: &Cart) -> Option<Shell> {
         Platform::Gb | Platform::Gbc => slot_store::header_index::peek_gb_header(&cart.rom)
             .map(|h| gb_shell_from(h.as_ref(), &cart.rom)),
         Platform::Ws => Some(ws_shell_for(&cart.rom)),
+        Platform::Pm => Some(PM_SHELL),
     }
 }
 

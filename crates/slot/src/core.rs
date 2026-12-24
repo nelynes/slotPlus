@@ -218,7 +218,7 @@ pub fn colour_option(
                 "OFF"
             },
         )),
-        Core::Cygne => None,
+        Core::Cygne | Core::Pokemini => None,
         Core::Gpsp => Some((
             "gpsp_color_correction",
             if on { "enabled" } else { "disabled" },
@@ -263,7 +263,7 @@ pub fn blending_off(which: Core) -> Option<(&'static str, &'static str)> {
         Core::Mgba => Some(("mgba_interframe_blending", "OFF")),
         Core::Gpsp => Some(("gpsp_frame_mixing", "disabled")),
         Core::Gambatte => Some(("gambatte_mix_frames", "disabled")),
-        Core::Cygne => None,
+        Core::Cygne | Core::Pokemini => None,
         #[cfg(feature = "nds")]
         Core::Dsperate => Some(("dsperate_blending", "off")),
     }
@@ -322,8 +322,18 @@ pub fn apply_core_options(
     colour: bool,
     palette: Option<GbColors>,
 ) {
-    if which != Core::Gambatte {
+    if !matches!(which, Core::Gambatte | Core::Pokemini) {
         core.set_option(&format!("{}_frameskip", option_prefix(which)), "auto");
+    }
+    if which == Core::Pokemini {
+        // The core draws 72 pictures a second. Its 60 Hz mode drops one in six, which suits the
+        // panel. Its greys are the LCD's ghosting, and slot scales and shades the picture itself.
+        core.set_option("pokemini_60hz_mode", "enabled");
+        core.set_option("pokemini_lcdmode", "analog");
+        core.set_option("pokemini_lcdfilter", "none");
+        core.set_option("pokemini_video_scale", "1x");
+        core.set_option("pokemini_screen_shake_lv", "0");
+        core.set_option("pokemini_rumble_lv", "10");
     }
     if which == Core::Cygne {
         // The session maps the buttons for each way up, so the core always reads the same map.

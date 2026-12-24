@@ -1,7 +1,9 @@
 use std::sync::OnceLock;
 
 use crate::bitmaps;
-use crate::cart::{CART_H, CART_W, GB_CART_H, GB_CART_W, WS_CART_H, WS_CART_W};
+use crate::cart::{
+    CART_H, CART_W, GB_CART_H, GB_CART_W, PM_CART_H, PM_CART_W, WS_CART_H, WS_CART_W,
+};
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum GbShell {
@@ -34,6 +36,11 @@ pub(crate) fn cart_mask() -> &'static [u8] {
 pub(crate) fn ws_cart_mask() -> &'static [u8] {
     static MASK: OnceLock<Vec<u8>> = OnceLock::new();
     MASK.get_or_init(|| alpha(bitmaps::ws_cart(), WS_CART_W, WS_CART_H))
+}
+
+pub(crate) fn pm_cart_mask() -> &'static [u8] {
+    static MASK: OnceLock<Vec<u8>> = OnceLock::new();
+    MASK.get_or_init(|| alpha(bitmaps::pm_cart(), PM_CART_W, PM_CART_H))
 }
 
 pub(crate) fn gb_cart_mask(shell: GbShell) -> &'static [u8] {

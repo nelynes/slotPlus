@@ -112,9 +112,17 @@ pub fn layout(canvas_w: f32, platform: Platform) -> Layout {
             },
             slot_ui::WS_CART_H as f32 / slot_ui::WS_CART_W as f32,
         ),
+        Platform::Pm => (
+            if narrow {
+                248.0
+            } else {
+                slot_ui::PM_CART_W as f32
+            },
+            slot_ui::PM_CART_H as f32 / slot_ui::PM_CART_W as f32,
+        ),
     };
     let inset = match platform {
-        Platform::Gba | Platform::Gbav | Platform::Ws => 0.0,
+        Platform::Gba | Platform::Gbav | Platform::Ws | Platform::Pm => 0.0,
         #[cfg(feature = "nds")]
         Platform::Nds => 0.0,
         Platform::Gb | Platform::Gbc => w * GB_ART_INSET / GB_CART_W as f32,
@@ -128,6 +136,7 @@ pub fn layout(canvas_w: f32, platform: Platform) -> Layout {
         Platform::Nds => slot_ui::DS_LABEL_W as f32 / slot_ui::DS_CART_W as f32,
         Platform::Gb | Platform::Gbc => slot_ui::GB_LABEL_W as f32 / GB_CART_W as f32,
         Platform::Ws => slot_ui::WS_LABEL_W as f32 / slot_ui::WS_CART_W as f32,
+        Platform::Pm => slot_ui::PM_LABEL_W as f32 / slot_ui::PM_CART_W as f32,
     };
     let printer = w * sticker + 2.0 * (SLIP_PAD + PRINTER_LIP);
     let margin = ((canvas_w - wide - printer) / 3.0).floor().max(EDGE);
@@ -703,6 +712,7 @@ pub fn shelf_rect(canvas: slot_gfx::Canvas, cart: &slot_store::Cart) -> [f32; 4]
         Platform::Nds => (slot_ui::DS_CART_W as f32, slot_ui::DS_CART_H as f32),
         Platform::Gb | Platform::Gbc => (GB_CART_W as f32, GB_CART_H as f32),
         Platform::Ws => (slot_ui::WS_CART_W as f32, slot_ui::WS_CART_H as f32),
+        Platform::Pm => (slot_ui::PM_CART_W as f32, slot_ui::PM_CART_H as f32),
     };
     [(canvas.w - w) / 2.0, slot_ui::rest_y(canvas, h), w, h]
 }

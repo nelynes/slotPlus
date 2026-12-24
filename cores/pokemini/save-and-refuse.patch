@@ -1,0 +1,52 @@
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index 1f8b3c2..5af367b 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -1043,6 +1043,29 @@ void retro_reset (void)
+ 
+ ///////////////////////////////////////////////////////////
+ 
++/* slotPlus: write the EEPROM soon after the game does, not only when it is
++ * unloaded, so a save outlives the app being closed from outside. A game writes
++ * a byte at a time, so this waits for a second with no writes: a write sets the
++ * flag to 1, and 2 here means it has been seen but not saved yet. */
++static void SaveEEPROMWhenQuiet(void)
++{
++	static unsigned quiet_frames = 0;
++
++	if (PokeMini_EEPROMWritten == 1)
++	{
++		PokeMini_EEPROMWritten = 2;
++		quiet_frames           = 0;
++	}
++	else if (PokeMini_EEPROMWritten && (++quiet_frames >= 60))
++	{
++		PokeMini_EEPROMWritten = 0;
++		if (StringIsSet(CommandLine.eeprom_file))
++			PokeMini_SaveEEPROMFile(CommandLine.eeprom_file);
++	}
++}
++
++///////////////////////////////////////////////////////////
++
+ void retro_run (void)
+ {
+ 	size_t audio_samples_per_frame;
+@@ -1196,6 +1219,8 @@ void retro_run (void)
+ 
+ 	retro_audio.per_frame_72hz_index =
+ 			(retro_audio.per_frame_72hz_index + 1) & 0x1;
++
++	SaveEEPROMWhenQuiet();
+ }
+ 
+ ///////////////////////////////////////////////////////////
+@@ -1277,7 +1302,7 @@ bool retro_load_game(const struct retro_game_info *game)
+ 	MinxAudio_ChangeEngine(CommandLine.sound); // enable sound
+ 	
+ 	if (!(passed = PokeMini_LoadMINFileXPLATFORM(game->size, (uint8_t*)game->data))) // returns 1 on completion,0 on error
+-		abort();
++		return false; /* slotPlus: a bad file is refused, not a crash */
+ 	
+ 	// Load EEPROM
+ 	MinxIO_FormatEEPROM();

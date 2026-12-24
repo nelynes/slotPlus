@@ -8,27 +8,31 @@ pub enum Platform {
     Gbc,
     Gbav,
     Ws,
+    /// The Pokémon mini: a black-and-white screen of 96x64.
+    Pm,
     #[cfg(feature = "nds")]
     Nds,
 }
 
 impl Platform {
     #[cfg(not(feature = "nds"))]
-    pub const ALL: [Platform; 5] = [
+    pub const ALL: [Platform; 6] = [
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
         Platform::Gb,
         Platform::Ws,
+        Platform::Pm,
     ];
     #[cfg(feature = "nds")]
-    pub const ALL: [Platform; 6] = [
+    pub const ALL: [Platform; 7] = [
         Platform::Nds,
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
         Platform::Gb,
         Platform::Ws,
+        Platform::Pm,
     ];
 
     pub fn name(self) -> &'static str {
@@ -38,6 +42,7 @@ impl Platform {
             Platform::Gbc => "Game Boy Color",
             Platform::Gbav => "Game Boy Advance Video",
             Platform::Ws => "WonderSwan",
+            Platform::Pm => "Pokémon mini",
             #[cfg(feature = "nds")]
             Platform::Nds => "Nintendo DS",
         }
@@ -50,6 +55,7 @@ impl Platform {
             Platform::Gbc => "GBC",
             Platform::Gbav => "GBAV",
             Platform::Ws => "WS",
+            Platform::Pm => "PokeMini",
             #[cfg(feature = "nds")]
             Platform::Nds => "NDS",
         }
@@ -67,6 +73,7 @@ impl Platform {
             Platform::Gba | Platform::Gbav => &["gba"],
             Platform::Gb | Platform::Gbc => &["gb", "gbc"],
             Platform::Ws => &["ws", "wsc"],
+            Platform::Pm => &["min"],
             #[cfg(feature = "nds")]
             Platform::Nds => &["nds"],
         }
@@ -77,6 +84,7 @@ impl Platform {
             Platform::Gba | Platform::Gbav => (240, 160),
             Platform::Gb | Platform::Gbc => (160, 144),
             Platform::Ws => (224, 144),
+            Platform::Pm => (96, 64),
             #[cfg(feature = "nds")]
             Platform::Nds => (256, 192),
         }
