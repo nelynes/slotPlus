@@ -13,26 +13,29 @@ pub enum Core {
     Gambatte,
     Cygne,
     Pokemini,
+    Lynx,
     #[cfg(feature = "nds")]
     Dsperate,
 }
 
 impl Core {
     #[cfg(not(feature = "nds"))]
-    pub const ALL: [Core; 5] = [
-        Core::Mgba,
-        Core::Gpsp,
-        Core::Gambatte,
-        Core::Cygne,
-        Core::Pokemini,
-    ];
-    #[cfg(feature = "nds")]
     pub const ALL: [Core; 6] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
         Core::Cygne,
         Core::Pokemini,
+        Core::Lynx,
+    ];
+    #[cfg(feature = "nds")]
+    pub const ALL: [Core; 7] = [
+        Core::Mgba,
+        Core::Gpsp,
+        Core::Gambatte,
+        Core::Cygne,
+        Core::Pokemini,
+        Core::Lynx,
         Core::Dsperate,
     ];
 
@@ -43,6 +46,7 @@ impl Core {
             Core::Gambatte => "gambatte",
             Core::Cygne => "cygne",
             Core::Pokemini => "pokemini",
+            Core::Lynx => "lynx",
             #[cfg(feature = "nds")]
             Core::Dsperate => "dsperate",
         }
@@ -59,6 +63,7 @@ impl Core {
             Core::Gambatte => "Gambatte",
             Core::Cygne => "Beetle Cygne",
             Core::Pokemini => "PokeMini",
+            Core::Lynx => "Beetle Lynx",
             #[cfg(feature = "nds")]
             Core::Dsperate => "DSperate",
         }
@@ -71,6 +76,7 @@ impl Core {
             "gambatte" => Some(Core::Gambatte),
             "cygne" => Some(Core::Cygne),
             "pokemini" => Some(Core::Pokemini),
+            "lynx" => Some(Core::Lynx),
             #[cfg(feature = "nds")]
             "dsperate" => Some(Core::Dsperate),
             _ => None,
@@ -81,11 +87,12 @@ impl Core {
         match self {
             #[cfg(feature = "nds")]
             _ if platform == Platform::Nds => self == Core::Dsperate,
-            Core::Mgba => !matches!(platform, Platform::Ws | Platform::Pm),
+            Core::Mgba => !matches!(platform, Platform::Ws | Platform::Pm | Platform::Lynx),
             Core::Gpsp => platform.hardware() == Platform::Gba,
             Core::Gambatte => matches!(platform, Platform::Gb | Platform::Gbc),
             Core::Cygne => platform == Platform::Ws,
             Core::Pokemini => platform == Platform::Pm,
+            Core::Lynx => platform == Platform::Lynx,
             #[cfg(feature = "nds")]
             Core::Dsperate => false,
         }
@@ -97,6 +104,7 @@ impl Core {
             Platform::Gb | Platform::Gbc => [Core::Mgba, Core::Gambatte],
             Platform::Ws => [Core::Cygne, Core::Cygne],
             Platform::Pm => [Core::Pokemini, Core::Pokemini],
+            Platform::Lynx => [Core::Lynx, Core::Lynx],
             #[cfg(feature = "nds")]
             Platform::Nds => [Core::Dsperate, Core::Dsperate],
         }
@@ -122,6 +130,7 @@ pub fn core_for_platform(root: &Path, stem: &str, platform: Platform, gb_core: C
             Platform::Gb | Platform::Gbc if gb_core.runs(platform) => gb_core,
             Platform::Ws => Core::Cygne,
             Platform::Pm => Core::Pokemini,
+            Platform::Lynx => Core::Lynx,
             #[cfg(feature = "nds")]
             Platform::Nds => Core::Dsperate,
             _ => Core::Mgba,

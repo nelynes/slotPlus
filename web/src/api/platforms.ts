@@ -1,6 +1,6 @@
 import type { LocationQueryRaw } from 'vue-router'
 
-export const PLATFORM_TAGS = ['GB', 'GBC', 'GBA', 'GBAV', 'WS', 'PokeMini'] as const
+export const PLATFORM_TAGS = ['GB', 'GBC', 'GBA', 'GBAV', 'WS', 'PokeMini', 'Lynx'] as const
 
 export const PLATFORM_NAMES: Record<string, string> = {
   GBA: 'Game Boy Advance',
@@ -9,9 +9,10 @@ export const PLATFORM_NAMES: Record<string, string> = {
   GBC: 'Game Boy Color',
   WS: 'WonderSwan',
   PokeMini: 'Pokémon mini',
+  Lynx: 'Atari Lynx',
 }
 
-export const HOME_TAGS = ['GB', 'GBC', 'GBA', 'WS', 'PokeMini'] as const
+export const HOME_TAGS = ['GB', 'GBC', 'GBA', 'WS', 'PokeMini', 'Lynx'] as const
 
 export const VIDEO_TAG = 'GBAV'
 export const VIDEO_HOME = 'GBA'
@@ -25,7 +26,7 @@ export function platformRoute(tag: string, query: LocationQueryRaw = {}) {
 export const NO_BIOS: readonly string[] = ['WS', 'PokeMini']
 
 export function biosFile(tag: string): string {
-  return `${tag.toLowerCase()}_bios.bin`
+  return tag === 'Lynx' ? 'lynxboot.img' : `${tag.toLowerCase()}_bios.bin`
 }
 
 export function platformIcon(tag: string): string {

@@ -304,8 +304,8 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 
 #[cfg(not(feature = "nds"))]
 #[test]
-fn the_core_list_has_five_entries() {
-    assert_eq!(Core::ALL.len(), 5);
+fn the_core_list_has_six_entries() {
+    assert_eq!(Core::ALL.len(), 6);
 }
 
 #[cfg(feature = "nds")]
@@ -354,5 +354,20 @@ fn a_pokemon_mini_game_runs_on_pokemini_alone() {
     }
     for platform in Platform::ALL {
         assert_eq!(Core::Pokemini.runs(platform), platform == Platform::Pm);
+    }
+}
+
+#[test]
+fn a_lynx_game_runs_on_beetle_lynx_alone() {
+    let d = root_with(Some("Chips = mgba\n"));
+    assert_eq!(
+        core_for_platform(d.path(), "Chips", Platform::Lynx, Core::Gambatte),
+        Core::Lynx
+    );
+    for core in Core::ALL {
+        assert_eq!(core.runs(Platform::Lynx), core == Core::Lynx, "{core:?}");
+    }
+    for platform in Platform::ALL {
+        assert_eq!(Core::Lynx.runs(platform), platform == Platform::Lynx);
     }
 }

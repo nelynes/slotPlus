@@ -136,6 +136,18 @@ impl ButtonMask {
         ButtonMask(out)
     }
 
+    /// The Lynx's Option 1 on L1 and Option 2 on R1. Beetle Lynx has them the other way round,
+    /// whatever it calls them.
+    pub fn lynx(self) -> ButtonMask {
+        let mut out = self.0 & !(Self::L | Self::R);
+        for (from, to) in [(Self::L, Self::R), (Self::R, Self::L)] {
+            if self.0 & from != 0 {
+                out |= to;
+            }
+        }
+        ButtonMask(out)
+    }
+
     pub fn without_turbo(self) -> ButtonMask {
         ButtonMask(self.0 & !(Self::X | Self::Y))
     }

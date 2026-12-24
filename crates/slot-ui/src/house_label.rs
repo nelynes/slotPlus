@@ -19,6 +19,9 @@ pub const WS_H: u32 = 518;
 /// The Pokémon mini cart's label.
 pub const PM_W: u32 = 1240;
 pub const PM_H: u32 = 680;
+/// The Lynx cart's label.
+pub const LYNX_W: u32 = 1280;
+pub const LYNX_H: u32 = 856;
 #[cfg(feature = "nds")]
 pub const DS_W: u32 = 1024;
 #[cfg(feature = "nds")]
@@ -32,6 +35,7 @@ pub fn size(platform: Platform) -> (u32, u32) {
         Platform::Gb | Platform::Gbc => (GB_W, GB_H),
         Platform::Ws => (WS_W, WS_H),
         Platform::Pm => (PM_W, PM_H),
+        Platform::Lynx => (LYNX_W, LYNX_H),
     }
 }
 
@@ -195,6 +199,8 @@ fn shown(lw: u32, lh: u32) -> (u32, u32, u32, u32) {
         (crate::cart::WS_LABEL_W, crate::cart::WS_LABEL_H)
     } else if (lw, lh) == (PM_W, PM_H) {
         (crate::cart::PM_LABEL_W, crate::cart::PM_LABEL_H)
+    } else if (lw, lh) == (LYNX_W, LYNX_H) {
+        (crate::cart::LYNX_LABEL_W, crate::cart::LYNX_LABEL_H)
     } else {
         (crate::cart::GB_LABEL_W, crate::cart::GB_LABEL_H)
     };

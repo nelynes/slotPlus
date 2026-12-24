@@ -45,6 +45,7 @@ pub fn box_size(platform: Platform) -> (u32, u32) {
         Platform::Gb | Platform::Gbc => (312, 277),
         Platform::Ws => (318, 282),
         Platform::Pm => (318, 282),
+        Platform::Lynx => (312, 277),
     }
 }
 
@@ -122,7 +123,7 @@ impl Shelf {
             Some(GbShell::Notched) => Mould::Notched,
             Some(GbShell::Rounded) => Mould::Rounded,
             None => match self.carts.get(i).map(|c| c.platform) {
-                Some(p @ (Platform::Ws | Platform::Pm)) => mould_for(p),
+                Some(p @ (Platform::Ws | Platform::Pm | Platform::Lynx)) => mould_for(p),
                 _ => Mould::Gba,
             },
         }
@@ -510,7 +511,9 @@ impl Shelf {
     fn slot_width(&self, slot: i32) -> (f32, bool) {
         match self.cart_at_offset(slot).map(|i| self.carts[i].platform) {
             Some(Platform::Gba | Platform::Gbav) | None => (CART_W as f32, true),
-            Some(p @ (Platform::Ws | Platform::Pm)) => (cart_box(p).0 as f32, true),
+            Some(p @ (Platform::Ws | Platform::Pm | Platform::Lynx)) => {
+                (cart_box(p).0 as f32, true)
+            }
             Some(p) => (cart_box(p).0 as f32, false),
         }
     }

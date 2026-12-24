@@ -7,6 +7,7 @@ export default {
   biosInstalled: '{name} BIOS installed',
   biosMissing: 'No {name} BIOS',
   biosReplace: 'Replace',
+  biosNeeded: 'Needed. {name} games will not start without it. It is not included with slot.',
   biosNote: 'Optional. slot runs without a BIOS. With one, you get the real boot animation when a game starts.',
   uploadRoms: 'Upload ROMs',
   uploadOverlay: 'Upload Overlay',

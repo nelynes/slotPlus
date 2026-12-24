@@ -261,7 +261,7 @@ impl GameButton {
 
     pub fn of(platform: Platform) -> &'static [GameButton] {
         match platform {
-            Platform::Gba | Platform::Gbav | Platform::Ws => &GameButton::ALL,
+            Platform::Gba | Platform::Gbav | Platform::Ws | Platform::Lynx => &GameButton::ALL,
             Platform::Gb | Platform::Gbc => &GameButton::GAME_BOY,
             Platform::Pm => &GameButton::POKEMON_MINI,
             #[cfg(feature = "nds")]

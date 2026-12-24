@@ -19,6 +19,10 @@ describe('cart shape', () => {
   it('is 300 by 262 for the Pokémon mini folder', () => {
     expect(cartAspect('PokeMini')).toBeCloseTo(300 / 262, 6)
   })
+
+  it('is 312 by 328 for the Lynx folder', () => {
+    expect(cartAspect('Lynx')).toBeCloseTo(312 / 328, 6)
+  })
 })
 
 describe('pageSizeFor', () => {

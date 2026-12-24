@@ -9,6 +9,7 @@ pub const DIRS: &[&str] = &[
     "Games/GBC",
     "Games/WS",
     "Games/PokeMini",
+    "Games/Lynx",
     #[cfg(feature = "nds")]
     "Games/NDS",
     "Guides",
@@ -18,6 +19,7 @@ pub const DIRS: &[&str] = &[
     "Guides/GBC",
     "Guides/WS",
     "Guides/PokeMini",
+    "Guides/Lynx",
     "Labels",
     "Labels/GBA",
     "Labels/GBAV",
@@ -25,6 +27,7 @@ pub const DIRS: &[&str] = &[
     "Labels/GBC",
     "Labels/WS",
     "Labels/PokeMini",
+    "Labels/Lynx",
     #[cfg(feature = "nds")]
     "Labels/NDS",
     "Overlays",
@@ -37,6 +40,7 @@ pub const DIRS: &[&str] = &[
     "Saves/GBC",
     "Saves/WS",
     "Saves/PokeMini",
+    "Saves/Lynx",
     #[cfg(feature = "nds")]
     "Saves/NDS",
     "System",
@@ -109,6 +113,12 @@ pub fn sweep_temps(root: &Path) {
 
 pub fn bios_dir(root: &Path) -> PathBuf {
     root.join("BIOS")
+}
+
+/// Whether the Lynx's boot ROM is there. Its games only start through it, and the core shows an
+/// empty screen without it.
+pub fn has_lynx_boot(root: &Path) -> bool {
+    std::fs::metadata(bios_dir(root).join("lynxboot.img")).is_ok_and(|m| m.len() >= 512)
 }
 
 const BIOS_FILE: &str = "gba_bios.bin";

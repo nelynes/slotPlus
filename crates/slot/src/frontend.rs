@@ -125,8 +125,8 @@ struct OverlaySync {
     full_bottom: Option<TexId>,
     shown: Option<ShownOverlay>,
     ds: Option<crate::overlay::DecodedOverlay>,
-    labels: [String; 6],
-    faces: [(Option<TexId>, Option<TexId>); 6],
+    labels: [String; 7],
+    faces: [(Option<TexId>, Option<TexId>); 7],
 }
 
 #[derive(Clone, Copy)]
@@ -784,6 +784,7 @@ impl Frontend {
         for (mould, board) in [
             (slot_ui::Mould::Ws, slot_ui::ws_backing()),
             (slot_ui::Mould::Pm, slot_ui::pm_backing()),
+            (slot_ui::Mould::Lynx, slot_ui::lynx_backing()),
         ] {
             let shadow = slot_ui::mould_shadow(mould);
             let shadow = compositor.create_texture(shadow.w, shadow.h, &shadow.rgba);
@@ -2155,6 +2156,7 @@ fn sync_overlay(app: &mut App, compositor: &mut Compositor, state: &mut OverlayS
         Console::Gbc,
         Console::Ws,
         Console::Pm,
+        Console::Lynx,
         #[cfg(feature = "nds")]
         Console::Nds,
     ] {

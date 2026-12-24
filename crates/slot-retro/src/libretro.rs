@@ -20,10 +20,25 @@ enum PixelFormat {
     Rgb565,
 }
 
+/// A host option, not a core one, for a core that asks for its picture to be turned. `native` draws
+/// the picture as the core made it, for a handheld held on its side as the console was. `off` turns
+/// it upright, with bars at its sides. Until it is set, a core that asks is told slot can't turn a
+/// picture, and one that can then turns its own.
+pub const HANDHELD_TURN_OPTION: &str = "slot_handheld_turn";
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum Held {
+    Upright,
+    Native,
+}
+
 struct Host {
     video: Vec<u8>,
     size: (u32, u32),
     shown: (u32, u32),
+    held: Option<Held>,
+    /// Quarter turns anticlockwise the core asked for its picture to be drawn at.
+    rotation: u32,
     format: PixelFormat,
     audio: Vec<i16>,
     inputs: [u16; 2],
@@ -92,6 +107,20 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
                 _ => return false,
             };
             with_host(|h| h.format = want).is_some()
+        }
+        SET_ROTATION => {
+            if data.is_null() {
+                return false;
+            }
+            let turns = *(data as *const c_uint);
+            with_host(|h| {
+                let taken = h.held.is_some() && turns < 4;
+                if taken {
+                    h.rotation = turns;
+                }
+                taken
+            })
+            .unwrap_or(false)
         }
         GET_SYSTEM_DIRECTORY | GET_SAVE_DIRECTORY => {
             if data.is_null() {
@@ -310,6 +339,10 @@ unsafe extern "C" fn video_refresh(
         return;
     }
     with_host(|h| {
+        if h.held == Some(Held::Upright) && h.rotation != 0 {
+            draw_turned(h, data as *const u8, width as usize, height as usize, pitch);
+            return;
+        }
         let (bw, bh) = (h.size.0 as usize, h.size.1 as usize);
         let cols = (width as usize).min(bw);
         let rows = (height as usize).min(bh);
@@ -344,6 +377,78 @@ unsafe extern "C" fn video_refresh(
     });
 }
 
+/// One pixel of a core's frame as slot keeps it: B, G, R, 0.
+unsafe fn frame_pixel(format: PixelFormat, row: *const u8, x: usize) -> [u8; 4] {
+    match format {
+        PixelFormat::Xrgb8888 => {
+            let [b, g, r, _] = ptr::read_unaligned((row as *const [u8; 4]).add(x));
+            [b, g, r, 0]
+        }
+        PixelFormat::Rgb565 => {
+            let p = ptr::read_unaligned((row as *const u16).add(x));
+            let r = ((p >> 11) & 0x1f) as u8;
+            let g = ((p >> 5) & 0x3f) as u8;
+            let b = (p & 0x1f) as u8;
+            [
+                (b << 3) | (b >> 2),
+                (g << 2) | (g >> 4),
+                (r << 3) | (r >> 2),
+                0,
+            ]
+        }
+    }
+}
+
+/// Draw a frame turned as many quarters anticlockwise as the core asked, centred in the buffer.
+unsafe fn draw_turned(h: &mut Host, data: *const u8, fw: usize, fh: usize, pitch: usize) {
+    let (bw, bh) = (h.size.0 as usize, h.size.1 as usize);
+    let (dw, dh) = if h.rotation % 2 == 1 {
+        (fh, fw)
+    } else {
+        (fw, fh)
+    };
+    let (cols, rows) = (dw.min(bw), dh.min(bh));
+    let (ox, oy) = ((bw - cols) / 2, (bh - rows) / 2);
+    h.shown = (cols as u32, rows as u32);
+    h.video.fill(0);
+    for dy in 0..rows {
+        for dx in 0..cols {
+            let (sx, sy) = match h.rotation {
+                1 => (fw - 1 - dy, dx),
+                2 => (fw - 1 - dx, fh - 1 - dy),
+                _ => (dy, fh - 1 - dx),
+            };
+            let px = frame_pixel(h.format, data.add(sy * pitch), sx);
+            let o = ((dy + oy) * bw + dx + ox) * 4;
+            h.video[o..o + 4].copy_from_slice(&px);
+        }
+    }
+}
+
+/// The pad as the core should see it. A core that asks for its picture to be turned turns the
+/// directions the same way, which suits an upright picture. Played on its side, the directions are
+/// turned back first, so that the pad goes with the picture as it is drawn.
+fn held_pad(h: &Host, input: u16) -> u16 {
+    match h.held {
+        Some(Held::Native) => (0..h.rotation).fold(input, |pad, _| turned_pad(pad)),
+        _ => input,
+    }
+}
+
+fn turned_pad(input: u16) -> u16 {
+    let turns = [
+        (ButtonMask::RIGHT, ButtonMask::UP),
+        (ButtonMask::DOWN, ButtonMask::RIGHT),
+        (ButtonMask::LEFT, ButtonMask::DOWN),
+        (ButtonMask::UP, ButtonMask::LEFT),
+    ];
+    let directions = turns.iter().fold(0, |all, (from, _)| all | from);
+    turns
+        .iter()
+        .filter(|(from, _)| input & from != 0)
+        .fold(input & !directions, |pad, (_, to)| pad | to)
+}
+
 unsafe extern "C" fn audio_sample(left: i16, right: i16) {
     with_host(|h| h.audio.extend_from_slice(&[left, right]));
 }
@@ -368,6 +473,7 @@ unsafe extern "C" fn input_state(port: c_uint, device: c_uint, _index: c_uint, i
         let Some(&input) = h.inputs.get(port as usize) else {
             return 0;
         };
+        let input = held_pad(h, input);
         match id {
             JOYPAD_MASK => input as i16,
             _ if id < 16 => ((input >> id) & 1) as i16,
@@ -431,6 +537,13 @@ impl LibretroCore {
     }
 
     pub fn set_option(&mut self, key: &str, value: &str) {
+        if key == HANDHELD_TURN_OPTION {
+            self.host.held = Some(match value {
+                "native" => Held::Native,
+                _ => Held::Upright,
+            });
+            return;
+        }
         if !self.host.declared.is_empty() {
             match self.host.declared.get(key) {
                 None => eprintln!("slot-retro: core declares no option {key:?}, setting it anyway"),
@@ -483,6 +596,8 @@ impl LibretroCore {
             video: vec![0; (GBA_W * GBA_H * 4) as usize],
             size: (GBA_W, GBA_H),
             shown: (GBA_W, GBA_H),
+            held: None,
+            rotation: 0,
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],
@@ -761,6 +876,8 @@ mod tests {
             video: vec![0; (GBA_W * GBA_H * 4) as usize],
             size: (GBA_W, GBA_H),
             shown: (GBA_W, GBA_H),
+            held: None,
+            rotation: 0,
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],
@@ -776,6 +893,61 @@ mod tests {
             options_dirty,
             declared: HashMap::new(),
         })
+    }
+
+    /// What the game is shown and sees with its picture turned `rotation` quarters: a frame 3 wide
+    /// and 2 tall with its pixels numbered 1 to 6, and a pad holding `pad`.
+    fn turned(held: Option<Held>, rotation: u32, pad: u16) -> (Vec<Vec<u8>>, u16) {
+        let mut host = host_with(HashMap::new(), false);
+        host.held = held;
+        host.inputs[0] = pad;
+        let _active = Active::bind(&mut host);
+        let mut asked: c_uint = rotation;
+        let taken = unsafe { environment(SET_ROTATION, &mut asked as *mut c_uint as *mut c_void) };
+        assert_eq!(taken, held.is_some());
+        let frame: Vec<u8> = (1..=6).flat_map(|n| [n, 0, 0, 0]).collect();
+        unsafe { video_refresh(frame.as_ptr() as *const c_void, 3, 2, 3 * 4) };
+        let seen = unsafe { input_state(0, DEVICE_JOYPAD, 0, JOYPAD_MASK) } as u16;
+        let rows = unsafe {
+            with_host(|h| {
+                let (w, rows) = h.shown;
+                let (ox, oy) = ((GBA_W - w) / 2, (GBA_H - rows) / 2);
+                let at = |x: u32, y: u32| h.video[(((oy + y) * GBA_W + ox + x) * 4) as usize];
+                (0..rows)
+                    .map(|y| (0..w).map(|x| at(x, y)).collect())
+                    .collect()
+            })
+        };
+        (rows.unwrap(), seen)
+    }
+
+    #[test]
+    fn an_upright_picture_is_turned_as_the_core_asks() {
+        let drawn = |rotation| turned(Some(Held::Upright), rotation, 0).0;
+        assert_eq!(drawn(0), [[1, 2, 3], [4, 5, 6]]);
+        assert_eq!(drawn(1), [[3, 6], [2, 5], [1, 4]]);
+        assert_eq!(drawn(2), [[6, 5, 4], [3, 2, 1]]);
+        assert_eq!(drawn(3), [[4, 1], [5, 2], [6, 3]]);
+        let pad = ButtonMask::UP | ButtonMask::A;
+        assert_eq!(turned(Some(Held::Upright), 3, pad).1, pad);
+    }
+
+    #[test]
+    fn a_picture_played_on_its_side_is_drawn_as_it_is_and_the_pad_goes_with_it() {
+        let (up, right) = (ButtonMask::UP, ButtonMask::RIGHT);
+        let (down, left, a) = (ButtonMask::DOWN, ButtonMask::LEFT, ButtonMask::A);
+        for (rotation, seen) in [(0, right), (1, up), (2, left), (3, down)] {
+            let (rows, pad) = turned(Some(Held::Native), rotation, right | a);
+            assert_eq!(rows, [[1, 2, 3], [4, 5, 6]]);
+            assert_eq!(pad, seen | a, "{rotation}");
+        }
+    }
+
+    #[test]
+    fn a_core_is_told_slot_turns_no_pictures_until_it_is_asked_to() {
+        let (rows, pad) = turned(None, 1, ButtonMask::RIGHT);
+        assert_eq!(rows, [[1, 2, 3], [4, 5, 6]]);
+        assert_eq!(pad, ButtonMask::RIGHT);
     }
 
     fn declaration(key: &str, value: &str) -> (Variable, CString, CString) {

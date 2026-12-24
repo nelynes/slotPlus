@@ -11,6 +11,7 @@ pub enum Mould {
     Rounded,
     Ws,
     Pm,
+    Lynx,
     #[cfg(feature = "nds")]
     Ds,
 }
@@ -23,6 +24,8 @@ pub const WS_CART_W: u32 = 352;
 pub const WS_CART_H: u32 = 211;
 pub const PM_CART_W: u32 = 300;
 pub const PM_CART_H: u32 = 262;
+pub const LYNX_CART_W: u32 = 312;
+pub const LYNX_CART_H: u32 = 328;
 pub const BOARD_W: u32 = GBA_CART_W;
 pub const BOARD_H: u32 = GBA_CART_H;
 pub const SOCKET_W: u32 = 64;
@@ -53,6 +56,10 @@ const PM_CART_PNG: &[u8] = include_bytes!("../../../assets/pm_cart.png");
 const PM_DECAL_PNG: &[u8] = include_bytes!("../../../assets/pm_decal.png");
 const PM_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/pm_interior.png");
 const PM_BOARD_PNG: &[u8] = include_bytes!("../../../assets/pm_board.png");
+const LYNX_CART_PNG: &[u8] = include_bytes!("../../../assets/lynx_cart.png");
+const LYNX_DECAL_PNG: &[u8] = include_bytes!("../../../assets/lynx_decal.png");
+const LYNX_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/lynx_interior.png");
+const LYNX_BOARD_PNG: &[u8] = include_bytes!("../../../assets/lynx_board.png");
 const GBA_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gba_interior.png");
 const GB_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gb_interior.png");
 const GBC_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gbc_interior.png");
@@ -166,14 +173,21 @@ pub fn pm_cart() -> &'static [u8] {
     load(PM_CART_PNG, PM_CART_W, PM_CART_H, &P)
 }
 
+pub fn lynx_cart() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(LYNX_CART_PNG, LYNX_CART_W, LYNX_CART_H, &P)
+}
+
 /// The part of a cart that keeps its own colours whatever the plastic's is, drawn over the label
-/// too: a WonderSwan cart's gold contacts, and the lip of a Pokémon mini cart's hood.
+/// too: a WonderSwan or Lynx cart's gold contacts, and the lip of a Pokémon mini cart's hood.
 pub fn decal(mould: Mould) -> Option<&'static [u8]> {
     static WS: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
+    static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
     match mould {
         Mould::Ws => Some(load(WS_DECAL_PNG, WS_CART_W, WS_CART_H, &WS)),
         Mould::Pm => Some(load(PM_DECAL_PNG, PM_CART_W, PM_CART_H, &PM)),
+        Mould::Lynx => Some(load(LYNX_DECAL_PNG, LYNX_CART_W, LYNX_CART_H, &LYNX)),
         _ => None,
     }
 }
@@ -188,6 +202,11 @@ pub fn pm_interior() -> &'static [u8] {
     load(PM_INTERIOR_PNG, PM_CART_W, PM_CART_H, &P)
 }
 
+pub fn lynx_interior() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(LYNX_INTERIOR_PNG, LYNX_CART_W, LYNX_CART_H, &P)
+}
+
 pub fn ws_board() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
     load(WS_BOARD_PNG, WS_CART_W, WS_CART_H, &P)
@@ -196,6 +215,11 @@ pub fn ws_board() -> &'static [u8] {
 pub fn pm_board() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
     load(PM_BOARD_PNG, PM_CART_W, PM_CART_H, &P)
+}
+
+pub fn lynx_board() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(LYNX_BOARD_PNG, LYNX_CART_W, LYNX_CART_H, &P)
 }
 
 /// The inside of a GBA cart, from `assets/gba_interior.png`. Same size as the cart and
@@ -433,6 +457,8 @@ const WS_SHELL_PNG: &[u8] = include_bytes!("../../../assets/ws_neutral.png");
 const WS_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/ws_clear.png");
 const PM_SHELL_PNG: &[u8] = include_bytes!("../../../assets/pm_neutral.png");
 const PM_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/pm_clear.png");
+const LYNX_SHELL_PNG: &[u8] = include_bytes!("../../../assets/lynx_neutral.png");
+const LYNX_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/lynx_clear.png");
 
 /// The neutral shell asset for a mould, opaque or the separate clear one. The game's colour is
 /// blended onto it by the caller.
@@ -579,6 +605,8 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
     static WS_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static PM: OnceLock<Vec<u8>> = OnceLock::new();
     static PM_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static LYNX: OnceLock<Vec<u8>> = OnceLock::new();
+    static LYNX_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     let (bytes, w, h, slot) = match (mould, clear) {
         (Mould::Gba, false) => (GBA_SHELL_PNG, GBA_CART_W, GBA_CART_H, &GBA),
         (Mould::Notched, false) => (GB_SHELL_PNG, GB_CART_W, GB_CART_H, &GB),
@@ -590,6 +618,8 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Ws, true) => (WS_CLEAR_PNG, WS_CART_W, WS_CART_H, &WS_CLEAR),
         (Mould::Pm, false) => (PM_SHELL_PNG, PM_CART_W, PM_CART_H, &PM),
         (Mould::Pm, true) => (PM_CLEAR_PNG, PM_CART_W, PM_CART_H, &PM_CLEAR),
+        (Mould::Lynx, false) => (LYNX_SHELL_PNG, LYNX_CART_W, LYNX_CART_H, &LYNX),
+        (Mould::Lynx, true) => (LYNX_CLEAR_PNG, LYNX_CART_W, LYNX_CART_H, &LYNX_CLEAR),
         #[cfg(feature = "nds")]
         (Mould::Ds, _) => return ds_cart(),
     };

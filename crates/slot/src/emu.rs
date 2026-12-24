@@ -568,21 +568,46 @@ impl Drop for EmuHandle {
 const ONE_A_PRESENT_FPS: f64 = 65.0;
 
 /// The core frames a present is owed at normal speed: one, or for a WonderSwan game at 75 frames
-/// a second one or two, so that it runs at its own speed.
+/// a second one or two, so that it runs at its own speed. A Lynx game sets its own refresh, whatever
+/// the core says, so a fast core is followed by the length of the sound its frames make.
 struct Pace {
+    said: f64,
     per_present: f64,
     carry: f64,
+    frames: f64,
+    samples: f64,
 }
+
+/// How much of the frames and samples counted so far a present keeps: about half a second's worth.
+const PACE_MEMORY: f64 = 0.97;
+
+/// The slowest and the fastest a fast core's game is taken to refresh.
+const PACE_FPS: (f64, f64) = (50.0, 85.0);
 
 impl Pace {
     fn of(fps: f64) -> Pace {
+        let said = match fps > ONE_A_PRESENT_FPS {
+            true => fps * PRESENT.as_secs_f64(),
+            false => 1.0,
+        };
         Pace {
-            per_present: match fps > ONE_A_PRESENT_FPS {
-                true => fps * PRESENT.as_secs_f64(),
-                false => 1.0,
-            },
+            said,
+            per_present: said,
             carry: 0.0,
+            frames: 0.0,
+            samples: 0.0,
         }
+    }
+
+    /// Count the `ran` frames of a present that made `samples` samples of sound at `rate`.
+    fn heard(&mut self, ran: u32, samples: usize, rate: f64) {
+        if self.said == 1.0 || samples == 0 {
+            return;
+        }
+        self.frames = self.frames * PACE_MEMORY + f64::from(ran);
+        self.samples = self.samples * PACE_MEMORY + samples as f64;
+        let fps = (rate * self.frames / self.samples).clamp(PACE_FPS.0, PACE_FPS.1);
+        self.per_present = fps * PRESENT.as_secs_f64();
     }
 
     fn take(&mut self) -> u32 {
@@ -596,7 +621,7 @@ impl Pace {
     /// is the same for every present, whether it ran one frame or two, so the pitch holds still.
     fn stretch(&self, speed: Speed, span: u32, ran: u32) -> f64 {
         match speed {
-            Speed::Normal => 1.0 / self.per_present,
+            Speed::Normal => 1.0 / self.said,
             _ => f64::from(span) / f64::from(ran),
         }
     }
@@ -945,6 +970,9 @@ impl Worker {
                 }
 
                 let audio = core.take_audio();
+                if speed == Speed::Normal {
+                    pace.heard(ran, audio.len() / 2, av.sample_rate);
+                }
                 if speed == Speed::Normal || ff_sound {
                     let target = drc_target(ring.capacity_frames());
                     let queued = ring.queued_frames();
@@ -1310,6 +1338,26 @@ mod tests {
         }
         assert!((f64::from(frames) / 100.0 - 75.47).abs() < 0.05, "{frames}");
         assert!((sound / 6000.0 - 1.0).abs() < 0.001, "{sound}");
+    }
+
+    #[test]
+    fn a_game_that_sets_its_own_refresh_runs_at_it() {
+        for fps in [59.9, 75.0, 78.8] {
+            let mut pace = Pace::of(75.0);
+            let (mut frames, mut sound) = (0, 0.0);
+            for present in 0..12_000 {
+                let ran = pace.take();
+                let samples = f64::from(ran) * 44_100.0 / fps;
+                pace.heard(ran, samples.round() as usize, 44_100.0);
+                if present >= 6000 {
+                    frames += ran;
+                    // The resampler takes a present to be 1/75 s of the core's samples.
+                    sound += samples * 75.0 * pace.stretch(Speed::Normal, 1, ran);
+                }
+            }
+            assert!((f64::from(frames) / 100.0 - fps).abs() < 0.2, "{frames}");
+            assert!((sound / 6000.0 / 44_100.0 - 1.0).abs() < 0.005, "{sound}");
+        }
     }
 
     #[test]

@@ -72,12 +72,14 @@ pub use board::{
 pub use cart::{
     bare_face, cart_backing, cart_backing_of, cart_box, cart_face, cart_face_with, cart_interior,
     cart_shadow, clean_label, folder_gb_shell, gb_cart_shadow, gb_shell_of, hand_reveal, is_clear,
-    label_colour, label_panel, label_size, label_tags, label_text, label_well, mould_for, mould_of,
-    mould_shadow, neutral_shell, pm_backing, seated_box, shelf_shape, shows_interior, text_label,
-    writes_by_hand, ws_backing, CartFace, HandReveal, CART_H, CART_W, GBC_LABEL_H, GBC_LABEL_W,
-    GBC_LABEL_X, GBC_LABEL_Y, GB_CART_H, GB_CART_W, GB_LABEL_H, GB_LABEL_W, GB_LABEL_X, GB_LABEL_Y,
-    LABEL_H, LABEL_W, LABEL_WELL, LABEL_X, LABEL_Y, PM_CART_H, PM_CART_W, PM_LABEL_H, PM_LABEL_W,
-    PM_LABEL_X, PM_LABEL_Y, WS_CART_H, WS_CART_W, WS_LABEL_H, WS_LABEL_W, WS_LABEL_X, WS_LABEL_Y,
+    label_colour, label_panel, label_size, label_tags, label_text, label_well, lynx_backing,
+    mould_for, mould_of, mould_shadow, neutral_shell, pm_backing, seated_box, shelf_shape,
+    shows_interior, text_label, writes_by_hand, ws_backing, CartFace, HandReveal, CART_H, CART_W,
+    GBC_LABEL_H, GBC_LABEL_W, GBC_LABEL_X, GBC_LABEL_Y, GB_CART_H, GB_CART_W, GB_LABEL_H,
+    GB_LABEL_W, GB_LABEL_X, GB_LABEL_Y, LABEL_H, LABEL_W, LABEL_WELL, LABEL_X, LABEL_Y,
+    LYNX_CART_H, LYNX_CART_W, LYNX_LABEL_H, LYNX_LABEL_W, LYNX_LABEL_X, LYNX_LABEL_Y, PM_CART_H,
+    PM_CART_W, PM_LABEL_H, PM_LABEL_W, PM_LABEL_X, PM_LABEL_Y, WS_CART_H, WS_CART_W, WS_LABEL_H,
+    WS_LABEL_W, WS_LABEL_X, WS_LABEL_Y,
 };
 #[cfg(feature = "nds")]
 pub use cart::{DS_LABEL_H, DS_LABEL_W, DS_LABEL_X, DS_LABEL_Y};

@@ -62,7 +62,7 @@ fn library(root: &Path) {
 }
 
 #[test]
-fn tags_are_the_six_platforms() {
+fn tags_are_the_seven_platforms() {
     let (_d, server) = start();
     let (status, body) = call(server.port(), "GET", "/api/tags", b"");
     assert_eq!(status, 200, "{body}");
@@ -74,7 +74,7 @@ fn tags_are_the_six_platforms() {
         .map(|t| t.as_str().unwrap().to_string())
         .collect();
     tags.sort();
-    assert_eq!(tags, ["GB", "GBA", "GBAV", "GBC", "PokeMini", "WS"]);
+    assert_eq!(tags, ["GB", "GBA", "GBAV", "GBC", "Lynx", "PokeMini", "WS"]);
     server.stop();
 }
 

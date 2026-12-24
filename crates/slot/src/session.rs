@@ -3,7 +3,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use slot_input::{Action, Btn, Chord, Contexts, Entry, Gestures, Millis, Mod, RawEvent};
-use slot_retro::{Rumble, WsLayout, LCD_VERTICAL};
+use slot_retro::{ButtonMask, Rumble, WsLayout, HANDHELD_TURN_OPTION, LCD_VERTICAL};
 use slot_store::{Core, Platform};
 use slot_ui::FfState;
 
@@ -32,6 +32,8 @@ pub struct Session {
     captured: Vec<Btn>,
     pad: Pad,
     ws_vertical: bool,
+    /// Whether SELECT has stood up a Lynx game made to be held on its side.
+    lynx_upright: bool,
     sent: u16,
     rewinding: bool,
     fast: bool,
@@ -64,6 +66,7 @@ impl Session {
             pad: Pad::default(),
             sent: 0,
             ws_vertical: false,
+            lynx_upright: false,
             rewinding: false,
             fast: false,
             motor: 0,
@@ -303,8 +306,17 @@ impl Session {
             let mask = self.pad.mask(&self.app.controls());
             let mask = match self.app.core() {
                 Core::Cygne => mask.wonderswan_for(self.ws_layout(emu)),
+                Core::Lynx => mask.lynx(),
                 _ => mask,
             };
+            if self.app.core() == Core::Lynx
+                && mask.0 & !self.sent & ButtonMask::SELECT != 0
+                && self.playing()
+            {
+                self.lynx_upright = !self.lynx_upright;
+                let held = if self.lynx_upright { "off" } else { "native" };
+                emu.set_option(HANDHELD_TURN_OPTION, held);
+            }
             if trace() && mask.0 != self.sent {
                 eprintln!("slot: pad {:#06x}", mask.0);
             }
@@ -619,6 +631,11 @@ impl Session {
             return;
         };
         let core = slot_store::core_for_platform(&self.root, stem, platform, self.app.gb_core());
+        if core == Core::Lynx && !crate::root::has_lynx_boot(&self.root) {
+            eprintln!("slot: {stem} needs BIOS/lynxboot.img");
+            self.app.lynx_boot_missing();
+            return;
+        }
         launch(&format!("opening {stem} on {}", core.as_str()));
         self.app.set_core(core);
         self.app.set_platform(platform);
@@ -642,6 +659,10 @@ impl Session {
                 let palette = crate::core::palette_for(chosen, platform, &rom, player);
                 let mut opened = open_core(&root, core, platform, serial, colour, palette, player);
                 crate::core::apply_game_boy_player(&mut *opened.core, core, platform, &rom);
+                if core == Core::Lynx {
+                    let turn = crate::core::lynx_rotation(&root, &stem);
+                    opened.core.set_option("lynx_rot_screen", turn);
+                }
                 launch("core opened");
                 let sav = persist::read_sav(&root, platform, &stem);
                 launch("save read");
@@ -676,6 +697,7 @@ impl Session {
         self.app.set_palette_live(loaded.palette_live);
         self.app.set_named_core(loaded.opened.named);
         self.ws_vertical = loaded.ws_vertical;
+        self.lynx_upright = false;
         let ring = self.sink.ring();
         let sav = self.app.card_read("save", loaded.sav);
         let resume = self.app.card_read("resume", loaded.resume);

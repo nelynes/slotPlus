@@ -77,6 +77,9 @@ pub const WS_SHELL: Shell = shell([0x1e, 0x1e, 0x21], Finish::Solid);
 /// A Pokémon mini cart: frosted clear plastic, its board showing under the hood.
 pub const PM_SHELL: Shell = shell([0xdc, 0xdf, 0xe2], Finish::Translucent);
 
+/// A Lynx card's dark grey plastic.
+pub const LYNX_SHELL: Shell = shell([0x32, 0x3f, 0x41], Finish::Solid);
+
 pub const GB_CLEAR_SHELL: Shell = shell([0x7c, 0x7a, 0x8a], Finish::Translucent);
 
 const GB_CODES: &[(&str, Shell)] = &[
@@ -114,6 +117,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Gb | Platform::Gbc => gb_shell_for(&cart.rom),
         Platform::Ws => ws_shell_for(&cart.rom),
         Platform::Pm => PM_SHELL,
+        Platform::Lynx => LYNX_SHELL,
     }
 }
 
@@ -132,6 +136,7 @@ pub fn indexed_shell(cart: &Cart) -> Option<Shell> {
             .map(|h| gb_shell_from(h.as_ref(), &cart.rom)),
         Platform::Ws => Some(ws_shell_for(&cart.rom)),
         Platform::Pm => Some(PM_SHELL),
+        Platform::Lynx => Some(LYNX_SHELL),
     }
 }
 

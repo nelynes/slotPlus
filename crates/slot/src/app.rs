@@ -718,7 +718,7 @@ pub struct App {
     seated_platform: Option<Platform>,
     pub romm: crate::romm::RommConf,
     quick_palette_faces: Option<[(TexId, u32, u32); 2]>,
-    quick_overlay_faces: [Option<[(TexId, u32, u32); 2]>; 6],
+    quick_overlay_faces: [Option<[(TexId, u32, u32); 2]>; 7],
     overlay_cache: std::sync::Mutex<Vec<OverlayScan>>,
     overlay_files: std::sync::Mutex<Vec<(Platform, std::time::Instant, Option<PathBuf>)>>,
     game_bezel: Option<TexId>,
@@ -1221,7 +1221,7 @@ impl App {
             seated_platform: None,
             romm: crate::romm::RommConf::default(),
             quick_palette_faces: None,
-            quick_overlay_faces: [None; 6],
+            quick_overlay_faces: [None; 7],
             overlay_cache: std::sync::Mutex::new(Vec::new()),
             overlay_files: std::sync::Mutex::new(Vec::new()),
             game_bezel: None,
@@ -2637,7 +2637,10 @@ impl App {
         if self.playing_platform().hardware() != Platform::Gba {
             hidden.extend([QuickRow::GameL, QuickRow::GameR]);
         }
-        if matches!(self.playing_platform(), Platform::Ws | Platform::Pm) {
+        if matches!(
+            self.playing_platform(),
+            Platform::Ws | Platform::Pm | Platform::Lynx
+        ) {
             hidden.retain(|r| !matches!(r, QuickRow::GameL | QuickRow::GameR));
             hidden.extend([QuickRow::Shader, QuickRow::ColourCorrection]);
         }
@@ -2744,7 +2747,7 @@ impl App {
         let hardware = match self.playing_platform().hardware() {
             #[cfg(feature = "nds")]
             Platform::Nds => Platform::Gba,
-            Platform::Ws | Platform::Pm => Platform::Gba,
+            Platform::Ws | Platform::Pm | Platform::Lynx => Platform::Gba,
             p => p,
         };
         match (row, hardware) {
@@ -3670,10 +3673,10 @@ impl App {
         self.frame_tall = h > w;
     }
 
-    /// A game whose picture is standing on its side: a WonderSwan game turned with SELECT, or
-    /// one made to be held that way.
+    /// A game whose picture is standing on its side: a WonderSwan or Lynx game turned with SELECT,
+    /// or a WonderSwan one made to be held that way.
     pub fn turned(&self) -> bool {
-        self.frame_tall && self.playing_platform() == Platform::Ws
+        self.frame_tall && matches!(self.playing_platform(), Platform::Ws | Platform::Lynx)
     }
 
     /// The size of the frames the game's core draws.
@@ -3722,7 +3725,10 @@ impl App {
 
     fn slot_owns_the_shoulders(&self) -> bool {
         matches!(self.phase, Phase::Playing { .. })
-            && !matches!(self.platform.hardware(), Platform::Gba | Platform::Pm)
+            && !matches!(
+                self.platform.hardware(),
+                Platform::Gba | Platform::Pm | Platform::Lynx
+            )
     }
 
     pub fn taken_buttons(&self) -> Vec<Btn> {
@@ -4282,7 +4288,7 @@ impl App {
 
     pub fn screen_shader(&self) -> Shader {
         match self.playing_platform() {
-            Platform::Gba | Platform::Gbav | Platform::Ws => Shader::Lcd3x,
+            Platform::Gba | Platform::Gbav | Platform::Ws | Platform::Lynx => Shader::Lcd3x,
             #[cfg(feature = "nds")]
             Platform::Nds => Shader::Off,
             Platform::Gb | Platform::Gbc | Platform::Pm => Shader::Simpletex,
@@ -4314,7 +4320,7 @@ impl App {
     pub fn colour_correction_for(&self, platform: Platform) -> bool {
         match platform {
             Platform::Gba | Platform::Gbav => self.state.colour_correction_gba,
-            Platform::Ws | Platform::Pm => false,
+            Platform::Ws | Platform::Pm | Platform::Lynx => false,
             #[cfg(feature = "nds")]
             Platform::Nds => false,
             Platform::Gb => self.state.colour_correction_gb,
@@ -5403,7 +5409,7 @@ impl App {
         if action == Action::ColourCorrectionToggle {
             let row = match self.playing_platform() {
                 Platform::Gba | Platform::Gbav => QuickRow::GbaColourCorrection,
-                Platform::Ws | Platform::Pm => return true,
+                Platform::Ws | Platform::Pm | Platform::Lynx => return true,
                 #[cfg(feature = "nds")]
                 Platform::Nds => return true,
                 Platform::Gb => QuickRow::GbColourCorrection,
@@ -6220,6 +6226,12 @@ impl App {
             Ok(None) => {}
             Err(e) => eprintln!("slot: resume: could not move the refused state aside: {e}"),
         }
+    }
+
+    /// A Lynx game that can't start for want of the console's boot ROM.
+    pub fn lynx_boot_missing(&mut self) {
+        self.hud.toast(Toast::LynxBoot, self.now());
+        self.on_core_failed();
     }
 
     pub fn on_core_failed(&mut self) {
@@ -14444,8 +14456,9 @@ pub fn overlay_slot(platform: Platform) -> usize {
         Platform::Gbc => 2,
         Platform::Ws => 3,
         Platform::Pm => 4,
+        Platform::Lynx => 5,
         #[cfg(feature = "nds")]
-        Platform::Nds => 5,
+        Platform::Nds => 6,
     }
 }
 

@@ -12,7 +12,7 @@ const src = (...parts: string[]) => readFileSync(resolve(__dirname, '../..', ...
 
 describe('platforms', () => {
   it('lists GB GBC GBA GBAV', () => {
-    expect([...PLATFORM_TAGS]).toEqual(['GB', 'GBC', 'GBA', 'GBAV', 'WS', 'PokeMini'])
+    expect([...PLATFORM_TAGS]).toEqual(['GB', 'GBC', 'GBA', 'GBAV', 'WS', 'PokeMini', 'Lynx'])
   })
 
   it('names each tag', () => {

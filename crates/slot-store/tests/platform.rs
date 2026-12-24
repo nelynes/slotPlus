@@ -4,7 +4,10 @@ use slot_store::Platform;
 #[test]
 fn every_platform_has_a_directory() {
     let names: Vec<&str> = Platform::ALL.iter().map(|p| p.dir_name()).collect();
-    assert_eq!(names, vec!["GBA", "GBAV", "GBC", "GB", "WS", "PokeMini"]);
+    assert_eq!(
+        names,
+        vec!["GBA", "GBAV", "GBC", "GB", "WS", "PokeMini", "Lynx"]
+    );
 }
 
 #[cfg(not(feature = "nds"))]
@@ -18,7 +21,8 @@ fn every_platform_is_a_shelf_of_its_own() {
             Platform::Gbc,
             Platform::Gb,
             Platform::Ws,
-            Platform::Pm
+            Platform::Pm,
+            Platform::Lynx
         ]
     );
     for (i, p) in Platform::ALL.iter().enumerate() {
@@ -49,6 +53,15 @@ fn a_wonderswan_shelf_takes_mono_and_color_games() {
     assert!(Platform::Ws.accepts(Path::new("Gunpey EX.WSC")));
     assert!(!Platform::Ws.accepts(Path::new("Tetris.gb")));
     assert!(!Platform::Gba.accepts(Path::new("Gunpey.ws")));
+}
+
+#[test]
+fn a_lynx_shelf_takes_lnx_and_lyx_files() {
+    use std::path::Path;
+    assert_eq!(Platform::Lynx.name(), "Atari Lynx");
+    assert!(Platform::Lynx.accepts(Path::new("Klax.lnx")));
+    assert!(Platform::Lynx.accepts(Path::new("Klax.LYX")));
+    assert!(!Platform::Lynx.accepts(Path::new("Tetris.gb")));
 }
 
 #[test]

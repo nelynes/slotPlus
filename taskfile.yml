@@ -9,6 +9,7 @@ vars:
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
   CYGNE_COMMIT: 4b01295838ea89e3f1355bbe4cb5cf98aa6108cd
   POKEMINI_COMMIT: 132111b76343559860532a1ccc094f93f1ed5650
+  LYNX_COMMIT: fcdefcfb3c11d6d2e71be076a5d3df2e88ab73ed
   ANDROID_NDK:
     sh: echo "${ANDROID_NDK:-$HOME/Library/Android/sdk/ndk/30.0.15729638}"
   ANDROID_LIBS: vendor/android/arm64-v8a
@@ -521,10 +522,11 @@ tasks:
         fetch gambatte gambatte-libretro {{.GAMBATTE_COMMIT}}
         fetch cygne beetle-wswan-libretro {{.CYGNE_COMMIT}}
         fetch pokemini PokeMini {{.POKEMINI_COMMIT}}
+        fetch lynx beetle-lynx-libretro {{.LYNX_COMMIT}}
 
   core:android:
     desc: >-
-      Build mGBA, gpSP, Gambatte, Beetle Cygne and PokeMini for arm64 Android with the NDK, from the same pinned sources
+      Build mGBA, gpSP, Gambatte, Beetle Cygne, PokeMini and Beetle Lynx for arm64 Android with the NDK, from the same pinned sources
       the device cores use; gpSP keeps its mmap JIT cache since Android refuses an RWX segment
     deps: [ core:android:sources ]
     env:
@@ -535,12 +537,14 @@ tasks:
       - test "$(cat {{.ANDROID_LIBS}}/gambatte_libretro.so.meta 2>/dev/null)" = "$(sh cores/gambatte/build.sh android-stamp {{.GAMBATTE_COMMIT}})"
       - test "$(cat {{.ANDROID_LIBS}}/cygne_libretro.so.meta 2>/dev/null)" = "$(sh cores/cygne/build.sh android-stamp {{.CYGNE_COMMIT}})"
       - test "$(cat {{.ANDROID_LIBS}}/pokemini_libretro.so.meta 2>/dev/null)" = "$(sh cores/pokemini/build.sh android-stamp {{.POKEMINI_COMMIT}})"
+      - test "$(cat {{.ANDROID_LIBS}}/lynx_libretro.so.meta 2>/dev/null)" = "$(sh cores/lynx/build.sh android-stamp {{.LYNX_COMMIT}})"
     cmds:
       - sh cores/mgba/build.sh build-android {{.MGBA_COMMIT}} target-android/mgba {{.ANDROID_LIBS}}/mgba_libretro.so
       - sh cores/gpsp/build.sh build-android {{.GPSP_COMMIT}} vendor/gpsp-src.tar.gz target-android/gpsp {{.ANDROID_LIBS}}/gpsp_libretro.so
       - sh cores/gambatte/build.sh build-android {{.GAMBATTE_COMMIT}} vendor/gambatte-src.tar.gz target-android/gambatte {{.ANDROID_LIBS}}/gambatte_libretro.so
       - sh cores/cygne/build.sh build-android {{.CYGNE_COMMIT}} vendor/cygne-src.tar.gz target-android/cygne {{.ANDROID_LIBS}}/cygne_libretro.so
       - sh cores/pokemini/build.sh build-android {{.POKEMINI_COMMIT}} vendor/pokemini-src.tar.gz target-android/pokemini {{.ANDROID_LIBS}}/pokemini_libretro.so
+      - sh cores/lynx/build.sh build-android {{.LYNX_COMMIT}} vendor/lynx-src.tar.gz target-android/lynx {{.ANDROID_LIBS}}/lynx_libretro.so
       - |
         set -eu
         bin="{{.NDK_BIN}}"

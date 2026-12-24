@@ -20,6 +20,7 @@ pub enum Toast {
     LinkEnded,
     PeerEnded,
     BiosMismatch,
+    LynxBoot,
     ColourOn,
     ColourOff,
     ShaderOff,
@@ -44,7 +45,7 @@ pub enum Toast {
 }
 
 impl Toast {
-    const FIXED: [Toast; 31] = [
+    const FIXED: [Toast; 32] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -57,6 +58,7 @@ impl Toast {
         Toast::LinkEnded,
         Toast::PeerEnded,
         Toast::BiosMismatch,
+        Toast::LynxBoot,
         Toast::ColourOn,
         Toast::ColourOff,
         Toast::ShaderOff,
@@ -100,7 +102,7 @@ impl Toast {
 
     pub fn icon(self) -> Option<Icon> {
         match self {
-            Toast::Duplicate(_) | Toast::ShotFailed => Some(Icon::Alert),
+            Toast::Duplicate(_) | Toast::ShotFailed | Toast::LynxBoot => Some(Icon::Alert),
             Toast::ShotCaptured => Some(Icon::Camera),
             _ => None,
         }
@@ -116,7 +118,7 @@ impl Toast {
     pub fn hold_ms(self) -> crate::hud::Millis {
         match self {
             Toast::CardRepaired | Toast::CardRepairFailed => REPAIR_HOLD_MS,
-            Toast::Duplicate(_) => WARNING_HOLD_MS,
+            Toast::Duplicate(_) | Toast::LynxBoot => WARNING_HOLD_MS,
             Toast::TintOff | Toast::TintLow | Toast::TintMedium | Toast::TintHigh => TINT_HOLD_MS,
             _ => crate::hud::HUD_MS,
         }
@@ -155,6 +157,7 @@ impl Toast {
             Toast::LinkEnded => "Link ended",
             Toast::PeerEnded => "Other player ended the link",
             Toast::BiosMismatch => "BIOS does not match",
+            Toast::LynxBoot => "Lynx needs lynxboot.img",
             Toast::ColourOn => "Correction On",
             Toast::ColourOff => "Correction Off",
             Toast::ShaderOff => "Shader: Off",

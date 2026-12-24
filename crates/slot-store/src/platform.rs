@@ -10,22 +10,24 @@ pub enum Platform {
     Ws,
     /// The Pokémon mini: a black-and-white screen of 96x64.
     Pm,
+    Lynx,
     #[cfg(feature = "nds")]
     Nds,
 }
 
 impl Platform {
     #[cfg(not(feature = "nds"))]
-    pub const ALL: [Platform; 6] = [
+    pub const ALL: [Platform; 7] = [
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
         Platform::Gb,
         Platform::Ws,
         Platform::Pm,
+        Platform::Lynx,
     ];
     #[cfg(feature = "nds")]
-    pub const ALL: [Platform; 7] = [
+    pub const ALL: [Platform; 8] = [
         Platform::Nds,
         Platform::Gba,
         Platform::Gbav,
@@ -33,6 +35,7 @@ impl Platform {
         Platform::Gb,
         Platform::Ws,
         Platform::Pm,
+        Platform::Lynx,
     ];
 
     pub fn name(self) -> &'static str {
@@ -43,6 +46,7 @@ impl Platform {
             Platform::Gbav => "Game Boy Advance Video",
             Platform::Ws => "WonderSwan",
             Platform::Pm => "Pokémon mini",
+            Platform::Lynx => "Atari Lynx",
             #[cfg(feature = "nds")]
             Platform::Nds => "Nintendo DS",
         }
@@ -56,6 +60,7 @@ impl Platform {
             Platform::Gbav => "GBAV",
             Platform::Ws => "WS",
             Platform::Pm => "PokeMini",
+            Platform::Lynx => "Lynx",
             #[cfg(feature = "nds")]
             Platform::Nds => "NDS",
         }
@@ -74,6 +79,7 @@ impl Platform {
             Platform::Gb | Platform::Gbc => &["gb", "gbc"],
             Platform::Ws => &["ws", "wsc"],
             Platform::Pm => &["min"],
+            Platform::Lynx => &["lnx", "lyx"],
             #[cfg(feature = "nds")]
             Platform::Nds => &["nds"],
         }
@@ -85,16 +91,18 @@ impl Platform {
             Platform::Gb | Platform::Gbc => (160, 144),
             Platform::Ws => (224, 144),
             Platform::Pm => (96, 64),
+            Platform::Lynx => (160, 102),
             #[cfg(feature = "nds")]
             Platform::Nds => (256, 192),
         }
     }
 
-    /// The buffer the core's picture is centred in. A WonderSwan game can be turned on its
-    /// side, so its buffer holds the picture either way up.
+    /// The buffer the core's picture is centred in. A WonderSwan or Lynx game can be turned on
+    /// its side, so its buffer holds the picture either way up.
     pub fn buffer(self) -> (u32, u32) {
         match self {
             Platform::Ws => (224, 224),
+            Platform::Lynx => (160, 160),
             _ => (240, 160),
         }
     }

@@ -176,6 +176,39 @@ fn open_named(
     None
 }
 
+pub const LYNX_ROTATION_FILE: &str = "Config/lynx_rotation.txt";
+
+/// Lynx games made to be held on their side, with the turn that stands each upright. The core knows
+/// them by checksum, so it misses some dumps, a "(World)" Klax among them. Titles catch them all.
+const LYNX_SIDEWAYS: [(&str, &str); 4] = [
+    ("klax", "270"),
+    ("gauntlet - the third encounter", "270"),
+    ("lexis", "90"),
+    ("nfl football", "90"),
+];
+
+/// How a Lynx game's picture is turned to stand upright, in degrees anticlockwise. `auto` lets the
+/// core go by the cart. `Config/lynx_rotation.txt` can say otherwise for a game by name.
+pub fn lynx_rotation(root: &Path, stem: &str) -> &'static str {
+    const CHOICES: [&str; 5] = ["auto", "0", "90", "180", "270"];
+    if let Some(asked) = slot_store::ini::value(root, LYNX_ROTATION_FILE, stem) {
+        match CHOICES
+            .iter()
+            .find(|c| c.eq_ignore_ascii_case(asked.trim()))
+        {
+            Some(choice) => return choice,
+            None => {
+                eprintln!("slot: {LYNX_ROTATION_FILE}: {asked:?} for {stem} is not in {CHOICES:?}")
+            }
+        }
+    }
+    let title = stem.split(['(', '[']).next().unwrap_or(stem).trim();
+    LYNX_SIDEWAYS
+        .iter()
+        .find(|(name, _)| title.eq_ignore_ascii_case(name))
+        .map_or("auto", |(_, turn)| *turn)
+}
+
 pub fn palette_for(
     chosen: GbColors,
     platform: Platform,
@@ -218,7 +251,7 @@ pub fn colour_option(
                 "OFF"
             },
         )),
-        Core::Cygne | Core::Pokemini => None,
+        Core::Cygne | Core::Pokemini | Core::Lynx => None,
         Core::Gpsp => Some((
             "gpsp_color_correction",
             if on { "enabled" } else { "disabled" },
@@ -263,7 +296,7 @@ pub fn blending_off(which: Core) -> Option<(&'static str, &'static str)> {
         Core::Mgba => Some(("mgba_interframe_blending", "OFF")),
         Core::Gpsp => Some(("gpsp_frame_mixing", "disabled")),
         Core::Gambatte => Some(("gambatte_mix_frames", "disabled")),
-        Core::Cygne | Core::Pokemini => None,
+        Core::Cygne | Core::Pokemini | Core::Lynx => None,
         #[cfg(feature = "nds")]
         Core::Dsperate => Some(("dsperate_blending", "off")),
     }
@@ -322,7 +355,7 @@ pub fn apply_core_options(
     colour: bool,
     palette: Option<GbColors>,
 ) {
-    if !matches!(which, Core::Gambatte | Core::Pokemini) {
+    if !matches!(which, Core::Gambatte | Core::Pokemini | Core::Lynx) {
         core.set_option(&format!("{}_frameskip", option_prefix(which)), "auto");
     }
     if which == Core::Pokemini {
@@ -334,6 +367,11 @@ pub fn apply_core_options(
         core.set_option("pokemini_video_scale", "1x");
         core.set_option("pokemini_screen_shake_lv", "0");
         core.set_option("pokemini_rumble_lv", "10");
+    }
+    if which == Core::Lynx {
+        // A game made to be held on its side is drawn as it is, so it fills the screen.
+        core.set_option(slot_retro::HANDHELD_TURN_OPTION, "native");
+        core.set_option("lynx_rot_screen", "auto");
     }
     if which == Core::Cygne {
         // The session maps the buttons for each way up, so the core always reads the same map.

@@ -74,7 +74,7 @@ onMounted(() => run(async () => {}, t('fileSlot.loadFailed')))
     @dragleave="dragOver = false"
     @drop.prevent="dropped"
   >
-    <input ref="input" type="file" accept=".bin,.rom" class="hidden" @change="picked" />
+    <input ref="input" type="file" accept=".bin,.rom,.img" class="hidden" @change="picked" />
 
     <div
       v-if="size !== null"
@@ -112,7 +112,7 @@ onMounted(() => run(async () => {}, t('fileSlot.loadFailed')))
       </button>
     </div>
 
-    <p class="text-sm text-muted-foreground">{{ $t('platform.biosNote') }}</p>
+    <p class="text-sm text-muted-foreground">{{ $t(tag === 'Lynx' ? 'platform.biosNeeded' : 'platform.biosNote', { name: platform }) }}</p>
     <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
   </div>
 </template>

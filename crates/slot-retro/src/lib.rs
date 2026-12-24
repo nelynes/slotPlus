@@ -19,7 +19,7 @@ pub use core::{
 };
 pub use dsperate::{DsperateCore, DS_H, DS_W};
 pub use ffi::{NETPACKET_BROADCAST, NETPACKET_RELIABLE};
-pub use libretro::LibretroCore;
+pub use libretro::{LibretroCore, HANDHELD_TURN_OPTION};
 pub use link::{Link, LinkChannel, LoopbackLink};
 pub use mock::MockCore;
 pub use rumble::Rumble;
