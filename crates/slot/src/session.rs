@@ -2,23 +2,39 @@ use std::path::PathBuf;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use slot_input::{Action, Btn, Chord, Contexts, Entry, Gestures, Millis, Mod, RawEvent};
-use slot_retro::{ButtonMask, Rumble, WsLayout, HANDHELD_TURN_OPTION, LCD_VERTICAL};
+use slot_input::{Action, Btn, Chord, Context, Contexts, Entry, Gestures, Millis, Mod, RawEvent};
+use slot_retro::{
+    ButtonMask, Rumble, WsLayout, HALF_TURN_OPTION, HANDHELD_TURN_OPTION, LCD_VERTICAL,
+};
 use slot_store::{Core, Platform};
 use slot_ui::FfState;
 
 pub const RUMBLE_MIN_MS: Millis = 100;
 pub const RUMBLE_MAX_MS: Millis = 150;
 
+use crate::android_device::{self, Hold};
 use crate::app::{App, Phase};
 use crate::audio::{opened_sink, AudioSink, Ring, Sfx};
 use crate::core::{open_core, Opened};
 use crate::emu::{CoreState, EmuHandle, Speed};
 use crate::frames::FrameRef;
-use crate::input::Pad;
+use crate::input::{Pad, SidePad};
 use crate::persist;
 use crate::prefetch::Prefetch;
 use crate::print_scene::Cue;
+
+/// Whether the game's picture is lying on its side for a turned handheld.
+fn on_side(emu: &EmuHandle) -> bool {
+    emu.lcd_icons() & LCD_VERTICAL != 0
+}
+
+fn lynx_turn(hold: Option<Hold>) -> &'static str {
+    match hold {
+        Some(Hold::Left) => "left",
+        Some(Hold::Right) => "right",
+        None => "native",
+    }
+}
 
 pub struct Session {
     root: PathBuf,
@@ -31,9 +47,14 @@ pub struct Session {
     entries: Vec<Entry>,
     captured: Vec<Btn>,
     pad: Pad,
+    side: SidePad,
+    /// How the handheld is turned for a sideways game, if slot has a layout for it.
+    hold: Option<Hold>,
     ws_vertical: bool,
     /// Whether SELECT has stood up a Lynx game made to be held on its side.
     lynx_upright: bool,
+    /// Whether a WonderSwan picture is drawn half way round, for a handheld turned clockwise.
+    half_turned: bool,
     sent: u16,
     rewinding: bool,
     fast: bool,
@@ -64,9 +85,12 @@ impl Session {
             entries: Vec::new(),
             captured: Vec::new(),
             pad: Pad::default(),
+            side: SidePad::default(),
+            hold: android_device::hold(),
             sent: 0,
             ws_vertical: false,
             lynx_upright: false,
+            half_turned: false,
             rewinding: false,
             fast: false,
             motor: 0,
@@ -270,6 +294,10 @@ impl Session {
             self.entries = entries;
         }
         for ev in events {
+            let on_side = self.plays_on_its_left();
+            let Some(ev) = self.side.take(ev, on_side) else {
+                continue;
+            };
             if self.app.capturing() {
                 match ev {
                     RawEvent::Down(b) => self.captured.push(b),
@@ -304,9 +332,25 @@ impl Session {
         }
         if let Some(emu) = &self.emu {
             let mask = self.pad.mask(&self.app.controls());
-            let mask = match self.app.core() {
-                Core::Cygne => mask.wonderswan_for(self.ws_layout(emu)),
-                Core::Lynx => mask.lynx(),
+            let core = self.app.core();
+            let side = match self.plays_on_its_left() {
+                true => self.side.mask(core),
+                false => 0,
+            };
+            let mask = match core {
+                Core::Cygne => {
+                    let layout = self.ws_layout(emu);
+                    let half = layout == WsLayout::SidewaysRight;
+                    if half != self.half_turned {
+                        self.half_turned = half;
+                        emu.set_option(HALF_TURN_OPTION, if half { "on" } else { "off" });
+                    }
+                    ButtonMask(mask.wonderswan_for(layout).0 | side)
+                }
+                Core::Lynx if self.hold == Some(Hold::Right) && on_side(emu) => {
+                    mask.face_turned_right().lynx()
+                }
+                Core::Lynx => ButtonMask(mask.0 | side).lynx(),
                 _ => mask,
             };
             if self.app.core() == Core::Lynx
@@ -314,7 +358,10 @@ impl Session {
                 && self.playing()
             {
                 self.lynx_upright = !self.lynx_upright;
-                let held = if self.lynx_upright { "off" } else { "native" };
+                let held = match self.lynx_upright {
+                    true => "off",
+                    false => lynx_turn(self.hold),
+                };
                 emu.set_option(HANDHELD_TURN_OPTION, held);
             }
             if trace() && mask.0 != self.sent {
@@ -328,12 +375,36 @@ impl Session {
     /// How a WonderSwan game is held. The cart says whether it was made to be held on its side, and
     /// some games made to be held level turn for a stage and light the vertical icon.
     fn ws_layout(&self, emu: &EmuHandle) -> WsLayout {
-        let vertical = self.ws_vertical || emu.lcd_icons() & LCD_VERTICAL != 0;
+        let vertical = self.ws_vertical || on_side(emu);
         match (self.app.turned(), vertical) {
             (true, _) => WsLayout::Upright,
-            (false, true) => WsLayout::Sideways,
+            (false, true) => match self.hold {
+                Some(Hold::Left) => WsLayout::SidewaysLeft,
+                Some(Hold::Right) => WsLayout::SidewaysRight,
+                None => WsLayout::Sideways,
+            },
             (false, false) => WsLayout::Horizontal,
         }
+    }
+
+    /// Whether a game is being played on its side on a handheld that is turned counter-clockwise for
+    /// it, with the buttons that go with that.
+    fn plays_on_its_left(&self) -> bool {
+        let Some(emu) = &self.emu else {
+            return false;
+        };
+        self.hold == Some(Hold::Left)
+            && self.app.input_context() == Context::Game
+            && match self.app.core() {
+                Core::Cygne => self.ws_layout(emu) == WsLayout::SidewaysLeft,
+                Core::Lynx => on_side(emu),
+                _ => false,
+            }
+    }
+
+    /// Lay a sideways game out for a handheld turned `hold`, whatever slot is running on.
+    pub fn set_hold(&mut self, hold: Option<Hold>) {
+        self.hold = hold;
     }
 
     fn bridge_link(&mut self, f: impl FnOnce(&mut App)) {
@@ -648,6 +719,7 @@ impl Session {
         let player = self.app.link_player();
         let chosen = self.app.gb_colors();
         let colour = self.app.colour_correction_for(platform);
+        let hold = self.hold;
         let join = std::thread::Builder::new()
             .name("slot-open".into())
             .spawn(move || {
@@ -662,6 +734,9 @@ impl Session {
                 if core == Core::Lynx {
                     let turn = crate::core::lynx_rotation(&root, &stem);
                     opened.core.set_option("lynx_rot_screen", turn);
+                    opened
+                        .core
+                        .set_option(HANDHELD_TURN_OPTION, lynx_turn(hold));
                 }
                 launch("core opened");
                 let sav = persist::read_sav(&root, platform, &stem);
@@ -698,6 +773,7 @@ impl Session {
         self.app.set_named_core(loaded.opened.named);
         self.ws_vertical = loaded.ws_vertical;
         self.lynx_upright = false;
+        self.half_turned = false;
         let ring = self.sink.ring();
         let sav = self.app.card_read("save", loaded.sav);
         let resume = self.app.card_read("resume", loaded.resume);

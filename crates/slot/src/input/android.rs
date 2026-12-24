@@ -47,7 +47,7 @@ pub fn takes_motion(source: u32) -> bool {
 pub struct AndroidKeys {
     queue: Vec<RawEvent>,
     held: Vec<Btn>,
-    axis_held: [Option<Btn>; 2],
+    axis_held: [Option<Btn>; 4],
     stick: bool,
     resumed: bool,
     focused: bool,
@@ -59,7 +59,7 @@ impl Default for AndroidKeys {
         AndroidKeys {
             queue: Vec::new(),
             held: Vec::new(),
-            axis_held: [None; 2],
+            axis_held: [None; 4],
             stick: false,
             resumed: true,
             focused: true,
@@ -97,6 +97,13 @@ impl AndroidKeys {
         };
         self.axis(0, x, Btn::Left, Btn::Right);
         self.axis(1, y, Btn::Up, Btn::Down);
+    }
+
+    /// A second D-pad that Android hears as a right stick, as the One35 has for sideways games. It
+    /// does what the first does.
+    pub fn second_pad(&mut self, x: f32, y: f32) {
+        self.axis(2, x, Btn::Left, Btn::Right);
+        self.axis(3, y, Btn::Up, Btn::Down);
     }
 
     fn axis(&mut self, index: usize, value: f32, low: Btn, high: Btn) {

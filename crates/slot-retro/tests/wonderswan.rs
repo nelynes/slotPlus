@@ -191,4 +191,35 @@ mod vertical {
             assert_eq!(out & (ButtonMask::X | ButtonMask::Y), 0);
         }
     }
+
+    #[test]
+    fn turned_left_the_dpad_is_the_y_pad_and_a_and_b_are_the_consoles() {
+        let left = |held| ButtonMask(held).wonderswan_for(WsLayout::SidewaysLeft).0;
+        for dpad in [
+            ButtonMask::UP,
+            ButtonMask::RIGHT,
+            ButtonMask::DOWN,
+            ButtonMask::LEFT,
+        ] {
+            assert_eq!(left(dpad), sideways(dpad));
+        }
+        let ab = ButtonMask::A | ButtonMask::B | ButtonMask::START;
+        assert_eq!(left(ab), ab);
+    }
+
+    #[test]
+    fn turned_right_everything_is_half_way_round_from_turned_left() {
+        let right = |held| ButtonMask(held).wonderswan_for(WsLayout::SidewaysRight).0;
+        for (a, b) in [
+            (ButtonMask::UP, ButtonMask::DOWN),
+            (ButtonMask::LEFT, ButtonMask::RIGHT),
+            (ButtonMask::X, ButtonMask::B),
+            (ButtonMask::Y, ButtonMask::A),
+        ] {
+            assert_eq!(right(a), sideways(b));
+            assert_eq!(right(b), sideways(a));
+        }
+        assert_eq!(right(ButtonMask::L), ButtonMask::A);
+        assert_eq!(right(ButtonMask::R), ButtonMask::B);
+    }
 }

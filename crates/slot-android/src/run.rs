@@ -89,6 +89,9 @@ fn drain_input(app: &AndroidApp, keys: &mut AndroidKeys) {
                 p.axis_value(Axis::X),
                 p.axis_value(Axis::Y),
             );
+            if slot::android_device::hold() == Some(slot::android_device::Hold::Right) {
+                keys.second_pad(p.axis_value(Axis::Z), p.axis_value(Axis::Rz));
+            }
             InputStatus::Handled
         }
         _ => InputStatus::Unhandled,

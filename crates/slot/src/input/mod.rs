@@ -9,6 +9,7 @@ mod keys;
 mod mask;
 #[cfg(feature = "host")]
 mod pad;
+mod side;
 mod table;
 pub mod touch;
 pub mod trace;
@@ -18,4 +19,5 @@ pub use device::DeviceInput;
 #[cfg(feature = "host")]
 pub use host::HostInput;
 pub use mask::Pad;
+pub use side::SidePad;
 pub use table::Table;

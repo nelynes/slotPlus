@@ -33,6 +33,15 @@ fn main() {
     }
     slot::crash::install();
 
+    // Lays sideways games out as an Android handheld does, to try one without it.
+    #[cfg(feature = "host")]
+    if let Ok(model) = std::env::var("SLOT_DEVICE") {
+        slot::android_device::set_device(slot::android_device::Device {
+            model,
+            ..Default::default()
+        });
+    }
+
     #[cfg(feature = "host")]
     host_app::run();
 

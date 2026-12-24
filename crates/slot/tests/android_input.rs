@@ -157,3 +157,16 @@ fn only_a_button_with_no_use_is_worth_logging() {
     }
     assert!(slot::input::android::unknown(106));
 }
+
+#[test]
+fn a_second_dpad_does_what_the_first_does() {
+    let mut keys = AndroidKeys::new();
+    keys.second_pad(-1.0, 0.0);
+    assert_eq!(keys.poll(0), vec![RawEvent::Down(Btn::Left)]);
+    keys.axes(0.0, 0.0, 0.0, 0.0);
+    assert!(keys.poll(0).is_empty(), "the first let go for the second");
+    keys.second_pad(0.0, 1.0);
+    let events = keys.poll(0);
+    assert!(events.contains(&RawEvent::Up(Btn::Left)));
+    assert!(events.contains(&RawEvent::Down(Btn::Down)));
+}

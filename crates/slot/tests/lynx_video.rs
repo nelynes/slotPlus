@@ -58,6 +58,16 @@ fn the_shoulders_are_the_games_options() {
 }
 
 #[test]
+fn turned_clockwise_the_face_buttons_go_by_where_they_are() {
+    use slot_retro::ButtonMask as B;
+    let turned = |held| B(held).face_turned_right().0;
+    assert_eq!(turned(B::X), B::A, "on the right");
+    assert_eq!(turned(B::A), B::B, "at the bottom");
+    assert_eq!(turned(B::Y | B::B), B::X | B::Y);
+    assert_eq!(turned(B::UP | B::L), B::UP | B::L);
+}
+
+#[test]
 fn a_still_is_laid_out_as_the_frame_is() {
     let (w, h) = app().source_size();
     let frame = vec![0; (w * h * 4) as usize];

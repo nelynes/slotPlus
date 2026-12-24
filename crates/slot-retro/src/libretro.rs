@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use libloading::Library;
 
-use crate::core::{c_path, AvInfo, ButtonMask, CoreError, RetroCore, GBA_H, GBA_W};
+use crate::core::{c_path, AvInfo, ButtonMask, CoreError, RetroCore, GBA_H, GBA_W, LCD_VERTICAL};
 use crate::ffi::*;
 use crate::link::Link;
 use crate::rumble::Rumble;
@@ -23,13 +23,20 @@ enum PixelFormat {
 /// A host option, not a core one, for a core that asks for its picture to be turned. `native` draws
 /// the picture as the core made it, for a handheld held on its side as the console was. `off` turns
 /// it upright, with bars at its sides. Until it is set, a core that asks is told slot can't turn a
-/// picture, and one that can then turns its own.
+/// picture, and one that can then turns its own. `left` and `right` are for a handheld that is
+/// always turned that way, counter-clockwise or clockwise: a game made for the other way is drawn
+/// half way round, and the directions go with how the handheld is held.
 pub const HANDHELD_TURN_OPTION: &str = "slot_handheld_turn";
+
+/// A host option: `on` draws the picture half way round, for a core that turns its own pictures.
+pub const HALF_TURN_OPTION: &str = "slot_half_turn";
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 enum Held {
     Upright,
     Native,
+    Left,
+    Right,
 }
 
 struct Host {
@@ -39,6 +46,7 @@ struct Host {
     held: Option<Held>,
     /// Quarter turns anticlockwise the core asked for its picture to be drawn at.
     rotation: u32,
+    half_turn: bool,
     format: PixelFormat,
     audio: Vec<i16>,
     inputs: [u16; 2],
@@ -339,8 +347,10 @@ unsafe extern "C" fn video_refresh(
         return;
     }
     with_host(|h| {
-        if h.held == Some(Held::Upright) && h.rotation != 0 {
-            draw_turned(h, data as *const u8, width as usize, height as usize, pitch);
+        let turns = picture_turns(h);
+        if turns != 0 {
+            let (fw, fh) = (width as usize, height as usize);
+            draw_turned(h, turns, data as *const u8, fw, fh, pitch);
             return;
         }
         let (bw, bh) = (h.size.0 as usize, h.size.1 as usize);
@@ -399,21 +409,37 @@ unsafe fn frame_pixel(format: PixelFormat, row: *const u8, x: usize) -> [u8; 4] 
     }
 }
 
-/// Draw a frame turned as many quarters anticlockwise as the core asked, centred in the buffer.
-unsafe fn draw_turned(h: &mut Host, data: *const u8, fw: usize, fh: usize, pitch: usize) {
-    let (bw, bh) = (h.size.0 as usize, h.size.1 as usize);
-    let (dw, dh) = if h.rotation % 2 == 1 {
-        (fh, fw)
-    } else {
-        (fw, fh)
+/// How many quarters anticlockwise the picture is drawn at. A handheld turned to the left already
+/// gives it one, and one turned to the right three.
+fn picture_turns(h: &Host) -> u32 {
+    let sideways = h.rotation % 2 == 1;
+    let turns = match h.held {
+        Some(Held::Upright) => h.rotation,
+        Some(Held::Left) if sideways => h.rotation + 3,
+        Some(Held::Right) if sideways => h.rotation + 1,
+        _ => 0,
     };
+    (turns + if h.half_turn { 2 } else { 0 }) % 4
+}
+
+/// Draw a frame turned `turns` quarters anticlockwise, centred in the buffer.
+unsafe fn draw_turned(
+    h: &mut Host,
+    turns: u32,
+    data: *const u8,
+    fw: usize,
+    fh: usize,
+    pitch: usize,
+) {
+    let (bw, bh) = (h.size.0 as usize, h.size.1 as usize);
+    let (dw, dh) = if turns % 2 == 1 { (fh, fw) } else { (fw, fh) };
     let (cols, rows) = (dw.min(bw), dh.min(bh));
     let (ox, oy) = ((bw - cols) / 2, (bh - rows) / 2);
     h.shown = (cols as u32, rows as u32);
     h.video.fill(0);
     for dy in 0..rows {
         for dx in 0..cols {
-            let (sx, sy) = match h.rotation {
+            let (sx, sy) = match turns {
                 1 => (fw - 1 - dy, dx),
                 2 => (fw - 1 - dx, fh - 1 - dy),
                 _ => (dy, fh - 1 - dx),
@@ -429,10 +455,13 @@ unsafe fn draw_turned(h: &mut Host, data: *const u8, fw: usize, fh: usize, pitch
 /// directions the same way, which suits an upright picture. Played on its side, the directions are
 /// turned back first, so that the pad goes with the picture as it is drawn.
 fn held_pad(h: &Host, input: u16) -> u16 {
-    match h.held {
-        Some(Held::Native) => (0..h.rotation).fold(input, |pad, _| turned_pad(pad)),
-        _ => input,
-    }
+    let turns = match h.held {
+        Some(Held::Left) if h.rotation % 2 == 1 => 1,
+        Some(Held::Right) if h.rotation % 2 == 1 => 3,
+        Some(Held::Upright) | None => 0,
+        Some(_) => h.rotation,
+    };
+    (0..turns).fold(input, |pad, _| turned_pad(pad))
 }
 
 fn turned_pad(input: u16) -> u16 {
@@ -540,8 +569,14 @@ impl LibretroCore {
         if key == HANDHELD_TURN_OPTION {
             self.host.held = Some(match value {
                 "native" => Held::Native,
+                "left" => Held::Left,
+                "right" => Held::Right,
                 _ => Held::Upright,
             });
+            return;
+        }
+        if key == HALF_TURN_OPTION {
+            self.host.half_turn = value == "on";
             return;
         }
         if !self.host.declared.is_empty() {
@@ -598,6 +633,7 @@ impl LibretroCore {
             shown: (GBA_W, GBA_H),
             held: None,
             rotation: 0,
+            half_turn: false,
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],
@@ -762,6 +798,10 @@ impl RetroCore for LibretroCore {
     fn lcd_icons(&self) -> u8 {
         match (self.loaded, self.api.lcd_icons) {
             (true, Some(icons)) => unsafe { icons() },
+            (true, None) => match self.host.held {
+                Some(held) if held != Held::Upright && self.host.rotation % 2 == 1 => LCD_VERTICAL,
+                _ => 0,
+            },
             _ => 0,
         }
     }
@@ -878,6 +918,7 @@ mod tests {
             shown: (GBA_W, GBA_H),
             held: None,
             rotation: 0,
+            half_turn: false,
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],
@@ -940,6 +981,26 @@ mod tests {
             let (rows, pad) = turned(Some(Held::Native), rotation, right | a);
             assert_eq!(rows, [[1, 2, 3], [4, 5, 6]]);
             assert_eq!(pad, seen | a, "{rotation}");
+        }
+    }
+
+    #[test]
+    fn a_handheld_always_turned_one_way_stands_every_sideways_game_up_that_way() {
+        let (up, right) = (ButtonMask::UP, ButtonMask::RIGHT);
+        let (down, left, a) = (ButtonMask::DOWN, ButtonMask::LEFT, ButtonMask::A);
+        let (as_made, half) = ([[1, 2, 3], [4, 5, 6]], [[6, 5, 4], [3, 2, 1]]);
+        for (held, rotation, picture, towards_up, towards_right) in [
+            (Held::Left, 1, as_made, right, down),
+            (Held::Left, 3, half, right, down),
+            (Held::Right, 3, as_made, left, up),
+            (Held::Right, 1, half, left, up),
+            (Held::Left, 0, as_made, up, right),
+            (Held::Right, 0, as_made, up, right),
+        ] {
+            let (rows, pad) = turned(Some(held), rotation, towards_up | a);
+            assert_eq!(rows, picture, "{held:?} {rotation}");
+            assert_eq!(pad, up | a, "{held:?} {rotation}");
+            assert_eq!(turned(Some(held), rotation, towards_right).1, right);
         }
     }
 

@@ -87,6 +87,14 @@ impl ButtonMask {
             WsLayout::Horizontal => return self.wonderswan(),
             WsLayout::Upright => false,
             WsLayout::Sideways => true,
+            WsLayout::SidewaysLeft => {
+                return self
+                    .moved(&[(Self::A, Self::L), (Self::B, Self::R)])
+                    .wonderswan_for(WsLayout::Sideways)
+            }
+            WsLayout::SidewaysRight => {
+                return self.half_turned().wonderswan_for(WsLayout::Sideways)
+            }
         };
         let mut out = self.0 & (Self::SELECT | Self::START);
         // Y pad is R2 (up), R (right), L2 (down), L (left) as the core sees it.
@@ -136,16 +144,45 @@ impl ButtonMask {
         ButtonMask(out)
     }
 
+    /// The D-pad and the face diamond, each turned half way round.
+    fn half_turned(self) -> ButtonMask {
+        self.moved(&[
+            (Self::UP, Self::DOWN),
+            (Self::DOWN, Self::UP),
+            (Self::LEFT, Self::RIGHT),
+            (Self::RIGHT, Self::LEFT),
+            (Self::X, Self::B),
+            (Self::B, Self::X),
+            (Self::Y, Self::A),
+            (Self::A, Self::Y),
+        ])
+    }
+
+    /// The face diamond of a handheld turned a quarter clockwise, named by where each button has
+    /// ended up: X is on the right, so it is A, and A is at the bottom, so it is B.
+    pub fn face_turned_right(self) -> ButtonMask {
+        self.moved(&[
+            (Self::X, Self::A),
+            (Self::A, Self::B),
+            (Self::B, Self::Y),
+            (Self::Y, Self::X),
+        ])
+    }
+
+    fn moved(self, moves: &[(u16, u16)]) -> ButtonMask {
+        let from = moves.iter().fold(0, |all, (from, _)| all | from);
+        ButtonMask(
+            moves
+                .iter()
+                .filter(|(from, _)| self.0 & from != 0)
+                .fold(self.0 & !from, |out, (_, to)| out | to),
+        )
+    }
+
     /// The Lynx's Option 1 on L1 and Option 2 on R1. Beetle Lynx has them the other way round,
     /// whatever it calls them.
     pub fn lynx(self) -> ButtonMask {
-        let mut out = self.0 & !(Self::L | Self::R);
-        for (from, to) in [(Self::L, Self::R), (Self::R, Self::L)] {
-            if self.0 & from != 0 {
-                out |= to;
-            }
-        }
-        ButtonMask(out)
+        self.moved(&[(Self::L, Self::R), (Self::R, Self::L)])
     }
 
     pub fn without_turbo(self) -> ButtonMask {
@@ -181,6 +218,11 @@ pub enum WsLayout {
     /// A vertical game shown sideways on a device turned 90 degrees
     /// counter-clockwise.
     Sideways,
+    /// The same, with START, SELECT, R1 and R2 as the X pad. The session reads those itself, which
+    /// leaves the console's A and B on the buttons of that name.
+    SidewaysLeft,
+    /// The same on a device turned 90 degrees clockwise, with the picture turned half way round.
+    SidewaysRight,
 }
 
 pub fn mask_for(core_takes_xy: bool, mask: ButtonMask, frame: u32) -> ButtonMask {
@@ -239,8 +281,9 @@ pub trait RetroCore: Send {
     fn frame_size(&self) -> (u32, u32) {
         self.video_size()
     }
-    /// The LCD icons a WonderSwan game has lit (port 0x15), 0 for any other core. A game lights
-    /// `LCD_VERTICAL` when it wants to be held on its side, as Klonoa does for some stages.
+    /// The LCD icons a WonderSwan game has lit (port 0x15). A game lights `LCD_VERTICAL` when it
+    /// wants to be held on its side, as Klonoa does for some stages. A core that asks for its
+    /// picture to be turned a quarter has it lit while the picture is left on its side.
     fn lcd_icons(&self) -> u8 {
         0
     }

@@ -10,6 +10,16 @@ pub struct Device {
     pub model: String,
 }
 
+/// Which way a handheld is always turned for a game made to be held on its side.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum Hold {
+    /// Counter-clockwise, as the Pocket Advance is: the D-pad stays in the left hand, and START and
+    /// SELECT, below it, come under the right thumb.
+    Left,
+    /// Clockwise, as the One35 is: it has a second D-pad on its right for this, under ABXY.
+    Right,
+}
+
 static DEVICE: OnceLock<Device> = OnceLock::new();
 
 pub fn set_device(device: Device) {
@@ -21,14 +31,38 @@ pub fn plate() -> (Maker, String) {
     DEVICE.get().map_or((Maker::Android, String::new()), of)
 }
 
-pub fn of(device: &Device) -> (Maker, String) {
+/// How the device slot runs on is held for a sideways game. Only the handhelds slot knows have a
+/// layout of their own for it.
+pub fn hold() -> Option<Hold> {
+    DEVICE.get().and_then(hold_of)
+}
+
+pub fn hold_of(device: &Device) -> Option<Hold> {
+    match known(device)? {
+        Known::PocketAdvance => Some(Hold::Left),
+        Known::One35 => Some(Hold::Right),
+    }
+}
+
+enum Known {
+    PocketAdvance,
+    One35,
+}
+
+fn known(device: &Device) -> Option<Known> {
     let said = format!("{} {} {}", device.manufacturer, device.brand, device.model).to_lowercase();
     let packed: String = said.chars().filter(|c| c.is_alphanumeric()).collect();
     if packed.contains("konkr") || packed.contains("pocketadvance") {
-        return (Maker::Konkr, String::new());
+        return Some(Known::PocketAdvance);
     }
-    if packed.contains("one35") {
-        return (Maker::Android, "MagicX One35".into());
+    packed.contains("one35").then_some(Known::One35)
+}
+
+pub fn of(device: &Device) -> (Maker, String) {
+    match known(device) {
+        Some(Known::PocketAdvance) => return (Maker::Konkr, String::new()),
+        Some(Known::One35) => return (Maker::Android, "MagicX One35".into()),
+        None => {}
     }
     let (maker, model) = (device.manufacturer.trim(), device.model.trim());
     let named = match model.to_lowercase().starts_with(&maker.to_lowercase()) {

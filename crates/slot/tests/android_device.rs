@@ -55,3 +55,17 @@ fn an_android_plate_prints_the_model_and_no_underlying_os() {
     assert!(all.contains("MODEL NO. AGB-001"), "{all}");
     assert!(!all.contains("BASEOS"), "{all}");
 }
+
+#[test]
+fn only_the_handhelds_slot_knows_have_a_way_to_be_turned() {
+    use slot::android_device::{hold_of, Hold};
+    let hold = |model: &str| {
+        hold_of(&Device {
+            model: model.into(),
+            ..Device::default()
+        })
+    };
+    assert_eq!(hold("Pocket ADVANCE"), Some(Hold::Left));
+    assert_eq!(hold("One 35"), Some(Hold::Right));
+    assert_eq!(hold("GP-1"), None);
+}
