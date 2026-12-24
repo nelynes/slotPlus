@@ -53,7 +53,7 @@ build() {
 android_stamp() {
 	echo "commit=$1"
 	echo "source=https://github.com/libretro/beetle-wswan-libretro/archive/$1.tar.gz"
-	echo "recipe=make platform=unix CC/CXX=ndk aarch64-linux-android31 -static-libstdc++"
+	echo "recipe=make platform=unix CC/CXX=ndk aarch64-linux-android31"
 	for p in "$here"/*.patch; do
 		echo "patch=$(basename "$p") sha256:$(sha256 "$p")"
 	done
@@ -73,7 +73,7 @@ build_android() {
 
 	make -C "$src" platform=unix \
 		CC="$bin/aarch64-linux-android31-clang" CXX="$bin/aarch64-linux-android31-clang++" \
-		AR="$bin/llvm-ar" LDFLAGS="-static-libstdc++" \
+		AR="$bin/llvm-ar" \
 		GIT_VERSION="$(printf %s "$commit" | cut -c1-7)" \
 		-j"$(getconf _NPROCESSORS_ONLN)" >/dev/null
 
