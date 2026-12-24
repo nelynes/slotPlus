@@ -68,6 +68,12 @@ pub const DMG_SHELL: Shell = shell([0x9a, 0x97, 0x8f], Finish::Solid);
 
 pub const DUAL_MODE_SHELL: Shell = shell([0x33, 0x30, 0x31], Finish::Solid);
 
+/// A WonderSwan Color cart: frosted clear plastic.
+pub const WS_COLOR_SHELL: Shell = shell([0x3a, 0x3a, 0x40], Finish::Translucent);
+
+/// An original WonderSwan cart: black.
+pub const WS_SHELL: Shell = shell([0x1e, 0x1e, 0x21], Finish::Solid);
+
 pub const GB_CLEAR_SHELL: Shell = shell([0x7c, 0x7a, 0x8a], Finish::Translucent);
 
 const GB_CODES: &[(&str, Shell)] = &[
@@ -103,6 +109,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         #[cfg(feature = "nds")]
         Platform::Nds => gba_shell_for(""),
         Platform::Gb | Platform::Gbc => gb_shell_for(&cart.rom),
+        Platform::Ws => ws_shell_for(&cart.rom),
     }
 }
 
@@ -119,6 +126,14 @@ pub fn indexed_shell(cart: &Cart) -> Option<Shell> {
         Platform::Nds => None,
         Platform::Gb | Platform::Gbc => slot_store::header_index::peek_gb_header(&cart.rom)
             .map(|h| gb_shell_from(h.as_ref(), &cart.rom)),
+        Platform::Ws => Some(ws_shell_for(&cart.rom)),
+    }
+}
+
+fn ws_shell_for(rom: &Path) -> Shell {
+    match rom.extension() {
+        Some(ext) if ext.eq_ignore_ascii_case("wsc") => WS_COLOR_SHELL,
+        _ => WS_SHELL,
     }
 }
 

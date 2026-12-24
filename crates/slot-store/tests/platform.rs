@@ -4,7 +4,7 @@ use slot_store::Platform;
 #[test]
 fn every_platform_has_a_directory() {
     let names: Vec<&str> = Platform::ALL.iter().map(|p| p.dir_name()).collect();
-    assert_eq!(names, vec!["GBA", "GBAV", "GBC", "GB"]);
+    assert_eq!(names, vec!["GBA", "GBAV", "GBC", "GB", "WS"]);
 }
 
 #[cfg(not(feature = "nds"))]
@@ -12,7 +12,13 @@ fn every_platform_has_a_directory() {
 fn every_platform_is_a_shelf_of_its_own() {
     assert_eq!(
         Platform::ALL,
-        [Platform::Gba, Platform::Gbav, Platform::Gbc, Platform::Gb]
+        [
+            Platform::Gba,
+            Platform::Gbav,
+            Platform::Gbc,
+            Platform::Gb,
+            Platform::Ws
+        ]
     );
     for (i, p) in Platform::ALL.iter().enumerate() {
         assert!(
@@ -35,10 +41,34 @@ fn each_platform_takes_only_its_own_extensions() {
 }
 
 #[test]
+fn a_wonderswan_shelf_takes_mono_and_color_games() {
+    use std::path::Path;
+    assert_eq!(Platform::Ws.name(), "WonderSwan");
+    assert!(Platform::Ws.accepts(Path::new("Gunpey.ws")));
+    assert!(Platform::Ws.accepts(Path::new("Gunpey EX.WSC")));
+    assert!(!Platform::Ws.accepts(Path::new("Tetris.gb")));
+    assert!(!Platform::Gba.accepts(Path::new("Gunpey.ws")));
+}
+
+#[test]
+fn a_platforms_buffer_holds_its_picture_and_a_wonderswans_either_way_up() {
+    for p in Platform::ALL {
+        #[cfg(feature = "nds")]
+        if p == Platform::Nds {
+            continue;
+        }
+        let ((w, h), (bw, bh)) = (p.picture(), p.buffer());
+        assert!(w <= bw && h <= bh, "{p:?}");
+    }
+    let ((w, h), (bw, bh)) = (Platform::Ws.picture(), Platform::Ws.buffer());
+    assert!(h <= bw && w <= bh);
+}
+
+#[test]
 fn gba_video_runs_on_gba_hardware() {
     assert_eq!(Platform::Gbav.hardware(), Platform::Gba);
     assert_eq!(Platform::Gbav.picture(), Platform::Gba.picture());
-    for p in [Platform::Gba, Platform::Gb, Platform::Gbc] {
+    for p in [Platform::Gba, Platform::Gb, Platform::Gbc, Platform::Ws] {
         assert_eq!(p.hardware(), p);
     }
 }
@@ -61,7 +91,8 @@ fn nds_is_a_platform_with_its_own_folder() {
             Platform::Gba,
             Platform::Gbav,
             Platform::Gbc,
-            Platform::Gb
+            Platform::Gb,
+            Platform::Ws
         ]
     );
 }

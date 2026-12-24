@@ -12,8 +12,6 @@ use crate::ffi::*;
 use crate::link::Link;
 use crate::rumble::Rumble;
 
-const VIDEO_BYTES: usize = (GBA_W * GBA_H * 4) as usize;
-
 static LIVE: AtomicBool = AtomicBool::new(false);
 
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -24,6 +22,8 @@ enum PixelFormat {
 
 struct Host {
     video: Vec<u8>,
+    size: (u32, u32),
+    shown: (u32, u32),
     format: PixelFormat,
     audio: Vec<i16>,
     inputs: [u16; 2],
@@ -310,16 +310,18 @@ unsafe extern "C" fn video_refresh(
         return;
     }
     with_host(|h| {
-        let cols = width.min(GBA_W) as usize;
-        let rows = height.min(GBA_H) as usize;
-        let ox = (GBA_W as usize - cols) / 2;
-        let oy = (GBA_H as usize - rows) / 2;
-        if cols != GBA_W as usize || rows != GBA_H as usize {
+        let (bw, bh) = (h.size.0 as usize, h.size.1 as usize);
+        let cols = (width as usize).min(bw);
+        let rows = (height as usize).min(bh);
+        let ox = (bw - cols) / 2;
+        let oy = (bh - rows) / 2;
+        h.shown = (cols as u32, rows as u32);
+        if cols != bw || rows != bh {
             h.video.fill(0);
         }
         for y in 0..rows {
             let src = (data as *const u8).add(y * pitch);
-            let row = ((y + oy) * GBA_W as usize + ox) * 4;
+            let row = ((y + oy) * bw + ox) * 4;
             match h.format {
                 PixelFormat::Xrgb8888 => {
                     ptr::copy_nonoverlapping(src, h.video.as_mut_ptr().add(row), cols * 4);
@@ -409,6 +411,13 @@ impl LibretroCore {
             .inspect_err(|_| LIVE.store(false, Ordering::SeqCst))
     }
 
+    /// Size the buffer the core's frames are centred in. Anything bigger is cropped.
+    pub fn set_video_size(&mut self, w: u32, h: u32) {
+        self.host.size = (w, h);
+        self.host.shown = (w, h);
+        self.host.video = vec![0; (w * h * 4) as usize];
+    }
+
     pub fn reported_system_dir(&self) -> String {
         self.host.system_dir.to_string_lossy().into_owned()
     }
@@ -471,7 +480,9 @@ impl LibretroCore {
             return Err(CoreError::Unsupported(format!("libretro api {version}")));
         }
         let mut host = Box::new(Host {
-            video: vec![0; VIDEO_BYTES],
+            video: vec![0; (GBA_W * GBA_H * 4) as usize],
+            size: (GBA_W, GBA_H),
+            shown: (GBA_W, GBA_H),
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],
@@ -625,6 +636,21 @@ impl RetroCore for LibretroCore {
         unsafe { report_audio_status(skip) };
     }
 
+    fn video_size(&self) -> (u32, u32) {
+        self.host.size
+    }
+
+    fn frame_size(&self) -> (u32, u32) {
+        self.host.shown
+    }
+
+    fn lcd_icons(&self) -> u8 {
+        match (self.loaded, self.api.lcd_icons) {
+            (true, Some(icons)) => unsafe { icons() },
+            _ => 0,
+        }
+    }
+
     fn video_xrgb8888(&self) -> &[u8] {
         &self.host.video
     }
@@ -732,7 +758,9 @@ mod tests {
 
     fn host_with(options: HashMap<String, CString>, options_dirty: bool) -> Box<Host> {
         Box::new(Host {
-            video: vec![0; VIDEO_BYTES],
+            video: vec![0; (GBA_W * GBA_H * 4) as usize],
+            size: (GBA_W, GBA_H),
+            shown: (GBA_W, GBA_H),
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],

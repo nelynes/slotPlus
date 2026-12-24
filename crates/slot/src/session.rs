@@ -3,8 +3,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use slot_input::{Action, Btn, Chord, Contexts, Entry, Gestures, Millis, Mod, RawEvent};
-use slot_retro::Rumble;
-use slot_store::Platform;
+use slot_retro::{Rumble, WsLayout, LCD_VERTICAL};
+use slot_store::{Core, Platform};
 use slot_ui::FfState;
 
 pub const RUMBLE_MIN_MS: Millis = 100;
@@ -31,6 +31,7 @@ pub struct Session {
     entries: Vec<Entry>,
     captured: Vec<Btn>,
     pad: Pad,
+    ws_vertical: bool,
     sent: u16,
     rewinding: bool,
     fast: bool,
@@ -62,6 +63,7 @@ impl Session {
             captured: Vec::new(),
             pad: Pad::default(),
             sent: 0,
+            ws_vertical: false,
             rewinding: false,
             fast: false,
             motor: 0,
@@ -299,11 +301,26 @@ impl Session {
         }
         if let Some(emu) = &self.emu {
             let mask = self.pad.mask(&self.app.controls());
+            let mask = match self.app.core() {
+                Core::Cygne => mask.wonderswan_for(self.ws_layout(emu)),
+                _ => mask,
+            };
             if trace() && mask.0 != self.sent {
                 eprintln!("slot: pad {:#06x}", mask.0);
             }
             self.sent = mask.0;
             emu.set_input(mask);
+        }
+    }
+
+    /// How a WonderSwan game is held. The cart says whether it was made to be held on its side, and
+    /// some games made to be held level turn for a stage and light the vertical icon.
+    fn ws_layout(&self, emu: &EmuHandle) -> WsLayout {
+        let vertical = self.ws_vertical || emu.lcd_icons() & LCD_VERTICAL != 0;
+        match (self.app.turned(), vertical) {
+            (true, _) => WsLayout::Upright,
+            (false, true) => WsLayout::Sideways,
+            (false, false) => WsLayout::Horizontal,
         }
     }
 
@@ -628,10 +645,12 @@ impl Session {
                 launch("core opened");
                 let sav = persist::read_sav(&root, platform, &stem);
                 launch("save read");
+                let ws_vertical = platform == Platform::Ws && slot_store::ws_vertical(&rom);
                 Loaded {
                     opened,
                     rom,
                     platform,
+                    ws_vertical,
                     player,
                     palette_live: palette.is_some(),
                     sav,
@@ -656,6 +675,7 @@ impl Session {
         };
         self.app.set_palette_live(loaded.palette_live);
         self.app.set_named_core(loaded.opened.named);
+        self.ws_vertical = loaded.ws_vertical;
         let ring = self.sink.ring();
         let sav = self.app.card_read("save", loaded.sav);
         let resume = self.app.card_read("resume", loaded.resume);
@@ -723,6 +743,7 @@ impl Session {
 struct Loaded {
     opened: Opened,
     rom: PathBuf,
+    ws_vertical: bool,
     platform: Platform,
     player: Option<u8>,
     palette_live: bool,

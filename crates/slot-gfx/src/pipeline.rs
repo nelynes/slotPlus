@@ -15,6 +15,8 @@ const FULL: [f32; 4] = [0.0, 0.0, OUT_W as f32, OUT_H as f32];
 
 pub struct GamePass {
     prog: gl::types::GLuint,
+    size: (u32, u32),
+    u_src: gl::types::GLint,
     game: [gl::types::GLuint; 2],
     at: usize,
     held: usize,
@@ -43,9 +45,8 @@ pub struct GamePass {
 impl GamePass {
     pub fn new() -> Result<Self, GfxError> {
         let prog = crate::shaders::program(RECT_VERT, GAME_FRAG)?;
-        let game = [0, 1].map(|_| {
-            crate::gl::texture(SRC_W, SRC_H, gl::NEAREST, gl::CLAMP_TO_EDGE, gl::BGRA, None)
-        });
+        let size = (SRC_W, SRC_H);
+        let game = game_textures(size);
         let paper = crate::gl::texture(
             1,
             1,
@@ -54,15 +55,11 @@ impl GamePass {
             crate::gl::gray_format(),
             Some(&[255]),
         );
-        let (u_rect, u_bright, u_uv, u_mode, u_paper_size, u_pic, u_fbo);
+        let (u_rect, u_bright, u_uv, u_mode, u_paper_size, u_pic, u_fbo, u_src);
         unsafe {
             gl::UseProgram(prog);
             gl::Uniform1i(crate::gl::uniform_location(prog, "u_game"), 0);
-            gl::Uniform2f(
-                crate::gl::uniform_location(prog, "u_src"),
-                SRC_W as f32,
-                SRC_H as f32,
-            );
+            u_src = crate::gl::uniform_location(prog, "u_src");
             gl::Uniform2f(
                 crate::gl::uniform_location(prog, "u_target"),
                 OUT_W as f32,
@@ -79,12 +76,14 @@ impl GamePass {
         }
         Ok(GamePass {
             prog,
+            size,
+            u_src,
             game,
             at: 0,
             held: 0,
             blend: FrameBlend::Off,
             lcd: Lcd::Gba,
-            ghost: Ghost::new()?,
+            ghost: Ghost::new(size)?,
             u_rect,
             u_bright,
             u_uv,
@@ -201,8 +200,27 @@ impl GamePass {
         self.src = rect;
     }
 
+    pub fn source_size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    /// Size the textures the core's frames go into.
+    pub fn set_source_size(&mut self, size: (u32, u32)) -> Result<(), GfxError> {
+        if size == self.size {
+            return Ok(());
+        }
+        let ghost = Ghost::new(size)?;
+        unsafe { gl::DeleteTextures(2, self.game.as_ptr()) };
+        self.game = game_textures(size);
+        self.ghost = ghost;
+        self.size = size;
+        self.held = 0;
+        Ok(())
+    }
+
     pub fn upload(&mut self, xrgb8888: &[u8], quad: &Quad) {
-        if xrgb8888.len() < (SRC_W * SRC_H * 4) as usize {
+        let (w, h) = self.size;
+        if xrgb8888.len() < (w * h * 4) as usize {
             return;
         }
         let last = self.game[self.at];
@@ -217,8 +235,8 @@ impl GamePass {
                 0,
                 0,
                 0,
-                SRC_W as i32,
-                SRC_H as i32,
+                w as i32,
+                h as i32,
                 gl::BGRA,
                 gl::UNSIGNED_BYTE,
                 xrgb8888.as_ptr() as *const std::ffi::c_void,
@@ -234,7 +252,7 @@ impl GamePass {
     pub fn draw(&self, quad: &Quad) {
         let src = match self.effect {
             ScreenEffect::Grid if self.layout == FULL => {
-                whole_scale_source(self.src, self.fbo_scale)
+                whole_scale_source(self.src, self.size, self.fbo_scale)
             }
             _ => self.src,
         };
@@ -243,14 +261,31 @@ impl GamePass {
             FrameBlend::Off => game,
             FrameBlend::Mix | FrameBlend::Ghosting => self.ghost.texture().unwrap_or(game),
         };
-        self.draw_source(shown, quad, src, self.layout);
+        self.draw_source(shown, quad, src, self.size, self.pic, self.layout);
     }
 
+    /// Draws a saved still, which is always `SRC_W` by `SRC_H`. One that isn't the size of the
+    /// game's own frames is shown whole: its picture may be standing up while the game's lies
+    /// level, or the other way round, and its own margins are already where they belong.
     pub fn draw_still(&self, tex: gl::types::GLuint, quad: &Quad) {
-        self.draw_source(tex, quad, self.src, self.layout);
+        let size = (SRC_W, SRC_H);
+        if self.size == size {
+            self.draw_source(tex, quad, self.src, size, self.pic, self.layout);
+        } else {
+            let (src, pic) = ([0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 1.0, 1.0]);
+            self.draw_source(tex, quad, src, size, pic, FULL);
+        }
     }
 
-    fn draw_source(&self, tex: gl::types::GLuint, quad: &Quad, src: [f32; 4], layout: [f32; 4]) {
+    fn draw_source(
+        &self,
+        tex: gl::types::GLuint,
+        quad: &Quad,
+        src: [f32; 4],
+        size: (u32, u32),
+        pic: [f32; 4],
+        layout: [f32; 4],
+    ) {
         let (x, y, w, h) = placed_in(self.frame(), layout);
         let bright = screen_brightness(self.power);
         // The footer covers the bottom of a full-frame picture. Keep the part that sat above
@@ -261,19 +296,14 @@ impl GamePass {
         }
         unsafe {
             gl::UseProgram(self.prog);
+            gl::Uniform2f(self.u_src, size.0 as f32, size.1 as f32);
             gl::Uniform4f(self.u_rect, x, y, w, h);
             gl::Uniform4f(self.u_uv, src[0], src[1], src[2], src[3]);
             gl::Uniform1f(self.u_bright, bright);
             gl::Uniform1f(self.u_mode, self.effect.mode());
             gl::Uniform1f(self.u_paper_size, self.paper_size);
             gl::Uniform2f(self.u_fbo, self.fbo_scale[0], self.fbo_scale[1]);
-            gl::Uniform4f(
-                self.u_pic,
-                self.pic[0],
-                self.pic[1],
-                self.pic[2],
-                self.pic[3],
-            );
+            gl::Uniform4f(self.u_pic, pic[0], pic[1], pic[2], pic[3]);
             gl::ActiveTexture(gl::TEXTURE1);
             gl::BindTexture(gl::TEXTURE_2D, self.paper);
             gl::ActiveTexture(gl::TEXTURE0);
@@ -283,6 +313,10 @@ impl GamePass {
     }
 }
 
+fn game_textures((w, h): (u32, u32)) -> [gl::types::GLuint; 2] {
+    [0, 1].map(|_| crate::gl::texture(w, h, gl::NEAREST, gl::CLAMP_TO_EDGE, gl::BGRA, None))
+}
+
 fn placed_in(frame: (f32, f32, f32, f32), layout: [f32; 4]) -> (f32, f32, f32, f32) {
     let (x, y, w, h) = frame;
     let [lx, ly, lw, lh] = layout;
@@ -290,9 +324,9 @@ fn placed_in(frame: (f32, f32, f32, f32), layout: [f32; 4]) -> (f32, f32, f32, f
     (lx + x * sx, ly + y * sy, w * sx, h * sy)
 }
 
-fn whole_scale_source(src: [f32; 4], fbo: [f32; 2]) -> [f32; 4] {
-    let (x, w) = whole_scale(src[0], src[2], SRC_W as f32, OUT_W as f32 * fbo[0]);
-    let (y, h) = whole_scale(src[1], src[3], SRC_H as f32, OUT_H as f32 * fbo[1]);
+fn whole_scale_source(src: [f32; 4], size: (u32, u32), fbo: [f32; 2]) -> [f32; 4] {
+    let (x, w) = whole_scale(src[0], src[2], size.0 as f32, OUT_W as f32 * fbo[0]);
+    let (y, h) = whole_scale(src[1], src[3], size.1 as f32, OUT_H as f32 * fbo[1]);
     [x, y, w, h]
 }
 

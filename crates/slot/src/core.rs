@@ -75,8 +75,9 @@ pub fn open_core(
         Some(core) => Opened { core, named: true },
         None => {
             report_missing(core, &paths);
+            let (w, h) = platform.buffer();
             Opened {
-                core: Box::new(MockCore::new()),
+                core: Box::new(MockCore::with_size(w, h)),
                 named: false,
             }
         }
@@ -149,6 +150,10 @@ fn open_named(
         }
         match LibretroCore::open_preset(path, &bios, &saves, init_options(core)) {
             Ok(mut opened) => {
+                let (w, h) = platform.buffer();
+                if opened.video_size() != (w, h) {
+                    opened.set_video_size(w, h);
+                }
                 apply_core_options(
                     &mut opened,
                     core,
@@ -177,8 +182,10 @@ pub fn palette_for(
     rom: &Path,
     link: Option<u8>,
 ) -> Option<GbColors> {
-    (link.is_none() && platform.hardware() != Platform::Gba && slot_store::gb::is_dmg_only(rom))
-        .then_some(chosen)
+    (link.is_none()
+        && matches!(platform, Platform::Gb | Platform::Gbc)
+        && slot_store::gb::is_dmg_only(rom))
+    .then_some(chosen)
 }
 
 fn report_missing(core: Core, paths: &[PathBuf]) {
@@ -211,6 +218,7 @@ pub fn colour_option(
                 "OFF"
             },
         )),
+        Core::Cygne => None,
         Core::Gpsp => Some((
             "gpsp_color_correction",
             if on { "enabled" } else { "disabled" },
@@ -250,19 +258,21 @@ pub fn sunlight_at(local_secs: i64) -> u8 {
     (SUNLIGHT_NOON * (360 - from_noon) / 360).max(0) as u8
 }
 
-pub fn blending_off(which: Core) -> (&'static str, &'static str) {
+pub fn blending_off(which: Core) -> Option<(&'static str, &'static str)> {
     match which {
-        Core::Mgba => ("mgba_interframe_blending", "OFF"),
-        Core::Gpsp => ("gpsp_frame_mixing", "disabled"),
-        Core::Gambatte => ("gambatte_mix_frames", "disabled"),
+        Core::Mgba => Some(("mgba_interframe_blending", "OFF")),
+        Core::Gpsp => Some(("gpsp_frame_mixing", "disabled")),
+        Core::Gambatte => Some(("gambatte_mix_frames", "disabled")),
+        Core::Cygne => None,
         #[cfg(feature = "nds")]
-        Core::Dsperate => ("dsperate_blending", "off"),
+        Core::Dsperate => Some(("dsperate_blending", "off")),
     }
 }
 
 pub fn apply_blending_off(core: &mut LibretroCore, which: Core) {
-    let (key, value) = blending_off(which);
-    core.set_option(key, value);
+    if let Some((key, value)) = blending_off(which) {
+        core.set_option(key, value);
+    }
 }
 
 pub fn apply_link_options(core: &mut LibretroCore, which: Core, player: u8) {
@@ -295,6 +305,14 @@ fn init_options(core: Core) -> &'static [(&'static str, &'static str)] {
     }
 }
 
+/// The prefix on a core's option keys. Cygne is built from beetle-wswan.
+fn option_prefix(which: Core) -> &'static str {
+    match which {
+        Core::Cygne => "wswan",
+        _ => which.as_str(),
+    }
+}
+
 pub fn apply_core_options(
     core: &mut LibretroCore,
     which: Core,
@@ -305,7 +323,11 @@ pub fn apply_core_options(
     palette: Option<GbColors>,
 ) {
     if which != Core::Gambatte {
-        core.set_option(&format!("{}_frameskip", which.as_str()), "auto");
+        core.set_option(&format!("{}_frameskip", option_prefix(which)), "auto");
+    }
+    if which == Core::Cygne {
+        // The session maps the buttons for each way up, so the core always reads the same map.
+        core.set_option("wswan_rotate_keymap", "disabled");
     }
     if which == Core::Mgba {
         core.set_option("mgba_sgb_borders", "OFF");
@@ -381,7 +403,7 @@ mod tests {
     fn gambatte_spells_blending_off_and_color_correction() {
         assert_eq!(
             blending_off(Core::Gambatte),
-            ("gambatte_mix_frames", "disabled")
+            Some(("gambatte_mix_frames", "disabled"))
         );
         assert_eq!(
             colour_option(Core::Gambatte, Platform::Gbc, true),
@@ -401,9 +423,13 @@ mod tests {
     fn each_core_spells_frame_blending_off_its_own_way() {
         assert_eq!(
             blending_off(Core::Mgba),
-            ("mgba_interframe_blending", "OFF")
+            Some(("mgba_interframe_blending", "OFF"))
         );
-        assert_eq!(blending_off(Core::Gpsp), ("gpsp_frame_mixing", "disabled"));
+        assert_eq!(
+            blending_off(Core::Gpsp),
+            Some(("gpsp_frame_mixing", "disabled"))
+        );
+        assert_eq!(blending_off(Core::Cygne), None);
     }
 
     #[test]

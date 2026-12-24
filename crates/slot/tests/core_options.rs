@@ -366,7 +366,9 @@ fn the_blending_off_slot_sets_is_one_the_core_declares() {
         slot::core::apply_core_options(&mut core, which, platform, "auto", false, false, None);
         slot::core::apply_blending_off(&mut core, which);
         every_option_is_one_the_core_has(&core, &format!("{} blending off", which.as_str()));
-        let (key, value) = slot::core::blending_off(which);
+        let Some((key, value)) = slot::core::blending_off(which) else {
+            continue;
+        };
         assert!(
             core.options().iter().any(|(k, v)| k == key && v == value),
             "{} was never told {key}={value}",
@@ -397,11 +399,10 @@ fn both_cores_declare_a_frame_blending_option() {
 }
 
 fn test_platform(which: Core) -> Platform {
-    if which.runs(Platform::Gba) {
-        Platform::Gba
-    } else {
-        Platform::Gb
-    }
+    Platform::ALL
+        .into_iter()
+        .find(|p| which.runs(*p))
+        .expect("every core runs something")
 }
 
 #[test]

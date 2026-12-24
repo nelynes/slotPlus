@@ -36,7 +36,7 @@ struct Target {
     same_top: bool,
 }
 
-const FLAT_OVERLAYS: [&str; 3] = ["GBA", "GB", "GBC"];
+const FLAT_OVERLAYS: [&str; 4] = ["GBA", "GB", "GBC", "WS"];
 
 pub fn resource(root: &Path, req: Request) -> Reply {
     let name = req.path[1].clone();

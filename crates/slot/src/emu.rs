@@ -91,6 +91,7 @@ enum Cmd {
 
 struct Shared {
     input: AtomicU16,
+    lcd_icons: AtomicU8,
     touch: AtomicU32,
     lid: AtomicBool,
     speed: AtomicU8,
@@ -195,6 +196,7 @@ impl EmuHandle {
         let frames = Frames::new((w * h * 4) as usize);
         let shared = Arc::new(Shared {
             input: AtomicU16::new(0),
+            lcd_icons: AtomicU8::new(0),
             touch: AtomicU32::new(touch::pack(None)),
             lid: AtomicBool::new(false),
             speed: AtomicU8::new(Speed::Paused as u8),
@@ -358,6 +360,11 @@ impl EmuHandle {
 
     pub fn set_lid(&self, shut: bool) {
         self.shared.lid.store(shut, Ordering::Relaxed);
+    }
+
+    /// The LCD icons a WonderSwan game has lit.
+    pub fn lcd_icons(&self) -> u8 {
+        self.shared.lcd_icons.load(Ordering::Relaxed)
     }
 
     pub fn input(&self) -> ButtonMask {
@@ -557,6 +564,44 @@ impl Drop for EmuHandle {
     }
 }
 
+/// The fastest a core can refresh and still be run one frame a present, its sound stretched to fit.
+const ONE_A_PRESENT_FPS: f64 = 65.0;
+
+/// The core frames a present is owed at normal speed: one, or for a WonderSwan game at 75 frames
+/// a second one or two, so that it runs at its own speed.
+struct Pace {
+    per_present: f64,
+    carry: f64,
+}
+
+impl Pace {
+    fn of(fps: f64) -> Pace {
+        Pace {
+            per_present: match fps > ONE_A_PRESENT_FPS {
+                true => fps * PRESENT.as_secs_f64(),
+                false => 1.0,
+            },
+            carry: 0.0,
+        }
+    }
+
+    fn take(&mut self) -> u32 {
+        self.carry += self.per_present;
+        let whole = self.carry.floor();
+        self.carry -= whole;
+        whole as u32
+    }
+
+    /// How far to stretch the sound of `ran` frames that cover `span` presents. At normal speed it
+    /// is the same for every present, whether it ran one frame or two, so the pitch holds still.
+    fn stretch(&self, speed: Speed, span: u32, ran: u32) -> f64 {
+        match speed {
+            Speed::Normal => 1.0 / self.per_present,
+            _ => f64::from(span) / f64::from(ran),
+        }
+    }
+}
+
 struct Worker {
     frames: Arc<Frames>,
     shared: Arc<Shared>,
@@ -661,6 +706,7 @@ impl Worker {
         let mut cable_wait = Duration::ZERO;
         let mut ff = (0u32, 0u32, Duration::ZERO, Instant::now());
         let mut owed = 0u32;
+        let mut pace = Pace::of(av.fps);
         while !self.shared.stop.load(Ordering::Relaxed) {
             for cmd in self.cmds.try_iter() {
                 self.apply(cmd, core.as_mut(), &mut transport, &mut cable, &link);
@@ -737,8 +783,8 @@ impl Worker {
             let mut span = 1u32;
             let ceiling = match speed {
                 Speed::Paused => 0,
-                Speed::Normal if lock => due,
-                Speed::Normal => 1,
+                Speed::Normal if lock => (0..due).map(|_| pace.take()).sum(),
+                Speed::Normal => pace.take(),
                 Speed::Fast => {
                     owed += self.shared.fast_quarters.load(Ordering::Relaxed);
                     let whole = owed / 4;
@@ -756,7 +802,7 @@ impl Worker {
                     }
                     core.set_frame_skip(false);
                     core.run_frame(ButtonMask(0));
-                    self.publish(core.video_xrgb8888());
+                    self.publish(&*core);
                 }
                 self.shared
                     .rewind_fill
@@ -768,7 +814,7 @@ impl Worker {
                     span = cost.span(one, ceiling);
                 }
                 if lock && speed == Speed::Normal {
-                    span = ceiling;
+                    span = due.max(1);
                 }
                 let ceiling = match lock && speed == Speed::Normal {
                     true => ceiling,
@@ -878,7 +924,7 @@ impl Worker {
                     }
                 }
                 flush_outbound(&mut transport, &link);
-                self.publish(core.video_xrgb8888());
+                self.publish(&*core);
                 self.frame_done(served);
 
                 since_snapshot += 1;
@@ -908,7 +954,7 @@ impl Worker {
                     }
                     let base = if lock { scale } else { 1.0 };
                     resampler.set_ratio(
-                        drc_ratio(queued, target) * base * f64::from(span) / f64::from(ran),
+                        drc_ratio(queued, target) * base * pace.stretch(speed, span, ran),
                     );
                     resampler.process(&audio, &mut out);
                     crate::audio::volume::apply(
@@ -1015,7 +1061,7 @@ impl Worker {
                     core.run_frame(ButtonMask(0));
                     core.set_frame_skip(false);
                     core.run_frame(ButtonMask(0));
-                    self.publish(core.video_xrgb8888());
+                    self.publish(&*core);
                     let _ = core.take_audio();
                     if let Err(e) = core.unserialize(&state) {
                         eprintln!("slot: refresh: {e}");
@@ -1027,7 +1073,11 @@ impl Worker {
                 let _ = reply.send(core.save_ram());
             }
             Cmd::Thumb(reply) => {
-                let _ = reply.send(crate::thumb::png(core.video_xrgb8888()));
+                let _ = reply.send(crate::thumb::png_of(
+                    core.video_xrgb8888(),
+                    core.video_size(),
+                    core.frame_size(),
+                ));
             }
             Cmd::BeginLink(client_id, t) => {
                 self.shared.link_lost.store(false, Ordering::Relaxed);
@@ -1098,10 +1148,14 @@ impl Worker {
             .tick
     }
 
-    fn publish(&self, video: &[u8]) {
+    fn publish(&self, core: &dyn RetroCore) {
+        self.shared
+            .lcd_icons
+            .store(core.lcd_icons(), Ordering::Relaxed);
+        self.frames.set_shown(core.frame_size());
         let mut buf = self.frames.take_write();
         buf.clear();
-        buf.extend_from_slice(video);
+        buf.extend_from_slice(core.video_xrgb8888());
         self.frames
             .publish(buf, self.shared.cuts.load(Ordering::Relaxed));
         self.shared.published.fetch_add(1, Ordering::Relaxed);
@@ -1243,6 +1297,30 @@ fn drain_transport(transport: &mut dyn LinkChannel, link: &Link, cap: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_75_fps_core_runs_at_its_own_speed_and_makes_a_present_of_sound_a_present() {
+        let mut pace = Pace::of(75.47);
+        let (mut frames, mut sound) = (0, 0.0);
+        for _ in 0..6000 {
+            let ran = pace.take();
+            assert!((1..=2).contains(&ran));
+            frames += ran;
+            sound += f64::from(ran) * pace.stretch(Speed::Normal, 1, ran);
+        }
+        assert!((f64::from(frames) / 100.0 - 75.47).abs() < 0.05, "{frames}");
+        assert!((sound / 6000.0 - 1.0).abs() < 0.001, "{sound}");
+    }
+
+    #[test]
+    fn a_60_fps_core_runs_one_frame_a_present() {
+        for fps in [59.73, 60.0, 0.0] {
+            let mut pace = Pace::of(fps);
+            assert!((0..100).all(|_| pace.take() == 1));
+            assert_eq!(pace.stretch(Speed::Normal, 2, 2), 1.0);
+            assert_eq!(pace.stretch(Speed::Fast, 1, 4), 0.25);
+        }
+    }
     use slot_retro::LoopbackLink;
 
     const PANEL: Duration = Duration::from_micros(16_760);

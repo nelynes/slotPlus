@@ -7,20 +7,28 @@ pub enum Platform {
     Gb,
     Gbc,
     Gbav,
+    Ws,
     #[cfg(feature = "nds")]
     Nds,
 }
 
 impl Platform {
     #[cfg(not(feature = "nds"))]
-    pub const ALL: [Platform; 4] = [Platform::Gba, Platform::Gbav, Platform::Gbc, Platform::Gb];
-    #[cfg(feature = "nds")]
     pub const ALL: [Platform; 5] = [
+        Platform::Gba,
+        Platform::Gbav,
+        Platform::Gbc,
+        Platform::Gb,
+        Platform::Ws,
+    ];
+    #[cfg(feature = "nds")]
+    pub const ALL: [Platform; 6] = [
         Platform::Nds,
         Platform::Gba,
         Platform::Gbav,
         Platform::Gbc,
         Platform::Gb,
+        Platform::Ws,
     ];
 
     pub fn name(self) -> &'static str {
@@ -29,6 +37,7 @@ impl Platform {
             Platform::Gb => "Game Boy",
             Platform::Gbc => "Game Boy Color",
             Platform::Gbav => "Game Boy Advance Video",
+            Platform::Ws => "WonderSwan",
             #[cfg(feature = "nds")]
             Platform::Nds => "Nintendo DS",
         }
@@ -40,6 +49,7 @@ impl Platform {
             Platform::Gb => "GB",
             Platform::Gbc => "GBC",
             Platform::Gbav => "GBAV",
+            Platform::Ws => "WS",
             #[cfg(feature = "nds")]
             Platform::Nds => "NDS",
         }
@@ -56,6 +66,7 @@ impl Platform {
         match self {
             Platform::Gba | Platform::Gbav => &["gba"],
             Platform::Gb | Platform::Gbc => &["gb", "gbc"],
+            Platform::Ws => &["ws", "wsc"],
             #[cfg(feature = "nds")]
             Platform::Nds => &["nds"],
         }
@@ -65,8 +76,18 @@ impl Platform {
         match self {
             Platform::Gba | Platform::Gbav => (240, 160),
             Platform::Gb | Platform::Gbc => (160, 144),
+            Platform::Ws => (224, 144),
             #[cfg(feature = "nds")]
             Platform::Nds => (256, 192),
+        }
+    }
+
+    /// The buffer the core's picture is centred in. A WonderSwan game can be turned on its
+    /// side, so its buffer holds the picture either way up.
+    pub fn buffer(self) -> (u32, u32) {
+        match self {
+            Platform::Ws => (224, 224),
+            _ => (240, 160),
         }
     }
 

@@ -9,6 +9,7 @@ pub enum Mould {
     Gba,
     Notched,
     Rounded,
+    Ws,
     #[cfg(feature = "nds")]
     Ds,
 }
@@ -17,6 +18,8 @@ pub const GBA_CART_W: u32 = 360;
 pub const GBA_CART_H: u32 = 212;
 pub const GB_CART_W: u32 = 312;
 pub const GB_CART_H: u32 = 337;
+pub const WS_CART_W: u32 = 352;
+pub const WS_CART_H: u32 = 211;
 pub const BOARD_W: u32 = GBA_CART_W;
 pub const BOARD_H: u32 = GBA_CART_H;
 pub const SOCKET_W: u32 = 64;
@@ -39,6 +42,10 @@ pub const STICKER_H: u32 = 228;
 const GBA_CART_PNG: &[u8] = include_bytes!("../../../assets/gba_cart.png");
 const GB_CART_PNG: &[u8] = include_bytes!("../../../assets/gb_cart.png");
 const GBC_CART_PNG: &[u8] = include_bytes!("../../../assets/gbc_cart.png");
+const WS_CART_PNG: &[u8] = include_bytes!("../../../assets/ws_cart.png");
+const WS_DECAL_PNG: &[u8] = include_bytes!("../../../assets/ws_decal.png");
+const WS_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/ws_interior.png");
+const WS_BOARD_PNG: &[u8] = include_bytes!("../../../assets/ws_board.png");
 const GBA_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gba_interior.png");
 const GB_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gb_interior.png");
 const GBC_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gbc_interior.png");
@@ -140,6 +147,27 @@ pub fn gb_cart() -> &'static [u8] {
 pub fn gbc_cart() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
     load(GBC_CART_PNG, GB_CART_W, GB_CART_H, &P)
+}
+
+pub fn ws_cart() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(WS_CART_PNG, WS_CART_W, WS_CART_H, &P)
+}
+
+/// A WonderSwan cart's gold contacts, which keep their own colour whatever the plastic's is.
+pub fn ws_decal() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(WS_DECAL_PNG, WS_CART_W, WS_CART_H, &P)
+}
+
+pub fn ws_interior() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(WS_INTERIOR_PNG, WS_CART_W, WS_CART_H, &P)
+}
+
+pub fn ws_board() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    load(WS_BOARD_PNG, WS_CART_W, WS_CART_H, &P)
 }
 
 /// The inside of a GBA cart, from `assets/gba_interior.png`. Same size as the cart and
@@ -373,6 +401,8 @@ const GBC_SHELL_PNG: &[u8] = include_bytes!("../../../assets/gbc_neutral.png");
 const GBA_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gba_clear.png");
 const GB_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gb_neutral.png");
 const GBC_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gbc_clear.png");
+const WS_SHELL_PNG: &[u8] = include_bytes!("../../../assets/ws_neutral.png");
+const WS_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/ws_clear.png");
 
 /// The neutral shell asset for a mould, opaque or the separate clear one. The game's colour is
 /// blended onto it by the caller.
@@ -515,6 +545,8 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
     static GBA_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static GB_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static GBC_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static WS: OnceLock<Vec<u8>> = OnceLock::new();
+    static WS_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     let (bytes, w, h, slot) = match (mould, clear) {
         (Mould::Gba, false) => (GBA_SHELL_PNG, GBA_CART_W, GBA_CART_H, &GBA),
         (Mould::Notched, false) => (GB_SHELL_PNG, GB_CART_W, GB_CART_H, &GB),
@@ -522,6 +554,8 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Gba, true) => (GBA_CLEAR_PNG, GBA_CART_W, GBA_CART_H, &GBA_CLEAR),
         (Mould::Notched, true) => (GB_CLEAR_PNG, GB_CART_W, GB_CART_H, &GB_CLEAR),
         (Mould::Rounded, true) => (GBC_CLEAR_PNG, GB_CART_W, GB_CART_H, &GBC_CLEAR),
+        (Mould::Ws, false) => (WS_SHELL_PNG, WS_CART_W, WS_CART_H, &WS),
+        (Mould::Ws, true) => (WS_CLEAR_PNG, WS_CART_W, WS_CART_H, &WS_CLEAR),
         #[cfg(feature = "nds")]
         (Mould::Ds, _) => return ds_cart(),
     };

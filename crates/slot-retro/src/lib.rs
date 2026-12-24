@@ -14,7 +14,9 @@ mod mock;
 pub mod rtc;
 mod rumble;
 
-pub use core::{mask_for, AvInfo, ButtonMask, CoreError, RetroCore, GBA_H, GBA_W};
+pub use core::{
+    mask_for, AvInfo, ButtonMask, CoreError, RetroCore, WsLayout, GBA_H, GBA_W, LCD_VERTICAL,
+};
 pub use dsperate::{DsperateCore, DS_H, DS_W};
 pub use ffi::{NETPACKET_BROADCAST, NETPACKET_RELIABLE};
 pub use libretro::LibretroCore;

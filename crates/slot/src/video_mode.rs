@@ -50,6 +50,13 @@ pub fn picture_for(
     if platform == Platform::Nds {
         return (Sizing::Fit, WHOLE_TEXTURE);
     }
+    if platform == Platform::Ws {
+        let crop = centred(platform.picture(), platform.buffer());
+        return match mode {
+            VideoMode::Actual => (Sizing::Integer, crop),
+            VideoMode::Stretch => (Sizing::Panel, crop),
+        };
+    }
     let (w, h) = platform.picture();
     let x = SRC_W.saturating_sub(w) as f32 / 2.0 / SRC_W as f32;
     let y = SRC_H.saturating_sub(h) as f32 / 2.0 / SRC_H as f32;
@@ -65,4 +72,17 @@ pub fn picture_for(
         (VideoMode::Stretch, _, Stretch::Classic) => (Sizing::Band, window),
         (VideoMode::Stretch, _, Stretch::FullScreen) => (Sizing::Panel, crop),
     }
+}
+
+/// A picture standing on its side, as tall as the panel. A whole number of panel pixels a pixel
+/// would leave it less than half the panel's height on a 960x640 one.
+pub fn turned_picture(platform: Platform) -> (Sizing, [f32; 4]) {
+    let (w, h) = platform.picture();
+    (Sizing::Fit, centred((h, w), platform.buffer()))
+}
+
+/// Where a picture centred in a buffer is, as fractions of the buffer.
+pub fn centred((w, h): (u32, u32), (bw, bh): (u32, u32)) -> [f32; 4] {
+    let (bw, bh, w, h) = (bw as f32, bh as f32, w as f32, h as f32);
+    [(bw - w) / 2.0 / bw, (bh - h) / 2.0 / bh, w / bw, h / bh]
 }

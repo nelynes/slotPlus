@@ -699,6 +699,7 @@ pub struct App {
     link_player: Option<u8>,
     platform: Platform,
     named_core: bool,
+    frame_tall: bool,
     video_mode: VideoMode,
     link: Option<LinkSession>,
     sfx: Option<Sfx>,
@@ -717,7 +718,7 @@ pub struct App {
     seated_platform: Option<Platform>,
     pub romm: crate::romm::RommConf,
     quick_palette_faces: Option<[(TexId, u32, u32); 2]>,
-    quick_overlay_faces: [Option<[(TexId, u32, u32); 2]>; 4],
+    quick_overlay_faces: [Option<[(TexId, u32, u32); 2]>; 5],
     overlay_cache: std::sync::Mutex<Vec<OverlayScan>>,
     overlay_files: std::sync::Mutex<Vec<(Platform, std::time::Instant, Option<PathBuf>)>>,
     game_bezel: Option<TexId>,
@@ -1201,6 +1202,7 @@ impl App {
             link_player: None,
             platform: Platform::default(),
             named_core: false,
+            frame_tall: false,
             video_mode: VideoMode::default(),
             link: None,
             sfx: None,
@@ -1219,7 +1221,7 @@ impl App {
             seated_platform: None,
             romm: crate::romm::RommConf::default(),
             quick_palette_faces: None,
-            quick_overlay_faces: [None; 4],
+            quick_overlay_faces: [None; 5],
             overlay_cache: std::sync::Mutex::new(Vec::new()),
             overlay_files: std::sync::Mutex::new(Vec::new()),
             game_bezel: None,
@@ -2635,6 +2637,10 @@ impl App {
         if self.playing_platform().hardware() != Platform::Gba {
             hidden.extend([QuickRow::GameL, QuickRow::GameR]);
         }
+        if self.playing_platform() == Platform::Ws {
+            hidden.retain(|r| !matches!(r, QuickRow::GameL | QuickRow::GameR));
+            hidden.extend([QuickRow::Shader, QuickRow::ColourCorrection]);
+        }
         #[cfg(feature = "nds")]
         if self.playing_platform() == Platform::Nds {
             hidden.extend([QuickRow::Shader, QuickRow::ColourCorrection]);
@@ -2735,6 +2741,7 @@ impl App {
         let hardware = match self.playing_platform().hardware() {
             #[cfg(feature = "nds")]
             Platform::Nds => Platform::Gba,
+            Platform::Ws => Platform::Gba,
             p => p,
         };
         match (row, hardware) {
@@ -3388,6 +3395,12 @@ impl App {
         }
     }
 
+    pub fn set_ws_cart(&mut self, shadow: TexId, backing: TexId) {
+        for (_, shelf) in &mut self.shelves {
+            shelf.set_ws_cart(shadow, backing);
+        }
+    }
+
     pub fn set_cart_backing(&mut self, face: TexId) {
         for (_, shelf) in &mut self.shelves {
             shelf.set_backing(face);
@@ -3621,6 +3634,7 @@ impl App {
 
     pub fn set_platform(&mut self, platform: Platform) {
         self.platform = platform;
+        self.frame_tall = false;
     }
 
     pub fn set_named_core(&mut self, named: bool) {
@@ -3637,12 +3651,31 @@ impl App {
 
     fn picture(&self) -> (Sizing, [f32; 4]) {
         let platform = self.playing_platform();
+        if self.turned() {
+            return video_mode::turned_picture(platform);
+        }
         video_mode::picture_for(
             platform,
             self.video_mode,
             self.scale_of(platform),
             self.stretch_of(platform),
         )
+    }
+
+    /// Whether the picture the core last drew is taller than it is wide.
+    pub fn set_frame_shape(&mut self, (w, h): (u32, u32)) {
+        self.frame_tall = h > w;
+    }
+
+    /// A game whose picture is standing on its side: a WonderSwan game turned with SELECT, or
+    /// one made to be held that way.
+    pub fn turned(&self) -> bool {
+        self.frame_tall && self.playing_platform() == Platform::Ws
+    }
+
+    /// The size of the frames the game's core draws.
+    pub fn source_size(&self) -> (u32, u32) {
+        self.playing_platform().buffer()
     }
 
     fn scale_of(&self, platform: Platform) -> Scale {
@@ -3671,6 +3704,7 @@ impl App {
         }
         let picture = match source == WHOLE_TEXTURE {
             true => (slot_gfx::SRC_W, slot_gfx::SRC_H),
+            false if self.turned() => (platform.picture().1, platform.picture().0),
             false => platform.picture(),
         };
         slot_gfx::game_layout(self.panel, picture, sizing)
@@ -4059,8 +4093,12 @@ impl App {
     }
 
     pub fn picture_rect(&self) -> [f32; 4] {
-        let (w, h) = self.platform.picture();
-        let (sw, sh) = (slot_gfx::SRC_W as f32, slot_gfx::SRC_H as f32);
+        let (w, h) = match self.turned() {
+            true => (self.platform.picture().1, self.platform.picture().0),
+            false => self.platform.picture(),
+        };
+        let (sw, sh) = self.platform.buffer();
+        let (sw, sh) = (sw as f32, sh as f32);
         let (x, y) = ((sw - w as f32) / 2.0, (sh - h as f32) / 2.0);
         [x / sw, y / sh, (x + w as f32) / sw, (y + h as f32) / sh]
     }
@@ -4240,7 +4278,7 @@ impl App {
 
     pub fn screen_shader(&self) -> Shader {
         match self.playing_platform() {
-            Platform::Gba | Platform::Gbav => Shader::Lcd3x,
+            Platform::Gba | Platform::Gbav | Platform::Ws => Shader::Lcd3x,
             #[cfg(feature = "nds")]
             Platform::Nds => Shader::Off,
             Platform::Gb | Platform::Gbc => Shader::Simpletex,
@@ -4251,6 +4289,8 @@ impl App {
         use slot_gfx::ScreenEffect;
         match self.screen_shader() {
             Shader::Off => ScreenEffect::None,
+            // Turned upright the picture is not a whole number of panel pixels a pixel.
+            Shader::Lcd3x if self.turned() => ScreenEffect::LcdGrid,
             Shader::Lcd3x => ScreenEffect::lcd_for(self.panel),
             Shader::Grid => ScreenEffect::Grid,
             Shader::Dot => ScreenEffect::Dot,
@@ -4270,6 +4310,7 @@ impl App {
     pub fn colour_correction_for(&self, platform: Platform) -> bool {
         match platform {
             Platform::Gba | Platform::Gbav => self.state.colour_correction_gba,
+            Platform::Ws => false,
             #[cfg(feature = "nds")]
             Platform::Nds => false,
             Platform::Gb => self.state.colour_correction_gb,
@@ -5358,6 +5399,7 @@ impl App {
         if action == Action::ColourCorrectionToggle {
             let row = match self.playing_platform() {
                 Platform::Gba | Platform::Gbav => QuickRow::GbaColourCorrection,
+                Platform::Ws => return true,
                 #[cfg(feature = "nds")]
                 Platform::Nds => return true,
                 Platform::Gb => QuickRow::GbColourCorrection,
@@ -9150,8 +9192,12 @@ impl App {
         };
         let seat =
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
+        let pair = Core::pair(cart.platform);
+        if cart.platform == Platform::Ws {
+            return;
+        }
         let now = self.now();
-        let mut picker = CorePicker::open(Core::pair(cart.platform), seat, now);
+        let mut picker = CorePicker::open(pair, seat, now);
         if self.core_faces_ready() {
             picker.start(now);
         }
@@ -14392,8 +14438,9 @@ pub fn overlay_slot(platform: Platform) -> usize {
         Platform::Gba | Platform::Gbav => 0,
         Platform::Gb => 1,
         Platform::Gbc => 2,
+        Platform::Ws => 3,
         #[cfg(feature = "nds")]
-        Platform::Nds => 3,
+        Platform::Nds => 4,
     }
 }
 

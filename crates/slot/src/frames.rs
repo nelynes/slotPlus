@@ -8,8 +8,12 @@ pub struct Frames {
     taken: AtomicU64,
 }
 
+/// A frame, what it cut from, and the size of the picture centred in it.
+type Ready = (Vec<u8>, u64, (u32, u32));
+
 struct Inner {
-    ready: Option<(Vec<u8>, u64)>,
+    ready: Option<Ready>,
+    shown: (u32, u32),
     spare: Vec<Vec<u8>>,
     allocated: usize,
 }
@@ -19,6 +23,7 @@ impl Frames {
         Arc::new(Frames {
             inner: Mutex::new(Inner {
                 ready: None,
+                shown: (0, 0),
                 spare: Vec::new(),
                 allocated: 0,
             }),
@@ -38,20 +43,27 @@ impl Frames {
         }
     }
 
+    /// The size of the picture in the frames published from now on.
+    pub fn set_shown(&self, shown: (u32, u32)) {
+        self.lock().shown = shown;
+    }
+
     pub fn publish(&self, buf: Vec<u8>, cut: u64) {
         let mut i = self.lock();
-        if let Some((dropped, _)) = i.ready.replace((buf, cut)) {
+        let shown = i.shown;
+        if let Some((dropped, ..)) = i.ready.replace((buf, cut, shown)) {
             i.spare.push(dropped);
         }
     }
 
     pub fn latest(self: &Arc<Self>) -> Option<FrameRef> {
-        let (buf, cut) = self.lock().ready.take()?;
+        let (buf, cut, shown) = self.lock().ready.take()?;
         self.taken.fetch_add(1, Ordering::Relaxed);
         Some(FrameRef {
             frames: self.clone(),
             buf,
             cut,
+            shown,
         })
     }
 
@@ -80,11 +92,16 @@ pub struct FrameRef {
     frames: Arc<Frames>,
     buf: Vec<u8>,
     cut: u64,
+    shown: (u32, u32),
 }
 
 impl FrameRef {
     pub fn cut(&self) -> u64 {
         self.cut
+    }
+
+    pub fn shown(&self) -> (u32, u32) {
+        self.shown
     }
 }
 

@@ -319,6 +319,17 @@ impl Compositor {
         self.game.set_source_rect(rect);
     }
 
+    /// Size the buffer `upload_game` takes. A size the GPU refuses leaves the last one in use.
+    pub fn set_source_size(&mut self, size: (u32, u32)) {
+        if let Err(e) = self.game.set_source_size(size) {
+            eprintln!("slot: game picture {}x{}: {e}", size.0, size.1);
+        }
+    }
+
+    pub fn source_size(&self) -> (u32, u32) {
+        self.game.source_size()
+    }
+
     pub fn set_shake(&mut self, dx: f32) {
         self.shake = dx;
     }

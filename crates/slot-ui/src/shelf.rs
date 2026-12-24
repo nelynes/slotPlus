@@ -1,6 +1,7 @@
 use slot_gfx::{Canvas, Draw, TexId, OUT_H, OUT_W};
 use slot_store::{Cart, Platform};
 
+use crate::bitmaps::Mould;
 use crate::board::{board_in, Placed};
 use crate::cart::{cart_box, label_rect, shelf_shape, CART_H, CART_W};
 use crate::hud::Millis;
@@ -42,6 +43,7 @@ pub fn box_size(platform: Platform) -> (u32, u32) {
         #[cfg(feature = "nds")]
         Platform::Nds => (318, 282),
         Platform::Gb | Platform::Gbc => (312, 277),
+        Platform::Ws => (318, 282),
     }
 }
 
@@ -71,9 +73,11 @@ pub struct Shelf {
     shadow: Option<TexId>,
     gb_shadow: Option<TexId>,
     gbc_shadow: Option<TexId>,
+    ws_shadow: Option<TexId>,
     backing: Option<TexId>,
     gb_backing: Option<TexId>,
     gbc_backing: Option<TexId>,
+    ws_backing: Option<TexId>,
     hearted: Vec<bool>,
     heart: Option<(TexId, f32, f32)>,
     ride: f32,
@@ -96,9 +100,11 @@ impl Shelf {
             shadow: None,
             gb_shadow: None,
             gbc_shadow: None,
+            ws_shadow: None,
             backing: None,
             gb_backing: None,
             gbc_backing: None,
+            ws_backing: None,
             ride: 0.0,
             vel: 0.0,
             held: None,
@@ -108,6 +114,16 @@ impl Shelf {
 
     fn shell(&self, i: usize) -> Option<GbShell> {
         self.carts.get(i).and_then(|c| shelf_shape(c).0)
+    }
+
+    /// The shape the shelf draws a cart in, from what the header index already knows.
+    fn mould(&self, i: usize) -> Mould {
+        match self.shell(i) {
+            Some(GbShell::Notched) => Mould::Notched,
+            Some(GbShell::Rounded) => Mould::Rounded,
+            None if self.carts.get(i).map(|c| c.platform) == Some(Platform::Ws) => Mould::Ws,
+            None => Mould::Gba,
+        }
     }
 
     fn clear(&self, i: usize) -> bool {
@@ -152,9 +168,11 @@ impl Shelf {
             shadow: self.shadow,
             gb_shadow: self.gb_shadow,
             gbc_shadow: self.gbc_shadow,
+            ws_shadow: self.ws_shadow,
             backing: self.backing,
             gb_backing: self.gb_backing,
             gbc_backing: self.gbc_backing,
+            ws_backing: self.ws_backing,
             heart: self.heart,
             ..Shelf::new(Vec::new())
         }
@@ -220,6 +238,11 @@ impl Shelf {
 
     pub fn set_backing(&mut self, face: TexId) {
         self.backing = Some(face);
+    }
+
+    pub fn set_ws_cart(&mut self, shadow: TexId, backing: TexId) {
+        self.ws_shadow = Some(shadow);
+        self.ws_backing = Some(backing);
     }
 
     pub fn set_gb_backing(&mut self, shell: GbShell, face: TexId) {
@@ -299,10 +322,11 @@ impl Shelf {
     }
 
     fn backing_of(&self, i: usize) -> Option<TexId> {
-        match self.shell(i) {
-            None => self.backing,
-            Some(GbShell::Notched) => self.gb_backing,
-            Some(GbShell::Rounded) => self.gbc_backing,
+        match self.mould(i) {
+            Mould::Notched => self.gb_backing,
+            Mould::Rounded => self.gbc_backing,
+            Mould::Ws => self.ws_backing,
+            _ => self.backing,
         }
     }
 
@@ -478,6 +502,7 @@ impl Shelf {
     fn slot_width(&self, slot: i32) -> (f32, bool) {
         match self.cart_at_offset(slot).map(|i| self.carts[i].platform) {
             Some(Platform::Gba | Platform::Gbav) | None => (CART_W as f32, true),
+            Some(Platform::Ws) => (cart_box(Platform::Ws).0 as f32, true),
             Some(p) => (cart_box(p).0 as f32, false),
         }
     }
@@ -709,10 +734,11 @@ impl Shelf {
                 continue;
             }
             if alpha < 1.0 && !is_ds(cart.platform) {
-                let backing = match self.shell(i) {
-                    None => self.shadow,
-                    Some(GbShell::Notched) => self.gb_shadow,
-                    Some(GbShell::Rounded) => self.gbc_shadow,
+                let backing = match self.mould(i) {
+                    Mould::Notched => self.gb_shadow,
+                    Mould::Rounded => self.gbc_shadow,
+                    Mould::Ws => self.ws_shadow,
+                    _ => self.shadow,
                 };
                 if let Some(tex) = backing {
                     out.push(Draw::Tex {
@@ -727,7 +753,7 @@ impl Shelf {
             }
             self.layers(i, [x, y, w, h], alpha * dim, out);
             if let (Some(true), Some((tex, sw, sh))) = (self.hearted.get(i), self.heart) {
-                let (lx, ly, lw, _) = label_rect(self.shell(i));
+                let (lx, ly, lw, _) = label_rect(self.mould(i));
                 out.push(Draw::Tex {
                     x: (x + (lx + lw) * w - sw - HEART_INSET).round(),
                     y: (y + ly * h + HEART_INSET).round(),

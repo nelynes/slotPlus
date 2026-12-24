@@ -6,10 +6,12 @@ use crate::art;
 use crate::bitmaps::{self, Mould};
 use crate::board::{BOARD_H, BOARD_W};
 use crate::shell::{shell_for, Finish, Shell};
-use crate::silhouette::{cart_mask, gb_cart_mask, GbShell};
+use crate::silhouette::{cart_mask, gb_cart_mask, ws_cart_mask, GbShell};
 use crate::text;
 
-pub use crate::bitmaps::{GBA_CART_H as CART_H, GBA_CART_W as CART_W, GB_CART_H, GB_CART_W};
+pub use crate::bitmaps::{
+    GBA_CART_H as CART_H, GBA_CART_W as CART_W, GB_CART_H, GB_CART_W, WS_CART_H, WS_CART_W,
+};
 
 /// The GBA cart's label box, as drawn in `assets/gba_neutral.png`: x 48..312, y 50..186
 /// of 360x212.
@@ -42,6 +44,12 @@ pub const GBC_LABEL_Y: u32 = 110;
 pub const GBC_LABEL_W: u32 = 223;
 pub const GBC_LABEL_H: u32 = 199;
 
+/// The WonderSwan cart's label box, as drawn in `assets/ws_neutral.png`.
+pub const WS_LABEL_X: u32 = 14;
+pub const WS_LABEL_Y: u32 = 30;
+pub const WS_LABEL_W: u32 = 324;
+pub const WS_LABEL_H: u32 = 131;
+
 const PAD: u32 = 10;
 const MAX_LINES: usize = 3;
 const MIN_PX: f32 = 10.0;
@@ -66,6 +74,7 @@ struct Spec {
 enum Shape {
     Gba,
     Gb(GbShell),
+    Ws,
     #[cfg(feature = "nds")]
     Ds,
 }
@@ -98,7 +107,7 @@ fn label_cover(s: &Spec, x: u32, y: u32) -> u32 {
 
 pub fn folder_gb_shell(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        Platform::Gba | Platform::Gbav => None,
+        Platform::Gba | Platform::Gbav | Platform::Ws => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
@@ -123,7 +132,7 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
     let shell = crate::shell::indexed_shell(cart);
     let outline = cart.shell.map(|c| c.outline);
     let shape = match (cart.platform, outline) {
-        (Platform::Gba | Platform::Gbav, _) => None,
+        (Platform::Gba | Platform::Gbav | Platform::Ws, _) => None,
         #[cfg(feature = "nds")]
         (Platform::Nds, _) => None,
         (_, Some(Outline::Notched)) => Some(GbShell::Notched),
@@ -139,7 +148,7 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
 
 pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        Platform::Gba | Platform::Gbav => None,
+        Platform::Gba | Platform::Gbav | Platform::Ws => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
@@ -153,11 +162,25 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
     }
 }
 
-pub fn label_rect(shell: Option<GbShell>) -> (f32, f32, f32, f32) {
-    let s = spec(match shell {
-        None => Shape::Gba,
-        Some(shell) => Shape::Gb(shell),
-    });
+/// The mould a cart is drawn from.
+pub fn mould_of(cart: &Cart) -> Mould {
+    shape_of(cart).mould()
+}
+
+/// A platform's mould when there is no cart to ask. A Game Boy or Game Boy Color pak is the same
+/// size either way, so both give the notched one.
+pub fn mould_for(platform: Platform) -> Mould {
+    match platform {
+        Platform::Gba | Platform::Gbav => Mould::Gba,
+        Platform::Gb | Platform::Gbc => Mould::Notched,
+        Platform::Ws => Mould::Ws,
+        #[cfg(feature = "nds")]
+        Platform::Nds => Mould::Ds,
+    }
+}
+
+pub fn label_rect(mould: Mould) -> (f32, f32, f32, f32) {
+    let s = spec(Shape::of(mould));
     let (x, y, w, h) = s.label;
     (
         x as f32 / s.w as f32,
@@ -167,10 +190,42 @@ pub fn label_rect(shell: Option<GbShell>) -> (f32, f32, f32, f32) {
     )
 }
 
+/// The label box on a cart's face, in the face's own pixels.
+pub fn label_well(cart: &Cart) -> [u32; 4] {
+    let (x, y, w, h) = spec(shape_of(cart)).label;
+    [x, y, w, h]
+}
+
+impl Shape {
+    fn of(mould: Mould) -> Shape {
+        match mould {
+            Mould::Gba => Shape::Gba,
+            Mould::Notched => Shape::Gb(GbShell::Notched),
+            Mould::Rounded => Shape::Gb(GbShell::Rounded),
+            Mould::Ws => Shape::Ws,
+            #[cfg(feature = "nds")]
+            Mould::Ds => Shape::Ds,
+        }
+    }
+
+    fn mould(&self) -> Mould {
+        match self {
+            Shape::Gba => Mould::Gba,
+            Shape::Gb(GbShell::Notched) => Mould::Notched,
+            Shape::Gb(GbShell::Rounded) => Mould::Rounded,
+            Shape::Ws => Mould::Ws,
+            #[cfg(feature = "nds")]
+            Shape::Ds => Mould::Ds,
+        }
+    }
+}
+
 fn shape_of(cart: &Cart) -> Shape {
-    #[cfg(feature = "nds")]
-    if cart.platform == Platform::Nds {
-        return Shape::Ds;
+    match cart.platform {
+        Platform::Ws => return Shape::Ws,
+        #[cfg(feature = "nds")]
+        Platform::Nds => return Shape::Ds,
+        _ => {}
     }
     match gb_shell_of(cart) {
         None => Shape::Gba,
@@ -207,6 +262,15 @@ fn spec(shape: Shape) -> Spec {
             },
             label_mask: None,
         },
+        Shape::Ws => Spec {
+            w: WS_CART_W,
+            h: WS_CART_H,
+            label: (WS_LABEL_X, WS_LABEL_Y, WS_LABEL_W, WS_LABEL_H),
+            mask: ws_cart_mask(),
+            mould: Mould::Ws,
+            paint: bitmaps::ws_cart(),
+            label_mask: None,
+        },
         #[cfg(feature = "nds")]
         Shape::Ds => Spec {
             w: bitmaps::DS_CART_W,
@@ -223,6 +287,7 @@ fn spec(shape: Shape) -> Spec {
 pub const SEATED_W: u32 = 240;
 const SEATED_H: u32 = 141;
 const GB_SEATED_H: u32 = 259;
+const WS_SEATED_H: u32 = (WS_CART_H * SEATED_W + WS_CART_W / 2) / WS_CART_W;
 
 pub fn seated_box(platform: Platform) -> (u32, u32) {
     match platform {
@@ -233,16 +298,12 @@ pub fn seated_box(platform: Platform) -> (u32, u32) {
             SEATED_H,
         ),
         Platform::Gb | Platform::Gbc => (SEATED_W, GB_SEATED_H),
+        Platform::Ws => (SEATED_W, WS_SEATED_H),
     }
 }
 
 pub fn cart_box(platform: Platform) -> (u32, u32) {
-    let s = spec(match platform {
-        Platform::Gba | Platform::Gbav => Shape::Gba,
-        #[cfg(feature = "nds")]
-        Platform::Nds => Shape::Ds,
-        Platform::Gb | Platform::Gbc => Shape::Gb(GbShell::Notched),
-    });
+    let s = spec(Shape::of(mould_for(platform)));
     (s.w, s.h)
 }
 
@@ -252,6 +313,10 @@ pub fn cart_shadow() -> CartFace {
 
 pub fn gb_cart_shadow(shell: GbShell) -> CartFace {
     shadow(GB_CART_W, GB_CART_H, gb_cart_mask(shell))
+}
+
+pub fn ws_cart_shadow() -> CartFace {
+    shadow(WS_CART_W, WS_CART_H, ws_cart_mask())
 }
 
 fn shadow(w: u32, h: u32, mask: &[u8]) -> CartFace {
@@ -283,6 +348,9 @@ pub fn shows_interior(cart: &Cart) -> bool {
 pub fn cart_interior(cart: &Cart) -> CartFace {
     let colour = shell_for(cart).colour;
     let (src, w, h, mask) = match gb_shell_of(cart) {
+        None if cart.platform == Platform::Ws => {
+            (bitmaps::ws_interior(), WS_CART_W, WS_CART_H, None)
+        }
         None => (bitmaps::gba_interior(), BOARD_W, BOARD_H, None),
         Some(shell) => {
             let s = spec(Shape::Gb(shell));
@@ -322,6 +390,22 @@ pub fn cart_backing(shell: Option<GbShell>) -> CartFace {
     gb_backing(bitmaps::gb_board(), shell)
 }
 
+/// The board a cart's own plastic is drawn over.
+pub fn cart_backing_of(cart: &Cart) -> CartFace {
+    match cart.platform {
+        Platform::Ws => ws_backing(),
+        _ => cart_backing(gb_shell_of(cart)),
+    }
+}
+
+pub fn ws_backing() -> CartFace {
+    CartFace {
+        rgba: bitmaps::ws_board().to_vec(),
+        w: WS_CART_W,
+        h: WS_CART_H,
+    }
+}
+
 pub fn gb_backing(board: &[u8], shell: GbShell) -> CartFace {
     let s = spec(Shape::Gb(shell));
     let mut face = CartFace {
@@ -341,7 +425,7 @@ pub fn label_size(cart: &Cart) -> (u32, u32) {
 pub fn bare_face(cart: &Cart) -> CartFace {
     let s = spec(shape_of(cart));
     let mut face = shell_face_of(&s, &shell_for(cart), true);
-    clip_to_silhouette(&s, &mut face);
+    finish(&s, &mut face);
     face
 }
 
@@ -373,7 +457,7 @@ fn handwritten(s: &Spec, cart: &Cart) -> Option<CartFace> {
     }
     let (mut face, written) = hand_parts(s, cart)?;
     paste_ink(s, &mut face, written.colour, &written.ink);
-    clip_to_silhouette(s, &mut face);
+    finish(s, &mut face);
     Some(face)
 }
 
@@ -400,7 +484,7 @@ pub fn hand_reveal(cart: &Cart, frames: u32) -> Option<HandReveal> {
         return None;
     }
     let (mut blank, written) = hand_parts(&s, cart)?;
-    clip_to_silhouette(&s, &mut blank);
+    finish(&s, &mut blank);
     let frames = crate::hand::reveal(&written, frames)
         .into_iter()
         .map(|(cov, pen)| (ink_rgba(written.colour, &cov), pen))
@@ -432,13 +516,31 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
         }
     };
     paste_label(&s, &mut face, &label);
-    clip_to_silhouette(&s, &mut face);
+    finish(&s, &mut face);
     face
+}
+
+fn finish(s: &Spec, face: &mut CartFace) {
+    if s.mould == Mould::Ws {
+        paste_decal(face, bitmaps::ws_decal());
+    }
+    clip_to_silhouette(s, face);
 }
 
 fn clip_to_silhouette(s: &Spec, face: &mut CartFace) {
     for (px, cover) in face.rgba.chunks_exact_mut(4).zip(s.mask) {
         px[3] = ((px[3] as u32 * *cover as u32 + 127) / 255) as u8;
+    }
+}
+
+/// Lay a decal over the face in its own colours, which the plastic's tint does not reach.
+fn paste_decal(face: &mut CartFace, decal: &[u8]) {
+    for (dst, src) in face.rgba.chunks_exact_mut(4).zip(decal.chunks_exact(4)) {
+        let a = u32::from(src[3]);
+        for c in 0..3 {
+            dst[c] = ((u32::from(src[c]) * a + u32::from(dst[c]) * (255 - a) + 127) / 255) as u8;
+        }
+        dst[3] = dst[3].max(src[3]);
     }
 }
 
@@ -487,14 +589,7 @@ fn shade_of(paint: &[u8], w: u32, h: u32, label: (u32, u32, u32, u32)) -> Vec<u3
 /// shoulder and the grey label box. `clear` makes the see-through variant, which is its own
 /// asset with a rim and a sheen. The game's colour is blended on by `overlay`.
 pub fn neutral_shell(mould: Mould, clear: bool) -> Vec<u8> {
-    let shape = match mould {
-        Mould::Gba => Shape::Gba,
-        Mould::Notched => Shape::Gb(GbShell::Notched),
-        Mould::Rounded => Shape::Gb(GbShell::Rounded),
-        #[cfg(feature = "nds")]
-        Mould::Ds => Shape::Ds,
-    };
-    let s = spec(shape);
+    let s = spec(Shape::of(mould));
     assert_eq!(
         s.paint.len(),
         (s.w * s.h * 4) as usize,
@@ -556,6 +651,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         Mould::Gba => "GAME BOY ADVANCE",
         Mould::Notched => "GAME BOY",
         Mould::Rounded => "GAME BOY COLOR",
+        Mould::Ws => "WonderSwan",
         #[cfg(feature = "nds")]
         Mould::Ds => return,
     };

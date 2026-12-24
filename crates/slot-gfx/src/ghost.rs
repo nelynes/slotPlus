@@ -1,4 +1,3 @@
-use crate::pipeline::{SRC_H, SRC_W};
 use crate::quad::Quad;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
@@ -33,6 +32,7 @@ fn keep(ms: f32) -> f32 {
 
 pub(crate) struct Ghost {
     prog: gl::types::GLuint,
+    size: (u32, u32),
     u_keep: gl::types::GLint,
     tex: [gl::types::GLuint; 2],
     fbo: [gl::types::GLuint; 2],
@@ -41,10 +41,17 @@ pub(crate) struct Ghost {
 }
 
 impl Ghost {
-    pub fn new() -> Result<Self, crate::surface::GfxError> {
+    pub fn new(size: (u32, u32)) -> Result<Self, crate::surface::GfxError> {
         let prog = crate::shaders::program(crate::shaders::BLIT_VERT, crate::shaders::GHOST_FRAG)?;
         let tex = [0, 1].map(|_| {
-            crate::gl::texture(SRC_W, SRC_H, gl::NEAREST, gl::CLAMP_TO_EDGE, gl::RGBA, None)
+            crate::gl::texture(
+                size.0,
+                size.1,
+                gl::NEAREST,
+                gl::CLAMP_TO_EDGE,
+                gl::RGBA,
+                None,
+            )
         });
         let mut fbo = [0; 2];
         unsafe {
@@ -74,6 +81,7 @@ impl Ghost {
         let u_keep = crate::gl::uniform_location(prog, "u_keep");
         Ok(Ghost {
             prog,
+            size,
             u_keep,
             tex,
             fbo,
@@ -109,7 +117,7 @@ impl Ghost {
             gl::GetIntegerv(gl::FRAMEBUFFER_BINDING, &mut fb);
             gl::GetIntegerv(gl::VIEWPORT, view.as_mut_ptr());
             gl::BindFramebuffer(gl::FRAMEBUFFER, self.fbo[next]);
-            gl::Viewport(0, 0, SRC_W as i32, SRC_H as i32);
+            gl::Viewport(0, 0, self.size.0 as i32, self.size.1 as i32);
             gl::UseProgram(self.prog);
             gl::Uniform2f(self.u_keep, keep[0], keep[1]);
             gl::ActiveTexture(gl::TEXTURE1);

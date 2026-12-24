@@ -305,7 +305,7 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 #[cfg(not(feature = "nds"))]
 #[test]
 fn the_core_list_has_three_entries() {
-    assert_eq!(Core::ALL.len(), 3);
+    assert_eq!(Core::ALL.len(), 4);
 }
 
 #[cfg(feature = "nds")]
@@ -324,4 +324,19 @@ fn nds_games_always_run_dsperate() {
     assert!(!Core::Dsperate.runs(Platform::Gba));
     assert!(!Core::Mgba.runs(Platform::Nds));
     assert_eq!(Core::parse("dsperate"), Some(Core::Dsperate));
+}
+
+#[test]
+fn wonderswan_games_always_run_cygne() {
+    let d = root_with(Some("x=mgba\n"));
+    for gb_core in [Core::Mgba, Core::Gambatte] {
+        assert_eq!(
+            core_for_platform(d.path(), "x", Platform::Ws, gb_core),
+            Core::Cygne
+        );
+    }
+    for core in Core::ALL {
+        assert_eq!(core.runs(Platform::Ws), core == Core::Cygne, "{core:?}");
+        assert!(core != Core::Cygne || !core.runs(Platform::Gba));
+    }
 }

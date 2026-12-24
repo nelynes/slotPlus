@@ -125,8 +125,8 @@ struct OverlaySync {
     full_bottom: Option<TexId>,
     shown: Option<ShownOverlay>,
     ds: Option<crate::overlay::DecodedOverlay>,
-    labels: [String; 4],
-    faces: [(Option<TexId>, Option<TexId>); 4],
+    labels: [String; 5],
+    faces: [(Option<TexId>, Option<TexId>); 5],
 }
 
 #[derive(Clone, Copy)]
@@ -781,6 +781,11 @@ impl Frontend {
         self.session
             .app_mut()
             .set_gb_cart_backings(notched, rounded);
+        let shadow = slot_ui::ws_cart_shadow();
+        let shadow = compositor.create_texture(shadow.w, shadow.h, &shadow.rgba);
+        let board = slot_ui::ws_backing();
+        let board = compositor.create_texture(board.w, board.h, &board.rgba);
+        self.session.app_mut().set_ws_cart(shadow, board);
         let slot = {
             let mut upload =
                 |bytes: &[u8]| compositor.create_texture(slot_ui::SLOT_W, slot_ui::SLOT_H, bytes);
@@ -1173,6 +1178,14 @@ impl Frontend {
         }
     }
 
+    fn lay_out_game(&self, compositor: &mut Compositor) {
+        let app = self.session.app();
+        compositor.set_source_size(app.source_size());
+        compositor.set_picture(app.picture_rect());
+        compositor.set_game_source_rect(app.source_rect());
+        compositor.set_game_layout(app.game_layout());
+    }
+
     fn picture_is(&mut self, picture: Picture, compositor: &mut Compositor) {
         if self.picture.replace(picture) != Some(picture) {
             compositor.cut_frame_blend();
@@ -1182,15 +1195,13 @@ impl Frontend {
     fn prepare(&mut self, compositor: &mut Compositor) -> bool {
         compositor.set_blue_light(self.session.app().blue_light());
         compositor.set_dim(self.session.app().dim());
-        compositor.set_picture(self.session.app().picture_rect());
         compositor.set_screen_effect(self.session.app().screen_effect());
         compositor.set_lcd(self.session.app().lcd());
         compositor.set_frame_blend(self.session.app().frame_blend());
         compositor.set_shake(self.session.app().screen_shake());
         compositor.set_screen_power(self.session.app().screen_power());
         compositor.set_screen_footer(self.session.app().screen_footer());
-        compositor.set_game_source_rect(self.session.app().source_rect());
-        compositor.set_game_layout(self.session.app().game_layout());
+        self.lay_out_game(compositor);
         compositor.set_placeholder_bezel(self.session.app().placeholder_bezel());
         self.grab_link_shot(compositor);
         compositor.begin_frame();
@@ -1200,7 +1211,8 @@ impl Frontend {
         }
         if let Some([r, g, b]) = self.session.app().blank_panel() {
             self.picture_is(Picture::Blank, compositor);
-            let px = (slot_gfx::SRC_W * slot_gfx::SRC_H) as usize;
+            let (w, h) = compositor.source_size();
+            let px = (w * h) as usize;
             compositor.upload_game(&[b, g, r, 0xff].repeat(px));
         } else if let Some(frame) = (!crate::ds_view::seated(&self.session))
             .then(|| self.session.frame())
@@ -1209,6 +1221,12 @@ impl Frontend {
             let launch = self.session.launches();
             self.picture_is(Picture::Game(launch, frame.cut()), compositor);
             compositor.upload_game(&frame);
+            let was = self.session.app().turned();
+            self.session.app_mut().set_frame_shape(frame.shown());
+            if self.session.app().turned() != was {
+                self.lay_out_game(compositor);
+                compositor.set_screen_effect(self.session.app().screen_effect());
+            }
             crate::latency::taken();
         }
         self.cart_faces.sync(self.session.app_mut(), compositor);
@@ -2131,6 +2149,7 @@ fn sync_overlay(app: &mut App, compositor: &mut Compositor, state: &mut OverlayS
         Console::Gba,
         Console::Gb,
         Console::Gbc,
+        Console::Ws,
         #[cfg(feature = "nds")]
         Console::Nds,
     ] {

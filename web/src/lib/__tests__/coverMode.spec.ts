@@ -11,6 +11,10 @@ describe('cart shape', () => {
     expect(cartAspect('GB')).toBeCloseTo(312 / 337, 6)
     expect(cartAspect('GBC')).toBeCloseTo(312 / 337, 6)
   })
+
+  it('is 352 by 211 for the WonderSwan folder', () => {
+    expect(cartAspect('WS')).toBeCloseTo(352 / 211, 6)
+  })
 })
 
 describe('pageSizeFor', () => {

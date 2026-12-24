@@ -26,6 +26,7 @@ impl Cart {
                     self.code = code;
                 }
             }
+            Platform::Ws => {}
             _ => {
                 if let Some(title) = crate::gb::title(&self.rom) {
                     self.title = title;

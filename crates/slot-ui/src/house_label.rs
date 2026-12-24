@@ -13,6 +13,9 @@ pub const H: u32 = 661;
 
 pub const GB_W: u32 = 1024;
 pub const GB_H: u32 = 901;
+/// The WonderSwan cart's label, a wider box than the GBA cart's.
+pub const WS_W: u32 = 1280;
+pub const WS_H: u32 = 518;
 #[cfg(feature = "nds")]
 pub const DS_W: u32 = 1024;
 #[cfg(feature = "nds")]
@@ -24,6 +27,7 @@ pub fn size(platform: Platform) -> (u32, u32) {
         #[cfg(feature = "nds")]
         Platform::Nds => (DS_W, DS_H),
         Platform::Gb | Platform::Gbc => (GB_W, GB_H),
+        Platform::Ws => (WS_W, WS_H),
     }
 }
 
@@ -183,6 +187,8 @@ impl Band {
 fn shown(lw: u32, lh: u32) -> (u32, u32, u32, u32) {
     let (ww, wh) = if (lw, lh) == (W, H) {
         (crate::cart::LABEL_W, crate::cart::LABEL_H)
+    } else if (lw, lh) == (WS_W, WS_H) {
+        (crate::cart::WS_LABEL_W, crate::cart::WS_LABEL_H)
     } else {
         (crate::cart::GB_LABEL_W, crate::cart::GB_LABEL_H)
     };

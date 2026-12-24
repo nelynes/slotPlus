@@ -1,15 +1,16 @@
 import type { LocationQueryRaw } from 'vue-router'
 
-export const PLATFORM_TAGS = ['GB', 'GBC', 'GBA', 'GBAV'] as const
+export const PLATFORM_TAGS = ['GB', 'GBC', 'GBA', 'GBAV', 'WS'] as const
 
 export const PLATFORM_NAMES: Record<string, string> = {
   GBA: 'Game Boy Advance',
   GBAV: 'Game Boy Advance Video',
   GB: 'Game Boy',
   GBC: 'Game Boy Color',
+  WS: 'WonderSwan',
 }
 
-export const HOME_TAGS = ['GB', 'GBC', 'GBA'] as const
+export const HOME_TAGS = ['GB', 'GBC', 'GBA', 'WS'] as const
 
 export const VIDEO_TAG = 'GBAV'
 export const VIDEO_HOME = 'GBA'
@@ -19,6 +20,8 @@ export function platformRoute(tag: string, query: LocationQueryRaw = {}) {
     ? { name: 'platform-video', params: { tag: VIDEO_HOME }, query }
     : { name: 'platform', params: { tag }, query }
 }
+
+export const NO_BIOS: readonly string[] = ['WS']
 
 export function biosFile(tag: string): string {
   return `${tag.toLowerCase()}_bios.bin`
