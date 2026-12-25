@@ -37,6 +37,13 @@ pub(super) struct Tear {
     film: Option<TexId>,
 }
 
+/// The play log's writes, numbered so that one overtaken by a later one is dropped.
+#[derive(Default)]
+pub(super) struct LogWrites {
+    issued: std::sync::atomic::AtomicU64,
+    written: std::sync::Mutex<u64>,
+}
+
 /// How high a card rises as it turns over.
 const FLIP_RISE: f32 = 30.0;
 
@@ -92,17 +99,15 @@ impl App {
     /// Write the play log off the main thread. Writes can't land out of order: a
     /// write older than the last one written is dropped.
     pub(super) fn save_play_log(&self) {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        use std::sync::Mutex;
-        static ISSUED: AtomicU64 = AtomicU64::new(0);
-        static WRITTEN: Mutex<u64> = Mutex::new(0);
+        use std::sync::atomic::Ordering;
         let Some(root) = self.root.clone() else {
             return;
         };
         let log = self.play_log.clone();
-        let n = ISSUED.fetch_add(1, Ordering::SeqCst) + 1;
+        let writes = self.log_writes.clone();
+        let n = writes.issued.fetch_add(1, Ordering::SeqCst) + 1;
         let write = move || {
-            let mut last = WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
+            let mut last = writes.written.lock().unwrap_or_else(|e| e.into_inner());
             if *last > n {
                 return;
             }

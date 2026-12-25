@@ -657,6 +657,7 @@ pub struct App {
     core_picker: Option<CorePicker>,
     /// How long each game has been played, when, and when its cart was last cleaned.
     play_log: slot_store::PlayLog,
+    log_writes: std::sync::Arc<life::LogWrites>,
     tear: Option<life::Tear>,
     /// Whether anything is drawing cart faces, so a tear can be shown at all.
     shows_tears: bool,
@@ -1214,6 +1215,7 @@ impl App {
             repair_faces: Vec::new(),
             core_picker: None,
             play_log: slot_store::PlayLog::default(),
+            log_writes: Default::default(),
             tear: None,
             shows_tears: false,
             wipe: None,
