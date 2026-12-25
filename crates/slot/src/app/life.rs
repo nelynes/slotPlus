@@ -264,7 +264,7 @@ impl App {
     /// True when a tear has started. The rip waits for the film, `set_tear_film`: until
     /// then the cart stays as it is, wrapped.
     pub(super) fn start_tear(&mut self, clean: bool) -> bool {
-        if self.tear.is_some() || !self.shows_tears || !self.state.clock_set {
+        if self.tear.is_some() || self.swapping() || !self.shows_tears || !self.state.clock_set {
             return false;
         }
         let Some(cart) = self.selected_cart().cloned() else {

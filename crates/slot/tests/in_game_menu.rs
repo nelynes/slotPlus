@@ -163,9 +163,9 @@ fn screenshots_is_hidden_until_a_shot_is_taken() {
     assert!(!a.in_game_hidden().contains(&QuickRow::Screenshots));
     let at = QuickRow::PLAY.iter().position(|r| *r == QuickRow::States);
     assert_eq!(
-        at.map(|i| QuickRow::PLAY[i + 1]),
-        Some(QuickRow::Screenshots),
-        "Screenshots does not follow States"
+        at.map(|i| [QuickRow::PLAY[i + 1], QuickRow::PLAY[i + 2]]),
+        Some([QuickRow::SwapCart, QuickRow::Screenshots]),
+        "Swap Cart and Screenshots do not follow States"
     );
 }
 

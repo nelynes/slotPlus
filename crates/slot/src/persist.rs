@@ -154,6 +154,29 @@ pub fn read_current_resume(
     ring.read_resume()
 }
 
+/// The picture of the resume state a game would open from on this core, as
+/// `read_current_resume` decides it (without moving anything aside): none when another
+/// core's is newer, or when the state has no picture.
+pub fn current_resume_thumb(
+    root: &Path,
+    platform: Platform,
+    core: Core,
+    stem: &str,
+) -> Option<PathBuf> {
+    let ring = StateRing::new(root, platform, core, stem);
+    let mine = ring.resume_written()?;
+    let newer = Core::ALL
+        .into_iter()
+        .filter(|c| *c != core && c.runs(platform))
+        .any(|c| {
+            StateRing::new(root, platform, c, stem)
+                .resume_written()
+                .and_then(|t| t.duration_since(mine).ok())
+                .is_some_and(|by| by > RESUME_NEWER_BY)
+        });
+    (!newer).then(|| ring.resume_thumb()).flatten()
+}
+
 /// Whether the card shows the game has been played: a save, or a state on any of its cores. A
 /// Pokémon mini's save is the core's own `.eep`, beside the systems' folders.
 pub fn has_save(root: &Path, platform: Platform, stem: &str) -> bool {

@@ -316,6 +316,8 @@ pub struct SlotState {
     pub wallpapers_given: bool,
     pub show_recents: bool,
     /// Shelf Life: a game never played comes in shrink wrap.
+    /// A double tap of MENU in a game opens States, rather than the cart switcher.
+    pub double_tap_states: bool,
     pub shrink_wrap: bool,
     /// Shelf Life: carts left on the shelf gather dust.
     pub dust: bool,
@@ -513,6 +515,7 @@ impl Default for SlotState {
             wallpaper_tint: WallpaperTint::Off,
             wallpapers_given: false,
             show_recents: false,
+            double_tap_states: false,
             shrink_wrap: true,
             dust: true,
             wear: true,
@@ -623,6 +626,10 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("wallpaper_tint={}\n", s.wallpaper_tint.key()));
     text.push_str(&format!("wallpapers_given={}\n", s.wallpapers_given as u8));
     text.push_str(&format!("show_recents={}\n", s.show_recents as u8));
+    text.push_str(&format!(
+        "double_tap_states={}\n",
+        s.double_tap_states as u8
+    ));
     text.push_str(&format!("shrink_wrap={}\n", s.shrink_wrap as u8));
     text.push_str(&format!("dust={}\n", s.dust as u8));
     text.push_str(&format!("wear={}\n", s.wear as u8));
@@ -689,6 +696,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut wallpaper = None;
     let mut wallpaper_tint = None;
     let mut show_recents = None;
+    let mut double_tap_states = None;
     let mut shrink_wrap = None;
     let mut dust = None;
     let mut wear = None;
@@ -737,6 +745,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "wallpaper" => wallpaper = Some(WallpaperPick::parse(value)),
             "wallpaper_tint" => wallpaper_tint = WallpaperTint::parse(value),
             "show_recents" => show_recents = flag(value),
+            "double_tap_states" => double_tap_states = flag(value),
             "shrink_wrap" => shrink_wrap = flag(value),
             "dust" => dust = flag(value),
             "wear" => wear = flag(value),
@@ -796,6 +805,7 @@ fn parse(text: &str) -> Option<SlotState> {
         wallpaper_tint: wallpaper_tint.unwrap_or(fallback.wallpaper_tint),
         wallpapers_given: wallpapers_given.unwrap_or(fallback.wallpapers_given),
         show_recents: show_recents.unwrap_or(fallback.show_recents),
+        double_tap_states: double_tap_states.unwrap_or(fallback.double_tap_states),
         shrink_wrap: shrink_wrap.unwrap_or(fallback.shrink_wrap),
         dust: dust.unwrap_or(fallback.dust),
         wear: wear.unwrap_or(fallback.wear),

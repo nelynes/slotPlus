@@ -343,6 +343,15 @@ impl Session {
                 },
             );
         }
+        // SELECT + Y spins the shelf to a cart picked at random.
+        entries.push(Entry {
+            chord: Chord {
+                modifier: Some(Mod::Select),
+                button: Btn::Y,
+            },
+            action: Action::PickForMe,
+            contexts: Contexts::SHELF,
+        });
         if self.app.repair_offered() {
             let chord = Chord {
                 modifier: Some(Mod::Select),
@@ -391,7 +400,7 @@ impl Session {
             actions.extend(self.gestures.feed(ev, now));
         }
         actions.extend(self.gestures.tick(now));
-        if !latched && self.app.in_game_menu().is_some() {
+        if !latched && (self.app.in_game_menu().is_some() || self.app.switcher_open()) {
             actions.extend(self.gestures.drop_ff_latch());
         }
         for action in actions {
@@ -503,7 +512,7 @@ impl Session {
         if trace() {
             eprintln!("slot: {action:?} in {:?}", self.app.phase());
         }
-        let menu_open = self.app.in_game_menu().is_some();
+        let menu_open = self.app.in_game_menu().is_some() || self.app.switcher_open();
         match action {
             Action::RewindStart if !menu_open => self.rewinding = true,
             Action::RewindStop => self.rewinding = false,
@@ -709,6 +718,7 @@ impl Session {
     fn held(&self) -> bool {
         self.app.game_menu_open()
             || self.app.in_game_menu().is_some()
+            || self.app.switcher_open()
             || self.app.repair_prompt()
             || self.app.shutting_down()
     }

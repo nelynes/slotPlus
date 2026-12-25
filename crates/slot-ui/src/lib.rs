@@ -142,9 +142,9 @@ pub use quick_menu::{
     picking_legend_faces, print_stop_legend, prompt_legends, quick_description_face,
     quick_label_face, quick_legend_faces, quick_pointer_face, quick_row_top, quick_row_top_at,
     quick_scroll, quick_value_face, quick_warning_value_face, quick_window, ra_refresh_legend,
-    repair_legends, studio_legend, update_legends, visible_rows, FacePair, MenuGround, QuickMenu,
-    QuickMenuFaces, QuickRow, QuickScroll, QuickValue, StudioGlyph, QUICK_EDGE, QUICK_LABEL_X,
-    QUICK_PITCH, QUICK_VISIBLE,
+    repair_legends, studio_legend, swap_legend_faces, update_legends, visible_rows, FacePair,
+    MenuGround, QuickMenu, QuickMenuFaces, QuickRow, QuickScroll, QuickValue, StudioGlyph,
+    QUICK_EDGE, QUICK_LABEL_X, QUICK_PITCH, QUICK_VISIBLE,
 };
 pub use rebuild::{headline_face, rebuild_count_face, rebuild_title_face, RebuildScreen};
 pub use receipt::{receipt_blank, receipt_blank_at, receipt_face, receipt_face_at, ReceiptText};

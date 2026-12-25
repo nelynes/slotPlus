@@ -1368,3 +1368,39 @@ fn restocking_keeps_the_faces_of_carts_that_stay() {
     assert_eq!(s.face(1), Some(TexId::from_raw(102)));
     assert_eq!(s.face(2), Some(TexId::from_raw(103)));
 }
+
+/// there's always one in front.
+#[test]
+fn the_reel_moves_the_row_smoothly_past_the_end_and_round() {
+    let mut s = shelf_with(5);
+    let spans = |s: &Shelf| {
+        let mut out = Vec::new();
+        s.draw_row(Canvas::FRAMED, None, 0.0, 0.0, 1.0, &mut out);
+        let mut xs: Vec<f32> = cart_spans(&out).iter().map(|(x0, _)| *x0).collect();
+        xs.sort_by(f32::total_cmp);
+        xs
+    };
+    s.set_reel(3.0);
+    let mut before = spans(&s);
+    let mut p = 3.0;
+    while p < 8.0 {
+        p += 0.05;
+        s.set_reel(p);
+        let now = spans(&s);
+        assert!(!now.is_empty(), "nothing drawn at {p}");
+        let last = before.iter().copied().fold(f32::MIN, f32::max);
+        // The row moves left: a cart may come in at the right, past the last one seen.
+        for x in now.iter().filter(|x| **x <= last + 1.0) {
+            assert!(
+                before.iter().any(|b| (x - b).abs() < 30.0),
+                "a cart jumped at {p}: {x} not near {before:?}"
+            );
+        }
+        assert_eq!(
+            s.index,
+            (p.round() as usize) % 5,
+            "the nearest cart in front at {p}"
+        );
+        before = now;
+    }
+}

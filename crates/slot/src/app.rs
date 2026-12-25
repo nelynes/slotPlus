@@ -52,6 +52,9 @@ use slot_store::{
 pub const RECORDING: &str = "Recording";
 
 mod life;
+mod pick;
+pub use pick::SPIN_MS;
+mod switcher;
 pub use life::{FILM_WAIT_MS, TEAR_MS};
 mod screens;
 
@@ -659,6 +662,15 @@ pub struct App {
     play_log: slot_store::PlayLog,
     log_writes: std::sync::Arc<life::LogWrites>,
     tear: Option<life::Tear>,
+    spin: Option<pick::Spin>,
+    pick_seed: u64,
+    switcher: Option<switcher::CartSwitcher>,
+    swap: Option<switcher::Swap>,
+    /// A swap's cart is going in; once it plays, see `swap_home_tick`.
+    swap_home: bool,
+    switcher_title: Option<(TexId, u32, u32)>,
+    switcher_peek: Option<(TexId, u32, u32)>,
+    switcher_legends: Option<[[(TexId, u32); 2]; 2]>,
     /// Whether anything is drawing cart faces, so a tear can be shown at all.
     shows_tears: bool,
     wipe: Option<life::Wipe>,
@@ -1217,6 +1229,16 @@ impl App {
             play_log: slot_store::PlayLog::default(),
             log_writes: Default::default(),
             tear: None,
+            spin: None,
+            pick_seed: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(1, |d| d.as_nanos() as u64),
+            switcher: None,
+            swap: None,
+            swap_home: false,
+            switcher_title: None,
+            switcher_peek: None,
+            switcher_legends: None,
             shows_tears: false,
             wipe: None,
             arrivals: Vec::new(),
@@ -1622,6 +1644,7 @@ impl App {
                 Some(ShotMode::Zoomed) => false,
                 _ => !vertical,
             },
+            Phase::Playing { .. } if self.switcher_open() => !vertical,
             Phase::Playing { .. } => vertical && self.in_game_menu.is_some(),
             _ => false,
         }
@@ -1648,7 +1671,7 @@ impl App {
     }
 
     fn slot_name_alpha(&self) -> f32 {
-        let Some(at) = self.shelf_named else {
+        let Some(at) = self.shelf_named.filter(|_| !self.swapping()) else {
             return 0.0;
         };
         let t = self.now().saturating_sub(at);
@@ -2744,6 +2767,11 @@ impl App {
         if !self.has_states || self.link_active() {
             hidden.push(QuickRow::States);
         }
+        if self.link_active()
+            || (matches!(self.phase, Phase::Playing { .. }) && self.switcher_row().is_none())
+        {
+            hidden.push(QuickRow::SwapCart);
+        }
         if !self.has_shots || self.link_active() {
             hidden.push(QuickRow::Screenshots);
         }
@@ -2885,6 +2913,10 @@ impl App {
             QuickRow::ShrinkWrap => Some(QuickValue::flag(self.state.shrink_wrap)),
             QuickRow::Dust => Some(QuickValue::flag(self.state.dust)),
             QuickRow::Wear => Some(QuickValue::flag(self.state.wear)),
+            QuickRow::ScDoubleTap => Some(match self.state.double_tap_states {
+                true => QuickValue::TapStates,
+                false => QuickValue::TapSwitcher,
+            }),
             QuickRow::Stamps => Some(QuickValue::flag(self.state.stamps)),
             QuickRow::CleanResets => Some(match self.state.clean_resets {
                 CleanResets::Both => QuickValue::Both,
@@ -2944,6 +2976,7 @@ impl App {
             | QuickRow::UndoLoad
             | QuickRow::UndoReset
             | QuickRow::States
+            | QuickRow::SwapCart
             | QuickRow::Screenshots
             | QuickRow::Guide
             | QuickRow::Settings
@@ -3383,6 +3416,15 @@ impl App {
     }
 
     fn draw_background(&self, out: &mut Vec<Draw>) {
+        if self.swapping() {
+            return out.push(Draw::Rect {
+                x: 0.0,
+                y: 0.0,
+                w: self.canvas().w,
+                h: self.canvas().h,
+                colour: [0.0, 0.0, 0.0, 1.0],
+            });
+        }
         let [ground, blur, own] = self.grounds();
         let face = match &self.state.wallpaper {
             _ if self.collection_wallpaper.is_some() => own,
@@ -3699,13 +3741,26 @@ impl App {
                 .map(|i| (self.shelf_at, i)),
         );
         wants.extend(self.bundle_seats());
+        // The cart switcher shows Recents over a game, whatever shelf is behind.
+        let switching = self.switcher.is_some();
+        if switching {
+            let recents = &self.shelves[RECENTS_AT].1;
+            wants.extend(recents.on_screen().into_iter().map(|i| (RECENTS_AT, i)));
+        }
+        // Pick for Me's reel, all of it, before it passes.
+        let path = self.spin_path();
+        wants.splice(0..0, path.iter().map(|i| (self.shelf_at, *i)));
+        let mut seen = std::collections::HashSet::new();
+        wants.retain(|w| seen.insert(*w));
         wants
             .into_iter()
             .filter(|(at, i)| self.shelves[*at].1.face(*i).is_none())
             .map(|(shelf, index)| FaceWant {
                 shelf,
                 index,
-                on_screen: shelf == self.shelf_at && screen.contains(&index),
+                on_screen: (shelf == self.shelf_at
+                    && (screen.contains(&index) || path.contains(&index)))
+                    || (switching && shelf == RECENTS_AT),
             })
             .collect()
     }
@@ -3730,6 +3785,7 @@ impl App {
     pub fn shed_faces(&mut self) -> Vec<TexId> {
         let neighbours = self.neighbour_shelves();
         let bundle = self.bundle_seats();
+        let spin_path = self.spin_path();
         let mut shed = std::mem::take(&mut self.orphaned);
         for (at, (_, shelf)) in self.shelves.iter_mut().enumerate() {
             let mut keep = if at == self.shelf_at {
@@ -3740,6 +3796,12 @@ impl App {
                 Vec::new()
             };
             keep.extend(bundle.iter().filter(|(s, _)| *s == at).map(|(_, i)| *i));
+            if at == self.shelf_at {
+                keep.extend(spin_path.iter().copied());
+            }
+            if at == RECENTS_AT && self.switcher.is_some() {
+                keep.extend(shelf.on_screen());
+            }
             for i in 0..shelf.carts.len() {
                 if !keep.contains(&i) {
                     shed.extend(shelf.take_face(i));
@@ -3962,6 +4024,7 @@ impl App {
     pub fn input_context(&self) -> slot_input::Context {
         let overlaid = self.game_menu_open()
             || self.in_game_menu().is_some()
+            || self.switcher_open()
             || self.repair_prompt()
             || self.shutting_down();
         let shelf = matches!(self.phase, Phase::Shelf)
@@ -4793,6 +4856,13 @@ impl App {
             Action::GbaUp(Btn::Right) => self.shelf_mut().release_right(),
             _ => {}
         }
+        if self.switcher.is_some() && matches!(self.phase, Phase::Playing { .. }) {
+            return self.switcher_input(action);
+        }
+        if matches!(self.phase, Phase::Shelf) && (self.swapping() || self.spinning()) {
+            // A swap's cart goes in by itself, and the reel stops by itself.
+            return;
+        }
         if self.game_menu.is_some() {
             return self.game_menu_input(action);
         }
@@ -4853,6 +4923,13 @@ impl App {
                         && self.on_collection().is_some() =>
                 {
                     self.open_moving(now)
+                }
+                Action::PickForMe
+                    if self.edit.is_none()
+                        && self.core_picker.is_none()
+                        && self.studio.is_none() =>
+                {
+                    self.pick_for_me()
                 }
                 _ if self.edit.is_some() && self.core_picker.is_none() => {
                     self.edit_input(action, now)
@@ -5077,6 +5154,10 @@ impl App {
                 self.undo(self.now());
             }
             QuickRow::States => self.open_states(),
+            QuickRow::SwapCart => {
+                self.in_game_menu = None;
+                self.open_switcher();
+            }
             QuickRow::Screenshots => self.open_shots(),
             QuickRow::Guide => self.open_guide(),
             QuickRow::AchievementList => self.view_playing_set(),
@@ -5163,6 +5244,10 @@ impl App {
             if self.now().saturating_sub(at) <= MENU_DOUBLE_TAP_MS {
                 self.in_game_menu = before;
             }
+        }
+        // Inside the in-game menu, and with nothing to swap to, it opens States.
+        if self.switcher_on_double_tap() && self.in_game_menu.is_none() && self.may_switch() {
+            return self.open_switcher();
         }
         match self.in_game_menu {
             Some(_) => self.open_states(),
@@ -5298,6 +5383,7 @@ impl App {
             | QuickRow::Theme
             | QuickRow::Recents
             | QuickRow::ShrinkWrap
+            | QuickRow::ScDoubleTap
             | QuickRow::Dust
             | QuickRow::Wear
             | QuickRow::Stamps
@@ -5310,6 +5396,7 @@ impl App {
             | QuickRow::UndoLoad
             | QuickRow::UndoReset
             | QuickRow::States
+            | QuickRow::SwapCart
             | QuickRow::Screenshots
             | QuickRow::Guide
             | QuickRow::AchievementList
@@ -5477,6 +5564,7 @@ impl App {
                 *on = !*on;
                 self.reface_all();
             }
+            QuickRow::ScDoubleTap => s.double_tap_states = !s.double_tap_states,
             QuickRow::CleanResets => s.clean_resets = s.clean_resets.step(right),
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
             QuickRow::ScreenGeneral
@@ -5493,6 +5581,7 @@ impl App {
             | QuickRow::UndoLoad
             | QuickRow::UndoReset
             | QuickRow::States
+            | QuickRow::SwapCart
             | QuickRow::Screenshots
             | QuickRow::Guide
             | QuickRow::Settings
@@ -5873,6 +5962,7 @@ impl App {
         }
         self.timers();
         self.screens_tick();
+        self.step_switcher(dt);
         self.poll_link();
         self.sync_bottom_backlight();
         let now = self.now();
@@ -5967,6 +6057,9 @@ impl App {
             }
             self.phase = phase;
             self.refused_from = None;
+            if matches!(self.phase, Phase::Shelf) {
+                self.swap_landed();
+            }
             let seated = match &self.phase {
                 Phase::Playing { cart } => Some(cart.clone()),
                 _ => None,
@@ -6164,6 +6257,7 @@ impl App {
         self.take_update_events();
         self.play_hold();
         self.step_life();
+        self.spin_tick();
         self.repeat_held_dir();
         self.take_shot_list();
         if self.shot_writer.take_failures() > 0 {
@@ -6285,21 +6379,26 @@ impl App {
     }
 
     fn restock_recents(&mut self) {
-        let carts: Vec<Cart> = match self.state.show_recents {
-            true => self
-                .state
-                .recents
-                .iter()
-                .filter_map(|r| {
-                    self.carts()
-                        .find(|c| c.platform == r.platform && c.stem == r.stem)
-                })
-                .cloned()
-                .collect(),
+        // The cart switcher shows Recents even when the shelf doesn't.
+        let shown = self.state.show_recents || self.switcher.is_some() || self.swapping();
+        let carts = match shown {
+            true => self.recent_carts(),
             false => Vec::new(),
         };
         self.restock(RECENTS_AT, carts);
         self.mark_hearts();
+    }
+
+    fn recent_carts(&self) -> Vec<Cart> {
+        self.state
+            .recents
+            .iter()
+            .filter_map(|r| {
+                self.carts()
+                    .find(|c| c.platform == r.platform && c.stem == r.stem)
+            })
+            .cloned()
+            .collect()
     }
 
     fn restock_favorites(&mut self) {
@@ -6375,7 +6474,11 @@ impl App {
             if first.is_none_or(|r| r.platform != platform || r.stem != *stem) {
                 let stem = stem.clone();
                 self.state.played(platform, &stem);
-                self.restock_recents();
+                // A swapped-in game is still on Recents, held as it was until
+                // `swap_home_tick` has put the game on its own shelf.
+                if !self.swap_home {
+                    self.restock_recents();
+                }
                 self.persist();
             }
         }
@@ -7046,7 +7149,7 @@ impl App {
                     slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, 1.0, out);
                     self.draw_picking_legends(out);
                     self.draw_heading(out);
-                } else {
+                } else if !self.swapping() {
                     draw_footer(
                         self.canvas(),
                         self.gauge(),
@@ -7062,7 +7165,7 @@ impl App {
                         slot_ui::draw_footer_sync(self.canvas(), self.shelf_clock, icon, out);
                     }
                 }
-                if self.core_picker_shown().is_none() {
+                if self.core_picker_shown().is_none() && !self.swapping() {
                     self.draw_trophy(out);
                 }
                 if let Some(picker) = self.core_picker_shown() {
@@ -7205,6 +7308,7 @@ impl App {
         if let Some(picker) = self.core_picker_shown() {
             self.draw_core_picker(&picker, out);
         }
+        self.draw_switcher(out);
         if let Some(menu) = self.game_menu {
             self.draw_game_menu(menu, out);
         }
@@ -7284,7 +7388,7 @@ impl App {
     }
 
     fn draw_close_footer(&self, out: &mut Vec<Draw>) {
-        if !matches!(self.phase, Phase::Ejecting { .. }) {
+        if !matches!(self.phase, Phase::Ejecting { .. }) || self.swapping() {
             return;
         }
         let start = out.len();
@@ -9315,6 +9419,8 @@ impl App {
                 (None, None)
             }
         };
+        // Where the game was left, for the cart switcher.
+        let thumb = state.as_ref().and_then(|_| snapshot.thumb());
         let got = began.elapsed();
         self.state_writer.flush();
         let flushed = began.elapsed();
@@ -9345,6 +9451,12 @@ impl App {
             );
             if let Err(e) = &written {
                 eprintln!("slot: eject: {e}");
+            }
+            if let (Ok(()), Some(png)) = (&written, thumb.filter(|t| !t.is_empty())) {
+                let ring = slot_store::StateRing::new(&root, platform, core, &stem);
+                if let Err(e) = ring.write_resume_thumb(&png) {
+                    eprintln!("slot: eject: the resume picture: {e}");
+                }
             }
             card_writes.wrote("eject", &written);
             written.is_ok()

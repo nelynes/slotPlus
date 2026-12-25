@@ -35,12 +35,13 @@ jobs:
           cargo test --no-fail-fast -p slot --no-default-features --features android \
             --test android_app --test android_device --test android_input --test android_root \
             --test unsupported --test quick_menu --test web_install --test ws_video --test pm_video --test lynx_video --test screen_settings --test core_picker --test shelf_life \
+            --test cart_switcher --test pick_for_me --test in_game_menu \
             --test server_files --test server_games
           cargo test --no-fail-fast -p slot-android
           cargo test --no-fail-fast -p slot-store --lib --test scan --test ws --test platform --test core --test ring
           cargo test --no-fail-fast -p slot-retro --test wonderswan
           cargo test --no-fail-fast -p slot-power --test android
-          cargo test --no-fail-fast -p slot-ui --test board --test sticker --test ws_cart --test pm_cart --test lynx_cart --test chrome
+          cargo test --no-fail-fast -p slot-ui --test board --test sticker --test ws_cart --test pm_cart --test lynx_cart --test chrome --test quick_menu --test shelf --test toast
 
   apk:
     name: APK

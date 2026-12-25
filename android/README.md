@@ -52,6 +52,10 @@ close to it so new upstream work can be merged.
   game made to be held on its side fills the screen that way, and SELECT stands it up.
   `Config/lynx_rotation.txt` can say how a game is turned, as in slotPlus. The core is Beetle Lynx,
   built from `cores/lynx`.
+- **Cart switcher:** a double tap of MENU in a game, or Swap Cart in its menu, shows the last six
+  games over the paused one. A swaps to the chosen one and B goes back. Settings → Controls →
+  Shortcuts → Double-Tap MENU gives the double tap back to States.
+- **Pick for Me:** SELECT + Y on a shelf spins it and lands on a random cart, unplayed ones first.
 - **Picture:** Settings → Screen has a page for each system with games on the card: Shader, Bezel,
   Size, Frame Blending, Palette and Color Correction, with Saturation and Contrast for the whole
   screen under General. The same page is under Settings in a game's menu. There, holding SELECT for
@@ -63,7 +67,9 @@ close to it so new upstream work can be merged.
   `cargo run -p slot-gfx --features host --example shader_check -- picture.png out preset...` tries
   presets on a computer. Of the 623 in https://github.com/libretro/glsl-shaders, 547 draw there.
   The rest have mistakes that OpenGL ES doesn't let through, or need textures that aren't PNGs. A
-  preset that can't be drawn says so in the menu, and the game shows without one. `Logs/slot.log` has why.
+  preset that can't be drawn says why in the menu, and the game shows without one. `Logs/slot.log` has
+  more. Files a preset names are also looked for beside it and in `shaders` beside it, for a preset
+  copied without its folders.
 - **Bezels:** PNGs in `Bezels/<system>`. `card/Bezels/README.txt` has the sizes.
 - **armGBA:** a third core on the boards of Game Boy, Game Boy Color and Game Boy Advance games, picked
   as the others are: START on the cart, then the D-pad, with armGBA in the top socket of a Game Boy

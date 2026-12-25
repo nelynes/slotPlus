@@ -142,10 +142,12 @@ pub enum QuickRow {
     Stamps,
     CleanResets,
     CleanAllCarts,
+    SwapCart,
+    ScDoubleTap,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 125 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 127 + cfg!(feature = "nds") as usize] = [
         QuickRow::Screen,
         QuickRow::DateTime,
         QuickRow::About,
@@ -273,6 +275,8 @@ impl QuickRow {
         QuickRow::Stamps,
         QuickRow::CleanResets,
         QuickRow::CleanAllCarts,
+        QuickRow::SwapCart,
+        QuickRow::ScDoubleTap,
     ];
 
     pub const MAIN: [QuickRow; 6] = [
@@ -390,7 +394,8 @@ impl QuickRow {
         QuickRow::GameTurboB,
     ];
 
-    pub const SHORTCUTS: [QuickRow; 17] = [
+    pub const SHORTCUTS: [QuickRow; 18] = [
+        QuickRow::ScDoubleTap,
         QuickRow::ScSave,
         QuickRow::ScLoad,
         QuickRow::ScReset,
@@ -446,12 +451,13 @@ impl QuickRow {
         QuickRow::GbPalette,
     ];
 
-    pub const PLAY: [QuickRow; 10] = [
+    pub const PLAY: [QuickRow; 11] = [
         QuickRow::Resume,
         QuickRow::UndoSave,
         QuickRow::UndoLoad,
         QuickRow::UndoReset,
         QuickRow::States,
+        QuickRow::SwapCart,
         QuickRow::Screenshots,
         QuickRow::Guide,
         QuickRow::AchievementList,
@@ -537,12 +543,14 @@ impl QuickRow {
             | QuickRow::UndoLoad
             | QuickRow::UndoReset
             | QuickRow::States
+            | QuickRow::SwapCart
             | QuickRow::Screenshots
             | QuickRow::Guide
             | QuickRow::AchievementList
             | QuickRow::Settings
             | QuickRow::ExitGame => &QuickRow::PLAY,
             r if r.game_button().is_some() => &QuickRow::CONTROLS,
+            QuickRow::ScDoubleTap => &QuickRow::SHORTCUTS,
             r if r.shortcut().is_some() => &QuickRow::SHORTCUTS,
             QuickRow::CollPrev | QuickRow::CollNext => &QuickRow::COLLECTION_KEYS,
             r if r.carousel_action().is_some() => &QuickRow::SHELF_KEYS,
@@ -572,6 +580,7 @@ impl QuickRow {
             QuickRow::RommProtocol => Some(QuickRow::Romm),
             QuickRow::RaUsername => Some(QuickRow::Achievements),
             QuickRow::RaSetsStatus => Some(QuickRow::RaDownload),
+            QuickRow::ScDoubleTap => Some(QuickRow::Shortcuts),
             QuickRow::ShrinkWrap => Some(QuickRow::ShelfLife),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
             QuickRow::ControlsShelf => Some(QuickRow::Controls),
@@ -663,6 +672,8 @@ impl QuickRow {
             QuickRow::UndoLoad => "Undo Load",
             QuickRow::UndoReset => "Undo Reset",
             QuickRow::States => "States",
+            QuickRow::SwapCart => "Swap Cart",
+            QuickRow::ScDoubleTap => "Double-Tap MENU",
             QuickRow::Screenshots => "Screenshots",
             QuickRow::Guide => "Guide",
             QuickRow::Settings => "Settings",
@@ -771,6 +782,7 @@ impl QuickRow {
                 | QuickRow::UndoLoad
                 | QuickRow::UndoReset
                 | QuickRow::States
+                | QuickRow::SwapCart
                 | QuickRow::Screenshots
                 | QuickRow::Guide
                 | QuickRow::Settings
@@ -923,10 +935,12 @@ pub enum QuickValue {
     WearOnly,
     DustOnly,
     Both,
+    TapSwitcher,
+    TapStates,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 42] = [
+    pub const ALL: [QuickValue; 44] = [
         QuickValue::On,
         QuickValue::Off,
         QuickValue::Lcd3x,
@@ -969,6 +983,8 @@ impl QuickValue {
         QuickValue::WearOnly,
         QuickValue::DustOnly,
         QuickValue::Both,
+        QuickValue::TapSwitcher,
+        QuickValue::TapStates,
     ];
 
     pub const LEVELS: [QuickValue; 16] = [
@@ -1000,6 +1016,8 @@ impl QuickValue {
             QuickValue::WearOnly => "Wear",
             QuickValue::DustOnly => "Dust",
             QuickValue::Both => "Both",
+            QuickValue::TapSwitcher => "Cart Switcher",
+            QuickValue::TapStates => "States",
             QuickValue::Off => "Off",
             QuickValue::Lcd3x => "LCD",
             QuickValue::Grid => "Grid",
@@ -1203,6 +1221,15 @@ pub fn picking_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
         with_hint(button_face(ButtonLegend::B), "Keep", hint, true),
         with_hint(button_face(ButtonLegend::A), "Remove", hint, false),
         with_hint(button_face(ButtonLegend::A), "Drop", hint, false),
+    ]
+}
+
+/// B Back and A Swap, under the cart switcher.
+pub fn swap_legend_faces(ink: [u8; 3]) -> [UndoFace; 2] {
+    let hint = Some(ink);
+    [
+        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
+        with_hint(button_face(ButtonLegend::A), "Swap", hint, false),
     ]
 }
 

@@ -550,6 +550,11 @@ struct Clocks {
     battery_tex: Option<TexId>,
     platform: String,
     platform_tex: Option<TexId>,
+    /// The cart switcher's title, and the picture of where the chosen game would pick up.
+    swap_title: String,
+    swap_title_tex: Option<TexId>,
+    swap_peek: Option<std::path::PathBuf>,
+    swap_peek_tex: Option<TexId>,
     ink: [u8; 3],
 }
 
@@ -805,6 +810,11 @@ impl Frontend {
                 .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
         });
         self.session.app_mut().set_picking_faces(picking);
+        let swap = [false, true].map(|light| {
+            slot_ui::swap_legend_faces(footer_ink(light))
+                .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
+        });
+        self.session.app_mut().set_switcher_legend_faces(swap);
         let heart = slot_ui::heart_face(slot_ui::HEART_SCALE, slot_ui::HEART_INK);
         let id = compositor.create_texture_nearest(heart.w, heart.h, &heart.rgba);
         self.session.app_mut().set_heart_face(id, heart.w, heart.h);
@@ -2105,6 +2115,28 @@ fn sync_clock(app: &mut App, compositor: &mut Compositor, clocks: &mut Clocks) {
             });
         }
         clocks.picked = picked;
+    }
+    let title = app.switcher_title().unwrap_or_default();
+    if title != clocks.swap_title {
+        let face = (!title.is_empty()).then(|| {
+            let face = slot_ui::title_line_face(&title);
+            let (w, h) = (face.w, face.h);
+            (upload(compositor, &mut clocks.swap_title_tex, face), w, h)
+        });
+        clocks.swap_title = title;
+        app.set_switcher_title_face(face);
+    }
+    let peek = app.switcher_peek_path();
+    if peek != clocks.swap_peek {
+        let face = peek
+            .as_deref()
+            .and_then(crate::overlay::decode_rgba)
+            .map(|(w, h, rgba)| {
+                let tex = upload_rgba(compositor, &mut clocks.swap_peek_tex, w, h, &rgba);
+                (tex, w, h)
+            });
+        clocks.swap_peek = peek;
+        app.set_switcher_peek_face(face);
     }
     let shown = time_text(app.wall_secs(), app.clock_24h());
     if shown != clocks.shown {

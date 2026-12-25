@@ -69,6 +69,7 @@ pub enum Action {
     ForgetRecentHold,
     PreviousCollection,
     NextCollection,
+    PickForMe,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
