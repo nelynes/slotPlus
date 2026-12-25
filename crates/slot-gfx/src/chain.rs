@@ -474,6 +474,24 @@ fn source(path: &Path) -> Result<String, ShaderError> {
     Ok(text.trim_start_matches('\u{feff}').replace('\r', ""))
 }
 
+/// A shader's text for the driver, line for line. The version is slot's to say. RetroArch's
+/// `#pragma parameter` lines have quotes, and Mali's compiler refuses a quote, or any letter GLSL
+/// doesn't have, even where it means nothing.
+fn body(source: &str) -> String {
+    let mut out = String::with_capacity(source.len() + 1);
+    for line in source.lines() {
+        let word = |line: &str, word: &str| {
+            let rest = line.trim_start().strip_prefix('#');
+            rest.is_some_and(|r| r.trim_start().starts_with(word))
+        };
+        if !word(line, "version") && !word(line, "pragma parameter") {
+            out.extend(line.chars().map(|c| if c.is_ascii() { c } else { ' ' }));
+        }
+        out.push('\n');
+    }
+    out
+}
+
 /// The GLSL versions to try a shader as, in turn.
 fn versions(source: &str) -> Vec<&'static str> {
     if !es() {
@@ -505,13 +523,7 @@ fn es_version() -> GLint {
 
 impl Program {
     fn build(source: &str) -> Result<GLuint, GfxError> {
-        let body: String = source
-            .lines()
-            .map(|line| match line.trim_start().starts_with("#version") {
-                true => "\n".to_string(),
-                false => format!("{line}\n"),
-            })
-            .collect();
+        let body = body(source);
         // A shader written for desktops may not say how precise its numbers are, which ES asks.
         // It can't be said ahead of an extension.
         let precise = match es() && !body.contains("#extension") {
@@ -821,5 +833,21 @@ impl State {
             gl::BindBuffer(gl::ARRAY_BUFFER, 0);
             gl::ActiveTexture(gl::TEXTURE0);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shader_goes_to_the_driver_without_what_mali_refuses() {
+        let source = "#version 110\n// I\u{f1}igo\n#pragma parameter A \"Gain\" 1.0 0.0 2.0 0.1\n\
+            \u{20}#pragma parameter B \"Dark\" 1.0 0.0 2.0 0.1\n#pragma optimize(on)\nvoid main() {}\n";
+        let text = body(source);
+        assert_eq!(
+            text,
+            "\n// I igo\n\n\n#pragma optimize(on)\nvoid main() {}\n"
+        );
     }
 }

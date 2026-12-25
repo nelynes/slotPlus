@@ -41,6 +41,7 @@ jobs:
           cargo test --no-fail-fast -p slot-store --lib --test scan --test ws --test platform --test core --test ring
           cargo test --no-fail-fast -p slot-retro --test wonderswan
           cargo test --no-fail-fast -p slot-power --test android
+          cargo test --no-fail-fast -p slot-gfx --lib
           cargo test --no-fail-fast -p slot-ui --test board --test sticker --test ws_cart --test pm_cart --test lynx_cart --test chrome --test quick_menu --test shelf --test toast
 
   apk:

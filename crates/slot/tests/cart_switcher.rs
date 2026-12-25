@@ -291,11 +291,7 @@ fn after_a_swap_the_game_sits_on_its_own_shelf_and_a_hidden_recents_stays_hidden
     a.apply(Action::Eject);
     settle(&mut a);
     assert!(matches!(a.phase(), Phase::Shelf), "{:?}", a.phase());
-    assert_eq!(
-        a.selected_stem(),
-        Some("Fusion"),
-        "back on its own shelf"
-    );
+    assert_eq!(a.selected_stem(), Some("Fusion"), "back on its own shelf");
     assert!(!read_slot_state(d.path()).show_recents);
 }
 
