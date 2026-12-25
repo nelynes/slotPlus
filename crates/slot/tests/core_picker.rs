@@ -2,15 +2,15 @@ use slot::core_picker::{CorePicker, Outcome, Press, CLOSE_MS, HOP_MS, LIFT_MS, O
 use slot_store::{Core, Platform};
 use slot_ui::Millis;
 
-const GBA: [Core; 2] = [Core::Mgba, Core::Gpsp];
-const GB: [Core; 2] = [Core::Mgba, Core::Gambatte];
+const GBA: &[Core] = &[Core::Mgba, Core::Gpsp];
+const GB: &[Core] = &[Core::Mgba, Core::Gambatte];
 
 fn opened(seat: Core, at: Millis) -> CorePicker {
     opened_on(GBA, seat, at)
 }
 
-fn opened_on(pair: [Core; 2], seat: Core, at: Millis) -> CorePicker {
-    let mut p = CorePicker::open(pair, seat, at);
+fn opened_on(cores: &'static [Core], seat: Core, at: Millis) -> CorePicker {
+    let mut p = CorePicker::open(cores, seat, at);
     p.start(at);
     p
 }
@@ -206,7 +206,7 @@ fn the_arrows_do_nothing_while_the_picker_waits() {
 
 #[test]
 fn a_game_boy_pair_hops_right_to_gambatte() {
-    let mut p = opened_on(Core::pair(Platform::Gb), Core::Mgba, 0);
+    let mut p = opened_on(GB, Core::Mgba, 0);
     assert_eq!(p.press(Press::Right, 400), Outcome::Nothing);
     assert_eq!(p.seat(), Core::Gambatte);
     let mid = p.chip(400 + HOP_MS / 2);
@@ -223,7 +223,7 @@ fn a_game_boy_pair_hops_right_to_gambatte() {
 
 #[test]
 fn a_game_boy_pair_refuses_left_from_mgba() {
-    let mut p = opened_on(Core::pair(Platform::Gbc), Core::Mgba, 0);
+    let mut p = opened_on(GB, Core::Mgba, 0);
     assert_eq!(p.press(Press::Left, 400), Outcome::Refused);
     assert_eq!(p.seat(), Core::Mgba);
     assert_ne!(p.chip(400).shake, 0.0);
@@ -231,7 +231,7 @@ fn a_game_boy_pair_refuses_left_from_mgba() {
 
 #[test]
 fn a_gba_pair_never_seats_gambatte() {
-    let mut p = opened_on(Core::pair(Platform::Gba), Core::Mgba, 0);
+    let mut p = opened_on(GBA, Core::Mgba, 0);
     p.press(Press::Right, 400);
     assert_eq!(p.seat(), Core::Gpsp);
     p.press(Press::Left, 400 + HOP_MS);
@@ -258,4 +258,85 @@ fn back_mid_hop_on_a_game_boy_pair_turns_back_to_mgba() {
     assert!(mid.tip < 0.0, "a chip moving left should lean left");
     assert_eq!(p.chip(400 + HOP_MS).seated, Some(Core::Mgba));
     assert_eq!(p.chip(400 + HOP_MS).across, 0.0);
+}
+
+// The GBA's board holds three, in a triangle: mGBA bottom left, armGBA at
+// the top, gpSP bottom right.
+
+fn triangle(seat: Core) -> CorePicker {
+    opened_on(Core::board(Platform::Gba), seat, 0)
+}
+
+#[test]
+fn up_from_either_bottom_socket_hops_to_armgba_at_the_top_and_down_goes_back() {
+    let mut p = triangle(Core::Gpsp);
+    assert!(p.triangle());
+    assert_eq!(p.press(Press::Up, 400), Outcome::Nothing);
+    assert_eq!(p.seat(), Core::Armgba);
+    let mid = p.chip(400 + HOP_MS / 2);
+    assert_eq!((mid.from, mid.to), (2, 1));
+    assert!(mid.tip < 0.0, "up and to the left from gpSP, leaning left");
+    let at = 400 + HOP_MS;
+    assert_eq!(p.chip(at).seated, Some(Core::Armgba));
+    assert_eq!(p.press(Press::Down, at), Outcome::Nothing);
+    assert_eq!(p.seat(), Core::Gpsp, "back down to where it came up from");
+    let at = at + HOP_MS;
+    assert_eq!(p.press(Press::Down, at), Outcome::Refused, "nothing below");
+    assert_eq!(p.press(Press::Keep, at), Outcome::Write(Core::Gpsp));
+}
+
+#[test]
+fn left_and_right_walk_the_triangle_and_refuse_at_its_ends() {
+    let mut p = triangle(Core::Mgba);
+    assert_eq!(p.press(Press::Left, 400), Outcome::Refused);
+    let mut at = 400;
+    for want in [Core::Armgba, Core::Gpsp] {
+        assert_eq!(p.press(Press::Right, at), Outcome::Nothing);
+        assert_eq!(p.seat(), want);
+        at += HOP_MS;
+    }
+    assert_eq!(p.press(Press::Right, at), Outcome::Refused);
+    assert_eq!(p.chip(at).across, 2.0);
+}
+
+#[test]
+fn mid_hop_only_back_the_way_it_came_turns_the_chip_round() {
+    let mut p = triangle(Core::Mgba);
+    p.press(Press::Up, 400);
+    let at = 400 + HOP_MS / 2;
+    assert_eq!(
+        p.press(Press::Right, at),
+        Outcome::Nothing,
+        "onward: nothing"
+    );
+    assert_eq!(p.seat(), Core::Armgba);
+    assert_eq!(p.press(Press::Down, at), Outcome::Nothing);
+    assert_eq!(p.seat(), Core::Mgba, "turned round");
+    assert_eq!(p.chip(at + HOP_MS).seated, Some(Core::Mgba));
+}
+
+#[test]
+fn the_chip_rests_in_its_own_socket_of_the_three() {
+    for (place, core) in Core::board(Platform::Gba).iter().copied().enumerate() {
+        let chip = triangle(core).chip(0);
+        assert_eq!(
+            (chip.from, chip.to, chip.seated),
+            (place, place, Some(core))
+        );
+    }
+}
+
+#[test]
+fn a_row_of_three_is_walked_with_left_and_right_alone() {
+    let mut p = opened_on(Core::board(Platform::Gb), Core::Mgba, 0).in_a_row();
+    assert_eq!(p.press(Press::Up, 400), Outcome::Nothing);
+    assert_eq!(p.press(Press::Down, 400), Outcome::Nothing);
+    assert_eq!(p.seat(), Core::Mgba);
+    let mut at = 400;
+    for want in [Core::Armgba, Core::Gambatte] {
+        assert_eq!(p.press(Press::Right, at), Outcome::Nothing);
+        assert_eq!(p.seat(), want);
+        at += HOP_MS;
+    }
+    assert_eq!(p.press(Press::Right, at), Outcome::Refused);
 }

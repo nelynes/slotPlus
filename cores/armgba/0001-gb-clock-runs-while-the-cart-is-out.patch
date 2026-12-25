@@ -1,0 +1,43 @@
+diff --git a/libretro/gb-armgb.c b/libretro/gb-armgb.c
+index 7c19206..fd148ab 100644
+--- a/libretro/gb-armgb.c
++++ b/libretro/gb-armgb.c
+@@ -458,6 +458,16 @@ static int64_t deviceMicros(void) {
+ 	return (int64_t) now.tv_sec * 1000000 + now.tv_nsec / 1000;
+ }
+ 
++// slotPlus: whether the .rtc file the frontend gave holds an MBC3 clock: armGBA's, an older
++// armGBA's, mGBA's, or gambatte-libretro's start time. An empty file holds none.
++static bool rtcFileHolds(void) {
++	const unsigned char* const file = s->rtcFile;
++	unsigned long long const now = time(NULL);
++	unsigned long long const base = get64(file + RTC_BASE);
++	return !memcmp(file + RTC_MAGIC, "aGBm", 4) || !memcmp(file + RTC_MAGIC, "aGBc", 4) || mgbaFile(file, now)
++	       || (base >= SANE_TIME / 2 && base <= now);
++}
++
+ // Loads the clock from the .rtc file, armGBA's, mGBA's or gambatte-libretro's, and advances it by the
+ // time the game was off, when the host clock can tell, except in Game Time.
+ static void readRtcFile(void) {
+@@ -1851,7 +1861,8 @@ static bool saveOne(void* data, size_t size) {
+ }
+ 
+ // On the device's time, a loaded state leaves the clock as it was, as the Advance's does, except
+-// before the first frame, where the state's clock wins over the .rtc file.
++// before the first frame, where the state's clock wins over the .rtc file (slotPlus: on Game Time,
++// or when there is no file).
+ static bool loadOne(const void* data, size_t size) {
+ 	if (!s->gb || size < partsSize(s)) {
+ 		return false;
+@@ -1906,7 +1917,10 @@ static bool loadOne(const void* data, size_t size) {
+ 	}
+ 	setColors();
+ 	// A state holds the clock, so one loaded before the first frame wins over the .rtc file.
+-	s->rtcPending = false;
++	// slotPlus: except on Real Time, when the frontend gave a file holding the clock: the file was
++	// written with the state, and reading it at the first frame makes up the time the game was off,
++	// as the cartridge's clock would have kept running. The state's clock alone would lose that time.
++	s->rtcPending = s->rtcPending && !gameTime && hasMbc3Clock(s) && rtcFileHolds();
+ 	if (keepClock) {
+ 		gbRtcSet(s->gb, clock);
+ 	}

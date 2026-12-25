@@ -64,7 +64,7 @@ const GBA_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gba_interior.png
 const GB_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gb_interior.png");
 const GBC_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gbc_interior.png");
 const GB_BOARD_PNG: &[u8] = include_bytes!("../../../assets/gb_board.png");
-const GB_BOARD_EMPTY_PNG: &[u8] = include_bytes!("../../../assets/gb_board_empty.png");
+const GB_BOARD_THREE_PNG: &[u8] = include_bytes!("../../../assets/gb_board_three.png");
 const GB_CHIP_PNG: &[u8] = include_bytes!("../../../assets/gb_chip.png");
 const BOARD_PNG: &[u8] = include_bytes!("../../../assets/board.png");
 const UPDATE_CART_PNG: &[u8] = include_bytes!("../../../assets/update_cart.png");
@@ -248,9 +248,10 @@ pub fn gb_board() -> &'static [u8] {
     load(GB_BOARD_PNG, GB_CART_W, GB_CART_H, &P)
 }
 
-pub fn gb_board_empty() -> &'static [u8] {
+/// The Game Boy PCB with a socket for each of its three cores.
+pub fn gb_board_three() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
-    load(GB_BOARD_EMPTY_PNG, GB_CART_W, GB_CART_H, &P)
+    load(GB_BOARD_THREE_PNG, GB_CART_W, GB_CART_H, &P)
 }
 
 pub fn gb_chip() -> &'static [u8] {

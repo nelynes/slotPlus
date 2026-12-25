@@ -309,6 +309,12 @@ pub trait RetroCore: Send {
     fn take_audio(&mut self) -> Vec<i16>;
     fn serialize(&mut self) -> Result<Vec<u8>, CoreError>;
     fn unserialize(&mut self, data: &[u8]) -> Result<(), CoreError>;
+    /// How much work RAM the console in play has, which tells a Game Boy Color from a Game Boy. 0
+    /// from a core that doesn't say.
+    fn system_ram_len(&self) -> usize {
+        0
+    }
+
     fn save_ram(&self) -> Option<Vec<u8>>;
     fn load_save_ram(&mut self, data: &[u8]) -> Result<(), CoreError>;
     fn av_info(&self) -> AvInfo;

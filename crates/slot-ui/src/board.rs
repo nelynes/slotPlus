@@ -81,7 +81,7 @@ fn marking_face(title: &[String]) -> CartFace {
 
 pub fn board_face(cart: &Cart) -> CartFace {
     if let Some(shell) = gb_shell_of(cart) {
-        return gb_backing(bitmaps::gb_board_empty(), shell);
+        return gb_backing(bitmaps::gb_board_three(), shell);
     }
     let mut face = CartFace {
         rgba: bitmaps::board().to_vec(),
@@ -229,6 +229,10 @@ pub const FINGER_H: f32 = 28.0;
 pub const SOCKET_U: [f32; 2] = [99.5, 171.5];
 pub const SOCKET_V: f32 = 59.1;
 
+/// The GBA board's three sockets, in a triangle right of the ROM chip, clear of the notch at the
+/// top and the "2026 Slot." below: bottom left, top, bottom right.
+pub const TRI_SOCKET_UV: [(f32, f32); 3] = [(92.0, 55.0), (134.0, 14.0), (176.0, 55.0)];
+
 pub const CHIP_U: [f32; 2] = [101.0, 173.0];
 pub const CHIP_V: f32 = 60.6;
 
@@ -337,6 +341,8 @@ pub fn lid_from_shaped(
 
 #[derive(Copy, Clone, PartialEq, Debug)]
 pub struct Seats {
+    /// Where the sockets go on a board of three.
+    pub three: [(f32, f32); 3],
     pub socket_u: [f32; 2],
     pub socket_v: f32,
     pub chip_u: [f32; 2],
@@ -350,6 +356,7 @@ pub struct Seats {
 }
 
 pub const GBA_SEATS: Seats = Seats {
+    three: TRI_SOCKET_UV,
     socket_u: SOCKET_U,
     socket_v: SOCKET_V,
     chip_u: CHIP_U,
@@ -367,7 +374,16 @@ const GB_UNIT: f32 = BOARD_W as f32 / UNITS_W;
 const GB_FOOT_U: [f32; 2] = [70.0 / GB_UNIT, 189.0 / GB_UNIT];
 const GB_FOOT_V: f32 = 169.0 / GB_UNIT;
 
+/// The three chips along a Game Boy board's foot, 4 px in from the corner of each socket on
+/// `gb_board_three.png`.
+const GB_THREE_U: [f32; 3] = [46.0 / GB_UNIT, 127.0 / GB_UNIT, 208.0 / GB_UNIT];
+
 pub const GB_SEATS: Seats = Seats {
+    three: [
+        (GB_THREE_U[0], GB_FOOT_V),
+        (GB_THREE_U[1], GB_FOOT_V),
+        (GB_THREE_U[2], GB_FOOT_V),
+    ],
     socket_u: GB_FOOT_U,
     socket_v: GB_FOOT_V,
     chip_u: GB_FOOT_U,
@@ -391,6 +407,23 @@ pub fn seats(shell: Option<GbShell>) -> Seats {
 }
 
 impl Seats {
+    /// Where the socket at `place` goes on a board of `count`, in board units.
+    pub fn socket_uv(&self, place: usize, count: usize) -> (f32, f32) {
+        match count {
+            3 => self.three[place.min(2)],
+            _ => (self.socket_u[place.min(1)], self.socket_v),
+        }
+    }
+
+    /// Where the chip sits in the socket at `place`.
+    pub fn chip_uv(&self, place: usize, count: usize) -> (f32, f32) {
+        let (u, v) = self.socket_uv(place, count);
+        (
+            u + self.chip_u[0] - self.socket_u[0],
+            v + self.chip_v - self.socket_v,
+        )
+    }
+
     pub fn at(&self, board: Placed, u: f32, v: f32) -> (f32, f32) {
         (
             board.x + u * board.w / self.units_w,

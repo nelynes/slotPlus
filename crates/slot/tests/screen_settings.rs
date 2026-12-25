@@ -8,9 +8,10 @@ use slot::app::{App, Phase};
 use slot_gfx::{FrameBlend, ScreenEffect};
 use slot_input::{Action, Btn};
 use slot_store::{
-    read_slot_state, write_slot_state, BezelPick, Platform, Scale, Shader, ShaderPick, SlotState,
+    read_slot_state, write_slot_state, BezelPick, Core, GbColors, GbPalette, Platform, Scale,
+    Shader, ShaderPick, SlotState,
 };
-use slot_ui::{QuickRow, QuickValue};
+use slot_ui::{QuickRow, QuickValue, Toast};
 use std::path::Path;
 
 const DT: f32 = 1.0 / 60.0;
@@ -230,4 +231,36 @@ fn other_handhelds_keep_the_menu_they_had() {
     let a = app_playing_in(d.path(), "Emerald");
     assert!(a.in_game_hidden().contains(&QuickRow::Settings));
     assert!(a.hidden_rows().contains(&QuickRow::Screen));
+}
+
+#[test]
+fn a_game_on_armgba_steps_through_the_colours_it_has_and_says_when_they_wait() {
+    let d = tmp_root_with_gb_carts(&["Tetris"]);
+    let mut a = playing(d.path(), "Tetris", Platform::Gb);
+    a.set_core(Core::Armgba);
+    a.set_palette_live(true);
+    open_page(&mut a);
+    go_to(&mut a, QuickRow::Palette);
+    assert_eq!(a.gb_colors_label(), "Auto");
+    let look = |i: usize| GbColors::Palette(GbPalette::all().nth(i).unwrap());
+    for i in 0..4 {
+        press(&mut a, Btn::Right);
+        assert_eq!(a.take_gb_colors(), Some(look(i)));
+        assert_eq!(
+            a.toast(),
+            Some(Toast::PaletteFreshStart),
+            "it began in color"
+        );
+    }
+    press(&mut a, Btn::Right);
+    assert_eq!(a.gb_colors_label(), "Auto", "armGBA has no other palettes");
+    press(&mut a, Btn::Left);
+    a.set_palette_console(false);
+    press(&mut a, Btn::Left);
+    press(&mut a, Btn::Right);
+    assert_eq!(a.gb_colors_label(), look(3).label());
+
+    a.set_core(Core::Mgba);
+    press(&mut a, Btn::Right);
+    assert_eq!(a.gb_colors(), look(4), "the other cores have them all");
 }

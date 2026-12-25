@@ -65,9 +65,15 @@ close to it so new upstream work can be merged.
   The rest have mistakes that OpenGL ES doesn't let through, or need textures that aren't PNGs. A
   preset that can't be drawn says so in the menu, and the game shows without one. `Logs/slot.log` has why.
 - **Bezels:** PNGs in `Bezels/<system>`. `card/Bezels/README.txt` has the sizes.
+- **armGBA:** a third core on the boards of Game Boy, Game Boy Color and Game Boy Advance games, picked
+  as the others are: START on the cart, then the D-pad, with armGBA in the top socket of a Game Boy
+  Advance board. mGBA and Gambatte are still the defaults. It is version 2.1.1 (since renamed arqGBA),
+  built from `cores/armgba` with slotPlus's two patches. Link play stays on mGBA and gpSP. Its Auto
+  palette runs a Game Boy game on a Game Boy Color, so going between Auto and the others shows when
+  the game is started fresh, by holding A on the cart.
 - **RetroAchievements:** Settings → Tools → RetroAchievements takes a username and password, and
   Download Achievement Sets gets the sets for the games on the card. Every system
-  earns, in casual mode, on either core and offline too. A gold trophy on the shelf marks a game with
+  earns, in casual mode, on every core and offline too. A gold trophy on the shelf marks a game with
   a set. The list is Achievements in a game's menu, or SELECT on a cart opened with START (Game Boy
   and Game Boy Advance games only, as the others have no board to open). Achievements
   are sent as they are earned. With no connection they are kept on the card and sent when it

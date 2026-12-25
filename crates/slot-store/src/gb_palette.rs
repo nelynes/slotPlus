@@ -155,6 +155,30 @@ impl GbColors {
         }
     }
 
+    /// The looks armGBA can give an original Game Boy game: Auto, coloured by the Game Boy Color
+    /// it runs on, then the first four palettes, an original Game Boy's and Pocket's screens.
+    pub const ARMGBA: usize = 5;
+
+    /// This choice as armGBA shows it: Auto for a palette it hasn't got.
+    pub fn on_armgba(self) -> GbColors {
+        match self.index() < Self::ARMGBA {
+            true => self,
+            false => GbColors::Auto,
+        }
+    }
+
+    pub fn step_on_armgba(self, right: bool) -> GbColors {
+        let at = self.on_armgba().index();
+        let to = match right {
+            true => (at + 1) % Self::ARMGBA,
+            false => (at + Self::ARMGBA - 1) % Self::ARMGBA,
+        };
+        match to {
+            0 => GbColors::Auto,
+            n => GbColors::Palette(GbPalette((n - 1) as u8)),
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             GbColors::Auto => "Auto",

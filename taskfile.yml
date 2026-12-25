@@ -7,6 +7,8 @@ vars:
   MGBA_COMMIT: e31759b24e7a4e3899285ff720d7b573ac328ae7
   GPSP_COMMIT: 7b2dd37394e2822110cacef321e9bb291a305b77
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
+  # v2.1.1, the one slotPlus 3.4 ships
+  ARMGBA_COMMIT: a70182ade0ff4e8eef3f0c987627739e0aa12401
   CYGNE_COMMIT: 4b01295838ea89e3f1355bbe4cb5cf98aa6108cd
   POKEMINI_COMMIT: 132111b76343559860532a1ccc094f93f1ed5650
   LYNX_COMMIT: fcdefcfb3c11d6d2e71be076a5d3df2e88ab73ed
@@ -514,19 +516,20 @@ tasks:
         set -euo pipefail
         mkdir -p vendor
         fetch() {
-          tar -tzf "vendor/$1-src.tar.gz" 2>/dev/null | grep "^$2-$3/Makefile" > /dev/null && return
-          curl -fsSL -o "vendor/$1-src.tar.gz" "https://github.com/libretro/$2/archive/$3.tar.gz"
-          tar -tzf "vendor/$1-src.tar.gz" | grep "^$2-$3/Makefile" > /dev/null
+          tar -tzf "vendor/$1-src.tar.gz" 2>/dev/null | grep -E "^$2-$3/(Makefile|CMakeLists)" > /dev/null && return
+          curl -fsSL -o "vendor/$1-src.tar.gz" "https://github.com/${4:-libretro}/$2/archive/$3.tar.gz"
+          tar -tzf "vendor/$1-src.tar.gz" | grep -E "^$2-$3/(Makefile|CMakeLists)" > /dev/null
         }
         fetch gpsp gpsp {{.GPSP_COMMIT}}
         fetch gambatte gambatte-libretro {{.GAMBATTE_COMMIT}}
+        fetch armgba arqGBA {{.ARMGBA_COMMIT}} Arqulation
         fetch cygne beetle-wswan-libretro {{.CYGNE_COMMIT}}
         fetch pokemini PokeMini {{.POKEMINI_COMMIT}}
         fetch lynx beetle-lynx-libretro {{.LYNX_COMMIT}}
 
   core:android:
     desc: >-
-      Build mGBA, gpSP, Gambatte, Beetle Cygne, PokeMini and Beetle Lynx for arm64 Android with the NDK, from the same pinned sources
+      Build mGBA, gpSP, armGBA, Gambatte, Beetle Cygne, PokeMini and Beetle Lynx for arm64 Android with the NDK, from the same pinned sources
       the device cores use; gpSP keeps its mmap JIT cache since Android refuses an RWX segment
     deps: [ core:android:sources ]
     env:
@@ -534,6 +537,7 @@ tasks:
     status:
       - test "$(cat {{.ANDROID_LIBS}}/mgba_libretro.so.meta 2>/dev/null)" = "$(sh cores/mgba/build.sh android-stamp {{.MGBA_COMMIT}})"
       - test "$(cat {{.ANDROID_LIBS}}/gpsp_libretro.so.meta 2>/dev/null)" = "$(sh cores/gpsp/build.sh android-stamp {{.GPSP_COMMIT}})"
+      - test "$(cat {{.ANDROID_LIBS}}/armgba_libretro.so.meta 2>/dev/null)" = "$(sh cores/armgba/build.sh android-stamp {{.ARMGBA_COMMIT}})"
       - test "$(cat {{.ANDROID_LIBS}}/gambatte_libretro.so.meta 2>/dev/null)" = "$(sh cores/gambatte/build.sh android-stamp {{.GAMBATTE_COMMIT}})"
       - test "$(cat {{.ANDROID_LIBS}}/cygne_libretro.so.meta 2>/dev/null)" = "$(sh cores/cygne/build.sh android-stamp {{.CYGNE_COMMIT}})"
       - test "$(cat {{.ANDROID_LIBS}}/pokemini_libretro.so.meta 2>/dev/null)" = "$(sh cores/pokemini/build.sh android-stamp {{.POKEMINI_COMMIT}})"
@@ -541,6 +545,7 @@ tasks:
     cmds:
       - sh cores/mgba/build.sh build-android {{.MGBA_COMMIT}} target-android/mgba {{.ANDROID_LIBS}}/mgba_libretro.so
       - sh cores/gpsp/build.sh build-android {{.GPSP_COMMIT}} vendor/gpsp-src.tar.gz target-android/gpsp {{.ANDROID_LIBS}}/gpsp_libretro.so
+      - sh cores/armgba/build.sh build-android {{.ARMGBA_COMMIT}} vendor/armgba-src.tar.gz target-android/armgba {{.ANDROID_LIBS}}/armgba_libretro.so
       - sh cores/gambatte/build.sh build-android {{.GAMBATTE_COMMIT}} vendor/gambatte-src.tar.gz target-android/gambatte {{.ANDROID_LIBS}}/gambatte_libretro.so
       - sh cores/cygne/build.sh build-android {{.CYGNE_COMMIT}} vendor/cygne-src.tar.gz target-android/cygne {{.ANDROID_LIBS}}/cygne_libretro.so
       - sh cores/pokemini/build.sh build-android {{.POKEMINI_COMMIT}} vendor/pokemini-src.tar.gz target-android/pokemini {{.ANDROID_LIBS}}/pokemini_libretro.so

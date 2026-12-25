@@ -241,6 +241,10 @@ impl RetroCore for Tracked {
         self.timeline += 1;
         Ok(())
     }
+    fn system_ram_len(&self) -> usize {
+        self.core.system_ram_len()
+    }
+
     fn save_ram(&self) -> Option<Vec<u8>> {
         self.core.save_ram()
     }

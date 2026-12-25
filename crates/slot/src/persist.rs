@@ -115,6 +115,45 @@ pub fn read_resume(
     StateRing::new(root, platform, core, stem).read_resume()
 }
 
+/// How much newer another core's resume state must be to count: more than a card's file times can
+/// be off by between two writes of one session.
+const RESUME_NEWER_BY: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The resume state a game opens from on this core, unless another core's is newer. Each core keeps
+/// its own but they share the game's save, so an older one would take the game, and its clock, back
+/// to before the last session. It is moved aside, as a refused one is, and the game starts from its
+/// save.
+pub fn read_current_resume(
+    root: &Path,
+    platform: Platform,
+    core: Core,
+    stem: &str,
+) -> std::io::Result<Option<Vec<u8>>> {
+    let ring = StateRing::new(root, platform, core, stem);
+    if let Some(mine) = ring.resume_written() {
+        let newer = Core::ALL
+            .into_iter()
+            .filter(|c| *c != core && c.runs(platform))
+            .find(|c| {
+                StateRing::new(root, platform, *c, stem)
+                    .resume_written()
+                    .and_then(|t| t.duration_since(mine).ok())
+                    .is_some_and(|by| by > RESUME_NEWER_BY)
+            });
+        if let Some(other) = newer {
+            let to = ring.retire_resume(&slot_store::stamp_now())?;
+            eprintln!(
+                "slot: resume: {stem}'s {} state is newer than its {} state, moved that to {}",
+                other.as_str(),
+                core.as_str(),
+                to.map_or_else(String::new, |t| t.display().to_string())
+            );
+            return Ok(None);
+        }
+    }
+    ring.read_resume()
+}
+
 fn sav_path(root: &Path, platform: Platform, stem: &str) -> PathBuf {
     crate::root::saves_dir(root)
         .join(platform.dir_name())

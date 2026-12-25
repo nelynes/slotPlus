@@ -161,11 +161,44 @@ impl App {
             .map_or_else(|| self.state.gb_colors(), |own| own.gb_colors)
     }
 
+    /// Whether the game in play takes only the colours armGBA has.
+    fn armgba_palette(&self) -> bool {
+        self.palette_live && self.core() == Core::Armgba
+    }
+
+    /// The Game Boy colours as the game in play shows them.
+    pub fn shown_gb_colors(&self) -> GbColors {
+        match self.armgba_palette() {
+            true => self.gb_colors().on_armgba(),
+            false => self.gb_colors(),
+        }
+    }
+
+    pub(super) fn palette_waits(&self) -> bool {
+        self.armgba_palette()
+            && crate::core::armgba_colours_it(self.gb_colors()) != self.palette_on_color
+    }
+
+    /// Which console the game in play is on, which a state or a reset can change.
+    pub fn set_palette_console(&mut self, color: bool) {
+        self.palette_on_color = color;
+    }
+
+    /// Sends the game its new colours. armGBA changes console only on a reset, so between Auto and
+    /// an original Game Boy they show then, and this says so.
+    pub(super) fn recolour(&mut self) {
+        self.palette_pending = Some(self.gb_colors());
+        if self.palette_waits() {
+            let now = self.now();
+            self.hud.toast(Toast::PaletteFreshStart, now);
+        }
+    }
+
     /// The Game Boy colours the open menu page is about.
     pub fn gb_colors_label(&self) -> &'static str {
         match self.phase {
             Phase::QuickMenu { .. } => self.state.gb_colors().label(),
-            _ => self.gb_colors().label(),
+            _ => self.shown_gb_colors().label(),
         }
     }
 
@@ -525,6 +558,9 @@ impl App {
             QuickRow::ColourCorrection => screen.colour_correction = !screen.colour_correction,
             QuickRow::Palette => {
                 screen.gb_colors = match right {
+                    _ if self.armgba_palette() && row.page() != QuickRow::SCREEN_SYSTEM => {
+                        screen.gb_colors.step_on_armgba(right)
+                    }
                     true => screen.gb_colors.next(),
                     false => screen.gb_colors.prev(),
                 }
@@ -553,7 +589,7 @@ impl App {
         }
         match what {
             QuickRow::ColourCorrection => self.colour_pending = Some(self.colour_correction()),
-            QuickRow::Palette => self.palette_pending = Some(self.gb_colors()),
+            QuickRow::Palette => self.recolour(),
             _ => {}
         }
         true
@@ -587,7 +623,7 @@ impl App {
             // The core draws these itself.
             self.colour_pending = Some(self.colour_correction());
             if self.palette_live {
-                self.palette_pending = Some(self.gb_colors());
+                self.recolour();
             }
             return;
         }

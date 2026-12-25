@@ -16,6 +16,14 @@ pub fn set_core_dir(dir: PathBuf) {
 }
 
 pub const SUNLIGHT_OPTION: &str = "mgba_solar_sensor_level";
+/// The option a core takes the sunlight on, 0 to 10 for both.
+pub fn sunlight_option(which: Core) -> &'static str {
+    match which {
+        Core::Armgba => "armgba_solar_sensor",
+        _ => SUNLIGHT_OPTION,
+    }
+}
+
 const SUNLIGHT_NOON: i64 = 8;
 
 pub fn dylib_name(core: Core) -> String {
@@ -210,6 +218,7 @@ pub fn lynx_rotation(root: &Path, stem: &str) -> &'static str {
 }
 
 pub fn palette_for(
+    core: Core,
     chosen: GbColors,
     platform: Platform,
     rom: &Path,
@@ -218,7 +227,10 @@ pub fn palette_for(
     (link.is_none()
         && matches!(platform, Platform::Gb | Platform::Gbc)
         && slot_store::gb::is_dmg_only(rom))
-    .then_some(chosen)
+    .then(|| match core {
+        Core::Armgba => chosen.on_armgba(),
+        _ => chosen,
+    })
 }
 
 fn report_missing(core: Core, paths: &[PathBuf]) {
@@ -254,6 +266,13 @@ pub fn colour_option(
         Core::Cygne | Core::Pokemini | Core::Lynx => None,
         Core::Gpsp => Some((
             "gpsp_color_correction",
+            if on { "enabled" } else { "disabled" },
+        )),
+        Core::Armgba => Some((
+            match platform {
+                Platform::Gb | Platform::Gbc => "armgba_gb_color_correction",
+                _ => "armgba_color_correction",
+            },
             if on { "enabled" } else { "disabled" },
         )),
         Core::Gambatte => Some((
@@ -295,6 +314,7 @@ pub fn blending_off(which: Core) -> Option<(&'static str, &'static str)> {
     match which {
         Core::Mgba => Some(("mgba_interframe_blending", "OFF")),
         Core::Gpsp => Some(("gpsp_frame_mixing", "disabled")),
+        Core::Armgba => Some(("armgba_lcd_ghosting", "disabled")),
         Core::Gambatte => Some(("gambatte_mix_frames", "disabled")),
         Core::Cygne | Core::Pokemini | Core::Lynx => None,
         #[cfg(feature = "nds")]
@@ -319,6 +339,7 @@ pub fn apply_link_options(core: &mut LibretroCore, which: Core, player: u8) {
 
 pub fn palette_options(which: Core, colors: GbColors) -> Vec<(&'static str, &'static str)> {
     match (which, colors) {
+        (Core::Armgba, _) => armgba_palette(colors),
         (Core::Gambatte, GbColors::Palette(p)) => vec![
             ("gambatte_gb_colorization", "internal"),
             ("gambatte_gb_internal_palette", p.gambatte_name()),
@@ -326,6 +347,46 @@ pub fn palette_options(which: Core, colors: GbColors) -> Vec<(&'static str, &'st
         (Core::Gambatte, GbColors::Auto) => vec![("gambatte_gb_colorization", "GBC")],
         _ => vec![("mgba_gb_colors", colors.core_name())],
     }
+}
+
+/// An original Game Boy game on armGBA. Auto runs it on a Game Boy Color, which colours it. The
+/// others run it on an original Game Boy or Pocket with that screen's shades. The screen changes at
+/// once, the console only when the game is reset.
+fn armgba_palette(colors: GbColors) -> Vec<(&'static str, &'static str)> {
+    let (model, screen) = match colors.on_armgba().index() {
+        1 => ("Game Boy", "grayscale"),
+        2 => ("Game Boy", "measured"),
+        3 => ("Game Boy Pocket", "pocket measured"),
+        4 => ("Game Boy Pocket", "light"),
+        _ => return vec![("armgba_gb_model", "Game Boy Color")],
+    };
+    vec![("armgba_gb_model", model), ("armgba_gb_screen", screen)]
+}
+
+/// Whether armGBA runs a Game Boy game on a Game Boy Color with these colours.
+pub fn armgba_colours_it(colors: GbColors) -> bool {
+    colors.on_armgba() == GbColors::Auto
+}
+
+/// armGBA's own settings. It starts through Nintendo's BIOS when the card has it, else straight in
+/// on its own. Drawing stays on one thread with no HD backgrounds, which would change the picture's
+/// size mid-game, and slot does the fast forward.
+fn armgba_options(bios: bool) -> [(&'static str, &'static str); 10] {
+    [
+        ("armgba_gb_model", "Game Boy Color"),
+        ("armgba_gb_boot_rom", "enabled"),
+        ("armgba_frame_skip", "auto"),
+        ("armgba_fast_forward_skip", "disabled"),
+        ("armgba_threaded_video", "disabled"),
+        ("armgba_hd_affine", "disabled"),
+        ("armgba_clock_source", "real"),
+        ("armgba_link_mode", "off"),
+        ("armgba_bios", if bios { "nintendo" } else { "open-source" }),
+        (
+            "armgba_skip_bios",
+            if bios { "disabled" } else { "enabled" },
+        ),
+    ]
 }
 
 fn init_options(core: Core) -> &'static [(&'static str, &'static str)] {
@@ -355,7 +416,10 @@ pub fn apply_core_options(
     colour: bool,
     palette: Option<GbColors>,
 ) {
-    if !matches!(which, Core::Gambatte | Core::Pokemini | Core::Lynx) {
+    if !matches!(
+        which,
+        Core::Gambatte | Core::Pokemini | Core::Lynx | Core::Armgba
+    ) {
         core.set_option(&format!("{}_frameskip", option_prefix(which)), "auto");
     }
     if which == Core::Pokemini {
@@ -398,6 +462,17 @@ pub fn apply_core_options(
     if which == Core::Gambatte {
         core.set_option("gambatte_gb_hwmode", "Auto");
         for (key, value) in palette_options(which, palette.unwrap_or(GbColors::Auto)) {
+            core.set_option(key, value);
+        }
+        if let Some((key, value)) = colour_option(which, platform, colour) {
+            core.set_option(key, value);
+        }
+    }
+    if which == Core::Armgba {
+        for (key, value) in armgba_options(bios) {
+            core.set_option(key, value);
+        }
+        for (key, value) in palette.map(armgba_palette).unwrap_or_default() {
             core.set_option(key, value);
         }
         if let Some((key, value)) = colour_option(which, platform, colour) {

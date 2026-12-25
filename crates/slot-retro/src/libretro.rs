@@ -947,6 +947,10 @@ impl RetroCore for LibretroCore {
         }
     }
 
+    fn system_ram_len(&self) -> usize {
+        unsafe { (self.api.get_memory_size)(MEMORY_SYSTEM_RAM) }
+    }
+
     fn save_ram(&self) -> Option<Vec<u8>> {
         let mut sav = self.memory(MEMORY_SAVE_RAM)?.to_vec();
         if let Some(rtc) = self.memory(MEMORY_RTC) {

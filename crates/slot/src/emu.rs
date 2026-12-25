@@ -96,6 +96,7 @@ struct Shared {
     lid: AtomicBool,
     speed: AtomicU8,
     observed: AtomicU8,
+    system_ram: AtomicU32,
     state: AtomicU8,
     rewind: AtomicBool,
     rewind_fill: AtomicU8,
@@ -201,6 +202,7 @@ impl EmuHandle {
             lid: AtomicBool::new(false),
             speed: AtomicU8::new(Speed::Paused as u8),
             observed: AtomicU8::new(Speed::Paused as u8),
+            system_ram: AtomicU32::new(0),
             state: AtomicU8::new(CoreState::Loading as u8),
             rewind: AtomicBool::new(false),
             rewind_fill: AtomicU8::new(0),
@@ -290,6 +292,11 @@ impl EmuHandle {
 
     pub fn end_link(&self) {
         request(&self.cmds, &self.shared, Cmd::EndLink);
+    }
+
+    /// How much work RAM the console in play has, 0 until it is known.
+    pub fn system_ram(&self) -> usize {
+        self.shared.system_ram.load(Ordering::Relaxed) as usize
     }
 
     pub fn set_option(&self, key: &str, value: &str) {
@@ -780,6 +787,9 @@ impl Worker {
 
             let speed = self.speed();
             self.shared.observed.store(speed as u8, Ordering::Release);
+            self.shared
+                .system_ram
+                .store(core.system_ram_len() as u32, Ordering::Relaxed);
             let ff_sound = self.shared.ff_sound.load(Ordering::Relaxed);
             let rewinding = speed != Speed::Paused && self.shared.rewind.load(Ordering::Relaxed);
             let gate = (

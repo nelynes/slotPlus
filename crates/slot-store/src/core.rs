@@ -10,6 +10,8 @@ pub enum Core {
     #[default]
     Mgba,
     Gpsp,
+    /// armGBA, called arqGBA since its 2.2: a recompiler for the GBA with a Game Boy core beside it.
+    Armgba,
     Gambatte,
     Cygne,
     Pokemini,
@@ -20,18 +22,20 @@ pub enum Core {
 
 impl Core {
     #[cfg(not(feature = "nds"))]
-    pub const ALL: [Core; 6] = [
+    pub const ALL: [Core; 7] = [
         Core::Mgba,
         Core::Gpsp,
+        Core::Armgba,
         Core::Gambatte,
         Core::Cygne,
         Core::Pokemini,
         Core::Lynx,
     ];
     #[cfg(feature = "nds")]
-    pub const ALL: [Core; 7] = [
+    pub const ALL: [Core; 8] = [
         Core::Mgba,
         Core::Gpsp,
+        Core::Armgba,
         Core::Gambatte,
         Core::Cygne,
         Core::Pokemini,
@@ -43,6 +47,7 @@ impl Core {
         match self {
             Core::Mgba => "mgba",
             Core::Gpsp => "gpsp",
+            Core::Armgba => "armgba",
             Core::Gambatte => "gambatte",
             Core::Cygne => "cygne",
             Core::Pokemini => "pokemini",
@@ -60,6 +65,7 @@ impl Core {
         match self {
             Core::Mgba => "mGBA",
             Core::Gpsp => "gpSP",
+            Core::Armgba => "armGBA",
             Core::Gambatte => "Gambatte",
             Core::Cygne => "Beetle Cygne",
             Core::Pokemini => "PokeMini",
@@ -73,6 +79,7 @@ impl Core {
         match s.trim().to_ascii_lowercase().as_str() {
             "mgba" => Some(Core::Mgba),
             "gpsp" => Some(Core::Gpsp),
+            "armgba" => Some(Core::Armgba),
             "gambatte" => Some(Core::Gambatte),
             "cygne" => Some(Core::Cygne),
             "pokemini" => Some(Core::Pokemini),
@@ -89,6 +96,10 @@ impl Core {
             _ if platform == Platform::Nds => self == Core::Dsperate,
             Core::Mgba => !matches!(platform, Platform::Ws | Platform::Pm | Platform::Lynx),
             Core::Gpsp => platform.hardware() == Platform::Gba,
+            Core::Armgba => matches!(
+                platform,
+                Platform::Gba | Platform::Gbav | Platform::Gb | Platform::Gbc
+            ),
             Core::Gambatte => matches!(platform, Platform::Gb | Platform::Gbc),
             Core::Cygne => platform == Platform::Ws,
             Core::Pokemini => platform == Platform::Pm,
@@ -98,15 +109,17 @@ impl Core {
         }
     }
 
-    pub fn pair(platform: Platform) -> [Core; 2] {
+    /// The cores on a cart's board, in its order. A GBA cart's three are in a triangle, bottom
+    /// left, top and bottom right; a Game Boy cart's are in a row along its foot.
+    pub fn board(platform: Platform) -> &'static [Core] {
         match platform {
-            Platform::Gba | Platform::Gbav => [Core::Mgba, Core::Gpsp],
-            Platform::Gb | Platform::Gbc => [Core::Mgba, Core::Gambatte],
-            Platform::Ws => [Core::Cygne, Core::Cygne],
-            Platform::Pm => [Core::Pokemini, Core::Pokemini],
-            Platform::Lynx => [Core::Lynx, Core::Lynx],
+            Platform::Gba | Platform::Gbav => &[Core::Mgba, Core::Armgba, Core::Gpsp],
+            Platform::Gb | Platform::Gbc => &[Core::Mgba, Core::Armgba, Core::Gambatte],
+            Platform::Ws => &[Core::Cygne],
+            Platform::Pm => &[Core::Pokemini],
+            Platform::Lynx => &[Core::Lynx],
             #[cfg(feature = "nds")]
-            Platform::Nds => [Core::Dsperate, Core::Dsperate],
+            Platform::Nds => &[Core::Dsperate],
         }
     }
 }

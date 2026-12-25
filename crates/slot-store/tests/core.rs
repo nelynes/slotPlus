@@ -226,11 +226,18 @@ fn gambatte_round_trips() {
 }
 
 #[test]
-fn pairs_by_platform() {
-    assert_eq!(Core::pair(Platform::Gba), [Core::Mgba, Core::Gpsp]);
-    assert_eq!(Core::pair(Platform::Gbav), [Core::Mgba, Core::Gpsp]);
-    assert_eq!(Core::pair(Platform::Gb), [Core::Mgba, Core::Gambatte]);
-    assert_eq!(Core::pair(Platform::Gbc), [Core::Mgba, Core::Gambatte]);
+fn the_board_holds_a_systems_cores_in_order() {
+    let gba = [Core::Mgba, Core::Armgba, Core::Gpsp];
+    let gb = [Core::Mgba, Core::Armgba, Core::Gambatte];
+    assert_eq!(Core::board(Platform::Gba), gba);
+    assert_eq!(Core::board(Platform::Gbav), gba);
+    assert_eq!(Core::board(Platform::Gb), gb);
+    assert_eq!(Core::board(Platform::Gbc), gb);
+    for platform in [Platform::Gba, Platform::Gb, Platform::Ws, Platform::Lynx] {
+        assert!(Core::board(platform).iter().all(|c| c.runs(platform)));
+    }
+    assert!(!Core::Armgba.runs(Platform::Ws));
+    assert_eq!(Core::parse("armgba"), Some(Core::Armgba));
 }
 
 #[test]
@@ -304,8 +311,8 @@ fn writing_a_core_moves_a_line_without_a_system_onto_one_with() {
 
 #[cfg(not(feature = "nds"))]
 #[test]
-fn the_core_list_has_six_entries() {
-    assert_eq!(Core::ALL.len(), 6);
+fn the_core_list_has_seven_entries() {
+    assert_eq!(Core::ALL.len(), 7);
 }
 
 #[cfg(feature = "nds")]

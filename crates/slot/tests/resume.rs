@@ -33,6 +33,60 @@ fn a_resume_state_is_restored_before_the_core_reports_ready() {
     assert!(n >= 500_000, "the core started cold, counter is {n}");
 }
 
+/// Plants a resume state for `core`, written `ago` before now.
+fn plant_resume(root: &Path, core: slot_store::Core, state: &[u8], ago: Duration) {
+    persist::flush(root, Platform::Gba, core, "Emerald", Some(state), None).unwrap();
+    let path = root
+        .join("States/GBA")
+        .join(core.as_str())
+        .join("Emerald/resume.state");
+    std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - ago)
+        .unwrap();
+}
+
+/// Each core keeps its own resume state over one shared save. Played on mGBA,
+/// then on gpSP, mGBA's resume state is from before gpSP's session: opening on mGBA moves it
+/// aside (kept, as a refused one is) and starts from the save; gpSP's own stays.
+#[test]
+fn an_older_resume_than_another_cores_is_moved_aside_when_the_game_opens() {
+    use slot_store::Core;
+    let d = common::tmp_root_with_carts(&["Emerald"]);
+    plant_resume(d.path(), Core::Mgba, &[1u8; 64], Duration::from_secs(600));
+    plant_resume(d.path(), Core::Gpsp, &[2u8; 64], Duration::from_secs(60));
+
+    let mgba = persist::read_current_resume(d.path(), Platform::Gba, Core::Mgba, "Emerald");
+    assert_eq!(
+        mgba.unwrap(),
+        None,
+        "mGBA would resume from before gpSP's session"
+    );
+    let kept: Vec<_> = std::fs::read_dir(d.path().join("States/GBA/mgba/Emerald"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert!(
+        kept.iter().any(|n| n.starts_with("resume-refused-")),
+        "mGBA's state was deleted, not moved aside: {kept:?}"
+    );
+    let gpsp = persist::read_current_resume(d.path(), Platform::Gba, Core::Gpsp, "Emerald");
+    assert_eq!(gpsp.unwrap(), Some(vec![2u8; 64]), "gpSP's own, the newest");
+}
+
+/// Two resume states written moments apart are as good as the same session's: neither goes.
+#[test]
+fn a_resume_about_as_new_as_another_cores_is_kept() {
+    use slot_store::Core;
+    let d = common::tmp_root_with_carts(&["Emerald"]);
+    plant_resume(d.path(), Core::Mgba, &[1u8; 64], Duration::from_secs(61));
+    plant_resume(d.path(), Core::Gpsp, &[2u8; 64], Duration::from_secs(60));
+    let mgba = persist::read_current_resume(d.path(), Platform::Gba, Core::Mgba, "Emerald");
+    assert_eq!(mgba.unwrap(), Some(vec![1u8; 64]));
+}
+
 #[test]
 fn read_resume_finds_what_a_flush_wrote() {
     let d = common::tmp_root_with_carts(&["Emerald"]);

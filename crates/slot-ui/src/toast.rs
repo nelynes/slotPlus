@@ -40,12 +40,14 @@ pub enum Toast {
     TintLow,
     TintMedium,
     TintHigh,
+    /// On armGBA, a palette that changes its console between a Game Boy Color and an original one.
+    PaletteFreshStart,
     Palette(GbColors),
     Duplicate(QuickRow),
 }
 
 impl Toast {
-    const FIXED: [Toast; 32] = [
+    const FIXED: [Toast; 33] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -78,6 +80,7 @@ impl Toast {
         Toast::TintLow,
         Toast::TintMedium,
         Toast::TintHigh,
+        Toast::PaletteFreshStart,
     ];
 
     pub fn all() -> Vec<Toast> {
@@ -176,6 +179,7 @@ impl Toast {
             Toast::TintLow => "Wallpaper Tint: 25%",
             Toast::TintMedium => "Wallpaper Tint: 45%",
             Toast::TintHigh => "Wallpaper Tint: 65%",
+            Toast::PaletteFreshStart => "Start fresh to see it",
             Toast::Palette(p) => p.label(),
             Toast::Duplicate(_) => "",
         }

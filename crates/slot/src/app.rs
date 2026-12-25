@@ -712,6 +712,8 @@ pub struct App {
     core: Core,
     colour_pending: Option<bool>,
     palette_live: bool,
+    /// Whether the game in play is on armGBA's Game Boy Color, its Auto palette.
+    palette_on_color: bool,
     palette_pending: Option<GbColors>,
     sunlight_manual: Option<u8>,
     link_player: Option<u8>,
@@ -1254,6 +1256,7 @@ impl App {
             core: Core::default(),
             colour_pending: None,
             palette_live: false,
+            palette_on_color: false,
             palette_pending: None,
             sunlight_manual: None,
             link_player: None,
@@ -4506,7 +4509,7 @@ impl App {
     }
 
     pub fn sunlight(&self) -> Option<u8> {
-        if self.core != Core::Mgba
+        if !matches!(self.core, Core::Mgba | Core::Armgba)
             || self.seated_cart().is_none()
             || self.playing_platform() != Platform::Gba
         {
@@ -4555,6 +4558,7 @@ impl App {
 
     pub fn set_palette_live(&mut self, live: bool) {
         self.palette_live = live;
+        self.palette_on_color = crate::core::armgba_colours_it(self.gb_colors());
     }
 
     pub fn palette_live(&self) -> bool {
@@ -5538,7 +5542,10 @@ impl App {
         if let Action::PaletteNext | Action::PalettePrev = action {
             if self.palette_live && matches!(self.phase, Phase::Playing { .. }) {
                 self.change_setting(QuickRow::Palette, action == Action::PaletteNext);
-                self.hud.toast(Toast::Palette(self.gb_colors()), self.now());
+                if !self.palette_waits() {
+                    self.hud
+                        .toast(Toast::Palette(self.shown_gb_colors()), self.now());
+                }
             }
             return true;
         }
@@ -8814,7 +8821,7 @@ impl App {
         &self,
         board: Placed,
         seats: Seats,
-        pair: [Core; 2],
+        cores: &[Core],
         sockets: &[TexId],
         chip: Chip,
         faces: &[TexId],
@@ -8823,11 +8830,15 @@ impl App {
         out: &mut Vec<Draw>,
     ) {
         let zoom = seats.zoom(board);
-        for (place, core) in pair.into_iter().enumerate() {
+        let count = cores.len();
+        for (place, core) in cores.iter().enumerate() {
             let Some(tex) = sockets.get(core.index()).copied() else {
                 continue;
             };
-            let (x, y) = seats.at(board, seats.socket_u[place], seats.socket_v);
+            let (x, y) = {
+                let (u, v) = seats.socket_uv(place, count);
+                seats.at(board, u, v)
+            };
             out.push(Draw::Tex {
                 x: x.round(),
                 y: y.round(),
@@ -8837,11 +8848,13 @@ impl App {
                 alpha: 1.0,
             });
         }
-        let u = seats.chip_u[0] + (seats.chip_u[1] - seats.chip_u[0]) * chip.across;
+        let (u0, v0) = seats.chip_uv(chip.from, count);
+        let (u1, v1) = seats.chip_uv(chip.to, count);
+        let (u, v) = (u0 + (u1 - u0) * chip.along, v0 + (v1 - v0) * chip.along);
         if chip.lift > 0.0 {
             if let Some(tex) = self.core_chip_shadow_face {
                 let (du, dv) = seats.shadow_uv;
-                let (cx, cy) = seats.at(board, u + du, seats.chip_v + dv);
+                let (cx, cy) = seats.at(board, u + du, v + dv);
                 let (w, h) = (SHADOW_W as f32 * zoom, SHADOW_H as f32 * zoom);
                 out.push(Draw::Tex {
                     x: cx - w / 2.0,
@@ -8858,7 +8871,7 @@ impl App {
             None => blank,
         };
         if let Some(tex) = face {
-            let (x, y) = seats.at(board, u, seats.chip_v - HOP_LIFT * chip.lift);
+            let (x, y) = seats.at(board, u, v - HOP_LIFT * chip.lift);
             let body = Placed {
                 x: x + chip.shake,
                 y,
@@ -8924,7 +8937,7 @@ impl App {
             self.draw_board_chip(
                 board,
                 seats(shell),
-                picker.pair(),
+                picker.cores(),
                 sockets,
                 picker.chip(now),
                 chips,
@@ -9384,12 +9397,16 @@ impl App {
         };
         let seat =
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
-        let pair = Core::pair(cart.platform);
-        if pair[0] == pair[1] {
+        let cores = Core::board(cart.platform);
+        if cores.len() < 2 {
             return;
         }
+        let row = matches!(cart.platform, Platform::Gb | Platform::Gbc);
         let now = self.now();
-        let mut picker = CorePicker::open(pair, seat, now);
+        let mut picker = CorePicker::open(cores, seat, now);
+        if row {
+            picker = picker.in_a_row();
+        }
         if self.core_faces_ready() {
             picker.start(now);
         }
@@ -9414,6 +9431,8 @@ impl App {
         let press = match action {
             Action::GbaDown(Btn::Left) | Action::ShelfLeft => Press::Left,
             Action::GbaDown(Btn::Right) | Action::ShelfRight => Press::Right,
+            Action::GbaDown(Btn::Up) => Press::Up,
+            Action::GbaDown(Btn::Down) => Press::Down,
             Action::GbaDown(Btn::A) => Press::Keep,
             Action::GbaDown(Btn::B) => Press::Back,
             _ => return,
@@ -9443,12 +9462,16 @@ impl App {
             self.hud.toast(Toast::NeedsMgba, self.now());
             return;
         }
-        if self.core == Core::Mgba {
+        if matches!(self.core, Core::Mgba | Core::Armgba) {
             let wireless = self
                 .seated()
                 .is_some_and(|stem| self.link_mode(stem).0 == LinkKind::Wireless);
             if wireless {
                 self.hud.toast(Toast::NeedsGpsp, self.now());
+                return;
+            }
+            if self.core == Core::Armgba {
+                self.hud.toast(Toast::NeedsMgba, self.now());
                 return;
             }
             self.link_hardware = LinkKind::Cable;
@@ -13440,7 +13463,7 @@ impl App {
         self.hold_wifi();
         self.update_jobs.ask(UpdateJob::Install(r.clone()));
         self.update_busy = true;
-        let mut picker = CorePicker::open(Core::pair(Platform::Gba), Core::Mgba, self.now());
+        let mut picker = CorePicker::open(&[Core::Mgba, Core::Gpsp], Core::Mgba, self.now());
         picker.start(self.now());
         self.update_picker = Some(picker);
         self.update_seat_at = None;
@@ -13770,7 +13793,7 @@ impl App {
             self.draw_board_chip(
                 board,
                 GBA_SEATS,
-                picker.pair(),
+                picker.cores(),
                 &self.update_sockets,
                 picker.chip(self.now()),
                 &self.update_chips,

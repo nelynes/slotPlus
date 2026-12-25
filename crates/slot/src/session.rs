@@ -23,6 +23,9 @@ use crate::persist;
 use crate::prefetch::Prefetch;
 use crate::print_scene::Cue;
 
+/// An original Game Boy's work RAM. A Game Boy Color has four times that.
+const GB_WORK_RAM: usize = 0x2000;
+
 /// Whether the game's picture is lying on its side for a turned handheld.
 fn on_side(emu: &EmuHandle) -> bool {
     emu.lcd_icons() & LCD_VERTICAL != 0
@@ -532,6 +535,14 @@ impl Session {
             }
         }
         let mut recoloured = false;
+        if let Some(ram) = self
+            .emu
+            .as_ref()
+            .map(EmuHandle::system_ram)
+            .filter(|r| *r > 0)
+        {
+            self.app.set_palette_console(ram > GB_WORK_RAM);
+        }
         if let Some(p) = self.app.take_gb_colors() {
             if let Some(emu) = &self.emu {
                 for (key, value) in crate::core::palette_options(self.app.core(), p) {
@@ -552,7 +563,10 @@ impl Session {
         }
         if let (Some(level), Some(emu)) = (self.app.sunlight(), &self.emu) {
             if self.sunlight_sent != Some(level) {
-                emu.set_option(crate::core::SUNLIGHT_OPTION, &level.to_string());
+                emu.set_option(
+                    crate::core::sunlight_option(self.app.core()),
+                    &level.to_string(),
+                );
                 self.sunlight_sent = Some(level);
             }
         }
@@ -821,10 +835,10 @@ impl Session {
             .spawn(move || {
                 let resume = match clean {
                     true => Ok(None),
-                    false => persist::read_resume(&root, platform, core, &stem),
+                    false => persist::read_current_resume(&root, platform, core, &stem),
                 };
                 launch("resume state read");
-                let palette = crate::core::palette_for(chosen, platform, &rom, player);
+                let palette = crate::core::palette_for(core, chosen, platform, &rom, player);
                 let mut opened = open_core(&root, core, platform, serial, colour, palette, player);
                 crate::core::apply_game_boy_player(&mut *opened.core, core, platform, &rom);
                 if core == Core::Lynx {
