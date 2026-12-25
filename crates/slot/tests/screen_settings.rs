@@ -208,10 +208,11 @@ fn a_shader_that_cannot_be_drawn_says_so_and_the_game_shows_plain() {
     press(&mut a, Btn::Left);
     press(&mut a, Btn::Left);
     assert_eq!(a.card_shader().as_deref(), Some("GBA/odd.glslp"));
-    a.card_shader_failed("GBA/odd.glslp", "no such thing");
+    let missing = slot_gfx::ShaderError::Missing("GBA/shaders/odd.glsl".into());
+    a.card_shader_failed("GBA/odd.glslp", &missing);
     assert_eq!(a.card_shader(), None);
     assert_eq!(a.screen_effect(), ScreenEffect::None);
-    assert_eq!(a.screen_file_labels().0.unwrap(), "odd (can't run here)");
+    assert_eq!(a.screen_file_labels().0.unwrap(), "odd (needs odd.glsl)");
 }
 
 #[test]

@@ -41,7 +41,12 @@ fn main() {
         let chain = match chain {
             Ok(chain) => chain,
             Err(e) => {
-                let e = e.lines().take(3).collect::<Vec<_>>().join(" | ");
+                let e = e
+                    .to_string()
+                    .lines()
+                    .take(3)
+                    .collect::<Vec<_>>()
+                    .join(" | ");
                 println!("FAIL {preset}: {e}");
                 continue;
             }

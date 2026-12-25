@@ -26,8 +26,8 @@ pub(super) struct ScreenSettings {
     system: Platform,
     game: Option<OwnScreen>,
     files: std::sync::Mutex<Vec<FilesScan>>,
-    /// Shaders from the card that this handheld could not draw.
-    broken: Vec<String>,
+    /// Shaders from the card that could not be drawn, and why in a few words.
+    broken: Vec<(String, String)>,
     select_held: Option<Millis>,
     scope_faces: Option<[(TexId, u32, u32); 2]>,
     shader_faces: Option<FacePair>,
@@ -269,17 +269,22 @@ impl App {
     /// The shader from the card to draw the game with, by its path inside `Shaders`.
     pub fn card_shader(&self) -> Option<String> {
         match self.screen_pick(self.playing_platform()).shader {
-            ShaderPick::File(name) if !self.screens.broken.contains(&name) => Some(name),
+            ShaderPick::File(name) if self.why_broken(&name).is_none() => Some(name),
             _ => None,
         }
     }
 
     /// Notes a shader from the card that can't be drawn here, so the menu can say so.
-    pub fn card_shader_failed(&mut self, name: &str, why: &str) {
+    pub fn card_shader_failed(&mut self, name: &str, why: &slot_gfx::ShaderError) {
         eprintln!("slot: shader {name}: {why}");
-        if !self.screens.broken.iter().any(|b| b == name) {
-            self.screens.broken.push(name.to_string());
+        if self.why_broken(name).is_none() {
+            self.screens.broken.push((name.to_string(), why.short()));
         }
+    }
+
+    fn why_broken(&self, name: &str) -> Option<&str> {
+        let broken = self.screens.broken.iter().find(|(b, _)| b == name)?;
+        Some(&broken.1)
     }
 
     pub fn frame_blend(&self) -> slot_gfx::FrameBlend {
@@ -486,8 +491,8 @@ impl App {
         let shader = match screen.picture.shader {
             ShaderPick::File(name) => {
                 let label = card_files::label(&name);
-                Some(if self.screens.broken.contains(&name) {
-                    format!("{label} (can't run here)")
+                Some(if let Some(why) = self.why_broken(&name) {
+                    format!("{label} ({why})")
                 } else if !self.card_files(platform).shaders.contains(&name) {
                     format!("{label} (not on the card)")
                 } else {
@@ -539,7 +544,7 @@ impl App {
                 let choices = self.shader_choices(platform);
                 if let Some(to) = cycle(&choices, &picture.shader, right) {
                     if let ShaderPick::File(name) = &to {
-                        self.screens.broken.retain(|b| b != name);
+                        self.screens.broken.retain(|(b, _)| b != name);
                     }
                     picture.shader = to;
                 }

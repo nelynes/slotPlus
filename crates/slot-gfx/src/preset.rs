@@ -99,7 +99,7 @@ impl Preset {
 
     fn from_values(all: &Values) -> Result<Preset, String> {
         let get = |key: &str| all.get(key).map(|(v, _)| v.as_str());
-        let file = |key: &str| all.get(key).map(|(v, dir)| dir.join(v.replace('\\', "/")));
+        let file = |key: &str| all.get(key).map(|(v, dir)| find(dir, v));
         let number = |key: &str| get(key).and_then(|v| v.parse::<f32>().ok());
         let count = number("shaders").unwrap_or(0.0) as usize;
         if count == 0 {
@@ -158,6 +158,19 @@ impl Preset {
             parameters,
         })
     }
+}
+
+/// The file a preset names, or one by that name beside the preset or in its `shaders`, for a
+/// player who copied the files without their folders.
+fn find(dir: &Path, named: &str) -> PathBuf {
+    let asked = dir.join(named.replace('\\', "/"));
+    let Some(name) = asked.file_name().filter(|_| !asked.is_file()) else {
+        return asked;
+    };
+    [dir.join(name), dir.join("shaders").join(name)]
+        .into_iter()
+        .find(|p| p.is_file())
+        .unwrap_or(asked)
 }
 
 /// Each key's value, and the folder of the file that set it, which its paths start from.
@@ -307,6 +320,15 @@ mod tests {
         assert_eq!(p.passes[0].shader, d.path().join("base/b.glsl"));
         assert_eq!(p.parameters["gain"], 2.0);
         assert!(Preset::read(&d.path().join("loop.glslp")).is_err());
+    }
+
+    #[test]
+    fn a_preset_finds_files_copied_without_their_folders() {
+        let text = "shaders = 2\nshader0 = shaders/a.glsl\nshader1 = ../other/b.glsl\n";
+        let d = card(&[("p.glslp", text), ("a.glsl", ""), ("shaders/b.glsl", "")]);
+        let p = Preset::read(&d.path().join("p.glslp")).unwrap();
+        assert_eq!(p.passes[0].shader, d.path().join("a.glsl"));
+        assert_eq!(p.passes[1].shader, d.path().join("shaders/b.glsl"));
     }
 
     #[test]

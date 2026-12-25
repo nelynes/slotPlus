@@ -4,7 +4,7 @@
 //! alike, so any pass can read any of them with one set of coordinates.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gl::types::{GLenum, GLint, GLuint};
 
@@ -138,9 +138,43 @@ pub struct ShaderChain {
 /// A picture file's size and RGBA pixels, for a preset's own textures.
 pub type Decode<'a> = &'a dyn Fn(&Path) -> Option<(u32, u32, Vec<u8>)>;
 
+/// Why a shader from the card can't be drawn.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ShaderError {
+    /// A file it names isn't on the card.
+    Missing(PathBuf),
+    /// A file is something else, such as a web page saved by mistake.
+    NotShader(String),
+    /// The graphics driver won't have it.
+    Refused(String),
+}
+
+impl ShaderError {
+    /// A few words for the menu.
+    pub fn short(&self) -> String {
+        match self {
+            ShaderError::Missing(path) => {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                format!("needs {name}")
+            }
+            ShaderError::NotShader(_) => "not a shader file".into(),
+            ShaderError::Refused(_) => "can't run here".into(),
+        }
+    }
+}
+
+impl std::fmt::Display for ShaderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ShaderError::Missing(path) => write!(f, "{}: not on the card", path.display()),
+            ShaderError::NotShader(why) | ShaderError::Refused(why) => f.write_str(why),
+        }
+    }
+}
+
 impl ShaderChain {
-    pub fn load(path: &Path, decode: Decode) -> Result<ShaderChain, String> {
-        let preset = Preset::read(path)?;
+    pub fn load(path: &Path, decode: Decode) -> Result<ShaderChain, ShaderError> {
+        let preset = Preset::read(path).map_err(ShaderError::NotShader)?;
         // Sources and pictures first: nothing is made until every file has been read.
         let sources = preset
             .passes
@@ -150,10 +184,15 @@ impl ShaderChain {
         let pictures = preset
             .luts
             .iter()
-            .map(|l| decode(&l.path).ok_or(format!("{}: can't be read", l.path.display())))
+            .map(|l| {
+                decode(&l.path).ok_or_else(|| match l.path.is_file() {
+                    true => ShaderError::NotShader(format!("{}: can't be read", l.path.display())),
+                    false => ShaderError::Missing(l.path.clone()),
+                })
+            })
             .collect::<Result<Vec<_>, _>>()?;
         let copy = Program::new(if es() { COPY } else { COPY_CORE }, &[], &preset)
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| ShaderError::Refused(format!("the copy: {e}")))?;
         let mut chain = ShaderChain {
             u_part: uniform_location(copy.id, "Part"),
             copy,
@@ -179,7 +218,7 @@ impl ShaderChain {
         let parameters: Vec<(String, f32)> = parameters.into_iter().collect();
         for (i, (pass, source)) in preset.passes.iter().zip(&sources).enumerate() {
             let program = Program::for_pass(source, &parameters, &preset, i)
-                .map_err(|e| format!("{}: {e}", pass.shader.display()))?;
+                .map_err(|e| ShaderError::Refused(format!("{}: {e}", pass.shader.display())))?;
             let back = program.inputs.iter().filter_map(|input| match input.from {
                 Reads::Past(n) => Some(n + 1),
                 _ => None,
@@ -422,9 +461,16 @@ impl Pass {
     }
 }
 
-fn source(path: &Path) -> Result<String, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+fn source(path: &Path) -> Result<String, ShaderError> {
+    let bytes = std::fs::read(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => ShaderError::Missing(path.to_path_buf()),
+        _ => ShaderError::NotShader(format!("{}: {e}", path.display())),
+    })?;
     let text = String::from_utf8_lossy(&bytes);
+    if text.trim_start().starts_with('<') || !text.contains("main") {
+        let why = format!("{}: has no shader in it", path.display());
+        return Err(ShaderError::NotShader(why));
+    }
     Ok(text.trim_start_matches('\u{feff}').replace('\r', ""))
 }
 

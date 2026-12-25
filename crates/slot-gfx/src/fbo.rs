@@ -1,4 +1,4 @@
-use crate::chain::ShaderChain;
+use crate::chain::{ShaderChain, ShaderError};
 use crate::draw::{Draw, Sprites, TexId};
 use crate::grade::{blue_light_gain, contrast_boost, dim_gain, saturation_boost};
 use crate::pipeline::GamePass;
@@ -29,7 +29,7 @@ pub struct Compositor {
     game: GamePass,
     sprites: Sprites,
     chain: Option<ShaderChain>,
-    chain_error: Option<String>,
+    chain_error: Option<ShaderError>,
     game_bezel: Option<TexId>,
     overlay: Option<crate::overlay::Overlay>,
     overlay_pass: crate::overlay::OverlayPass,
@@ -114,7 +114,7 @@ impl Compositor {
     }
 
     /// Why the last chain was dropped, once.
-    pub fn take_shader_error(&mut self) -> Option<String> {
+    pub fn take_shader_error(&mut self) -> Option<ShaderError> {
         self.chain_error.take()
     }
 
@@ -130,7 +130,7 @@ impl Compositor {
             Some(Ok(tex)) => self.game.draw_made(tex, &self.quad),
             Some(Err(e)) => {
                 self.chain = None;
-                self.chain_error = Some(e.to_string());
+                self.chain_error = Some(ShaderError::Refused(e.to_string()));
                 self.game.draw(&self.quad);
             }
             None => self.game.draw(&self.quad),
