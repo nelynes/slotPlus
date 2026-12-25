@@ -68,6 +68,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Wallpaper Tint",
             "Shelf Mode",
             "Recents",
+            "Shelf Life",
             "Wi-Fi",
             "Date & Time"
         ]
@@ -160,6 +161,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::ScreenWs,
             QuickRow::ScreenLynx,
             QuickRow::ScreenPm,
+            QuickRow::ShelfLife,
+            QuickRow::CleanAllCarts,
         ]
     );
     for page in [
@@ -242,6 +245,9 @@ fn the_values_read_as_the_menu_prints_them() {
             "Full Height",
             "Mix",
             "Ghosting",
+            "Wear",
+            "Dust",
+            "Both",
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);

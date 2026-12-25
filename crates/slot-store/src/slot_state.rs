@@ -228,6 +228,65 @@ impl Stretch {
     }
 }
 
+/// What holding B to wipe a cart takes off it.
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
+pub enum CleanResets {
+    /// The dust and the wear.
+    #[default]
+    Both,
+    /// Only the wear; the dust stays.
+    Wear,
+    /// Only the dust; the wear stays.
+    Dust,
+    /// Nothing: holding B doesn't wipe.
+    Disabled,
+}
+
+impl CleanResets {
+    pub const ALL: [CleanResets; 4] = [
+        CleanResets::Wear,
+        CleanResets::Dust,
+        CleanResets::Both,
+        CleanResets::Disabled,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            CleanResets::Both => "both",
+            CleanResets::Wear => "wear",
+            CleanResets::Dust => "dust",
+            CleanResets::Disabled => "off",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<CleanResets> {
+        CleanResets::ALL.into_iter().find(|c| c.key() == value)
+    }
+
+    /// Whether a wipe takes off the dust.
+    pub fn dust(self) -> bool {
+        matches!(self, CleanResets::Both | CleanResets::Dust)
+    }
+
+    /// Whether a wipe takes off the wear.
+    pub fn wear(self) -> bool {
+        matches!(self, CleanResets::Both | CleanResets::Wear)
+    }
+
+    pub fn step(self, right: bool) -> CleanResets {
+        let n = CleanResets::ALL.len();
+        let at = CleanResets::ALL
+            .iter()
+            .position(|c| *c == self)
+            .unwrap_or(0);
+        CleanResets::ALL[if right {
+            (at + 1) % n
+        } else {
+            (at + n - 1) % n
+        }]
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct SlotState {
     pub cart: Option<String>,
@@ -256,6 +315,15 @@ pub struct SlotState {
     pub wallpaper_tint: WallpaperTint,
     pub wallpapers_given: bool,
     pub show_recents: bool,
+    /// Shelf Life: a game never played comes in shrink wrap.
+    pub shrink_wrap: bool,
+    /// Shelf Life: carts left on the shelf gather dust.
+    pub dust: bool,
+    /// Shelf Life: well-played carts show their wear.
+    pub wear: bool,
+    /// A stamp on the carts of games beaten or mastered in RetroAchievements.
+    pub stamps: bool,
+    pub clean_resets: CleanResets,
     pub wifi_off: bool,
     pub gb_core: Core,
     #[cfg(feature = "nds")]
@@ -445,6 +513,11 @@ impl Default for SlotState {
             wallpaper_tint: WallpaperTint::Off,
             wallpapers_given: false,
             show_recents: false,
+            shrink_wrap: true,
+            dust: true,
+            wear: true,
+            stamps: true,
+            clean_resets: CleanResets::Both,
             wifi_off: false,
             gb_core: Core::Gambatte,
             #[cfg(feature = "nds")]
@@ -550,6 +623,11 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("wallpaper_tint={}\n", s.wallpaper_tint.key()));
     text.push_str(&format!("wallpapers_given={}\n", s.wallpapers_given as u8));
     text.push_str(&format!("show_recents={}\n", s.show_recents as u8));
+    text.push_str(&format!("shrink_wrap={}\n", s.shrink_wrap as u8));
+    text.push_str(&format!("dust={}\n", s.dust as u8));
+    text.push_str(&format!("wear={}\n", s.wear as u8));
+    text.push_str(&format!("stamps={}\n", s.stamps as u8));
+    text.push_str(&format!("clean_resets={}\n", s.clean_resets.key()));
     if s.wifi_off {
         text.push_str("wifi_off=1\n");
     }
@@ -611,6 +689,11 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut wallpaper = None;
     let mut wallpaper_tint = None;
     let mut show_recents = None;
+    let mut shrink_wrap = None;
+    let mut dust = None;
+    let mut wear = None;
+    let mut stamps = None;
+    let mut clean_resets = None;
     let mut wifi_off = None;
     let mut gb_core = None;
     #[cfg(feature = "nds")]
@@ -654,6 +737,11 @@ fn parse(text: &str) -> Option<SlotState> {
             "wallpaper" => wallpaper = Some(WallpaperPick::parse(value)),
             "wallpaper_tint" => wallpaper_tint = WallpaperTint::parse(value),
             "show_recents" => show_recents = flag(value),
+            "shrink_wrap" => shrink_wrap = flag(value),
+            "dust" => dust = flag(value),
+            "wear" => wear = flag(value),
+            "stamps" => stamps = flag(value),
+            "clean_resets" => clean_resets = CleanResets::parse(value),
             "wifi_off" => wifi_off = flag(value),
             "gb_core" => gb_core = Core::parse(value).filter(|c| c.runs(Platform::Gb)),
             #[cfg(feature = "nds")]
@@ -708,6 +796,11 @@ fn parse(text: &str) -> Option<SlotState> {
         wallpaper_tint: wallpaper_tint.unwrap_or(fallback.wallpaper_tint),
         wallpapers_given: wallpapers_given.unwrap_or(fallback.wallpapers_given),
         show_recents: show_recents.unwrap_or(fallback.show_recents),
+        shrink_wrap: shrink_wrap.unwrap_or(fallback.shrink_wrap),
+        dust: dust.unwrap_or(fallback.dust),
+        wear: wear.unwrap_or(fallback.wear),
+        stamps: stamps.unwrap_or(fallback.stamps),
+        clean_resets: clean_resets.unwrap_or(fallback.clean_resets),
         wifi_off: wifi_off.unwrap_or(fallback.wifi_off),
         gb_core: gb_core.unwrap_or(Core::Mgba),
         #[cfg(feature = "nds")]

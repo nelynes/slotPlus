@@ -1,9 +1,10 @@
 use slot_gfx::Canvas;
-use slot_store::{Cart, Core};
+use slot_store::{Cart, Core, Platform};
 
 use crate::bitmaps::{self, GB_CHIP_H, GB_CHIP_W};
 use crate::cart::{
-    clean_label, gb_backing, gb_shell_of, CartFace, CART_H, CART_W, GB_CART_H, GB_CART_W,
+    cart_back_shell, clean_label, gb_backing, gb_shell_of, pm_backing, ws_backing, CartFace,
+    CART_H, CART_W, GB_CART_H, GB_CART_W, LYNX_LABEL_W, LYNX_LABEL_X,
 };
 use crate::shelf::foot_y;
 use crate::silhouette::GbShell;
@@ -60,17 +61,31 @@ pub fn baseos_cart_face() -> CartFace {
 }
 
 fn marking_face(title: &[String]) -> CartFace {
+    marking_sized(title, ROM_W, ROM_H)
+}
+
+/// The ROM chip on `assets/ws_board.png`, a wide one lying across the board.
+const WS_ROM: [u32; 4] = [124, 28, 112, 60];
+/// The chip on `assets/pm_board.png`.
+const PM_ROM: [u32; 4] = [95, 24, 102, 46];
+
+/// A cart that opens to show its board with no core on it to pick.
+pub fn shows_board_alone(platform: Platform) -> bool {
+    matches!(platform, Platform::Ws | Platform::Pm | Platform::Lynx)
+}
+
+fn marking_sized(title: &[String], w: u32, h: u32) -> CartFace {
     let mut face = CartFace {
-        rgba: vec![0; (ROM_W * ROM_H * 4) as usize],
-        w: ROM_W,
-        h: ROM_H,
+        rgba: vec![0; (w * h * 4) as usize],
+        w,
+        h,
     };
     let Some(font) = text::label_font() else {
         return face;
     };
-    let max_w = (ROM_W - 2 * MARK_PAD) as f32;
+    let max_w = (w - 2 * MARK_PAD) as f32;
     let line_h = (MARK_PX * 1.25).ceil() as u32;
-    let mut top = ROM_H.saturating_sub(line_h * title.len() as u32) / 2;
+    let mut top = h.saturating_sub(line_h * title.len() as u32) / 2;
     for line in title {
         let layout = text::fit(font, line, max_w, 1, MARK_PX, MARK_MIN_PX);
         ink_band(&mut face, top, line_h, &layout, MARK_INK, 1.0);
@@ -83,6 +98,18 @@ pub fn board_face(cart: &Cart) -> CartFace {
     if let Some(shell) = gb_shell_of(cart) {
         return gb_backing(bitmaps::gb_board_three(), shell);
     }
+    let own = match cart.platform {
+        Platform::Ws => Some((ws_backing(), WS_ROM)),
+        Platform::Pm => Some((pm_backing(), PM_ROM)),
+        // A Lynx card has nothing inside, so it turns over instead.
+        Platform::Lynx => return lynx_back_face(cart),
+        _ => None,
+    };
+    if let Some((mut face, [x, y, w, h])) = own {
+        let mark = marking_sized(&rom_marking(&cart.stem), w, h);
+        over(&mut face, &mark, x, y);
+        return face;
+    }
     let mut face = CartFace {
         rgba: bitmaps::board().to_vec(),
         w: BOARD_W,
@@ -91,6 +118,113 @@ pub fn board_face(cart: &Cart) -> CartFace {
     over(&mut face, &rom_marking_face(&cart.stem), ROM_X, ROM_Y);
     face
 }
+
+/// The lip across the top of a Lynx cart's back: the front's curved top stands
+/// proud of the flat back by this much, and casts a short shadow below it.
+const BACK_LIP_H: u32 = 32;
+const BACK_LIP_TOP: u32 = 22;
+const BACK_LIP_SHADOW: u32 = 12;
+
+/// The back of a Lynx card: flat plastic in the shell's colour, with the lip of the curved top
+/// standing out across it.
+pub fn lynx_back_face(cart: &Cart) -> CartFace {
+    let mut face = cart_back_shell(cart);
+    flat_back(&mut face);
+    face
+}
+
+fn shell_colour(face: &CartFace) -> [f32; 3] {
+    let w = face.w as usize;
+    let mut sum = [0f32; 3];
+    let mut n = 0f32;
+    for y in RECESS_SAMPLE_Y..RECESS_SAMPLE_Y + 12 {
+        for x in LYNX_LABEL_X..LYNX_LABEL_X + LYNX_LABEL_W {
+            let at = (y as usize * w + x as usize) * 4;
+            for (k, total) in sum.iter_mut().enumerate() {
+                *total += face.rgba[at + k] as f32;
+            }
+            n += 1.0;
+        }
+    }
+    sum.map(|c| c / n)
+}
+
+/// Repaint the face as the back of the cart. The front's curved line, label
+/// recess and contact strip are not on the back: it is one flat face, lit
+/// from above, with a lip across the top. The plastic's grain is kept as a
+/// faint texture, and the outline keeps a soft rounded edge.
+fn flat_back(face: &mut CartFace) {
+    let shell = shell_colour(face);
+    let (w, h) = (face.w as usize, face.h as usize);
+    let alpha: Vec<u8> = face.rgba.chunks_exact(4).map(|px| px[3]).collect();
+    let inside = |x: i32, y: i32| {
+        x >= 0
+            && y >= 0
+            && (x as usize) < w
+            && (y as usize) < h
+            && alpha[y as usize * w + x as usize] > 128
+    };
+    for y in 0..h {
+        for x in 0..w {
+            let at = (y * w + x) * 4;
+            if alpha[y * w + x] == 0 {
+                continue;
+            }
+            let yy = y as u32;
+            let light = if yy < BACK_LIP_TOP {
+                // The top of the lip faces the light.
+                1.12
+            } else if yy < BACK_LIP_H {
+                // Its front turns down towards the flat, darkening as it goes.
+                let t = (yy - BACK_LIP_TOP) as f32 / (BACK_LIP_H - BACK_LIP_TOP) as f32;
+                1.02 - 0.22 * t
+            } else if yy < BACK_LIP_H + BACK_LIP_SHADOW {
+                // The shadow the lip throws on the flat, fading out.
+                let t = (yy - BACK_LIP_H) as f32 / BACK_LIP_SHADOW as f32;
+                0.62 + 0.34 * t * t.sqrt()
+            } else {
+                0.96
+            };
+            // A rounded edge all the way round: darker the nearer the outline.
+            let mut near = 0;
+            for d in 1..=EDGE_BEVEL as i32 {
+                let (x, y) = (x as i32, y as i32);
+                if !(inside(x - d, y) && inside(x + d, y) && inside(x, y - d) && inside(x, y + d)) {
+                    near = EDGE_BEVEL as i32 + 1 - d;
+                    break;
+                }
+            }
+            let bevel = 1.0 - 0.07 * near as f32;
+            let grain = 1.0 + (hash_noise(x as u32, y as u32) - 0.5) * 0.05;
+            for (k, c) in shell.iter().enumerate() {
+                face.rgba[at + k] = (c * light * bevel * grain).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    // A bright line along the lip's edge, where its top turns down.
+    for y in [BACK_LIP_TOP as usize - 1, BACK_LIP_TOP as usize] {
+        for x in 0..w {
+            let at = (y * w + x) * 4;
+            if alpha[y * w + x] > 0 {
+                for (k, c) in shell.iter().enumerate() {
+                    face.rgba[at + k] = (c * 1.3).round().min(255.0) as u8;
+                }
+            }
+        }
+    }
+}
+
+const EDGE_BEVEL: u32 = 4;
+
+/// A fixed fine noise, for the moulding's grain.
+fn hash_noise(x: u32, y: u32) -> f32 {
+    let mut n = x.wrapping_mul(374_761_393) ^ y.wrapping_mul(668_265_263);
+    n = (n ^ (n >> 13)).wrapping_mul(1_274_126_177);
+    (n ^ (n >> 16)) as f32 / u32::MAX as f32
+}
+
+/// A row of plain shell above the panel, where the colour is taken from.
+const RECESS_SAMPLE_Y: u32 = 40;
 
 fn ink_band(
     face: &mut CartFace,
@@ -277,8 +411,38 @@ pub fn shelf_cart_at(canvas: Canvas, x: f32, scale: f32) -> Placed {
     }
 }
 
-pub fn shelf_cart_shaped(canvas: Canvas, shell: Option<GbShell>, x: f32, scale: f32) -> Placed {
+/// Whether a cart of `size` opens in the GBA's wide layout. The WonderSwan's is
+/// near enough the GBA's shape; a squarer cart (the Pokémon mini's) opens the way a Game Boy cart does, their board resting larger and lower.
+fn opens_wide((cw, ch): (u32, u32)) -> bool {
+    let wide = CART_W as f32 / CART_H as f32;
+    (cw as f32 / ch as f32) > wide * 0.9
+}
+
+/// Where a squarer cart sits on the shelf, at its own shape, as the shelf
+/// draws it.
+fn shelf_cart_sized(canvas: Canvas, (cw, ch): (u32, u32), x: f32, scale: f32) -> Placed {
+    let (w, h) = (cw as f32 * scale, ch as f32 * scale);
+    Placed {
+        x,
+        y: foot_y(canvas, ch as f32) - h,
+        w,
+        h,
+    }
+}
+
+/// `size` is the cart's own (`cart_box`), which shapes the opening of one that is neither a Game
+/// Boy's (`shell` is `None`) nor the GBA's shape.
+pub fn shelf_cart_shaped(
+    canvas: Canvas,
+    shell: Option<GbShell>,
+    size: (u32, u32),
+    x: f32,
+    scale: f32,
+) -> Placed {
     if shell.is_none() {
+        if !opens_wide(size) {
+            return shelf_cart_sized(canvas, size, x, scale);
+        }
         return shelf_cart_at(canvas, x, scale);
     }
     let (w, h) = (GB_CART_W as f32 * scale, GB_CART_H as f32 * scale);
@@ -299,10 +463,24 @@ const GB_SLIDE_UP: f32 = 36.0;
 pub fn board_from_shaped(
     canvas: Canvas,
     shell: Option<GbShell>,
+    size: (u32, u32),
     shelf: Placed,
     progress: f32,
 ) -> Placed {
     if shell.is_none() {
+        if !opens_wide(size) {
+            // As a Game Boy cart's: as tall as its board rests, no wider than a GBA's.
+            let (cw, ch) = (size.0 as f32, size.1 as f32);
+            let k = (GB_BOARD_REST_H / ch).min(BOARD_W as f32 / cw);
+            let (w, h) = (cw * k, ch * k);
+            let rest = Placed {
+                x: canvas.centred(w),
+                y: GB_BOARD_Y + canvas.inset_y() + (GB_BOARD_REST_H - h) / 2.0,
+                w,
+                h,
+            };
+            return lerp(board_in(shelf), rest, lift_of(progress));
+        }
         return board_from(canvas, shelf, progress);
     }
     let w = GB_BOARD_REST_H * GB_CART_W as f32 / GB_CART_H as f32;
@@ -318,17 +496,22 @@ pub fn board_from_shaped(
 pub fn lid_from_shaped(
     canvas: Canvas,
     shell: Option<GbShell>,
+    size: (u32, u32),
     shelf: Placed,
     progress: f32,
 ) -> (Placed, f32) {
-    if shell.is_none() {
+    if shell.is_none() && opens_wide(size) {
         return lid_from(canvas, shelf, progress);
     }
     let slid = Placed {
         y: shelf.y - GB_SLIDE_UP * slide_of(progress),
         ..shelf
     };
-    let w = GB_LID_REST_H * GB_CART_W as f32 / GB_CART_H as f32;
+    let (cw, ch) = match shell {
+        Some(_) => (GB_CART_W, GB_CART_H),
+        None => size,
+    };
+    let w = GB_LID_REST_H * cw as f32 / ch as f32;
     let rest = Placed {
         x: canvas.centred(w),
         y: GB_LID_REST_Y + canvas.inset_y() - GB_LID_REST_H / 2.0,

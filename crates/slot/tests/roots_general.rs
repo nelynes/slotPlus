@@ -15,6 +15,7 @@ fn the_general_page_holds_the_shelf_and_device_rows() {
             QuickRow::WallpaperTint,
             QuickRow::ShelfMode,
             QuickRow::Recents,
+            QuickRow::ShelfLife,
             QuickRow::Wifi,
             QuickRow::DateTime,
         ]

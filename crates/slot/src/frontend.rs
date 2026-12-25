@@ -1091,6 +1091,7 @@ impl Frontend {
         let link_legend_light = pack(faces.link_legend_light);
         let core_legend = pack(faces.core_legend);
         let core_legend_light = pack(faces.core_legend_light);
+        let clean_all = faces.clean_all.into_iter().map(&mut up).collect();
         let steps = faces.link_steps.into_iter().map(&mut up).collect();
         let fails = faces.link_fails.into_iter().map(&mut up).collect();
         if let Some(look) = &mut self.look {
@@ -1106,6 +1107,7 @@ impl Frontend {
         }
         app.set_reset_faces(reset);
         app.set_delete_faces(delete);
+        app.set_clean_all_faces(clean_all);
         app.set_delete_shot_faces(delete_shot);
         app.set_scope_faces(scope);
         app.set_quick_menu_faces(QuickMenuFaces {
@@ -1652,6 +1654,7 @@ impl Frontend {
         self.session.app_mut().settle_saves();
         self.session.app_mut().clear_loading_mark();
         // Give an unlock earned just now a moment to reach the card.
+        self.session.flush_play();
         self.session.flush_achievements(Duration::from_secs(2));
     }
 }
@@ -1713,6 +1716,7 @@ struct UiFaces {
     repair: Vec<UndoFace>,
     reset: Vec<UndoFace>,
     delete: Vec<UndoFace>,
+    clean_all: Vec<UndoFace>,
     delete_shot: Vec<UndoFace>,
     update_legends: [UndoFace; 3],
 }
@@ -1795,6 +1799,21 @@ impl UiFaces {
                     not_now,
                     repair,
                 ]
+            },
+            clean_all: {
+                let [hold, cancel] =
+                    prompt_legends(footer_ink(false), "Hold to Clean All", "Cancel");
+                let mut faces = vec![
+                    menu_face("Clean all carts?"),
+                    menu_detail_face("Every cart loses its dust and wear,"),
+                    menu_detail_face("and every sealed cart is opened."),
+                    menu_detail_face("Hold B for 5 seconds to clean them all."),
+                    hold,
+                    cancel,
+                    menu_detail_face("Keep holding B"),
+                ];
+                faces.extend((1..=5).rev().map(|n| menu_face(&n.to_string())));
+                faces
             },
             delete: {
                 let [keep, delete] = delete_legends(footer_ink(false));
@@ -2723,7 +2742,11 @@ fn sync_core_picker(
     }
     let highlighted = app.selected_cart().map(|c| (c.platform, c.stem.clone()));
     if let Some(cart) = app.selected_cart().filter(|_| *asked != highlighted) {
-        builder.request(cart.clone());
+        builder.request(crate::face_builder::FaceAsk {
+            cart: cart.clone(),
+            look: app.face_look(cart),
+            played: app.play_seconds(cart),
+        });
         *asked = highlighted.clone();
     }
     let Some(faces) = builder.take() else {

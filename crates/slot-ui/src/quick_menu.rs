@@ -134,10 +134,18 @@ pub enum QuickRow {
     ScreenPm,
     Saturation,
     Contrast,
+    /// The Shelf Life page, and its rows.
+    ShelfLife,
+    ShrinkWrap,
+    Dust,
+    Wear,
+    Stamps,
+    CleanResets,
+    CleanAllCarts,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 118 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 125 + cfg!(feature = "nds") as usize] = [
         QuickRow::Screen,
         QuickRow::DateTime,
         QuickRow::About,
@@ -258,6 +266,13 @@ impl QuickRow {
         QuickRow::ScreenPm,
         QuickRow::Saturation,
         QuickRow::Contrast,
+        QuickRow::ShelfLife,
+        QuickRow::ShrinkWrap,
+        QuickRow::Dust,
+        QuickRow::Wear,
+        QuickRow::Stamps,
+        QuickRow::CleanResets,
+        QuickRow::CleanAllCarts,
     ];
 
     pub const MAIN: [QuickRow; 6] = [
@@ -269,14 +284,24 @@ impl QuickRow {
         QuickRow::About,
     ];
 
-    pub const GENERAL: [QuickRow; 7] = [
+    pub const GENERAL: [QuickRow; 8] = [
         QuickRow::Theme,
         QuickRow::Wallpaper,
         QuickRow::WallpaperTint,
         QuickRow::ShelfMode,
         QuickRow::Recents,
+        QuickRow::ShelfLife,
         QuickRow::Wifi,
         QuickRow::DateTime,
+    ];
+
+    pub const SHELF_LIFE: [QuickRow; 6] = [
+        QuickRow::ShrinkWrap,
+        QuickRow::Dust,
+        QuickRow::Wear,
+        QuickRow::Stamps,
+        QuickRow::CleanResets,
+        QuickRow::CleanAllCarts,
     ];
 
     pub const WIFI: [QuickRow; 2] = [QuickRow::WifiPower, QuickRow::Networks];
@@ -473,8 +498,10 @@ impl QuickRow {
             | QuickRow::Theme
             | QuickRow::Recents
             | QuickRow::ShelfMode
+            | QuickRow::ShelfLife
             | QuickRow::Wifi
             | QuickRow::DateTime => &QuickRow::GENERAL,
+            r if QuickRow::SHELF_LIFE.contains(&r) => &QuickRow::SHELF_LIFE,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
             QuickRow::FetchArt
             | QuickRow::Romm
@@ -545,6 +572,7 @@ impl QuickRow {
             QuickRow::RommProtocol => Some(QuickRow::Romm),
             QuickRow::RaUsername => Some(QuickRow::Achievements),
             QuickRow::RaSetsStatus => Some(QuickRow::RaDownload),
+            QuickRow::ShrinkWrap => Some(QuickRow::ShelfLife),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
             QuickRow::ControlsShelf => Some(QuickRow::Controls),
             QuickRow::ShelfPrev => Some(QuickRow::ControlsShelf),
@@ -575,6 +603,7 @@ impl QuickRow {
             QuickRow::Romm => Some(QuickRow::ROMM[0]),
             QuickRow::Achievements => Some(QuickRow::ACHIEVEMENTS[0]),
             QuickRow::RaDownload => Some(QuickRow::ACHIEVEMENT_SETS[0]),
+            QuickRow::ShelfLife => Some(QuickRow::SHELF_LIFE[0]),
             QuickRow::Wifi => Some(QuickRow::WIFI[0]),
             QuickRow::Controls => Some(QuickRow::CONTROL_PAGES[0]),
             QuickRow::ControlsShelf => Some(QuickRow::SHELF_KEYS[0]),
@@ -620,6 +649,13 @@ impl QuickRow {
             QuickRow::Theme => "Theme",
             QuickRow::Wallpaper => "Wallpaper",
             QuickRow::Recents => "Recents",
+            QuickRow::ShelfLife => "Shelf Life",
+            QuickRow::ShrinkWrap => "Shrink Wrap",
+            QuickRow::Dust => "Dust",
+            QuickRow::Wear => "Wear",
+            QuickRow::Stamps => "Beaten Stamps",
+            QuickRow::CleanResets => "Clean Button Resets",
+            QuickRow::CleanAllCarts => "Clean All Carts",
             QuickRow::ShelfMode => "Shelf Mode",
             QuickRow::WallpaperTint => "Wallpaper Tint",
             QuickRow::Resume => "Resume",
@@ -754,6 +790,8 @@ impl QuickRow {
                 | QuickRow::ScreenGeneral
                 | QuickRow::Network
                 | QuickRow::Wifi
+                | QuickRow::ShelfLife
+                | QuickRow::CleanAllCarts
                 | QuickRow::Networks
                 | QuickRow::Apps
                 | QuickRow::CheckUpdates
@@ -882,10 +920,13 @@ pub enum QuickValue {
     Fit,
     Mix,
     Ghosting,
+    WearOnly,
+    DustOnly,
+    Both,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 39] = [
+    pub const ALL: [QuickValue; 42] = [
         QuickValue::On,
         QuickValue::Off,
         QuickValue::Lcd3x,
@@ -925,6 +966,9 @@ impl QuickValue {
         QuickValue::Fit,
         QuickValue::Mix,
         QuickValue::Ghosting,
+        QuickValue::WearOnly,
+        QuickValue::DustOnly,
+        QuickValue::Both,
     ];
 
     pub const LEVELS: [QuickValue; 16] = [
@@ -953,6 +997,9 @@ impl QuickValue {
     pub fn text(self) -> &'static str {
         match self {
             QuickValue::On => "On",
+            QuickValue::WearOnly => "Wear",
+            QuickValue::DustOnly => "Dust",
+            QuickValue::Both => "Both",
             QuickValue::Off => "Off",
             QuickValue::Lcd3x => "LCD",
             QuickValue::Grid => "Grid",

@@ -154,6 +154,21 @@ pub fn read_current_resume(
     ring.read_resume()
 }
 
+/// Whether the card shows the game has been played: a save, or a state on any of its cores. A
+/// Pokémon mini's save is the core's own `.eep`, beside the systems' folders.
+pub fn has_save(root: &Path, platform: Platform, stem: &str) -> bool {
+    let saves = crate::root::saves_dir(root);
+    let dir = saves.join(platform.dir_name());
+    ["sav", "srm"]
+        .iter()
+        .any(|ext| dir.join(format!("{stem}.{ext}")).exists())
+        || (platform == Platform::Pm && saves.join(format!("{stem}.eep")).exists())
+        || Core::board(platform).iter().any(|core| {
+            let ring = StateRing::new(root, platform, *core, stem);
+            ring.has_resume() || ring.list().is_ok_and(|l| !l.is_empty())
+        })
+}
+
 fn sav_path(root: &Path, platform: Platform, stem: &str) -> PathBuf {
     crate::root::saves_dir(root)
         .join(platform.dir_name())

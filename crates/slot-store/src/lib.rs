@@ -21,6 +21,7 @@ pub mod ini;
 mod nds_header;
 pub mod overlay;
 mod platform;
+pub mod play_log;
 mod ring;
 mod scan;
 mod screen_pick;
@@ -55,6 +56,10 @@ pub use guides::{
 pub use nds_header::{read_banner, NdsBanner};
 pub use overlay::{overlay_entries, OverlayEntry, OverlayPart};
 pub use platform::Platform;
+pub use play_log::{
+    month_before, month_key, month_span, play_log_path, play_time_text, read_play_log,
+    update_play_log, write_play_log, MonthPlay, PlayLog, PlayRecord,
+};
 pub use ring::{is_stamp, StateEntry, StateRing, RING_MAX};
 pub use scan::{
     card_name_fault, clean_label, folded, games_dir, games_folder, initial, is_hidden, label_tags,
@@ -63,10 +68,10 @@ pub use scan::{
 pub use screen_pick::{Blending, GameScreen, ScreenPick, Screens, ShaderPick};
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};
 pub use slot_state::{
-    legacy_turbo_off, read_slot_state, write_slot_state, Appearance, BezelPick, Recent, Scale,
-    Shader, ShelfMode, SlotState, Stretch, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX,
-    BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEED_DEFAULT, RECENTS_MAX, SATURATION_MAX,
-    SUNLIGHT_MAX, VOLUME_MAX,
+    legacy_turbo_off, read_slot_state, write_slot_state, Appearance, BezelPick, CleanResets,
+    Recent, Scale, Shader, ShelfMode, SlotState, Stretch, WallpaperPick, WallpaperTint,
+    BLUE_LIGHT_MAX, BRIGHTNESS_MAX, CONTRAST_MAX, DIM_MAX, FF_SPEED_DEFAULT, RECENTS_MAX,
+    SATURATION_MAX, SUNLIGHT_MAX, VOLUME_MAX,
 };
 pub use stamp::{
     civil_from_days, days_from_civil, days_in_month, format_stamp, parse_stamp, stamp_now, DAY,

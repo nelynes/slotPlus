@@ -71,10 +71,17 @@ close to it so new upstream work can be merged.
   built from `cores/armgba` with slotPlus's two patches. Link play stays on mGBA and gpSP. Its Auto
   palette runs a Game Boy game on a Game Boy Color, so going between Auto and the others shows when
   the game is started fresh, by holding A on the cart.
+- **Cart boards:** START opens a WonderSwan or Pokémon mini cart to its board, and turns a Lynx card
+  over. The time played is on a sticker there, and on a gold one how far the achievement set has got.
+- **Shelf Life:** as in slotPlus 3.4.3, a game never played is in shrink wrap that tears off as it goes
+  in, a cart left alone gathers dust, a well-played one wears, and a beaten or mastered game has a
+  stamp. A game with a save or a state on the card is never wrapped. Holding B wipes a cart.
+  Settings → General → Shelf Life turns each off. Play time is in `Saves/play_log.txt`, which slotPlus
+  reads too. The monthly summary isn't here yet.
 - **RetroAchievements:** Settings → Tools → RetroAchievements takes a username and password, and
   Download Achievement Sets gets the sets for the games on the card. Every system
   earns, in casual mode, on every core and offline too. A gold trophy on the shelf marks a game with
-  a set. The list is Achievements in a game's menu, or SELECT on a cart opened with START (Game Boy
-  and Game Boy Advance games only, as the others have no board to open). Achievements
-  are sent as they are earned. With no connection they are kept on the card and sent when it
-  returns, in a game or on the shelf. How it works, and the file on the card, are in `crates/slot-achievements/README.md`.
+  a set. The list is Achievements in a game's menu, or SELECT on a cart opened with START.
+  Achievements are sent as they are earned. With no connection they are kept on the card and sent
+  when it returns, in a game or on the shelf. How it works, and the file on the card, are in
+  `crates/slot-achievements/README.md`.

@@ -102,6 +102,11 @@ impl CorePicker {
         self.cores
     }
 
+    /// One core, so only the board to look at.
+    pub fn alone(&self) -> bool {
+        self.cores.len() < 2
+    }
+
     pub fn in_a_row(mut self) -> Self {
         self.row = true;
         self

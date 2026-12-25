@@ -39,6 +39,16 @@ fn lynx_turn(hold: Option<Hold>) -> &'static str {
     }
 }
 
+/// Play time counted for a game, written to the play log when play stops and every few minutes
+/// along the way, so a flat battery loses little.
+struct PlayClock {
+    platform: slot_store::Platform,
+    stem: String,
+    secs: f64,
+}
+
+const PLAY_FLUSH_SECS: f64 = 300.0;
+
 pub struct Session {
     root: PathBuf,
     app: App,
@@ -73,6 +83,9 @@ pub struct Session {
     /// Whether the network was up last frame, so RetroAchievements hears when it comes back.
     network_up: bool,
     achievement_sets_seen: Option<u64>,
+    achievement_awards_seen: Option<u64>,
+    /// The game being played and the play not yet written to the play log.
+    play_clock: Option<PlayClock>,
 }
 
 impl Session {
@@ -112,6 +125,8 @@ impl Session {
             achievements,
             network_up: false,
             achievement_sets_seen: None,
+            achievement_awards_seen: None,
+            play_clock: None,
         };
         // A game left running comes straight back. Its core loads on its own thread, so start it
         // now and let the card read overlap the rest of the boot. Waiting for the first update
@@ -520,6 +535,7 @@ impl Session {
 
     pub fn update(&mut self, dt: f32) {
         self.bridge_link(|app| app.update(dt));
+        self.count_play(dt);
         self.sync_achievements();
         self.sink.hold_open(self.app.headphones());
         if let Some(emu) = &self.emu {
@@ -771,6 +787,59 @@ impl Session {
         }
     }
 
+    /// Count the time a game is actually played: not paused in a menu, not loading,
+    /// not dozing.
+    fn count_play(&mut self, dt: f32) {
+        let playing = self
+            .playing()
+            .then(|| self.app.seated_cart())
+            .flatten()
+            .map(|c| (c.platform, c.stem.clone()));
+        match playing {
+            Some((platform, stem)) => {
+                let same = self
+                    .play_clock
+                    .as_ref()
+                    .is_some_and(|c| c.platform == platform && c.stem == stem);
+                if !same {
+                    self.flush_play();
+                    self.play_clock = Some(PlayClock {
+                        platform,
+                        stem,
+                        secs: 0.0,
+                    });
+                }
+                if let Some(clock) = &mut self.play_clock {
+                    // A long frame is a stall or a sleep, not play.
+                    clock.secs += f64::from(dt.clamp(0.0, 0.5));
+                    if clock.secs >= PLAY_FLUSH_SECS {
+                        self.flush_play();
+                    }
+                }
+            }
+            None => {
+                if self.play_clock.is_some() {
+                    self.flush_play();
+                    self.play_clock = None;
+                }
+            }
+        }
+    }
+
+    /// Write the whole seconds counted so far; the rest stays on the clock.
+    pub fn flush_play(&mut self) {
+        let Some(clock) = &mut self.play_clock else {
+            return;
+        };
+        let whole = clock.secs.floor();
+        if whole < 1.0 {
+            return;
+        }
+        clock.secs -= whole;
+        let (platform, stem) = (clock.platform, clock.stem.clone());
+        self.app.add_play_time(platform, &stem, whole as u64);
+    }
+
     fn sync_achievements(&mut self) {
         // Android stays online in a game, so what is earned goes straight out.
         self.achievements.send_while_playing(self.app.on_android());
@@ -784,6 +853,12 @@ impl Session {
             // Unlocks are already on the card, so nothing is lost.
             self.achievements = crate::achievement_service(&self.root);
             self.achievement_sets_seen = None;
+            self.achievement_awards_seen = None;
+        }
+        // The sets of games just arrived on the card, fetched quietly.
+        let arrived = self.app.take_arrivals();
+        if !arrived.is_empty() {
+            self.achievements.fetch_arrivals(arrived);
         }
         match self.app.take_ra_scan_command() {
             Some(RaScanCommand::Start) => self.achievements.start_scan(),
@@ -798,6 +873,11 @@ impl Session {
         if self.achievement_sets_seen != Some(changed) {
             self.achievement_sets_seen = Some(changed);
             self.app.set_achievement_sets(sets);
+        }
+        let (changed, awards) = self.achievements.achievement_awards();
+        if self.achievement_awards_seen != Some(changed) {
+            self.achievement_awards_seen = Some(changed);
+            self.app.set_achievement_awards(awards);
         }
     }
 

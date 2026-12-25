@@ -456,13 +456,121 @@ fn a_gba_cart_keeps_the_gba_picker_geometry() {
     let shelf = shelf_cart(canvas);
     for p in [0.0, 0.3, 0.7, 1.0] {
         assert_eq!(
-            slot_ui::board_from_shaped(canvas, None, shelf, p),
+            slot_ui::board_from_shaped(canvas, None, (CART_W, CART_H), shelf, p),
             slot_ui::board_from(canvas, shelf, p)
         );
         assert_eq!(
-            slot_ui::lid_from_shaped(canvas, None, shelf, p),
+            slot_ui::lid_from_shaped(canvas, None, (CART_W, CART_H), shelf, p),
             slot_ui::lid_from(canvas, shelf, p)
         );
     }
     assert_eq!(slot_ui::seats(None), slot_ui::GBA_SEATS);
+}
+
+/// A squarer cart opens at its own shape, from where it sits on the shelf to
+/// where its board rests, and its lid flies off at its own shape too.
+#[test]
+fn a_squarer_cart_opens_at_its_own_shape() {
+    let canvas = Canvas { w: 720.0, h: 480.0 };
+    for platform in [Platform::Pm, Platform::Lynx] {
+        let size = slot_ui::cart_box(platform);
+        let aspect = size.0 as f32 / size.1 as f32;
+        let shelf = slot_ui::shelf_cart_shaped(canvas, None, size, 200.0, 0.8);
+        for p in [0.0, 0.5, 1.0] {
+            let board = slot_ui::board_from_shaped(canvas, None, size, shelf, p);
+            let (lid, _) = slot_ui::lid_from_shaped(canvas, None, size, shelf, p);
+            for (what, r) in [("board", board), ("lid", lid)] {
+                assert!(
+                    (r.w / r.h - aspect).abs() < 0.02,
+                    "{platform:?} {what} at {p}: {} x {}",
+                    r.w,
+                    r.h
+                );
+            }
+            assert!(
+                board.y + board.h <= canvas.h - 40.0,
+                "{platform:?} clear of the legends"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_pokemon_mini_cart_shows_its_own_board_with_the_game_on_its_chip() {
+    let pm = Cart {
+        platform: Platform::Pm,
+        rom: "Games/PokeMini/Pokemon Puzzle Collection.min".into(),
+        ..cart("Pokemon Puzzle Collection", "")
+    };
+    let other = Cart {
+        stem: "Pokemon Party mini".into(),
+        ..pm.clone()
+    };
+    let face = board_face(&pm);
+    assert_eq!((face.w, face.h), (300, 262), "the board fills the cart");
+    let at = |f: &CartFace, x: u32, y: u32| {
+        let i = ((y * f.w + x) * 4) as usize;
+        [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2], f.rgba[i + 3]]
+    };
+    let green = at(&face, 60, 150);
+    assert!(
+        green[1] > green[0] + 40 && green[3] == 255,
+        "green board: {green:?}"
+    );
+    assert_eq!(at(&face, 5, 130)[3], 0, "nothing outside the board");
+    let chip = (95, 24, 102, 46);
+    let other = board_face(&other);
+    let differs = (chip.0..chip.0 + chip.2)
+        .flat_map(|x| (chip.1..chip.1 + chip.3).map(move |y| (x, y)))
+        .filter(|&(x, y)| at(&face, x, y) != at(&other, x, y))
+        .count();
+    assert!(differs > 30, "each game's name is on its chip: {differs}");
+    let (sw, sh) = (
+        slot_ui::shelf_life::STICKER_W,
+        slot_ui::shelf_life::STICKER_H,
+    );
+    let play = slot_ui::shelf_life::sticker_at(&pm, &face).expect("a play-time spot");
+    let gold = slot_ui::shelf_life::gold_sticker_at(&pm, &face).expect("a gold spot");
+    assert!(play.0 + sw <= gold.0, "side by side");
+    for (x, y) in [play, gold] {
+        assert!(
+            y >= chip.1 + chip.3 && y + sh < 160,
+            "below the chip, above the contacts"
+        );
+        assert!(x >= 30 && x + sw <= 270, "on the board");
+    }
+}
+
+#[test]
+fn a_wonderswan_cart_shows_its_own_board_with_the_game_on_its_chip() {
+    let ws = Cart {
+        platform: Platform::Ws,
+        ..cart("Gunpey", "")
+    };
+    let face = board_face(&ws);
+    assert_eq!((face.w, face.h), slot_ui::cart_box(Platform::Ws));
+    let other = board_face(&Cart {
+        stem: "Klonoa".into(),
+        ..ws.clone()
+    });
+    let named = face
+        .rgba
+        .chunks(4)
+        .zip(other.rgba.chunks(4))
+        .filter(|(a, b)| a != b)
+        .count();
+    assert!(named > 30, "the game's name is on the chip: {named}");
+}
+
+#[test]
+fn a_lynx_card_turns_to_a_plain_back_with_room_for_its_stickers() {
+    let lynx = Cart {
+        platform: Platform::Lynx,
+        ..cart("Klax", "")
+    };
+    let mut back = board_face(&lynx);
+    assert_eq!((back.w, back.h), slot_ui::cart_box(Platform::Lynx));
+    let bare = back.rgba.clone();
+    slot_ui::shelf_life::play_sticker(&mut back, &lynx, "2 h 05 m");
+    assert_ne!(back.rgba, bare, "the play time is on its back");
 }
